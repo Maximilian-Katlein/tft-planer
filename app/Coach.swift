@@ -9,28 +9,68 @@ enum CoachFehler: LocalizedError {
     case cliNichtGefunden(String)
     case apiKeyFehlt
     case bildKodierungFehlgeschlagen
+    case spielNichtGefunden
     case prozessFehler(String)
     case antwortUnlesbar(String)
-    case zeitueberschreitung
+    case antwortAbgeschnitten
+    case abgelehnt
+    case zeitueberschreitung(Double)
     case metaQuelleFehlgeschlagen(String)
 
-    var errorDescription: String? {
+    var errorDescription: String? { text(.de) }
+
+    func text(_ s: Sprache) -> String {
         switch self {
         case .cliNichtGefunden(let name):
-            "\(name) CLI nicht gefunden — bitte im Konto-Tab verbinden/installieren."
+            L("\(name) CLI nicht gefunden. Bitte im Konto-Tab verbinden oder installieren.", "\(name) CLI not found. Please connect or install it in the account tab.", s)
         case .apiKeyFehlt:
-            "Bitte zuerst deinen API-Key im Konto-Bereich eintragen."
+            L("Bitte zuerst deinen API-Key im Konto-Bereich eintragen.", "Please enter your API key in the account section first.", s)
         case .bildKodierungFehlgeschlagen:
-            "Screenshot konnte nicht als JPEG kodiert werden."
+            L("Screenshot konnte nicht als JPEG kodiert werden.", "Screenshot could not be encoded as JPEG.", s)
+        case .spielNichtGefunden:
+            L("TFT-Fenster nicht gefunden, nichts gesendet. Spiel sichtbar machen und ⌃⌥F drücken.", "TFT window not found, nothing sent. Bring the game to the front and press ⌃⌥F.", s)
         case .prozessFehler(let text):
-            "KI-Fehler: \(text)"
+            L("KI-Fehler: \(text)", "AI error: \(text)", s)
         case .antwortUnlesbar(let text):
-            "Antwort unlesbar: \(text.prefix(80))"
-        case .zeitueberschreitung:
-            "KI hat zu lange gebraucht (>25s)."
+            L("Antwort unlesbar: \(text.prefix(80))", "Unreadable answer: \(text.prefix(80))", s)
+        case .antwortAbgeschnitten:
+            L("Antwort war zu lang und wurde abgeschnitten.", "The answer was too long and got cut off.", s)
+        case .abgelehnt:
+            L("Die KI hat die Anfrage abgelehnt.", "The AI declined the request.", s)
+        case .zeitueberschreitung(let sek):
+            L("KI hat zu lange gebraucht (>\(Int(sek))s).", "The AI took too long (>\(Int(sek))s).", s)
         case .metaQuelleFehlgeschlagen(let text):
-            "Meta-Abruf fehlgeschlagen: \(text)"
+            L("Meta-Abruf fehlgeschlagen: \(text)", "Meta update failed: \(text)", s)
         }
+    }
+}
+
+func fehlerText(_ fehler: Error, _ s: Sprache) -> String {
+    (fehler as? CoachFehler)?.text(s) ?? fehler.localizedDescription
+}
+
+final class StreamSammler: @unchecked Sendable {
+    private var puffer = Data()
+    private var text = ""
+    private let melde: @Sendable (String) -> Void
+
+    init(melde: @escaping @Sendable (String) -> Void) { self.melde = melde }
+
+    func nimm(_ stueck: Data) {
+        puffer.append(stueck)
+        var neuerText = false
+        while let ende = puffer.firstIndex(of: 0x0A) {
+            let zeile = Data(puffer[puffer.startIndex..<ende])
+            puffer = Data(puffer[puffer.index(after: ende)...])
+            guard let obj = try? JSONSerialization.jsonObject(with: zeile) as? [String: Any],
+                  obj["type"] as? String == "stream_event",
+                  let delta = (obj["event"] as? [String: Any])?["delta"] as? [String: Any],
+                  delta["type"] as? String == "text_delta",
+                  let t = delta["text"] as? String else { continue }
+            text += t
+            neuerText = true
+        }
+        if neuerText { melde(text) }
     }
 }
 
@@ -41,8 +81,21 @@ enum HudScanner {
         req.usesLanguageCorrection = false
         req.recognitionLanguages = ["en-US", "de-DE"]
         try? VNImageRequestHandler(cgImage: bild).perform([req])
-        let zeilen = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-        return ShopAbgleich.erkenneHud(aus: zeilen)
+        let zeilen = (req.results ?? []).compactMap { o in
+            o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
+        }
+        return ShopAbgleich.erkenneHud(aus: zeilen).mitShop(leseNamen(bild))
+    }
+
+    private static func leseNamen(_ bild: CGImage) -> [String] {
+        let b = Double(bild.width), h = Double(bild.height)
+        guard let teil = bild.cropping(to: CGRect(x: b * 0.19, y: h * 0.82, width: b * 0.66, height: h * 0.18).integral) else { return [] }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: teil).perform([req])
+        return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }
 
@@ -91,6 +144,11 @@ struct CoachAnfrage {
     let modell: CoachModell
     let apiKey: String
     let sprache: Sprache
+    var hp: Int?
+    var letzterRat: LiveRat?
+    var rang: Rang = .ohne
+    var bank: BankBild? = nil
+    var gekauft: Set<String> = []
 }
 
 enum CliSuche {
@@ -126,7 +184,15 @@ enum CliSuche {
 }
 
 actor ClaudeCoach {
+    private struct Lauf {
+        let prozess: Process
+        let eingabe = Pipe()
+        let ausgabe = Pipe()
+        let fehler = Pipe()
+    }
+
     private var laufenderProzess: Process?
+    private var sitzung: CoachSitzung?
 
     func abbrechen() {
         if let p = laufenderProzess, p.isRunning {
@@ -137,7 +203,10 @@ actor ClaudeCoach {
 
     static func findeClaudePfad() -> String? { CliSuche.finde("claude") }
 
-    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de) -> String {
+    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne) -> String {
+        let wissen = basis.passend(zu: plan.patch)
+        let grundlagen = wissen.grundlagen(fuer: rang).map { "- \($0.de)" }.joined(separator: "\n")
+        let wissensBlock = grundlagen.isEmpty ? "" : "GRUNDWISSEN (Stand \(wissen.stand), Patch \(wissen.patch)):\n\(grundlagen)\n"
         let antwortSprache = sprache == .en ? "English" : "Deutsch"
         let keinBoardText = sprache == .en ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt."
         let compTexte = plan.comps.enumerated().map { idx, c -> String in
@@ -150,7 +219,7 @@ actor ClaudeCoach {
             let hexKurz = (c.aufstellung ?? []).map { "\($0.name):r\($0.row)c\($0.col)(\($0.rolle))" }.joined(separator: ", ")
             let pivotZiel = plan.comps.indices.contains(c.pivotZu) ? plan.comps[c.pivotZu].name : "-"
             return """
-            [\(idx)] \(c.name) (\(c.stil), Schnitt \(c.schnitt))
+            [\(idx)] \(c.name) (\(c.stil), Schnitt auf diesem Rang \(c.schnitt(fuer: rang)))
               Start: \(c.start)
               Endboard: \(c.board.map(\.name).joined(separator: ", "))
               Standard-Hex (row 0=Front..3=Back, col 0..6): \(hexKurz)
@@ -162,10 +231,12 @@ actor ClaudeCoach {
 
         return """
         Du bist ein ultraschneller Challenger-Live-Coach für Teamfight Tactics (Set 19, Patch \(plan.patch)).
-        Du siehst einen Live-Screenshot vom Bildschirm des Spielers und kennst seine aktuellen Meta-Comps:
+        Du siehst einen Live-Screenshot vom Bildschirm des Spielers und kennst seine aktuellen Meta-Comps.
+        Rang des Spielers: \(rang.titel(.de)).
 
         \(compTexte)
 
+        \(wissensBlock)
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt gleichmäßig aufzufächern; Main-Tank mittig (c2-c4) oder auf der Carry-Seite (Strong-Side).
@@ -181,19 +252,26 @@ actor ClaudeCoach {
         3. Gib optional "aufstellung" zurück, wenn eine konkrete Hex-Positionierung oder Umstellung für das aktuelle Board hilft (max. 9 Units, row 0..3, col 0..6).
         4. Wenn kein TFT-Spielbildschirm sichtbar ist, setze aktion="HALTEN", kaufen=[], empfehlung="\(keinBoardText)", aufstellung=[], pivot.empfohlen=false.
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **\(antwortSprache)**!
+        6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
+        7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
+        8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative. Kennst du die Komponenten auf der Bank nicht sicher, nenne das nächste Item der Reihenfolge.
+        9. Bank: Lies das vergrößerte Bankbild Platz für Platz in "bank" ein (9 Einträge). Leer ist null, sonst immer dein bester Name mit ehrlicher Sicherheit von 0 bis 100 dahinter. Gleiche Figuren haben denselben Namen. "verkaufen" nennt höchstens 3 Plätze von der Bank mit Units, die nicht auf der Liste der gebrauchten Units stehen, mit demselben Namen wie in "bank". Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht, dann einzelne schwache Units. Behalte Paare, die das Board jetzt stärker machen. Ist jede Unit gebraucht oder die Bank leer, gib [] zurück.
+        10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
-          "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "runde": "3-2" oder null,
           "level": 6 oder null,
           "gold": 52 oder null,
           "hp": 74 oder null,
+          "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "kaufen": ["Unit1", "Unit2"],
           "empfehlung": "Maximal 210 Zeichen, direkt & konkret auf \(antwortSprache) (kaufen, rollen/leveln, Goldgrenze).",
           "items": "Maximal 110 Zeichen auf \(antwortSprache): Item jetzt bauen/slammen oder Komponente halten" oder null,
           "board": "Maximal 110 Zeichen auf \(antwortSprache): welche Unit aufs Board, Positionierung oder Eco-Grenze" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
+          "bank": ["Olaf 85", null, null, null, null, null, null, null, null],
+          "verkaufen": [{"platz": 1, "unit": "Olaf", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -203,14 +281,51 @@ actor ClaudeCoach {
         """
     }
 
-    func analysiere(_ anfrage: CoachAnfrage) async throws -> LiveRat {
+    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne) -> String {
+        """
+        \(baueSystemPrompt(plan: plan, sprache: sprache, rang: rang))
+
+        ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
+        - Beginnt die Nachricht mit START, antworte nur mit {}.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        """
+    }
+
+    static func verbinde(_ kurz: String, _ details: String) -> String {
+        func objekt(_ t: String) -> [String: Any] {
+            LiveRat.extrahiereJsonObjekt(aus: t).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:]
+        }
+        let ganz = objekt(details).merging(objekt(kurz)) { _, k in k }
+        return (try? JSONSerialization.data(withJSONObject: ganz)).flatMap { String(data: $0, encoding: .utf8) } ?? kurz
+    }
+
+    private func frageSitzung(_ s: CoachSitzung, prompt: String, jpeg: Data, bank: (jpeg: Data, hinweis: String)?, comps: [Comp], start: Date, melde: (@Sendable (String) -> Void)?) async throws -> LiveRat? {
+        let kurz = try await s.frage("LAGE\n\(prompt)", jpeg: jpeg, timeoutSek: 10, melde: melde)
+        let dauer = Int(Date().timeIntervalSince(start) * 1000)
+        guard let schnell = LiveRat.parsen(aus: kurz, comps: comps, dauerMs: dauer) else { return nil }
+        do {
+            let details = try await s.frage(bank.map { "DETAILS\n\($0.hinweis)" } ?? "DETAILS\nKein Bankbild: bank [] und verkaufen [].", jpeg: bank?.jpeg, timeoutSek: 15)
+            return LiveRat.parsen(aus: Self.verbinde(kurz, details), comps: comps, dauerMs: dauer) ?? schnell
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return schnell
+        }
+    }
+
+    static func lage(_ anfrage: CoachAnfrage, comp: Comp) -> SpielLage {
+        SpielLage(runde: anfrage.erkannteRunde, level: anfrage.hudHinweis?.level, gold: anfrage.hudHinweis?.gold, hp: anfrage.hp, comp: comp, rang: anfrage.rang)
+    }
+
+    func analysiere(_ anfrage: CoachAnfrage, teil: (@Sendable (LiveRat) -> Void)? = nil) async throws -> LiveRat {
         abbrechen()
         guard let jpeg = BildKompressor.zuJpegDaten(anfrage.bild) else { throw CoachFehler.bildKodierungFehlgeschlagen }
 
         let plan = Daten.plan
         let comp = plan.comps[min(anfrage.aktiveCompIndex, plan.comps.count - 1)]
         let phase = comp.phasen[min(anfrage.aktivePhaseIndex, comp.phasen.count - 1)]
-        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache)
+        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, rang: anfrage.rang)
 
         var kontextZeilen = [
             "Gewählte Comp: [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
@@ -226,21 +341,45 @@ actor ClaudeCoach {
         if !anfrage.verlauf.isEmpty {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
+        kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
+        let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
+        if !regeln.isEmpty {
+            kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
+        }
         kontextZeilen.append("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.")
         let userPrompt = kontextZeilen.joined(separator: "\n")
 
+        let geschuetzt = comp.behalten(ab: anfrage.aktivePhaseIndex)
+        let namen = geschuetzt.map { Daten.unit(fuer: $0)?.name ?? $0 }.sorted()
+        let bankText = anfrage.bank.map { Bank.hinweis($0.stand, geschuetzt: namen, gekauft: anfrage.gekauft) }
+        let bankTeil = anfrage.bank.flatMap { b in BildKompressor.zuJpegDaten(b.streifen).map { (jpeg: $0, hinweis: bankText ?? "") } }
+
         let start = Date()
-        let antwortText: String
-        switch anfrage.anbieter {
-        case .claude:
-            antwortText = try await rufeClaudeCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: anfrage.modell)
-        case .codex:
-            antwortText = try await rufeCodexCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg)
-        case .gemini:
-            antwortText = try await rufeGeminiCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg)
-        case .api:
-            antwortText = try await rufeDirektApi(apiKey: anfrage.apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg)
+        let vorher = anfrage.letzterRat
+        let melde: (@Sendable (String) -> Void)? = teil.map { melde in
+            { text in if let r = LiveRat.teilweise(aus: text, vorher: vorher) { melde(r) } }
         }
+        if anfrage.anbieter == .claude {
+            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang)
+            if let s = sitzung {
+                do {
+                    if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: bankTeil, comps: plan.comps, start: start, melde: melde) { return rat }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    s.beende()
+                    if sitzung === s { sitzung = nil }
+                }
+            }
+        }
+        let antwortText = try await frage(
+            anbieter: anfrage.anbieter, modell: anfrage.modell, apiKey: anfrage.apiKey,
+            systemPrompt: systemPrompt,
+            userPrompt: bankText.map { "\(userPrompt)\nUnten am Bild angehängt: \($0)" } ?? userPrompt,
+            jpeg: anfrage.bank.flatMap { Bank.angehaengt($0.streifen, an: anfrage.bild) }.flatMap { BildKompressor.zuJpegDaten($0) } ?? jpeg,
+            timeoutSek: anfrage.anbieter == .claude || anfrage.anbieter == .api ? 25 : 30,
+            teil: melde
+        )
 
         let dauerMs = Int(Date().timeIntervalSince(start) * 1000)
         guard let rat = LiveRat.parsen(aus: antwortText, comps: plan.comps, dauerMs: dauerMs) else {
@@ -250,194 +389,236 @@ actor ClaudeCoach {
     }
 
     func fuehreTextPromptAus(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, timeoutSek: Double = 60) async throws -> String {
+        try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: nil, timeoutSek: timeoutSek)
+    }
+
+    private func frage(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double, teil: (@Sendable (String) -> Void)? = nil) async throws -> String {
         switch anbieter {
         case .claude:
-            guard let pfad = CliSuche.finde("claude") else { throw CoachFehler.cliNichtGefunden("Claude") }
-            let payload: [String: Any] = [
-                "type": "user",
-                "message": ["role": "user", "content": [["type": "text", "text": userPrompt]]]
-            ]
-            let inputData = try JSONSerialization.data(withJSONObject: payload) + Data([0x0A])
-            let args = [
-                "-p", "--model", modell.rawValue,
-                "--setting-sources", "", "--strict-mcp-config",
-                "--system-prompt", systemPrompt,
-                "--input-format", "stream-json", "--output-format", "stream-json",
-                "--verbose", "--tools", "", "--no-session-persistence", "--effort", "low"
-            ]
-            let out = try await starteProzess(pfad: pfad, args: args, stdinData: inputData, removeKeys: ["ANTHROPIC_API_KEY"], timeoutSek: timeoutSek)
-            return Self.extrahiereStreamAntwort(out)
-
+            return try await rufeClaudeCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek, teil: teil)
         case .codex:
-            guard let pfad = CliSuche.finde("codex") else { throw CoachFehler.cliNichtGefunden("Codex") }
-            let voll = "\(systemPrompt)\n\n\(userPrompt)"
-            return try await starteProzess(pfad: pfad, args: ["exec", voll], stdinData: nil, removeKeys: ["OPENAI_API_KEY"], timeoutSek: timeoutSek)
-
+            return try await rufeCodexCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, timeoutSek: timeoutSek)
         case .gemini:
-            guard let pfad = CliSuche.finde("gemini") else { throw CoachFehler.cliNichtGefunden("Gemini") }
-            let voll = "\(systemPrompt)\n\n\(userPrompt)"
-            return try await starteProzess(pfad: pfad, args: ["-p", voll], stdinData: nil, removeKeys: ["GEMINI_API_KEY"], timeoutSek: timeoutSek)
-
+            return try await rufeGeminiCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, timeoutSek: timeoutSek)
         case .api:
-            return try await rufeDirektApi(apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: nil)
+            return try await rufeDirektApi(apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek)
         }
     }
 
-    private func rufeClaudeCli(systemPrompt: String, userPrompt: String, jpeg: Data, modell: CoachModell) async throws -> String {
+    private func rufeClaudeCli(systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double, teil: (@Sendable (String) -> Void)?) async throws -> String {
         guard let pfad = CliSuche.finde("claude") else { throw CoachFehler.cliNichtGefunden("Claude") }
-        let payload: [String: Any] = [
-            "type": "user",
-            "message": [
-                "role": "user",
-                "content": [
-                    ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-                    ["type": "text", "text": userPrompt]
-                ]
-            ]
-        ]
+        var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
+        if let jpeg {
+            content.insert(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
+        }
+        let payload: [String: Any] = ["type": "user", "message": ["role": "user", "content": content]]
         let inputData = try JSONSerialization.data(withJSONObject: payload) + Data([0x0A])
-        let args = [
-            "-p", "--model", modell.rawValue,
-            "--setting-sources", "", "--strict-mcp-config",
-            "--system-prompt", systemPrompt,
-            "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", "low"
-        ]
-        let stdout = try await starteProzess(pfad: pfad, args: args, stdinData: inputData, removeKeys: ["ANTHROPIC_API_KEY"], timeoutSek: 25)
+        let args = Self.claudeArgumente(systemPrompt: systemPrompt, modell: modell, teilweise: teil != nil)
+        let sammler = teil.map { StreamSammler(melde: $0) }
+        let stueck = sammler.map { s in { (d: Data) in s.nimm(d) } }
+        let stdout = try await starteProzess(pfad: pfad, args: args, stdinData: inputData, removeKeys: ["ANTHROPIC_API_KEY"], timeoutSek: timeoutSek, stueck: stueck)
         return Self.extrahiereStreamAntwort(stdout)
     }
 
-    private func rufeCodexCli(systemPrompt: String, userPrompt: String, jpeg: Data) async throws -> String {
+    private static func claudeArgumente(systemPrompt: String, modell: CoachModell, teilweise: Bool) -> [String] {
+        [
+            "-p", "--model", modell.cliName,
+            "--setting-sources", "", "--strict-mcp-config",
+            "--system-prompt", systemPrompt,
+            "--input-format", "stream-json", "--output-format", "stream-json",
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", modell.effort
+        ] + (teilweise ? ["--include-partial-messages"] : [])
+    }
+
+    private static func umgebung(ohne schluessel: [String]) -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        env["PATH"] = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" + (env["PATH"].map { ":\($0)" } ?? "")
+        for k in schluessel { env.removeValue(forKey: k) }
+        return env
+    }
+
+    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne) {
+        guard let pfad = CliSuche.finde("claude") else { return }
+        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang), modell: modell, teilweise: true)
+        if let s = sitzung, s.args == args, s.brauchbar { return }
+        kaltstellen()
+        guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"])) else { return }
+        sitzung = s
+        Task { _ = try? await s.frage("START", timeoutSek: 15) }
+    }
+
+    func kaltstellen() {
+        sitzung?.beende()
+        sitzung = nil
+    }
+
+    static func codexArgumente(bild: String?) -> [String] {
+        ["exec", "--skip-git-repo-check"] + (bild.map { ["-i", $0] } ?? []) + ["--", "-"]
+    }
+
+    private func rufeCodexCli(systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double) async throws -> String {
         guard let pfad = CliSuche.finde("codex") else { throw CoachFehler.cliNichtGefunden("Codex (ChatGPT)") }
-        let tmp = FileManager.default.temporaryDirectory.appending(path: "tft-coach-\(UUID().uuidString).jpg")
-        try jpeg.write(to: tmp)
-        defer { try? FileManager.default.removeItem(at: tmp) }
-        let prompt = "\(systemPrompt)\n\n\(userPrompt)"
-        return try await starteProzess(pfad: pfad, args: ["exec", "-i", tmp.path, prompt], stdinData: nil, removeKeys: ["OPENAI_API_KEY"], timeoutSek: 30)
+        return try await mitArbeitsordner { ordner in
+            let bild = ordner.appending(path: "board.jpg")
+            try jpeg?.write(to: bild)
+            let prompt = Data("\(systemPrompt)\n\n\(userPrompt)".utf8)
+            return try await starteProzess(pfad: pfad, args: Self.codexArgumente(bild: jpeg == nil ? nil : bild.path), stdinData: prompt, removeKeys: ["OPENAI_API_KEY"], timeoutSek: timeoutSek, ordner: ordner)
+        }
     }
 
-    private func rufeGeminiCli(systemPrompt: String, userPrompt: String, jpeg: Data) async throws -> String {
+    private func rufeGeminiCli(systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double) async throws -> String {
         guard let pfad = CliSuche.finde("gemini") else { throw CoachFehler.cliNichtGefunden("Gemini") }
-        let tmp = FileManager.default.temporaryDirectory.appending(path: "tft-coach-\(UUID().uuidString).jpg")
-        try jpeg.write(to: tmp)
-        defer { try? FileManager.default.removeItem(at: tmp) }
-        let prompt = "\(systemPrompt)\n\nAnalysiere das Bild \(tmp.path).\n\(userPrompt)"
-        return try await starteProzess(pfad: pfad, args: ["-p", prompt], stdinData: nil, removeKeys: ["GEMINI_API_KEY"], timeoutSek: 30)
+        return try await mitArbeitsordner { ordner in
+            try jpeg?.write(to: ordner.appending(path: "board.jpg"))
+            let bildHinweis = jpeg == nil ? "" : "Analysiere das Bild @board.jpg\n"
+            return try await starteProzess(pfad: pfad, args: ["-p", "\(systemPrompt)\n\n\(bildHinweis)\(userPrompt)"], stdinData: nil, removeKeys: ["GEMINI_API_KEY"], timeoutSek: timeoutSek, ordner: ordner)
+        }
     }
 
-    private func rufeDirektApi(apiKey: String, systemPrompt: String, userPrompt: String, jpeg: Data?) async throws -> String {
+    private func mitArbeitsordner(_ arbeit: (URL) async throws -> String) async throws -> String {
+        let ordner = FileManager.default.temporaryDirectory.appending(path: "tft-coach-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: ordner) }
+        return try await arbeit(ordner)
+    }
+
+    private func rufeDirektApi(apiKey: String, systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double) async throws -> String {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw CoachFehler.apiKeyFehlt }
+        let (req, lesen) = try Self.baueApiAnfrage(key: key, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek)
+        let data: Data, resp: URLResponse
+        do {
+            (data, resp) = try await URLSession.shared.data(for: req)
+        } catch let fehler as URLError where fehler.code == .timedOut {
+            throw CoachFehler.zeitueberschreitung(timeoutSek)
+        } catch let fehler as URLError where fehler.code == .cancelled {
+            throw CancellationError()
+        }
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let meldung = (obj?["error"] as? [String: Any])?["message"] as? String ?? ""
+            throw CoachFehler.prozessFehler("HTTP \(http.statusCode) \(meldung.prefix(100))".trimmingCharacters(in: .whitespaces))
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw CoachFehler.antwortUnlesbar(String(data: data, encoding: .utf8) ?? "")
+        }
+        return try lesen(obj)
+    }
+
+    static func baueApiAnfrage(key: String, systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double) throws -> (URLRequest, ([String: Any]) throws -> String) {
+        let url: String
+        var kopf: [String: String] = ["content-type": "application/json"]
+        let body: [String: Any]
+        let lesen: ([String: Any]) throws -> String
 
         if key.hasPrefix("sk-ant-") {
-            var content: [[String: Any]] = []
+            url = "https://api.anthropic.com/v1/messages"
+            kopf["x-api-key"] = key
+            kopf["anthropic-version"] = "2023-06-01"
+            var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
             if let jpeg {
-                content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]])
+                content.insert(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
             }
-            content.append(["type": "text", "text": userPrompt])
-            let body: [String: Any] = [
-                "model": "claude-sonnet-4-5",
-                "max_tokens": 900,
-                "system": systemPrompt,
+            body = [
+                "model": modell.apiName,
+                "max_tokens": jpeg == nil ? 32000 : 4000,
+                "output_config": ["effort": modell.effort],
+                "system": [["type": "text", "text": systemPrompt, "cache_control": ["type": "ephemeral"]]],
                 "messages": [["role": "user", "content": content]]
             ]
-            var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
-            req.httpMethod = "POST"
-            req.timeoutInterval = 25
-            req.setValue(key, forHTTPHeaderField: "x-api-key")
-            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-            req.setValue("application/json", forHTTPHeaderField: "content-type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
-                throw CoachFehler.prozessFehler("HTTP \(http.statusCode)")
-            }
-            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let blocks = obj["content"] as? [[String: Any]],
-               let txt = blocks.compactMap({ $0["text"] as? String }).first {
-                return txt
-            }
-            throw CoachFehler.antwortUnlesbar(String(data: data, encoding: .utf8) ?? "")
+            lesen = leseAnthropic
         } else if key.hasPrefix("AIza") {
+            url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+            kopf["x-goog-api-key"] = key
             var parts: [[String: Any]] = [["text": "\(systemPrompt)\n\n\(userPrompt)"]]
             if let jpeg {
                 parts.insert(["inline_data": ["mime_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
             }
-            let body: [String: Any] = ["contents": [["parts": parts]]]
-            let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(key)")!
-            var req = URLRequest(url: url)
-            req.httpMethod = "POST"
-            req.timeoutInterval = 25
-            req.setValue("application/json", forHTTPHeaderField: "content-type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
-                throw CoachFehler.prozessFehler("HTTP \(http.statusCode)")
-            }
-            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let cands = obj["candidates"] as? [[String: Any]],
-               let content = cands.first?["content"] as? [String: Any],
-               let rParts = content["parts"] as? [[String: Any]],
-               let txt = rParts.compactMap({ $0["text"] as? String }).first {
-                return txt
-            }
-            throw CoachFehler.antwortUnlesbar(String(data: data, encoding: .utf8) ?? "")
+            body = ["contents": [["parts": parts]]]
+            lesen = leseGemini
         } else {
+            url = "https://api.openai.com/v1/chat/completions"
+            kopf["Authorization"] = "Bearer \(key)"
             var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
             if let jpeg {
                 content.insert(["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(jpeg.base64EncodedString())"]], at: 0)
             }
-            let body: [String: Any] = [
-                "model": "gpt-4o-mini",
+            body = [
+                "model": "gpt-6-luna",
+                "reasoning_effort": "low",
                 "messages": [
                     ["role": "system", "content": systemPrompt],
                     ["role": "user", "content": content]
                 ]
             ]
-            var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
-            req.httpMethod = "POST"
-            req.timeoutInterval = 25
-            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/json", forHTTPHeaderField: "content-type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
-                throw CoachFehler.prozessFehler("HTTP \(http.statusCode)")
-            }
-            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let choices = obj["choices"] as? [[String: Any]],
-               let msg = choices.first?["message"] as? [String: Any],
-               let txt = msg["content"] as? String {
-                return txt
-            }
-            throw CoachFehler.antwortUnlesbar(String(data: data, encoding: .utf8) ?? "")
+            lesen = leseOpenAi
         }
+
+        var req = URLRequest(url: URL(string: url)!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeoutSek
+        for (k, v) in kopf { req.setValue(v, forHTTPHeaderField: k) }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return (req, lesen)
     }
 
-    private func starteProzess(pfad: String, args: [String], stdinData: Data?, removeKeys: [String], timeoutSek: Double) async throws -> String {
-        let p = Process()
+    static func leseAnthropic(_ obj: [String: Any]) throws -> String {
+        switch obj["stop_reason"] as? String {
+        case "max_tokens": throw CoachFehler.antwortAbgeschnitten
+        case "refusal": throw CoachFehler.abgelehnt
+        default: break
+        }
+        let texte = (obj["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
+        return try nichtLeer(texte.joined(), obj)
+    }
+
+    static func leseGemini(_ obj: [String: Any]) throws -> String {
+        let kandidat = (obj["candidates"] as? [[String: Any]])?.first
+        if kandidat?["finishReason"] as? String == "MAX_TOKENS" { throw CoachFehler.antwortAbgeschnitten }
+        let parts = (kandidat?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+        return try nichtLeer(parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined(), obj)
+    }
+
+    static func leseOpenAi(_ obj: [String: Any]) throws -> String {
+        let wahl = (obj["choices"] as? [[String: Any]])?.first
+        if wahl?["finish_reason"] as? String == "length" { throw CoachFehler.antwortAbgeschnitten }
+        return try nichtLeer((wahl?["message"] as? [String: Any])?["content"] as? String ?? "", obj)
+    }
+
+    private static func nichtLeer(_ text: String, _ obj: [String: Any]) throws -> String {
+        if text.isEmpty { throw CoachFehler.antwortUnlesbar(obj.keys.sorted().joined(separator: ", ")) }
+        return text
+    }
+
+    private func starte(pfad: String, args: [String], mitEingabe: Bool, removeKeys: [String], ordner: URL) throws -> Lauf {
+        let lauf = Lauf(prozess: Process())
+        let p = lauf.prozess
         p.executableURL = URL(filePath: pfad)
-        p.currentDirectoryURL = URL(filePath: "/tmp")
+        p.currentDirectoryURL = ordner
         p.arguments = args
 
-        var env = ProcessInfo.processInfo.environment
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let extraPath = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-        env["PATH"] = extraPath + (env["PATH"].map { ":\($0)" } ?? "")
-        for k in removeKeys { env.removeValue(forKey: k) }
-        p.environment = env
+        p.environment = Self.umgebung(ohne: removeKeys)
 
-        let stdinPipe = Pipe()
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        if stdinData != nil { p.standardInput = stdinPipe }
-        p.standardOutput = stdoutPipe
-        p.standardError = stderrPipe
-
-        laufenderProzess = p
-        defer { laufenderProzess = nil }
-
+        p.standardInput = mitEingabe ? lauf.eingabe : FileHandle.nullDevice
+        p.standardOutput = lauf.ausgabe
+        p.standardError = lauf.fehler
+        _ = fcntl(lauf.eingabe.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
         try p.run()
+        return lauf
+    }
+
+    private func starteProzess(pfad: String, args: [String], stdinData: Data?, removeKeys: [String], timeoutSek: Double, ordner: URL = URL(filePath: "/tmp"), stueck: ((Data) -> Void)? = nil) async throws -> String {
+        try Task.checkCancellation()
+        let lauf = try starte(pfad: pfad, args: args, mitEingabe: stdinData != nil, removeKeys: removeKeys, ordner: ordner)
+        return try await fuehreAus(lauf, stdinData: stdinData, timeoutSek: timeoutSek, stueck: stueck)
+    }
+
+    private func fuehreAus(_ lauf: Lauf, stdinData: Data?, timeoutSek: Double, stueck: ((Data) -> Void)?) async throws -> String {
+        let p = lauf.prozess
+        let stdinPipe = lauf.eingabe, stdoutPipe = lauf.ausgabe, stderrPipe = lauf.fehler
+        laufenderProzess = p
+        defer { if laufenderProzess === p { laufenderProzess = nil } }
 
         let ergebnis: (rc: Int32, out: Data, err: Data) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { cont in
@@ -453,13 +634,15 @@ actor ClaudeCoach {
 
                 DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeoutSek) {
                     if p.isRunning { p.terminate() }
-                    abschliessen(.failure(CoachFehler.zeitueberschreitung))
+                    abschliessen(.failure(CoachFehler.zeitueberschreitung(timeoutSek)))
                 }
 
                 if let inputData = stdinData {
                     DispatchQueue.global(qos: .userInitiated).async {
-                        stdinPipe.fileHandleForWriting.write(inputData)
-                        try? stdinPipe.fileHandleForWriting.close()
+                        let ende = stdinPipe.fileHandleForWriting
+                        _ = fcntl(ende.fileDescriptor, F_SETNOSIGPIPE, 1)
+                        try? ende.write(contentsOf: inputData)
+                        try? ende.close()
                     }
                 }
 
@@ -471,7 +654,13 @@ actor ClaudeCoach {
                         errData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
                         errGroup.leave()
                     }
-                    let outData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                    var outData = Data()
+                    while true {
+                        let neu = stdoutPipe.fileHandleForReading.availableData
+                        if neu.isEmpty { break }
+                        outData.append(neu)
+                        stueck?(neu)
+                    }
                     errGroup.wait()
                     p.waitUntilExit()
                     abschliessen(.success((p.terminationStatus, outData, errData)))
@@ -532,13 +721,13 @@ actor MetaResearchAgent {
         let kosten: [String: Int]
     }
 
-    func aktualisiereMeta(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, sprache: Sprache, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
+    func aktualisiereMeta(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, sprache: Sprache, rang: Rang = .ohne, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
         fortschritt(L("Lade aktuelle Meta-Übersicht von tft.build…", "Fetching current meta overview from tft.build…", sprache))
         let indexHtml = try await ladeHtml("https://tft.build/comps/")
         let slugs = Self.extrahiereTopSlugs(aus: indexHtml, maxAnzahl: 6)
-        guard !slugs.isEmpty else { throw CoachFehler.metaQuelleFehlgeschlagen("Keine Comps auf tft.build gefunden.") }
+        guard !slugs.isEmpty else { throw CoachFehler.metaQuelleFehlgeschlagen(L("Keine Comps auf tft.build gefunden.", "No comps found on tft.build.", sprache)) }
 
-        fortschritt("Analysiere \(slugs.count) Top-Comps & 4×7-Aufstellungen…")
+        fortschritt(L("Analysiere \(slugs.count) Top-Comps & 4×7-Aufstellungen…", "Analyzing \(slugs.count) top comps & 4×7 layouts…", sprache))
         var rohComps: [RohComp] = []
         var alleBilder: [String: String] = [:]
         var alleKosten: [String: Int] = [:]
@@ -551,53 +740,85 @@ actor MetaResearchAgent {
             }
         }
         guard rohComps.count >= 3 else {
-            throw CoachFehler.metaQuelleFehlgeschlagen("Zu wenige gültige Comp-Seiten geladen.")
+            throw CoachFehler.metaQuelleFehlgeschlagen(L("Zu wenige gültige Comp-Seiten geladen.", "Too few valid comp pages loaded.", sprache))
         }
 
         let patch = rohComps.first(where: { !$0.patch.isEmpty })?.patch ?? Daten.plan.patch
-        fortschritt("KI-Agent (\(anbieter.kurz)) erstellt Spielpläne & Pivot-Regeln für Patch \(patch)…")
+        fortschritt(L("KI-Agent (\(anbieter.kurz)) erstellt Spielpläne & Pivot-Regeln für Patch \(patch)…", "AI agent (\(anbieter.kurz)) is building game plans & pivot rules for patch \(patch)…", sprache))
 
         let uebersicht = rohComps.enumerated().map { idx, r in
-            let hexStr = r.hex.map { "\($0.name)(r\($0.row)c\($0.col),\($0.rolle))" }.joined(separator: ", ")
+            let hexStr = r.hex.map { "\($0.name)(r\($0.row)c\($0.col),\($0.rolle),\($0.kosten) Kosten,\($0.sterne ?? 2) Sterne)" }.joined(separator: ", ")
             let kitStr = r.kits.map { "\($0.unit.name): \($0.items.map(\.name).joined(separator: "+"))" }.joined(separator: " | ")
             return "[\(idx)] slug=\(r.slug) | \(r.titel) | avg=\(r.avgPlace) | Board: \(r.board.joined(separator: ", ")) | Hex: \(hexStr) | Items: \(kitStr)"
         }.joined(separator: "\n")
 
-        let zielSprache = sprache == .en ? "English" : "Deutsch"
-        let sysPrompt = """
-        Du bist ein TFT-Meta-Research-Agent. Aus den frisch geladenen Live-Daten von tft.build (Patch \(patch)) wählst du die 5 besten Comps zum Climben und erzeugst für jede Comp einen präzisen Spielplan auf \(zielSprache).
-        Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
-        {
-          "comps": [
-            {
-              "slug": "exakter-slug-aus-liste",
-              "name": "Kurzer deutscher/englischer Comp-Name",
-              "stil": "Reroll auf Level 6 | Reroll auf Level 7 | Fast 8",
-              "start": "Kurzer Start-Hinweis (Items & frühe Units)",
-              "pivot": "Konkrete Pivot-Regel auf eine andere Comp aus deiner Liste",
-              "pivotKurz": "Kurzform max 38 Zeichen",
-              "pivotZu": 1,
-              "phasen": [
-                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Kurzes Phasenziel", "board": ["Unit1","Unit2","Unit3"]},
-                {"ab": "2-5", "aktion": "Leveln", "kurz": "Level 5", "ziel": "...", "board": [...]},
-                {"ab": "3-2", "aktion": "Leveln", "kurz": "Level 6", "ziel": "...", "board": [...]},
-                {"ab": "4-2", "aktion": "Rollen", "kurz": "Level 8, rollen", "ziel": "...", "board": [...]}
-              ]
-            }
-          ]
-        }
-        Verwende bei "board" in den Phasen nur echte Champion-Namen aus den Live-Daten oben.
-        """
-
+        let sysPrompt = Self.baueMetaPrompt(patch: patch, rang: rang, kuerzel: Self.bekannteItems(rohComps.flatMap(\.kits)).values.map(\.name).sorted())
         let antwort = try await coach.fuehreTextPromptAus(
             anbieter: anbieter,
             modell: modell,
             apiKey: apiKey,
             systemPrompt: sysPrompt,
             userPrompt: "Aktuelle Top-Comps Patch \(patch):\n\(uebersicht)",
-            timeoutSek: 60
+            timeoutSek: 600
         )
+        return try await uebernimm(antwort, rohComps: rohComps, patch: patch, alleBilder: alleBilder, alleKosten: alleKosten, sprache: sprache, fortschritt: fortschritt)
+    }
 
+    static func bekannteItems(_ kits: [Kit]) -> [String: ItemInfo] {
+        var alle: [ItemInfo] = kits.flatMap(\.items)
+        for c in Daten.plan.comps {
+            alle += c.items.flatMap(\.items)
+            if let p = c.itemplan { alle += p.reihenfolge + p.alternativen.flatMap(\.items) }
+            for p in c.phasen { alle += (p.halter ?? []).flatMap(\.items) }
+        }
+        return Dictionary(alle.map { (champKey($0.name), $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    static func baueMetaPrompt(patch: String, rang: Rang, kuerzel: [String], wissen: WissensBasis = Wissen.basis) -> String {
+        let z = wissen.zeitlos
+        let regeln = z.grundlagen(fuer: rang).map { "- \($0.de)" } + z.regeln.filter { $0.rang?.contains(rang.rawValue) ?? true }.map { r in
+            let wann = [r.ab, r.bis].compactMap { $0 }.joined(separator: " bis ")
+            let stil = (r.stil ?? []).joined(separator: ", ")
+            return "- [\(r.thema)\(wann.isEmpty ? "" : ", \(wann)")\(stil.isEmpty ? "" : ", \(stil)")] \(r.de)"
+        }
+        return """
+        Du bist ein TFT-Meta-Research-Agent. Aus den frisch geladenen Live-Daten von tft.build (Patch \(patch)) wählst du die 5 besten Comps zum Climben und erzeugst für jede Comp einen präzisen Spielplan. Der Spieler ist: \(rang.titel(.de)).
+
+        GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
+        \(regeln.joined(separator: "\n"))
+
+        Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
+        Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
+        Alle Texte schreibst du auf Deutsch und zusätzlich im Feld "en" auf natürlichem Englisch, nie gemischt. "aktion" bleibt immer Sammeln, Leveln oder Rollen.
+        Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
+        {
+          "comps": [
+            {
+              "slug": "exakter-slug-aus-liste",
+              "name": "Kurzer Comp-Name",
+              "stil": "Reroll auf Level 5 | Reroll auf Level 6 | Reroll auf Level 7 | Fast 8",
+              "start": "Kurzer Start-Hinweis (Items & frühe Units)",
+              "pivot": "Konkrete Pivot-Regel auf eine andere Comp aus deiner Liste",
+              "pivotKurz": "Kurzform max 38 Zeichen",
+              "pivotZu": 1,
+              "en": {"name": "...", "stil": "Reroll at level 6 | Reroll at level 7 | Fast 8", "start": "...", "pivot": "...", "pivotKurz": "max 38 characters"},
+              "reihenfolge": ["die 5 wichtigsten Items der Comp in Baureihenfolge"],
+              "phasen": [
+                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Kurzes Phasenziel", "en": {"kurz": "Collect pairs", "ziel": "Short phase goal"}, "board": ["Unit1","Unit2","Unit3"], "halter": [{"unit": "wer in dieser Phase Items trägt", "items": ["Item1", "Item2"]}], "itemText": {"de": "Item-Hinweis für diese Phase, max 90 Zeichen", "en": "same in English"}},
+                {"ab": "2-5", "aktion": "Leveln", "kurz": "Level 5", "ziel": "...", "en": {"kurz": "Level 5", "ziel": "..."}, "board": [...]},
+                {"ab": "3-2", "aktion": "Leveln", "kurz": "Level 6", "ziel": "...", "en": {"kurz": "Level 6", "ziel": "..."}, "board": [...]},
+                {"ab": "4-2", "aktion": "Rollen", "kurz": "Level 8, rollen", "ziel": "...", "en": {"kurz": "Level 8, roll", "ziel": "..."}, "board": [...]}
+              ]
+            }
+          ]
+        }
+        Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
+        Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
+        Erlaubte Items, exakt so geschrieben: \(kuerzel.joined(separator: ", ")).
+        """
+    }
+
+    private func uebernimm(_ antwort: String, rohComps: [RohComp], patch: String, alleBilder: [String: String], alleKosten: [String: Int], sprache: Sprache, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
         guard let jsonStr = LiveRat.extrahiereJsonObjekt(aus: antwort),
               let data = jsonStr.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -606,91 +827,129 @@ actor MetaResearchAgent {
             throw CoachFehler.antwortUnlesbar(antwort)
         }
 
-        fortschritt("Lade fehlende Champion-/Item-Icons & baue Team-Codes…")
+        fortschritt(L("Lade fehlende Champion-/Item-Icons & baue Team-Codes…", "Downloading missing champion/item icons & building team codes…", sprache))
         let fm = FileManager.default
         try fm.createDirectory(at: Daten.benutzerImgOrdner, withIntermediateDirectories: true)
         for (dateiName, relUrl) in alleBilder {
             let ziel = Daten.benutzerImgOrdner.appending(path: dateiName)
             let bundleUrl = Daten.ordner.appending(path: "img/\(dateiName)")
-            if !fm.fileExists(atPath: ziel.path) && !fm.fileExists(atPath: bundleUrl.path) {
-                if let imgData = try? await ladeDaten("https://tft.build\(relUrl)") {
-                    try? imgData.write(to: ziel)
-                }
+            guard !Daten.istWebp(ziel), !fm.fileExists(atPath: bundleUrl.path) else { continue }
+            if let url = Self.bildUrl(relUrl), let imgData = try? await ladeDaten(url), Daten.istWebp(imgData) {
+                try? imgData.write(to: ziel, options: .atomic)
             }
         }
 
-        let ids = Daten.ladeChampionIds()
-        let rohBySlug = Dictionary(uniqueKeysWithValues: rohComps.map { ($0.slug, $0) })
-        var neueComps: [Comp] = []
-
-        for item in rawList.prefix(5) {
-            let slug = (item["slug"] as? String) ?? ""
-            guard let roh = rohBySlug[slug] ?? rohComps.first else { continue }
-            let name = (item["name"] as? String) ?? roh.titel
-            let stil = (item["stil"] as? String) ?? "Fast 8"
-            let start = (item["start"] as? String) ?? "Starker Early-Board-Start."
-            let pivot = (item["pivot"] as? String) ?? "Bei schlechtem Start auf eine offene Comp wechseln."
-            let pivotKurz = (item["pivotKurz"] as? String) ?? "Umkämpft: Ausweich-Comp"
-            let pivotZu = (item["pivotZu"] as? Int) ?? 0
-
-            let hexByKey = Dictionary(uniqueKeysWithValues: roh.hex.map { ($0.bild, $0) })
-            let boardUnits = roh.board.map { n -> UnitInfo in
-                let k = Self.key(n)
-                return UnitInfo(name: n, bild: k, kosten: alleKosten[k] ?? 1)
-            }
-
-            let rawPhasen = (item["phasen"] as? [[String: Any]]) ?? []
-            var phasen: [Phase] = []
-            for p in rawPhasen {
-                let ab = (p["ab"] as? String) ?? "2-1"
-                let aktion = (p["aktion"] as? String) ?? "Leveln"
-                let kurz = (p["kurz"] as? String) ?? ab
-                let ziel = (p["ziel"] as? String) ?? kurz
-                let bNames = (p["board"] as? [String]) ?? Array(roh.board.prefix(5))
-                let bUnits = bNames.map { n -> UnitInfo in
-                    let k = Self.key(n)
-                    return UnitInfo(name: n, bild: k, kosten: alleKosten[k] ?? 1)
-                }
-                let pHex = bUnits.enumerated().map { idx, u -> HexPlatz in
-                    if let h = hexByKey[u.bild] { return h }
-                    return HexPlatz(name: u.name, bild: u.bild, kosten: u.kosten, row: idx < 4 ? 0 : 3, col: idx % 7, rolle: idx == 0 ? "carry" : "tank")
-                }
-                phasen.append(Phase(ab: ab, aktion: aktion, kurz: kurz, ziel: ziel, board: bUnits, aufstellung: pHex))
-            }
-            if phasen.isEmpty {
-                phasen.append(Phase(ab: "2-1", aktion: "Sammeln", kurz: "Aufbau", ziel: start, board: Array(boardUnits.prefix(4)), aufstellung: Array(roh.hex.prefix(4))))
-            }
-
-            let codeHex = roh.board.prefix(10).compactMap { ids[Self.key($0)] }.map { String(format: "%03x", $0) }.joined()
-            let teamCode = "02" + codeHex.padding(toLength: 30, withPad: "0", startingAt: 0) + "TFTSet19"
-
-            neueComps.append(Comp(
-                name: name,
-                stil: stil,
-                start: start,
-                pivot: pivot,
-                pivotKurz: pivotKurz,
-                schnitt: roh.avgPlace.isEmpty ? "4.3" : roh.avgPlace,
-                code: teamCode,
-                pivotZu: pivotZu,
-                board: boardUnits,
-                aufstellung: roh.hex,
-                items: roh.kits,
-                phasen: phasen
-            ))
-        }
-
-        // Pivot-Indizes sauber in gültigen Bereich klemmen
-        let bereinigt = neueComps.enumerated().map { idx, c in
-            let ziel = (c.pivotZu >= 0 && c.pivotZu < neueComps.count && c.pivotZu != idx) ? c.pivotZu : ((idx + 1) % max(1, neueComps.count))
-            return Comp(name: c.name, stil: c.stil, start: c.start, pivot: c.pivot, pivotKurz: c.pivotKurz, schnitt: c.schnitt, code: c.code, pivotZu: ziel, board: c.board, aufstellung: c.aufstellung, items: c.items, phasen: c.phasen)
+        let bereinigt = Self.baueComps(rawList, rohComps: rohComps, kosten: alleKosten, ids: Daten.ladeChampionIds())
+        guard !bereinigt.isEmpty else {
+            throw CoachFehler.metaQuelleFehlgeschlagen(L("Antwort passt zu keiner geladenen Comp, alter Plan bleibt.", "The answer matches none of the loaded comps, keeping the old plan.", sprache))
         }
 
         let fmt = DateFormatter()
         fmt.dateFormat = "dd.MM.yyyy"
-        let neuerPlan = Plan(patch: patch, stand: fmt.string(from: Date()), comps: bereinigt)
-        try Daten.speichereBenutzerPlan(neuerPlan)
-        return neuerPlan
+        return Plan(patch: patch, stand: fmt.string(from: Date()), comps: bereinigt)
+    }
+
+    static func bildUrl(_ pfad: String) -> String? {
+        URL(string: pfad, relativeTo: URL(string: "https://tft.build/"))?.absoluteString
+    }
+
+    private static func englisch(_ item: [String: Any], _ feld: String) -> String? {
+        guard let en = item["en"] as? [String: Any] else { return nil }
+        let t = text(en, feld, "")
+        return t.isEmpty ? nil : t
+    }
+
+    private static func text(_ item: [String: Any], _ feld: String, _ sonst: String) -> String {
+        guard let t = (item[feld] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return sonst }
+        return t
+    }
+
+    private static func baueComps(_ rawList: [[String: Any]], rohComps: [RohComp], kosten: [String: Int], ids: [String: Int]) -> [Comp] {
+        let rohBySlug = Dictionary(rohComps.map { ($0.slug.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+        var neu: [(quelle: Int, comp: Comp)] = []
+        var gesehen = Set<String>()
+        func unit(_ n: String) -> UnitInfo {
+            let k = key(n)
+            return UnitInfo(name: n, bild: k, kosten: kosten[k] ?? 1)
+        }
+        let itemListe = bekannteItems(rohComps.flatMap(\.kits))
+        let championNamen = Set(rohComps.flatMap { $0.board + $0.kits.map(\.unit.name) }.map(champKey) + Daten.alleUnits.map(\.bild))
+        func items(_ roh: Any?) -> [ItemInfo] {
+            ((roh as? [Any]) ?? []).compactMap { ($0 as? String).flatMap { itemListe[champKey($0)] } }
+        }
+        func halter(_ roh: Any?) -> [Kit]? {
+            let k = ((roh as? [Any]) ?? []).compactMap { e -> Kit? in
+                guard let h = e as? [String: Any], let n = h["unit"] as? String, championNamen.contains(champKey(n)) else { return nil }
+                let i = Array(items(h["items"]).prefix(3))
+                return i.isEmpty ? nil : Kit(unit: unit(n), items: i)
+            }
+            return k.isEmpty ? nil : Array(k.prefix(3))
+        }
+        func zwei(_ roh: Any?) -> Zweisprachig? {
+            guard let t = roh as? [String: Any], let de = t["de"] as? String, let en = t["en"] as? String, !de.isEmpty, !en.isEmpty else { return nil }
+            return Zweisprachig(de: de, en: en)
+        }
+
+        for (quelle, item) in rawList.enumerated() {
+            let slug = text(item, "slug", "").lowercased()
+            guard neu.count < 5, let roh = rohBySlug[slug], gesehen.insert(slug).inserted else { continue }
+            let start = text(item, "start", "Starker Early-Board-Start.")
+            let boardUnits = roh.board.map(unit)
+            let hexByKey = Dictionary(roh.hex.map { ($0.bild, $0) }, uniquingKeysWith: { a, _ in a })
+
+            var phasen: [(ab: Runde, phase: Phase)] = []
+            for p in (item["phasen"] as? [[String: Any]]) ?? [] {
+                guard let ab = Runde.ausPhase(text(p, "ab", "")) else { continue }
+                let namen = ((p["board"] as? [Any])?.compactMap { $0 as? String }).flatMap { $0.isEmpty ? nil : $0 } ?? Array(roh.board.prefix(5))
+                let units = namen.map(unit)
+                let bekannt = units.compactMap { hexByKey[$0.bild] }
+                let rest = units.enumerated().filter { hexByKey[$0.element.bild] == nil }.map { idx, u in
+                    HexPlatz(name: u.name, bild: u.bild, kosten: u.kosten, row: idx < 4 ? 0 : 3, col: idx % 7, rolle: idx == 0 ? "carry" : "tank")
+                }
+                let kurz = text(p, "kurz", ab.text)
+                phasen.append((ab, Phase(ab: ab.text, aktion: text(p, "aktion", "Leveln"), kurz: kurz, ziel: text(p, "ziel", kurz), board: units, aufstellung: HexOrdnung.entzerren(bekannt + rest), en: PhasenText(kurz: englisch(p, "kurz"), ziel: englisch(p, "ziel")), halter: halter(p["halter"]), itemText: zwei(p["itemText"]))))
+            }
+            phasen.sort { $0.ab < $1.ab }
+            let plan = phasen.isEmpty
+                ? [Phase(ab: "2-1", aktion: "Sammeln", kurz: "Aufbau", ziel: start, board: Array(boardUnits.prefix(4)), aufstellung: HexOrdnung.entzerren(Array(roh.hex.prefix(4))), en: PhasenText(kurz: "Build up", ziel: englisch(item, "start")))]
+                : phasen.map(\.phase)
+
+            let codeHex = roh.board.prefix(10).compactMap { ids[key($0)] }.map { String(format: "%03x", $0) }.joined()
+            neu.append((quelle, Comp(
+                name: text(item, "name", roh.titel),
+                stil: text(item, "stil", "Fast 8"),
+                start: start,
+                pivot: text(item, "pivot", "Bei schlechtem Start auf eine offene Comp wechseln."),
+                pivotKurz: text(item, "pivotKurz", "Umkämpft: Ausweich-Comp"),
+                schnitt: roh.avgPlace.isEmpty ? "4.3" : roh.avgPlace,
+                code: "02" + codeHex.padding(toLength: 30, withPad: "0", startingAt: 0) + "TFTSet19",
+                pivotZu: LiveRat.ganzzahl(item["pivotZu"]) ?? -1,
+                board: boardUnits,
+                aufstellung: HexOrdnung.entzerren(roh.hex),
+                items: roh.kits,
+                phasen: plan,
+                en: CompText(name: englisch(item, "name"), stil: englisch(item, "stil"), start: englisch(item, "start"), pivot: englisch(item, "pivot"), pivotKurz: englisch(item, "pivotKurz")),
+                itemplan: items(item["reihenfolge"]).isEmpty ? nil : ItemPlan(reihenfolge: Array(items(item["reihenfolge"]).prefix(5)), komponenten: [], alternativen: [])
+            )))
+        }
+
+        return neu.enumerated().map { idx, e in
+            let c = e.comp
+            let gemeint = neu.firstIndex { $0.quelle == c.pivotZu }
+            let ziel = gemeint.flatMap { $0 == idx ? nil : $0 } ?? (idx + 1) % neu.count
+            var fertig = c
+            fertig.pivotZu = ziel
+            return fertig
+        }
+    }
+
+    static func pruefeAufbau(_ rawList: [[String: Any]], slugs: [String]) -> [Comp] {
+        let roh = slugs.map { s in
+            let units = ["Olaf", "Taric", "Vayne", "Gnar"]
+            let hex = units.map { HexPlatz(name: $0, bild: key($0), kosten: 1, row: 0, col: 2, rolle: "tank") }
+            return RohComp(slug: s, titel: s, avgPlace: "4.1", patch: "19.2", board: units, hex: hex, kits: [], bildUrls: [:], kosten: [:])
+        }
+        return baueComps(rawList, rohComps: roh, kosten: [:], ids: [:])
     }
 
     private func ladeHtml(_ urlStr: String) async throws -> String {
@@ -699,10 +958,14 @@ actor MetaResearchAgent {
     }
 
     private func ladeDaten(_ urlStr: String) async throws -> Data {
-        var req = URLRequest(url: URL(string: urlStr)!)
+        guard let url = URL(string: urlStr) else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
         req.timeoutInterval = 20
         req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: req)
+        let (data, antwort) = try await URLSession.shared.data(for: req)
+        if let http = antwort as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw CoachFehler.metaQuelleFehlgeschlagen("HTTP \(http.statusCode)")
+        }
         return data
     }
 
@@ -796,7 +1059,7 @@ actor MetaResearchAgent {
             if !items.isEmpty {
                 let k = key(uname)
                 kits.append(Kit(unit: UnitInfo(name: uname, bild: k, kosten: kosten[k] ?? 1), items: items))
-                if kits.count >= 2 { break }
+                if kits.count >= 3 { break }
             }
         }
         if kits.isEmpty, let first = board.first {

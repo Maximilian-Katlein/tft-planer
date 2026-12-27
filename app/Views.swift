@@ -104,6 +104,23 @@ struct TextKaufChip: View {
     }
 }
 
+struct ItemReihe: View {
+    let titel: String
+    let items: [ItemInfo]
+    var groesse: CGFloat = 26
+    var pfeile = true
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(titel).font(.system(size: 13, weight: .semibold)).padding(.trailing, 3)
+            ForEach(Array(items.enumerated()), id: \.offset) { i, it in
+                if i > 0 && pfeile { Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary) }
+                Image(nsImage: Daten.bild(it.bild)).resizable().frame(width: groesse, height: groesse)
+                    .clipShape(RoundedRectangle(cornerRadius: 5)).help(it.name)
+            }
+        }
+    }
+}
+
 struct Leiste: View {
     let comp: Comp
     let index: Int
@@ -121,6 +138,12 @@ struct Leiste: View {
     }
 
     private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
+
+    @ViewBuilder private func itemHinweis(_ f: CGFloat) -> some View {
+        if let t = phase.itemText {
+            Text(t.text(sprache)).font(.system(size: 11.5 * f)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
 
     var body: some View {
         let f = min(max(fontSkala, 0.75), 1.35)
@@ -151,8 +174,9 @@ struct Leiste: View {
                             }
                         }
                         FlowLayout(spacing: 10, lineSpacing: 4) {
-                            ForEach(comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
+                            ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
                         }
+                        itemHinweis(f)
                         Text("Pivot: \(comp.pivotKurz)")
                             .font(.system(size: 11 * f)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -198,13 +222,14 @@ struct Leiste: View {
                             }
                             HStack(spacing: 10) {
                                 FlowLayout(spacing: 10, lineSpacing: 4) {
-                                    ForEach(comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
+                                    ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
                                 }
                                 Spacer(minLength: 4)
                                 Text("Pivot: \(comp.pivotKurz)")
                                     .font(.system(size: 11 * f)).foregroundStyle(.secondary)
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
+                            itemHinweis(f)
                         }
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,6 +259,8 @@ struct LiveFeedbackZeile: View {
     var sprache: Sprache = .de
     var fontSkala: CGFloat = 1.0
     var verfuegbareBreite: CGFloat = 650
+    var sofortTipp: String? = nil
+    var verkauf: [Verkauf] = []
 
     private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
 
@@ -271,6 +298,7 @@ struct LiveFeedbackZeile: View {
     private var freieKaeufe: [String] { Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) }
 
     private var haupttext: String {
+        if laedt, let sofortTipp { return sofortTipp }
         if let rat { return rat.empfehlung }
         if let fehler { return fehler }
         if !shopTreffer.isEmpty {
@@ -401,7 +429,13 @@ struct LiveFeedbackZeile: View {
                 .foregroundStyle(fehler != nil && rat == nil ? Color(red: 0.72, green: 0.12, blue: 0.16) : tinte)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let rat, (rat.itemsTipp != nil || rat.boardTipp != nil || !rat.pivot.grund.isEmpty) {
+            if !verkauf.isEmpty {
+                (Text(L("Verkaufen: ", "Sell: ", sprache)).font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.8, green: 0.05, blue: 0.1))
+                 + Text(verkauf.map { "\($0.unit) (\(L("Platz", "slot", sprache)) \($0.platz))\($0.grund.isEmpty ? "" : ", \($0.grund)")" }.joined(separator: " · ")).font(.system(size: 12 * f)))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let rat, !(laedt && sofortTipp != nil), (rat.itemsTipp != nil || rat.boardTipp != nil || !rat.pivot.grund.isEmpty) {
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 4) {
                     if let items = rat.itemsTipp {
@@ -427,10 +461,15 @@ struct LiveFeedbackZeile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func pivotZiel(_ rat: LiveRat) -> String {
+        if let i = rat.pivotCompIndex, Daten.plan.comps.indices.contains(i) { return Daten.plan.comps[i].fuer(sprache).name }
+        return rat.pivot.comp ?? comp.pivotKurz
+    }
+
     @ViewBuilder private func pivotPill(f: CGFloat, aufFarbe: Bool) -> some View {
         if let rat, rat.pivot.empfohlen {
             HStack(spacing: 4) {
-                Text("Pivot → \(rat.pivot.comp ?? comp.pivotKurz)")
+                Text("Pivot → \(pivotZiel(rat))")
                     .font(.system(size: 11 * f, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text("⌃⌥P")
                     .font(.system(size: 10 * f, weight: .bold).monospacedDigit())
@@ -442,7 +481,7 @@ struct LiveFeedbackZeile: View {
             .padding(.horizontal, 7).padding(.vertical, 3)
             .background(aufFarbe ? Color.black.opacity(0.28) : LiveAktion.pivot.farbe)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-        } else if let rat {
+        } else if let rat, rat.dauerMs != nil {
             HStack(spacing: 5) {
                 Text(L("Bleiben", "Stay", sprache))
                     .font(.system(size: 11 * f, weight: .bold))
@@ -542,7 +581,7 @@ struct LeisteLive: View {
             ZStack(alignment: .bottomTrailing) {
                 VStack(alignment: .leading, spacing: 5) {
                     Leiste(
-                        comp: z.comp,
+                        comp: z.comp.fuer(z.sprache),
                         index: z.phase,
                         runde: z.vonHand ? nil : z.runde?.text,
                         schmal: z.schmal,
@@ -552,8 +591,8 @@ struct LeisteLive: View {
                     )
                     if z.liveAktiv {
                         LiveFeedbackZeile(
-                            comp: z.comp,
-                            rat: z.rat,
+                            comp: z.comp.fuer(z.sprache),
+                            rat: z.teilRat ?? z.rat,
                             shopTreffer: z.shopTreffer,
                             ocrStand: z.ocrStand,
                             laedt: z.coachLaedt,
@@ -563,7 +602,9 @@ struct LeisteLive: View {
                             schmal: z.schmal,
                             sprache: z.sprache,
                             fontSkala: z.skala,
-                            verfuegbareBreite: geo.size.width
+                            verfuegbareBreite: geo.size.width,
+                            sofortTipp: z.teilRat == nil ? z.sofortTipp : nil,
+                            verkauf: z.verkauf
                         )
                     }
                 }
@@ -572,7 +613,7 @@ struct LeisteLive: View {
                 if !z.gesperrt {
                     GroessenGriffView(z: z)
                         .frame(width: 22, height: 22)
-                        .help("Breite & Höhe an jeder Kante oder hier frei ziehen")
+                        .help(L("Breite & Höhe an jeder Kante oder hier frei ziehen", "Drag any edge or this corner to resize", z.sprache))
                 }
             }
         }
@@ -581,6 +622,7 @@ struct LeisteLive: View {
 
 struct PhasenZeile: View {
     let p: Phase
+    var sprache: Sprache = .de
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             Text(p.ab).font(.system(size: 20, weight: .bold).monospacedDigit()).foregroundStyle(.white)
@@ -588,6 +630,8 @@ struct PhasenZeile: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(p.ziel).font(.system(size: 15, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 5) { ForEach(p.board, id: \.self) { UnitBild(unit: $0, groesse: 34).help($0.name) } }
+                if let h = p.halter { HStack(spacing: 14) { ForEach(h, id: \.self) { KitZeile(kit: $0, kompakt: true) } } }
+                if let t = p.itemText { Text(t.text(sprache)).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true) }
             }
         }
     }
@@ -624,11 +668,11 @@ struct KontoUndMetaSheet: View {
                         }
                     }
 
-                    if z.anbieter == .claude {
+                    if z.anbieter == .claude || (z.anbieter == .api && z.apiKey.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-")) {
                         HStack {
-                            Text(L("Claude-Modell:", "Claude model:", s)).font(.system(size: 13))
+                            Text(L("Modell für den Live-Coach:", "Live coach model:", s)).font(.system(size: 13))
                             Picker("", selection: $z.modell) {
-                                ForEach(CoachModell.allCases) { m in Text(m.titel).tag(m) }
+                                ForEach(CoachModell.live) { m in Text(m.titel).tag(m) }
                             }.pickerStyle(.segmented).frame(width: 160)
                         }
                     }
@@ -645,6 +689,14 @@ struct KontoUndMetaSheet: View {
                     Text(L("Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne & Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live.",
                            "The agent fetches current top comps including 4×7 hex layouts from tft.build, builds fresh phase plans & pivot rules with your connected AI subscription, and updates the app live.", s))
                         .font(.system(size: 13)).foregroundStyle(.secondary)
+                    if z.anbieter == .claude || (z.anbieter == .api && z.apiKey.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-")) {
+                        HStack {
+                            Text(L("Modell für den Meta-Check:", "Meta check model:", s)).font(.system(size: 13))
+                            Picker("", selection: $z.metaModell) {
+                                ForEach(CoachModell.meta) { m in Text(m.titel).tag(m) }
+                            }.pickerStyle(.segmented).frame(width: 200).disabled(z.metaLaedt)
+                        }
+                    }
                     HStack(spacing: 10) {
                         Button(z.metaLaedt ? L("Agent recherchiert…", "Agent researching…", s) : L("Meta jetzt per KI aktualisieren", "Update Meta with AI now", s)) {
                             z.aktualisiereMetaMitAgent()
@@ -664,7 +716,7 @@ struct KontoUndMetaSheet: View {
             Spacer()
         }
         .padding(22)
-        .frame(width: 560, height: 390)
+        .frame(width: 560, height: 430)
         .foregroundStyle(tinte)
         .background(Color.white)
         .environment(\.colorScheme, .light)
@@ -673,8 +725,27 @@ struct KontoUndMetaSheet: View {
 
 struct Hauptfenster: View {
     @ObservedObject var z: Zustand
+    static let groesse = NSSize(width: 1138, height: 800)
+    var body: some View {
+        HStack(spacing: 0) {
+            TaschenLeiste(z: z, speicher: z.partien)
+            Divider()
+            switch z.seite {
+            case .comps: CompsSeite(z: z)
+            case .partien: PartienSeite(z: z, speicher: z.partien)
+            }
+        }
+        .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)
+        .frame(width: Self.groesse.width, height: Self.groesse.height)
+        .sheet(isPresented: $z.zeigeKontoSheet) { KontoUndMetaSheet(z: z) }
+    }
+}
+
+struct CompsSeite: View {
+    @ObservedObject var z: Zustand
     var body: some View {
         let s = z.sprache
+        let comp = z.comp.fuer(s)
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -684,13 +755,18 @@ struct Hauptfenster: View {
                         ForEach(Sprache.allCases) { sp in Text(sp.kurz).tag(sp) }
                     }.pickerStyle(.segmented).frame(width: 78)
                 }.padding(.bottom, 10)
-                ForEach(Array(Daten.plan.comps.enumerated()), id: \.offset) { i, c in
+                HStack {
+                    Text(L("Rang", "Rank", s)).font(.system(size: 13, weight: .semibold))
+                    Picker("", selection: $z.rang) { ForEach(Rang.allCases) { r in Text(r.titel(s)).tag(r) } }.labelsHidden()
+                }.padding(.bottom, 8)
+                ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in
+                    let c = Daten.plan.comps[i].fuer(s)
                     Button { z.waehle(i) } label: {
                         HStack {
                             if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
                             VStack(alignment: .leading) {
                                 Text(c.name).font(.system(size: 15, weight: .semibold))
-                                Text("\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt.replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
+                                Text("\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt(fuer: z.rang).replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
                             }
                             Spacer()
                         }
@@ -710,21 +786,32 @@ struct Hauptfenster: View {
             Divider()
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(z.comp.name).font(.system(size: 26, weight: .bold))
+                    Text(comp.name).font(.system(size: 26, weight: .bold))
                     Spacer()
                     Button(z.kopiert ? L("Kopiert", "Copied", s) : L("Team-Code kopieren", "Copy Team Code", s)) { z.kopiere() }.controlSize(.large)
                     Button(z.laeuft ? L("Leiste beenden", "Stop Overlay", s) : L("Leiste starten", "Start Overlay", s)) { z.laeuft ? z.stopp() : z.start() }
                         .controlSize(.large).buttonStyle(.borderedProminent)
                 }
-                Text(z.comp.start).font(.system(size: 15))
-                HStack(spacing: 32) { ForEach(z.comp.items, id: \.self) { KitZeile(kit: $0) } }
+                Text(comp.start).font(.system(size: 15))
+                HStack(spacing: 26) { ForEach(comp.items, id: \.self) { KitZeile(kit: $0, skala: 0.85) } }
+                if let p = comp.itemplan {
+                    HStack(spacing: 26) {
+                        ItemReihe(titel: L("Reihenfolge", "Build order", s), items: p.reihenfolge)
+                        if !p.komponenten.isEmpty { ItemReihe(titel: L("Karussell", "Carousel", s), items: p.komponenten, pfeile: false) }
+                    }
+                    if !p.alternativen.isEmpty {
+                        HStack(spacing: 18) {
+                            Text(L("Alternativen", "Alternatives", s)).font(.system(size: 13, weight: .semibold))
+                            ForEach(p.alternativen, id: \.self) { a in KitZeile(kit: Kit(unit: a.unit, items: a.items), kompakt: true) }
+                        }
+                    }
+                }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 15) {
-                        ForEach(z.comp.phasen, id: \.self) { PhasenZeile(p: $0) }
-                        Text("Pivot").font(.system(size: 17, weight: .bold)).padding(.top, 4)
-                        Text(z.comp.pivot).font(.system(size: 15))
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(comp.phasen, id: \.self) { PhasenZeile(p: $0, sprache: s) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
+                (Text("Pivot: ").bold() + Text(comp.pivot)).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
                 Divider()
                 HStack(spacing: 12) {
                     Toggle(L("Live-Feedback", "Live Feedback", s), isOn: $z.liveAktiv).toggleStyle(.checkbox)
@@ -748,9 +835,6 @@ struct Hauptfenster: View {
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }.padding(24)
         }
-        .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)
-        .frame(width: 1060, height: 800)
-        .sheet(isPresented: $z.zeigeKontoSheet) { KontoUndMetaSheet(z: z) }
     }
 }
 

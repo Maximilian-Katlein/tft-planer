@@ -23,6 +23,7 @@ public partial class RegionWindow : Window
 
     public void LoadFromSettings()
     {
+        RegionLabel.Text = Lang.T("Rundenanzeige", "Round display", _state.Language);
         var dpi = VisualTreeHelper.GetDpi(this);
         Left = _state.Settings.RegionX / dpi.DpiScaleX;
         Top = _state.Settings.RegionY / dpi.DpiScaleY;

@@ -98,7 +98,7 @@
 
         <!-- Bottom-right free width & height resize grip -->
         <Canvas x:Name="ResizeGrip" Grid.RowSpan="2" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Background="Transparent" Cursor="SizeNWSE" ToolTip="Breite &amp; Höhe frei ziehen">
+                Background="Transparent" Cursor="SizeNWSE">
             <Line X1="10" Y1="19" X2="19" Y2="10" Stroke="#8017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             <Line X1="14" Y1="19" X2="19" Y2="14" Stroke="#8017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             <Line X1="18" Y1="19" X2="19" Y2="18" Stroke="#8017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>

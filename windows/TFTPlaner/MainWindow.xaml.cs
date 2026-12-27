@@ -89,7 +89,7 @@ public partial class MainWindow : Window
         try
         {
             var lang = _state.Language;
-            var comp = _state.Comp;
+            var comp = _state.Comp.For(lang);
             LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
 
             PatchInfoText.Text = $"Patch {_state.Store.Plan.Patch}, {Lang.T("Stand", "Updated", lang)} {_state.Store.Plan.Stand}";
@@ -137,7 +137,7 @@ public partial class MainWindow : Window
         for (int i = 0; i < _state.Store.Plan.Comps.Count; i++)
         {
             int idx = i;
-            var c = _state.Store.Plan.Comps[i];
+            var c = _state.Store.Plan.Comps[i].For(lang);
             bool selected = idx == _state.CompIndex;
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

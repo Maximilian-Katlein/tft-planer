@@ -1,94 +1,5 @@
 import SwiftUI
 import AppKit
-import Vision
-
-// MARK: - Apple Vision Board Detector
-
-enum BoardErkenner {
-    /// Detects the 4x7 TFT board perspective trapezoid using Apple Vision HUD anchors (stage bar + shop/level bar)
-    /// and contour/rectangle hints, normalized to top-left 0...1 coordinates.
-    static func erkenneBoard(_ bild: CGImage) -> (trapez: BoardTrapez, konfidenz: String) {
-        let reqText = VNRecognizeTextRequest()
-        reqText.recognitionLevel = .fast
-        reqText.usesLanguageCorrection = false
-        reqText.recognitionLanguages = ["en-US", "de-DE"]
-
-        let reqRect = VNDetectRectanglesRequest()
-        reqRect.minimumAspectRatio = 1.4
-        reqRect.maximumAspectRatio = 3.5
-        reqRect.minimumSize = 0.25
-        reqRect.maximumObservations = 6
-
-        try? VNImageRequestHandler(cgImage: bild).perform([reqText, reqRect])
-
-        var stageBottomY: Double?
-        var shopTopY: Double?
-
-        for obs in reqText.results ?? [] {
-            guard let text = obs.topCandidates(1).first?.string else { continue }
-            // Vision boundingBox has bottom-left origin; convert to top-left Y
-            let topY = 1.0 - Double(obs.boundingBox.maxY)
-            let bottomY = 1.0 - Double(obs.boundingBox.minY)
-            let midX = Double(obs.boundingBox.midX)
-
-            if topY < 0.14 && midX > 0.28 && midX < 0.72 && Runde.lesen(text) != nil {
-                stageBottomY = max(stageBottomY ?? 0, bottomY)
-            }
-            if topY > 0.74 && (text.range(of: #"(?i)lvl|level|stufe|buy xp|refresh|reroll"#, options: .regularExpression) != nil || Daten.unit(fuer: text) != nil) {
-                shopTopY = min(shopTopY ?? 1.0, topY)
-            }
-        }
-
-        // Check if Vision found a centered arena rectangle
-        var rectHint: CGRect?
-        for r in reqRect.results ?? [] {
-            let box = r.boundingBox
-            let topY = 1.0 - Double(box.maxY)
-            let bottomY = 1.0 - Double(box.minY)
-            if box.midX > 0.35 && box.midX < 0.65 && topY > 0.30 && bottomY < 0.82 && box.width > 0.35 {
-                rectHint = CGRect(x: box.minX, y: topY, width: box.width, height: bottomY - topY)
-                break
-            }
-        }
-
-        // Aspect-ratio aware TFT viewport math (handles 16:9, 16:10 Retina, and 21:9 ultrawide)
-        let aspect = Double(bild.width) / max(1.0, Double(bild.height))
-        let refAspect = 16.0 / 9.0
-        let xScale = aspect > refAspect ? (refAspect / aspect) : 1.0
-        func xNorm(_ refX: Double) -> Double { 0.5 + (refX - 0.5) * xScale }
-
-        // Anchor vertically between stage indicator and shop bar if Vision saw them
-        let topAnchor = stageBottomY ?? 0.055
-        let bottomAnchor = shopTopY ?? 0.805
-        let spielSpanne = max(0.45, bottomAnchor - topAnchor)
-
-        var yTop = topAnchor + spielSpanne * 0.555
-        var yBot = topAnchor + spielSpanne * 0.922
-
-        if let rh = rectHint {
-            // Blend gently with detected rectangle if reasonable
-            yTop = yTop * 0.7 + Double(rh.minY) * 0.3
-            yBot = yBot * 0.7 + Double(rh.maxY) * 0.3
-        }
-
-        let trapez = BoardTrapez(
-            topLeft: NormPunkt(x: xNorm(0.258), y: min(max(yTop, 0.35), 0.62)),
-            topRight: NormPunkt(x: xNorm(0.722), y: min(max(yTop, 0.35), 0.62)),
-            bottomLeft: NormPunkt(x: xNorm(0.205), y: min(max(yBot, 0.58), 0.84)),
-            bottomRight: NormPunkt(x: xNorm(0.775), y: min(max(yBot, 0.58), 0.84))
-        )
-
-        let quellen: String
-        if stageBottomY != nil && shopTopY != nil {
-            quellen = "Vision (Runde + Shop erkannt)"
-        } else if stageBottomY != nil || shopTopY != nil {
-            quellen = "Vision (HUD-Anker erkannt)"
-        } else {
-            quellen = "Standard-16:9-Perspektive"
-        }
-        return (trapez, quellen)
-    }
-}
 
 // MARK: - Glowing 4x7 Hex Board Overlay (Click-Through)
 
@@ -100,11 +11,11 @@ struct BoardOverlayView: View {
             let size = geo.size
             let trapez = z.boardTrapez
             let plaetze = z.aktuelleBoardPlaetze
-            let belegt = Dictionary(uniqueKeysWithValues: plaetze.map { ("\($0.row)-\($0.col)", $0) })
+            let belegt = Dictionary(plaetze.map { ("\($0.row)-\($0.col)", $0) }, uniquingKeysWith: { a, _ in a })
 
             ZStack(alignment: .topLeading) {
                 // 1. Perspective 4x7 hex grid via Canvas
-                Canvas { ctx, sz in
+                if z.boardAktiv || z.boardKalibrieren { Canvas { ctx, sz in
                     for r in 0..<4 {
                         for c in 0..<7 {
                             let key = "\(r)-\(c)"
@@ -141,10 +52,10 @@ struct BoardOverlayView: View {
                             }
                         }
                     }
-                }
+                } }
 
                 // 2. Champion mini-portraits & role-colored name pills on target hexes
-                ForEach(plaetze, id: \.self) { p in
+                ForEach(z.boardAktiv || z.boardKalibrieren ? plaetze : [], id: \.self) { p in
                     let center = trapez.hexMitte(row: p.row, col: p.col, in: size)
                     VStack(spacing: 2) {
                         ZStack(alignment: .topTrailing) {
@@ -176,19 +87,23 @@ struct BoardOverlayView: View {
                     .position(center)
                 }
 
+                ForEach(z.verkauf.filter { z.verkaufSichtbar.contains($0.platz) }, id: \.self) { v in
+                    VerkaufLicht(verkauf: v, trapez: z.bankTrapez, size: size, sprache: z.sprache)
+                }
+
                 // 3. Interactive 4-corner handles when calibrating
                 if z.boardKalibrieren {
                     let s = z.sprache
-                    EckenGriff(label: L("Front Links", "Front Left", s), punkt: $z.boardTrapez.topLeft, size: size)
-                    EckenGriff(label: L("Front Rechts", "Front Right", s), punkt: $z.boardTrapez.topRight, size: size)
-                    EckenGriff(label: L("Back Links", "Back Left", s), punkt: $z.boardTrapez.bottomLeft, size: size)
-                    EckenGriff(label: L("Back Rechts", "Back Right", s), punkt: $z.boardTrapez.bottomRight, size: size)
+                    EckenGriff(label: L("Front Links", "Front Left", s), punkt: $z.boardTrapez.topLeft, size: size) { z.boardVonHand() }
+                    EckenGriff(label: L("Front Rechts", "Front Right", s), punkt: $z.boardTrapez.topRight, size: size) { z.boardVonHand() }
+                    EckenGriff(label: L("Back Links", "Back Left", s), punkt: $z.boardTrapez.bottomLeft, size: size) { z.boardVonHand() }
+                    EckenGriff(label: L("Back Rechts", "Back Right", s), punkt: $z.boardTrapez.bottomRight, size: size) { z.boardVonHand() }
 
                     HStack(spacing: 10) {
                         Text(L("4×7 Board-Kalibrierung", "4×7 Board Calibration", s))
                             .font(.system(size: 13, weight: .bold))
-                        Button(L("Auto (Vision)", "Auto (Vision)", s)) { z.boardPerVisionErkennen() }
-                        Button(L("Standard", "Reset", s)) { z.boardTrapez = .standard }
+                        Button(L("Automatisch", "Automatic", s)) { z.boardPerVisionErkennen() }
+                        Button(L("Standard", "Reset", s)) { z.boardZuruecksetzen() }
                         Button(L("Fertig", "Done", s)) { z.boardKalibrierenUmschalten() }
                             .buttonStyle(.borderedProminent)
                     }
@@ -206,10 +121,47 @@ struct BoardOverlayView: View {
     }
 }
 
+struct VerkaufLicht: View {
+    let verkauf: Verkauf
+    let trapez: BoardTrapez
+    let size: CGSize
+    let sprache: Sprache
+
+    var body: some View {
+        let rot = Color(red: 0.95, green: 0.08, blue: 0.14)
+        let boden = trapez.punkt(u: Bank.u(verkauf.platz), v: 1.30, in: size)
+        let nachbar = trapez.punkt(u: Bank.u(verkauf.platz) + 0.1159, v: 1.30, in: size)
+        let breite = abs(nachbar.x - boden.x)
+        let hoehe = breite * 1.55
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: boden.x - breite * 0.13, y: boden.y - hoehe))
+                p.addLine(to: CGPoint(x: boden.x + breite * 0.13, y: boden.y - hoehe))
+                p.addLine(to: CGPoint(x: boden.x + breite * 0.46, y: boden.y))
+                p.addLine(to: CGPoint(x: boden.x - breite * 0.46, y: boden.y))
+                p.closeSubpath()
+            }
+            .fill(LinearGradient(colors: [rot.opacity(0.05), rot.opacity(0.42)], startPoint: UnitPoint(x: 0.5, y: 0), endPoint: UnitPoint(x: 0.5, y: 1)))
+            Ellipse().fill(rot.opacity(0.35))
+                .overlay(Ellipse().strokeBorder(rot, lineWidth: 3))
+                .shadow(color: rot, radius: 9)
+                .frame(width: breite * 0.94, height: breite * 0.36)
+                .position(boden)
+            Text("\(L("Verkaufen", "Sell", sprache)) \(verkauf.unit)")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(.white).lineLimit(1).fixedSize()
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Color(red: 0.8, green: 0.05, blue: 0.1)).clipShape(Capsule())
+                .position(x: boden.x, y: boden.y + breite * 0.3 + CGFloat((verkauf.platz % 2) * 18))
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 private struct EckenGriff: View {
     let label: String
     @Binding var punkt: NormPunkt
     let size: CGSize
+    let gezogen: () -> Void
 
     var body: some View {
         let pos = CGPoint(x: punkt.x * size.width, y: punkt.y * size.height)
@@ -233,6 +185,7 @@ private struct EckenGriff: View {
                     let nx = min(max(Double(val.location.x / max(1, size.width)), 0.05), 0.95)
                     let ny = min(max(Double(val.location.y / max(1, size.height)), 0.15), 0.92)
                     punkt = NormPunkt(x: nx, y: ny)
+                    gezogen()
                 }
         )
     }

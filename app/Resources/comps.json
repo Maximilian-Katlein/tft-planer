@@ -127,6 +127,13 @@
      "sterne": 1
     }
    ],
+   "en": {
+    "name": "Draven and Kai'Sa",
+    "stil": "Reroll at level 7",
+    "start": "B.F. Sword, Sparring Gloves or Recurve Bow. Early Draven, Braum or Kai'Sa.",
+    "pivot": "If another player holds Draven or Kai'Sa, switch to Juggernaut Vayne.",
+    "pivotKurz": "Draven or Kai'Sa contested: Vayne"
+   },
    "items": [
     {
      "unit": {
@@ -136,16 +143,37 @@
      },
      "items": [
       {
-       "name": "Deathblade",
-       "bild": "da_deathblade"
-      },
-      {
        "name": "Blue Buff",
        "bild": "da_bluebuff"
       },
       {
-       "name": "Giant Slayer",
-       "bild": "da_giantslayer"
+       "name": "Infinity Edge",
+       "bild": "da_infinityedge"
+      },
+      {
+       "name": "Striker's Flail",
+       "bild": "da_strikersflail"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Kai'Sa",
+      "bild": "kaisa",
+      "kosten": 3
+     },
+     "items": [
+      {
+       "name": "Guinsoo's Rageblade",
+       "bild": "da_guinsoosrageblade"
+      },
+      {
+       "name": "Last Whisper",
+       "bild": "da_lastwhisper"
+      },
+      {
+       "name": "Red Buff",
+       "bild": "da_redbuff"
       }
      ]
     },
@@ -161,16 +189,98 @@
        "bild": "da_crownguard"
       },
       {
-       "name": "Protector's Vow",
-       "bild": "da_protectorsvow"
+       "name": "Gargoyle Stoneplate",
+       "bild": "da_gargoylestoneplate"
       },
       {
-       "name": "Protector's Vow",
-       "bild": "da_protectorsvow"
+       "name": "Spirit Visage",
+       "bild": "da_spiritvisage"
       }
      ]
     }
    ],
+   "raenge": {
+    "eisen": 3.94,
+    "gold": 4.06,
+    "platin": 4.1,
+    "smaragd": 4.04,
+    "diamant": 4.1,
+    "meister": 4.1
+   },
+   "itemplan": {
+    "reihenfolge": [
+     {
+      "name": "Blue Buff",
+      "bild": "da_bluebuff"
+     },
+     {
+      "name": "Infinity Edge",
+      "bild": "da_infinityedge"
+     },
+     {
+      "name": "Gargoyle Stoneplate",
+      "bild": "da_gargoylestoneplate"
+     },
+     {
+      "name": "Guinsoo's Rageblade",
+      "bild": "da_guinsoosrageblade"
+     },
+     {
+      "name": "Striker's Flail",
+      "bild": "da_strikersflail"
+     }
+    ],
+    "komponenten": [
+     {
+      "name": "Tear of the Goddess",
+      "bild": "da_component_tearofthegoddess"
+     },
+     {
+      "name": "Tear of the Goddess",
+      "bild": "da_component_tearofthegoddess"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     },
+     {
+      "name": "B.F. Sword",
+      "bild": "da_component_bfsword"
+     },
+     {
+      "name": "Giant's Belt",
+      "bild": "da_component_giantsbelt"
+     }
+    ],
+    "alternativen": [
+     {
+      "unit": {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      },
+      "items": [
+       {
+        "name": "Deathblade",
+        "bild": "da_deathblade"
+       },
+       {
+        "name": "Giant Slayer",
+        "bild": "da_giantslayer"
+       },
+       {
+        "name": "Spear of Shojin",
+        "bild": "da_spearofshojin"
+       }
+      ],
+      "schnitt": "3.48"
+     }
+    ]
+   },
    "phasen": [
     {
      "ab": "2-1",
@@ -194,6 +304,46 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Collect pairs",
+      "ziel": "Collect pairs of Draven, Braum and Kai'Sa"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Draven",
+        "bild": "draven",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Blue Buff",
+         "bild": "da_bluebuff"
+        },
+        {
+         "name": "Infinity Edge",
+         "bild": "da_infinityedge"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Braum",
+        "bild": "braum",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Erstes fertiges Item sofort auf Draven, Tanks bekommen Gargoyle.",
+      "en": "First finished item goes on Draven right away, the tank gets Gargoyle."
+     },
      "aufstellung": [
       {
        "name": "Draven",
@@ -246,6 +396,46 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 5",
+      "ziel": "Level 5 with Gnar, Illaoi and Olaf"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Draven",
+        "bild": "draven",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Blue Buff",
+         "bild": "da_bluebuff"
+        },
+        {
+         "name": "Infinity Edge",
+         "bild": "da_infinityedge"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Braum",
+        "bild": "braum",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Blue Buff und Infinity Edge auf Draven, danach Gargoyle für den Tank.",
+      "en": "Blue Buff and Infinity Edge on Draven, then Gargoyle for the tank."
+     },
      "aufstellung": [
       {
        "name": "Gnar",
@@ -308,6 +498,50 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 6",
+      "ziel": "Level 6, put Draven and Braum on the board"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Draven",
+        "bild": "draven",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Blue Buff",
+         "bild": "da_bluebuff"
+        },
+        {
+         "name": "Infinity Edge",
+         "bild": "da_infinityedge"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Braum",
+        "bild": "braum",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Draven auf drei Items bringen, bevor Kai'Sa etwas bekommt.",
+      "en": "Fill Draven to three items before Kai'Sa gets anything."
+     },
      "aufstellung": [
       {
        "name": "Draven",
@@ -398,6 +632,71 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 7, roll",
+      "ziel": "Level 7, roll above 50 gold: Draven, Braum, Kai'Sa to 3 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Draven",
+        "bild": "draven",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Blue Buff",
+         "bild": "da_bluebuff"
+        },
+        {
+         "name": "Infinity Edge",
+         "bild": "da_infinityedge"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Braum",
+        "bild": "braum",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Kai'Sa",
+        "bild": "kaisa",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Draven voll, dann Braum, dann Rageblade auf Kai'Sa.",
+      "en": "Draven full, then Braum, then Rageblade on Kai'Sa."
+     },
      "aufstellung": [
       {
        "name": "Draven",
@@ -511,6 +810,79 @@
        "kosten": 5
       }
      ],
+     "en": {
+      "kurz": "Level 8",
+      "ziel": "Level 8, add Twisted Fate and Vayne, take Gnar out"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Draven",
+        "bild": "draven",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Blue Buff",
+         "bild": "da_bluebuff"
+        },
+        {
+         "name": "Infinity Edge",
+         "bild": "da_infinityedge"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Braum",
+        "bild": "braum",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        },
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Kai'Sa",
+        "bild": "kaisa",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Last Whisper",
+         "bild": "da_lastwhisper"
+        },
+        {
+         "name": "Red Buff",
+         "bild": "da_redbuff"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Alle drei Träger auf drei Items auffüllen, nichts verteilen.",
+      "en": "Fill all three carriers to three items, do not spread them."
+     },
      "aufstellung": [
       {
        "name": "Draven",
@@ -713,6 +1085,13 @@
      "sterne": 2
     }
    ],
+   "en": {
+    "name": "Renegade Qiyana",
+    "stil": "Reroll at level 6",
+    "start": "Sparring Gloves, Tear or B.F. Sword. Early Qiyana, Gragas and Kennen.",
+    "pivot": "If Qiyana is contested or you mostly have bows, switch to Juggernaut Vayne.",
+    "pivotKurz": "Qiyana contested or many bows: Vayne"
+   },
    "items": [
     {
      "unit": {
@@ -726,12 +1105,12 @@
        "bild": "da_handofjustice"
       },
       {
-       "name": "Striker's Flail",
-       "bild": "da_strikersflail"
+       "name": "Hand Of Justice",
+       "bild": "da_handofjustice"
       },
       {
-       "name": "Sterak's Gage",
-       "bild": "da_steraksgage"
+       "name": "Edge of Night",
+       "bild": "da_edgeofnight"
       }
      ]
     },
@@ -743,20 +1122,167 @@
      },
      "items": [
       {
-       "name": "Jeweled Gauntlet",
-       "bild": "da_jeweledgauntlet"
+       "name": "Nashor's Tooth",
+       "bild": "da_nashorstooth"
+      },
+      {
+       "name": "Rabadon's Deathcap",
+       "bild": "da_rabadonsdeathcap"
       },
       {
        "name": "Striker's Flail",
        "bild": "da_strikersflail"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Gragas",
+      "bild": "gragas",
+      "kosten": 2
+     },
+     "items": [
+      {
+       "name": "Evenshroud",
+       "bild": "da_evenshroud"
       },
       {
-       "name": "Blue Buff",
-       "bild": "da_bluebuff"
+       "name": "Ionic Spark",
+       "bild": "da_ionicspark"
+      },
+      {
+       "name": "Sunfire Cape",
+       "bild": "da_sunfirecape"
       }
      ]
     }
    ],
+   "raenge": {
+    "eisen": 4.27,
+    "gold": 4.28,
+    "platin": 4.14,
+    "smaragd": 4.01,
+    "diamant": 3.95,
+    "meister": 3.91
+   },
+   "itemplan": {
+    "reihenfolge": [
+     {
+      "name": "Hand Of Justice",
+      "bild": "da_handofjustice"
+     },
+     {
+      "name": "Edge of Night",
+      "bild": "da_edgeofnight"
+     },
+     {
+      "name": "Nashor's Tooth",
+      "bild": "da_nashorstooth"
+     },
+     {
+      "name": "Rabadon's Deathcap",
+      "bild": "da_rabadonsdeathcap"
+     },
+     {
+      "name": "Sunfire Cape",
+      "bild": "da_sunfirecape"
+     }
+    ],
+    "komponenten": [
+     {
+      "name": "Giant's Belt",
+      "bild": "da_component_giantsbelt"
+     },
+     {
+      "name": "Giant's Belt",
+      "bild": "da_component_giantsbelt"
+     },
+     {
+      "name": "Needlessly Large Rod",
+      "bild": "da_component_needlesslylargerod"
+     },
+     {
+      "name": "Needlessly Large Rod",
+      "bild": "da_component_needlesslylargerod"
+     },
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     }
+    ],
+    "alternativen": [
+     {
+      "unit": {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      "items": [
+       {
+        "name": "Hand Of Justice",
+        "bild": "da_handofjustice"
+       },
+       {
+        "name": "Nashor's Tooth",
+        "bild": "da_nashorstooth"
+       },
+       {
+        "name": "Striker's Flail",
+        "bild": "da_strikersflail"
+       }
+      ],
+      "schnitt": "3.10"
+     },
+     {
+      "unit": {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      "items": [
+       {
+        "name": "Rabadon's Deathcap",
+        "bild": "da_rabadonsdeathcap"
+       },
+       {
+        "name": "Spear of Shojin",
+        "bild": "da_spearofshojin"
+       },
+       {
+        "name": "Striker's Flail",
+        "bild": "da_strikersflail"
+       }
+      ],
+      "schnitt": "3.26"
+     },
+     {
+      "unit": {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      "items": [
+       {
+        "name": "Jeweled Gauntlet",
+        "bild": "da_jeweledgauntlet"
+       },
+       {
+        "name": "Nashor's Tooth",
+        "bild": "da_nashorstooth"
+       },
+       {
+        "name": "Striker's Flail",
+        "bild": "da_strikersflail"
+       }
+      ],
+      "schnitt": "3.28"
+     }
+    ]
+   },
    "phasen": [
     {
      "ab": "2-1",
@@ -780,6 +1306,29 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Collect pairs",
+      "ziel": "Collect Qiyana, Gragas and Kennen"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Qiyana",
+        "bild": "qiyana",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Hand of Justice zuerst, direkt auf Qiyana.",
+      "en": "Hand of Justice first, straight on Qiyana."
+     },
      "aufstellung": [
       {
        "name": "Qiyana",
@@ -842,6 +1391,46 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 5",
+      "ziel": "Level 5, put three K/DA or Renegade on the board to unlock Evelynn"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Qiyana",
+        "bild": "qiyana",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Edge of Night",
+         "bild": "da_edgeofnight"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gragas",
+        "bild": "gragas",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Sunfire Cape",
+         "bild": "da_sunfirecape"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Qiyana trägt den Schaden, Gragas das Tank-Item.",
+      "en": "Qiyana holds the damage items, Gragas the tank item."
+     },
      "aufstellung": [
       {
        "name": "Qiyana",
@@ -927,6 +1516,50 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Level 6, roll",
+      "ziel": "Level 6, roll above 50 gold until Qiyana and Gragas are 3 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Qiyana",
+        "bild": "qiyana",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Edge of Night",
+         "bild": "da_edgeofnight"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gragas",
+        "bild": "gragas",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Sunfire Cape",
+         "bild": "da_sunfirecape"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Qiyana auf drei Items, danach sammelst du für Evelynn.",
+      "en": "Three items on Qiyana, after that collect for Evelynn."
+     },
      "aufstellung": [
       {
        "name": "Qiyana",
@@ -1021,6 +1654,67 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Level 7, roll",
+      "ziel": "Level 7, roll until Evelynn is 3 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Qiyana",
+        "bild": "qiyana",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Edge of Night",
+         "bild": "da_edgeofnight"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Evelynn",
+        "bild": "evelynn",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Nashor's Tooth",
+         "bild": "da_nashorstooth"
+        },
+        {
+         "name": "Rabadon's Deathcap",
+         "bild": "da_rabadonsdeathcap"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gragas",
+        "bild": "gragas",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Sunfire Cape",
+         "bild": "da_sunfirecape"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Nashor's und Rabadon's auf Evelynn.",
+      "en": "Nashor's and Rabadon's on Evelynn."
+     },
      "aufstellung": [
       {
        "name": "Qiyana",
@@ -1125,6 +1819,79 @@
        "kosten": 4
       }
      ],
+     "en": {
+      "kurz": "Level 8",
+      "ziel": "Level 8, add Graves and Aurora"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Qiyana",
+        "bild": "qiyana",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Edge of Night",
+         "bild": "da_edgeofnight"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Evelynn",
+        "bild": "evelynn",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Nashor's Tooth",
+         "bild": "da_nashorstooth"
+        },
+        {
+         "name": "Rabadon's Deathcap",
+         "bild": "da_rabadonsdeathcap"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gragas",
+        "bild": "gragas",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Evenshroud",
+         "bild": "da_evenshroud"
+        },
+        {
+         "name": "Ionic Spark",
+         "bild": "da_ionicspark"
+        },
+        {
+         "name": "Sunfire Cape",
+         "bild": "da_sunfirecape"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Evelynn auf drei Items, Reste auf Gragas.",
+      "en": "Evelynn to three items, leftovers on Gragas."
+     },
      "aufstellung": [
       {
        "name": "Qiyana",
@@ -1341,6 +2108,13 @@
      "sterne": 2
     }
    ],
+   "en": {
+    "name": "Juggernaut Vayne",
+    "stil": "Fast 8",
+    "start": "Recurve Bow, Rod or B.F. Sword. Early Olaf, Gnar and Taric, healthy HP.",
+    "pivot": "If you lose early and have no gold, switch to a reroll comp whose units you already have.",
+    "pivotKurz": "Early losses without gold: reroll comp"
+   },
    "items": [
     {
      "unit": {
@@ -1350,16 +2124,16 @@
      },
      "items": [
       {
+       "name": "Guinsoo's Rageblade",
+       "bild": "da_guinsoosrageblade"
+      },
+      {
+       "name": "Kraken's Fury",
+       "bild": "da_krakensfury"
+      },
+      {
        "name": "Last Whisper",
        "bild": "da_lastwhisper"
-      },
-      {
-       "name": "Giant Slayer",
-       "bild": "da_giantslayer"
-      },
-      {
-       "name": "Red Buff",
-       "bild": "da_redbuff"
       }
      ]
     },
@@ -1371,20 +2145,145 @@
      },
      "items": [
       {
-       "name": "Deathblade",
-       "bild": "da_deathblade"
+       "name": "Hand Of Justice",
+       "bild": "da_handofjustice"
+      },
+      {
+       "name": "Sterak's Gage",
+       "bild": "da_steraksgage"
       },
       {
        "name": "Striker's Flail",
        "bild": "da_strikersflail"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Zac",
+      "bild": "zac",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Gargoyle Stoneplate",
+       "bild": "da_gargoylestoneplate"
       },
       {
-       "name": "Bloodthirster",
-       "bild": "da_bloodthirster"
+       "name": "Spirit Visage",
+       "bild": "da_spiritvisage"
+      },
+      {
+       "name": "Warmog's Armor",
+       "bild": "da_warmogsarmor"
       }
      ]
     }
    ],
+   "raenge": {
+    "eisen": 4.32,
+    "gold": 4.4,
+    "platin": 4.37,
+    "smaragd": 4.23,
+    "diamant": 4.22,
+    "meister": 4.22
+   },
+   "itemplan": {
+    "reihenfolge": [
+     {
+      "name": "Guinsoo's Rageblade",
+      "bild": "da_guinsoosrageblade"
+     },
+     {
+      "name": "Kraken's Fury",
+      "bild": "da_krakensfury"
+     },
+     {
+      "name": "Gargoyle Stoneplate",
+      "bild": "da_gargoylestoneplate"
+     },
+     {
+      "name": "Last Whisper",
+      "bild": "da_lastwhisper"
+     },
+     {
+      "name": "Hand Of Justice",
+      "bild": "da_handofjustice"
+     }
+    ],
+    "komponenten": [
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Needlessly Large Rod",
+      "bild": "da_component_needlesslylargerod"
+     },
+     {
+      "name": "Negatron Cloak",
+      "bild": "da_component_negatroncloak"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     }
+    ],
+    "alternativen": [
+     {
+      "unit": {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      "items": [
+       {
+        "name": "Deathblade",
+        "bild": "da_deathblade"
+       },
+       {
+        "name": "Giant Slayer",
+        "bild": "da_giantslayer"
+       },
+       {
+        "name": "Guinsoo's Rageblade",
+        "bild": "da_guinsoosrageblade"
+       }
+      ],
+      "schnitt": "3.83"
+     },
+     {
+      "unit": {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      "items": [
+       {
+        "name": "Giant Slayer",
+        "bild": "da_giantslayer"
+       },
+       {
+        "name": "Guinsoo's Rageblade",
+        "bild": "da_guinsoosrageblade"
+       },
+       {
+        "name": "Kraken's Fury",
+        "bild": "da_krakensfury"
+       }
+      ],
+      "schnitt": "3.88"
+     }
+    ]
+   },
    "phasen": [
     {
      "ab": "2-1",
@@ -1408,6 +2307,29 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Build frontline",
+      "ziel": "Upgrade Olaf, Gnar and Taric, protect your HP"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Taric",
+        "bild": "taric",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Bögen zuerst. Tank-Item auf Taric, das schützt deine HP.",
+      "en": "Bows first. Tank item on Taric, that protects your HP."
+     },
      "aufstellung": [
       {
        "name": "Olaf",
@@ -1470,6 +2392,46 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 5",
+      "ziel": "Level 5, Varus holds the items for Vayne"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Varus",
+        "bild": "varus",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Kraken's Fury",
+         "bild": "da_krakensfury"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Taric",
+        "bild": "taric",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Varus hält Rageblade und Kraken's für Vayne.",
+      "en": "Varus holds Rageblade and Kraken's for Vayne."
+     },
      "aufstellung": [
       {
        "name": "Varus",
@@ -1555,6 +2517,50 @@
        "kosten": 2
       }
      ],
+     "en": {
+      "kurz": "Level 6",
+      "ziel": "Level 6, add another Juggernaut"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Varus",
+        "bild": "varus",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Kraken's Fury",
+         "bild": "da_krakensfury"
+        },
+        {
+         "name": "Last Whisper",
+         "bild": "da_lastwhisper"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Taric",
+        "bild": "taric",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Varus auf drei Items, Tank-Items auf Taric.",
+      "en": "Three items on Varus, tank items on Taric."
+     },
      "aufstellung": [
       {
        "name": "Varus",
@@ -1654,6 +2660,50 @@
        "kosten": 2
       }
      ],
+     "en": {
+      "kurz": "Level 7",
+      "ziel": "Level 7, unlock Vayne and Zac"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Vayne",
+        "bild": "vayne",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Kraken's Fury",
+         "bild": "da_krakensfury"
+        },
+        {
+         "name": "Last Whisper",
+         "bild": "da_lastwhisper"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Taric",
+        "bild": "taric",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Vayne da? Varus verkaufen, seine Items gehen auf Vayne.",
+      "en": "Vayne found? Sell Varus and move the items to Vayne."
+     },
      "aufstellung": [
       {
        "name": "Vayne",
@@ -1767,6 +2817,71 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Level 8, roll",
+      "ziel": "Level 8, roll: Vayne, Zac, Yorick, Graves to 2 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Vayne",
+        "bild": "vayne",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Kraken's Fury",
+         "bild": "da_krakensfury"
+        },
+        {
+         "name": "Last Whisper",
+         "bild": "da_lastwhisper"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Zac",
+        "bild": "zac",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        },
+        {
+         "name": "Warmog's Armor",
+         "bild": "da_warmogsarmor"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Graves",
+        "bild": "graves",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Tank-Items von Taric auf Zac, sobald er zwei Sterne hat.",
+      "en": "Move the tank items from Taric to Zac once Zac is two-star."
+     },
      "aufstellung": [
       {
        "name": "Vayne",
@@ -1894,6 +3009,79 @@
        "kosten": 5
       }
      ],
+     "en": {
+      "kurz": "Level 9",
+      "ziel": "Level 9, add Pyke and Twisted Fate"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Vayne",
+        "bild": "vayne",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Kraken's Fury",
+         "bild": "da_krakensfury"
+        },
+        {
+         "name": "Last Whisper",
+         "bild": "da_lastwhisper"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Zac",
+        "bild": "zac",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        },
+        {
+         "name": "Warmog's Armor",
+         "bild": "da_warmogsarmor"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Graves",
+        "bild": "graves",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Hand Of Justice",
+         "bild": "da_handofjustice"
+        },
+        {
+         "name": "Sterak's Gage",
+         "bild": "da_steraksgage"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Vayne und Zac voll, Reste auf Graves.",
+      "en": "Vayne and Zac full, leftovers on Graves."
+     },
      "aufstellung": [
       {
        "name": "Vayne",
@@ -2119,6 +3307,13 @@
      "sterne": 1
     }
    ],
+   "en": {
+    "name": "Bodyguard Jax",
+    "stil": "Reroll at level 6",
+    "start": "B.F. Sword, Tear or Recurve Bow. Early Jax, Nasus, Lillia and Kennen.",
+    "pivot": "If Seraphine is missing after the stage 2 carousel, switch to Renegade Qiyana.",
+    "pivotKurz": "Seraphine not unlocked: Qiyana"
+   },
    "items": [
     {
      "unit": {
@@ -2136,8 +3331,8 @@
        "bild": "da_bloodthirster"
       },
       {
-       "name": "Nashor's Tooth",
-       "bild": "da_nashorstooth"
+       "name": "Spear of Shojin",
+       "bild": "da_spearofshojin"
       }
      ]
     },
@@ -2149,20 +3344,100 @@
      },
      "items": [
       {
+       "name": "Morellonomicon",
+       "bild": "da_morellonomicon"
+      },
+      {
+       "name": "Spear of Shojin",
+       "bild": "da_spearofshojin"
+      },
+      {
        "name": "Void Staff",
        "bild": "da_voidstaff"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Nasus",
+      "bild": "nasus",
+      "kosten": 2
+     },
+     "items": [
+      {
+       "name": "Crownguard",
+       "bild": "da_crownguard"
       },
       {
-       "name": "Blue Buff",
-       "bild": "da_bluebuff"
+       "name": "Spirit Visage",
+       "bild": "da_spiritvisage"
       },
       {
-       "name": "Archangel's Staff",
-       "bild": "da_archangelsstaff"
+       "name": "Warmog's Armor",
+       "bild": "da_warmogsarmor"
       }
      ]
     }
    ],
+   "raenge": {
+    "eisen": 4.21,
+    "gold": 4.28,
+    "platin": 4.25,
+    "smaragd": 4.11,
+    "diamant": 4.14,
+    "meister": 4.22
+   },
+   "itemplan": {
+    "reihenfolge": [
+     {
+      "name": "Titan's Resolve",
+      "bild": "da_titansresolve"
+     },
+     {
+      "name": "Bloodthirster",
+      "bild": "da_bloodthirster"
+     },
+     {
+      "name": "Spear of Shojin",
+      "bild": "da_spearofshojin"
+     },
+     {
+      "name": "Crownguard",
+      "bild": "da_crownguard"
+     },
+     {
+      "name": "Morellonomicon",
+      "bild": "da_morellonomicon"
+     }
+    ],
+    "komponenten": [
+     {
+      "name": "B.F. Sword",
+      "bild": "da_component_bfsword"
+     },
+     {
+      "name": "B.F. Sword",
+      "bild": "da_component_bfsword"
+     },
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Chain Vest",
+      "bild": "da_component_chainvest"
+     },
+     {
+      "name": "Negatron Cloak",
+      "bild": "da_component_negatroncloak"
+     },
+     {
+      "name": "Tear of the Goddess",
+      "bild": "da_component_tearofthegoddess"
+     }
+    ],
+    "alternativen": []
+   },
    "phasen": [
     {
      "ab": "2-1",
@@ -2191,6 +3466,46 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 4, roll",
+      "ziel": "Level 4, roll four times before the carousel to unlock Seraphine"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Jax",
+        "bild": "jax",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Titan's Resolve",
+         "bild": "da_titansresolve"
+        },
+        {
+         "name": "Bloodthirster",
+         "bild": "da_bloodthirster"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Nasus",
+        "bild": "nasus",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Titan's zuerst auf Jax, danach Bloodthirster.",
+      "en": "Titan's first on Jax, then Bloodthirster."
+     },
      "aufstellung": [
       {
        "name": "Jax",
@@ -2267,6 +3582,50 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Level 6, roll",
+      "ziel": "Level 6, roll until Jax, Nasus and Seraphine are 3 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Jax",
+        "bild": "jax",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Titan's Resolve",
+         "bild": "da_titansresolve"
+        },
+        {
+         "name": "Bloodthirster",
+         "bild": "da_bloodthirster"
+        },
+        {
+         "name": "Spear of Shojin",
+         "bild": "da_spearofshojin"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Nasus",
+        "bild": "nasus",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Jax auf drei Items, danach Crownguard auf Nasus.",
+      "en": "Three items on Jax, then Crownguard on Nasus."
+     },
      "aufstellung": [
       {
        "name": "Jax",
@@ -2366,6 +3725,71 @@
        "kosten": 4
       }
      ],
+     "en": {
+      "kurz": "Level 7",
+      "ziel": "Level 7, Leona for six Bodyguards"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Jax",
+        "bild": "jax",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Titan's Resolve",
+         "bild": "da_titansresolve"
+        },
+        {
+         "name": "Bloodthirster",
+         "bild": "da_bloodthirster"
+        },
+        {
+         "name": "Spear of Shojin",
+         "bild": "da_spearofshojin"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Nasus",
+        "bild": "nasus",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        },
+        {
+         "name": "Warmog's Armor",
+         "bild": "da_warmogsarmor"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Seraphine",
+        "bild": "seraphine",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Morellonomicon",
+         "bild": "da_morellonomicon"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Morellonomicon auf Seraphine, Nasus auffüllen.",
+      "en": "Morellonomicon on Seraphine, fill up Nasus."
+     },
      "aufstellung": [
       {
        "name": "Jax",
@@ -2479,6 +3903,79 @@
        "kosten": 5
       }
      ],
+     "en": {
+      "kurz": "Level 8",
+      "ziel": "Level 8, add Vi, in long games level 9 with Zeri"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Jax",
+        "bild": "jax",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Titan's Resolve",
+         "bild": "da_titansresolve"
+        },
+        {
+         "name": "Bloodthirster",
+         "bild": "da_bloodthirster"
+        },
+        {
+         "name": "Spear of Shojin",
+         "bild": "da_spearofshojin"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Seraphine",
+        "bild": "seraphine",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Morellonomicon",
+         "bild": "da_morellonomicon"
+        },
+        {
+         "name": "Spear of Shojin",
+         "bild": "da_spearofshojin"
+        },
+        {
+         "name": "Void Staff",
+         "bild": "da_voidstaff"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Nasus",
+        "bild": "nasus",
+        "kosten": 2
+       },
+       "items": [
+        {
+         "name": "Crownguard",
+         "bild": "da_crownguard"
+        },
+        {
+         "name": "Spirit Visage",
+         "bild": "da_spiritvisage"
+        },
+        {
+         "name": "Warmog's Armor",
+         "bild": "da_warmogsarmor"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Alle drei Träger auf drei Items auffüllen.",
+      "en": "Fill all three carriers to three items."
+     },
      "aufstellung": [
       {
        "name": "Jax",
@@ -2695,6 +4192,13 @@
      "sterne": 1
     }
    ],
+   "en": {
+    "name": "Swiftstriker Kayle",
+    "stil": "Fast 8",
+    "start": "Rod, Sparring Gloves or Recurve Bow. Strong start with Pentakill.",
+    "pivot": "If you are on a loss streak or only have AD items, switch to Draven and Kai'Sa.",
+    "pivotKurz": "Loss streak or only AD items: Draven"
+   },
    "items": [
     {
      "unit": {
@@ -2708,12 +4212,12 @@
        "bild": "da_guinsoosrageblade"
       },
       {
-       "name": "Guinsoo's Rageblade",
-       "bild": "da_guinsoosrageblade"
+       "name": "Jeweled Gauntlet",
+       "bild": "da_jeweledgauntlet"
       },
       {
-       "name": "Rabadon's Deathcap",
-       "bild": "da_rabadonsdeathcap"
+       "name": "Striker's Flail",
+       "bild": "da_strikersflail"
       }
      ]
     },
@@ -2725,20 +4229,100 @@
      },
      "items": [
       {
-       "name": "Spirit Visage",
-       "bild": "da_spiritvisage"
+       "name": "Gargoyle Stoneplate",
+       "bild": "da_gargoylestoneplate"
+      },
+      {
+       "name": "Gargoyle Stoneplate",
+       "bild": "da_gargoylestoneplate"
       },
       {
        "name": "Protector's Vow",
        "bild": "da_protectorsvow"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Mel",
+      "bild": "mel",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Morellonomicon",
+       "bild": "da_morellonomicon"
       },
       {
-       "name": "Bramble Vest",
-       "bild": "da_bramblevest"
+       "name": "Spear of Shojin",
+       "bild": "da_spearofshojin"
+      },
+      {
+       "name": "Void Staff",
+       "bild": "da_voidstaff"
       }
      ]
     }
    ],
+   "raenge": {
+    "eisen": 4.29,
+    "gold": 4.31,
+    "platin": 4.2,
+    "smaragd": 4.12,
+    "diamant": 4.17,
+    "meister": 4.25
+   },
+   "itemplan": {
+    "reihenfolge": [
+     {
+      "name": "Guinsoo's Rageblade",
+      "bild": "da_guinsoosrageblade"
+     },
+     {
+      "name": "Jeweled Gauntlet",
+      "bild": "da_jeweledgauntlet"
+     },
+     {
+      "name": "Gargoyle Stoneplate",
+      "bild": "da_gargoylestoneplate"
+     },
+     {
+      "name": "Spear of Shojin",
+      "bild": "da_spearofshojin"
+     },
+     {
+      "name": "Striker's Flail",
+      "bild": "da_strikersflail"
+     }
+    ],
+    "komponenten": [
+     {
+      "name": "Needlessly Large Rod",
+      "bild": "da_component_needlesslylargerod"
+     },
+     {
+      "name": "Needlessly Large Rod",
+      "bild": "da_component_needlesslylargerod"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     },
+     {
+      "name": "Sparring Gloves",
+      "bild": "da_component_sparringgloves"
+     },
+     {
+      "name": "Recurve Bow",
+      "bild": "da_component_recurvebow"
+     },
+     {
+      "name": "Giant's Belt",
+      "bild": "da_component_giantsbelt"
+     }
+    ],
+    "alternativen": []
+   },
    "phasen": [
     {
      "ab": "2-1",
@@ -2767,6 +4351,42 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Collect Pentakill",
+      "ziel": "Collect Olaf, Gnar, Karthus and Ziggs, keep the win streak"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Ziggs",
+        "bild": "ziggs",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gnar",
+        "bild": "gnar",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Rageblade zuerst, Ziggs trägt es bis Kayle kommt.",
+      "en": "Rageblade first, Ziggs carries it until Kayle arrives."
+     },
      "aufstellung": [
       {
        "name": "Olaf",
@@ -2838,6 +4458,46 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 5",
+      "ziel": "Level 5, Pentakill active, Ziggs holds the items for Kayle"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Ziggs",
+        "bild": "ziggs",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Jeweled Gauntlet",
+         "bild": "da_jeweledgauntlet"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Gnar",
+        "bild": "gnar",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Ziggs hält alle Carry-Items für Kayle.",
+      "en": "Ziggs holds every carry item for Kayle."
+     },
      "aufstellung": [
       {
        "name": "Ziggs",
@@ -2923,6 +4583,50 @@
        "kosten": 3
       }
      ],
+     "en": {
+      "kurz": "Level 6",
+      "ziel": "Level 6, add Swain or Galio"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Ziggs",
+        "bild": "ziggs",
+        "kosten": 1
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Jeweled Gauntlet",
+         "bild": "da_jeweledgauntlet"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Swain",
+        "bild": "swain",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Ziggs auf drei Items, Tank-Items auf Swain.",
+      "en": "Three items on Ziggs, tank items on Swain."
+     },
      "aufstellung": [
       {
        "name": "Ziggs",
@@ -3022,6 +4726,50 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 7, short roll",
+      "ziel": "Level 7, unlock Kayle and roll a little for her"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Kayle",
+        "bild": "kayle",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Jeweled Gauntlet",
+         "bild": "da_jeweledgauntlet"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Swain",
+        "bild": "swain",
+        "kosten": 3
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Kayle da? Ziggs verkaufen, seine Items gehen auf Kayle.",
+      "en": "Kayle found? Sell Ziggs and move the items to Kayle."
+     },
      "aufstellung": [
       {
        "name": "Kayle",
@@ -3130,6 +4878,58 @@
        "kosten": 1
       }
      ],
+     "en": {
+      "kurz": "Level 8, roll",
+      "ziel": "Level 8, roll until Kayle, Locke and Yorick are 2 stars"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Kayle",
+        "bild": "kayle",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Jeweled Gauntlet",
+         "bild": "da_jeweledgauntlet"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Yorick",
+        "bild": "yorick",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Protector's Vow",
+         "bild": "da_protectorsvow"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Tank-Items von Swain auf Yorick, sobald er zwei Sterne hat.",
+      "en": "Move the tank items from Swain to Yorick once Yorick is two-star."
+     },
      "aufstellung": [
       {
        "name": "Kayle",
@@ -3248,6 +5048,79 @@
        "kosten": 7
       }
      ],
+     "en": {
+      "kurz": "Level 9",
+      "ziel": "Level 9, add Mel, Smeech from nine active traits"
+     },
+     "halter": [
+      {
+       "unit": {
+        "name": "Kayle",
+        "bild": "kayle",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Guinsoo's Rageblade",
+         "bild": "da_guinsoosrageblade"
+        },
+        {
+         "name": "Jeweled Gauntlet",
+         "bild": "da_jeweledgauntlet"
+        },
+        {
+         "name": "Striker's Flail",
+         "bild": "da_strikersflail"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Yorick",
+        "bild": "yorick",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Gargoyle Stoneplate",
+         "bild": "da_gargoylestoneplate"
+        },
+        {
+         "name": "Protector's Vow",
+         "bild": "da_protectorsvow"
+        }
+       ]
+      },
+      {
+       "unit": {
+        "name": "Mel",
+        "bild": "mel",
+        "kosten": 4
+       },
+       "items": [
+        {
+         "name": "Morellonomicon",
+         "bild": "da_morellonomicon"
+        },
+        {
+         "name": "Spear of Shojin",
+         "bild": "da_spearofshojin"
+        },
+        {
+         "name": "Void Staff",
+         "bild": "da_voidstaff"
+        }
+       ]
+      }
+     ],
+     "itemText": {
+      "de": "Kayle und Yorick voll, Reste auf Mel.",
+      "en": "Kayle and Yorick full, leftovers on Mel."
+     },
      "aufstellung": [
       {
        "name": "Kayle",

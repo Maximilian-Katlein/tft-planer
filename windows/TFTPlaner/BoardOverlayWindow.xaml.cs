@@ -18,6 +18,7 @@ public partial class BoardOverlayWindow : Window
 {
     private readonly AppState _state;
     private readonly List<FrameworkElement> _handles = new();
+    private bool _dragging;
 
     public BoardOverlayWindow(AppState state)
     {
@@ -154,6 +155,8 @@ public partial class BoardOverlayWindow : Window
             HexCanvas.Children.Add(badge);
         }
 
+        if (_dragging) return;
+
         // 3. Calibration handles
         foreach (var h in _handles) CalibCanvas.Children.Remove(h);
         _handles.Clear();
@@ -178,7 +181,6 @@ public partial class BoardOverlayWindow : Window
 
     private void AddCornerHandle(string label, Func<NormPunkt> getter, Size size)
     {
-        var p = getter();
         var sp = new StackPanel { Cursor = System.Windows.Input.Cursors.Hand };
         sp.Children.Add(new Ellipse
         {
@@ -198,29 +200,38 @@ public partial class BoardOverlayWindow : Window
             Child = new TextBlock { Text = label, Foreground = Brushes.White, FontSize = 10, FontWeight = FontWeights.Bold }
         });
 
-        bool dragging = false;
-        sp.MouseLeftButtonDown += (_, e) => { dragging = true; sp.CaptureMouse(); e.Handled = true; };
+        void Place()
+        {
+            var at = getter();
+            Canvas.SetLeft(sp, at.X * size.Width - sp.DesiredSize.Width / 2);
+            Canvas.SetTop(sp, at.Y * size.Height - 11);
+        }
+
+        void EndDrag()
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            sp.ReleaseMouseCapture();
+            _state.SaveBoardTrapez();
+            RenderBoard();
+        }
+
+        sp.MouseLeftButtonDown += (_, e) => { _dragging = sp.CaptureMouse(); e.Handled = true; };
         sp.MouseMove += (_, e) =>
         {
-            if (!dragging) return;
+            if (!_dragging || !sp.IsMouseCaptured) return;
             var pos = e.GetPosition(CalibCanvas);
             var pt = getter();
             pt.X = Math.Clamp(pos.X / Math.Max(1, size.Width), 0.05, 0.95);
             pt.Y = Math.Clamp(pos.Y / Math.Max(1, size.Height), 0.15, 0.92);
+            Place();
             RenderBoard();
         };
-        sp.MouseLeftButtonUp += (_, e) =>
-        {
-            if (!dragging) return;
-            dragging = false;
-            sp.ReleaseMouseCapture();
-            _state.SaveBoardTrapez();
-            e.Handled = true;
-        };
+        sp.MouseLeftButtonUp += (_, e) => { EndDrag(); e.Handled = true; };
+        sp.LostMouseCapture += (_, _) => EndDrag();
 
         sp.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(sp, p.X * size.Width - sp.DesiredSize.Width / 2);
-        Canvas.SetTop(sp, p.Y * size.Height - 11);
+        Place();
         CalibCanvas.Children.Add(sp);
         _handles.Add(sp);
     }

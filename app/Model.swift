@@ -35,22 +35,90 @@ struct HexPlatz: Codable, Hashable {
     }
 }
 
+enum HexOrdnung {
+    static func entzerren(_ plaetze: [HexPlatz]) -> [HexPlatz] {
+        var belegt = Set<Int>()
+        var erg: [HexPlatz] = []
+        for p in plaetze {
+            let row = min(max(p.row, 0), 3), col = min(max(p.col, 0), 6)
+            guard let frei = naechsterFreier(row: row, col: col, belegt: belegt) else { break }
+            belegt.insert(frei.row * 7 + frei.col)
+            erg.append(HexPlatz(name: p.name, bild: p.bild, kosten: p.kosten, row: frei.row, col: frei.col, rolle: p.rolle, sterne: p.sterne, warnung: p.warnung))
+        }
+        return erg
+    }
+
+    private static func naechsterFreier(row: Int, col: Int, belegt: Set<Int>) -> (row: Int, col: Int)? {
+        func x(_ r: Int, _ c: Int) -> Double { Double(c) + (r % 2 == 1 ? 0.5 : 0) }
+        var bester: (row: Int, col: Int, abstand: Double)?
+        for r in 0..<4 {
+            for c in 0..<7 where !belegt.contains(r * 7 + c) {
+                let dx = x(r, c) - x(row, col), dy = Double(r - row) * 1.5
+                let abstand = dx * dx + dy * dy
+                if bester == nil || abstand < bester!.abstand { bester = (r, c, abstand) }
+            }
+        }
+        return bester.map { ($0.row, $0.col) }
+    }
+}
+
+struct PhasenText: Codable, Hashable {
+    let kurz, ziel: String?
+}
+
+struct CompText: Codable, Hashable {
+    let name, stil, start, pivot, pivotKurz: String?
+}
+
 struct Phase: Codable, Hashable {
-    let ab, aktion, kurz, ziel: String
+    let ab, aktion: String
+    var kurz, ziel: String
     let board: [UnitInfo]
     let aufstellung: [HexPlatz]?
+    var en: PhasenText? = nil
+    var halter: [Kit]? = nil
+    var itemText: Zweisprachig? = nil
+
+    func fuer(_ s: Sprache) -> Phase {
+        guard s == .en, let en else { return self }
+        var p = self
+        p.kurz = en.kurz ?? kurz
+        p.ziel = en.ziel ?? ziel
+        return p
+    }
 }
 
 struct Comp: Codable, Hashable {
-    let name, stil, start, pivot, pivotKurz, schnitt, code: String
-    let pivotZu: Int
+    var name, stil, start, pivot, pivotKurz: String
+    let schnitt, code: String
+    var pivotZu: Int
     let board: [UnitInfo]
     let aufstellung: [HexPlatz]?
     let items: [Kit]
-    let phasen: [Phase]
+    var phasen: [Phase]
+    var en: CompText? = nil
+    var raenge: [String: Double]? = nil
+    var itemplan: ItemPlan? = nil
+
+    func fuer(_ s: Sprache) -> Comp {
+        guard s == .en else { return self }
+        var c = self
+        c.name = en?.name ?? name
+        c.stil = en?.stil ?? stil
+        c.start = en?.start ?? start
+        c.pivot = en?.pivot ?? pivot
+        c.pivotKurz = en?.pivotKurz ?? pivotKurz
+        c.phasen = phasen.map { $0.fuer(s) }
+        return c
+    }
 }
 
-struct Plan: Codable { let patch, stand: String; let comps: [Comp] }
+struct Plan: Codable {
+    let patch, stand: String
+    let comps: [Comp]
+
+    var brauchbar: Bool { !comps.isEmpty && comps.allSatisfy { !$0.phasen.isEmpty } }
+}
 
 struct NormPunkt: Codable, Equatable, Hashable {
     var x: Double
@@ -64,6 +132,12 @@ struct BoardTrapez: Codable, Equatable, Hashable {
     var bottomRight: NormPunkt
 
     static let standard = BoardTrapez(
+        topLeft: NormPunkt(x: 0.2645, y: 0.3606),
+        topRight: NormPunkt(x: 0.708, y: 0.3602),
+        bottomLeft: NormPunkt(x: 0.2322, y: 0.6429),
+        bottomRight: NormPunkt(x: 0.7397, y: 0.643)
+    )
+    static let alterStandard = BoardTrapez(
         topLeft: NormPunkt(x: 0.258, y: 0.475),
         topRight: NormPunkt(x: 0.722, y: 0.475),
         bottomLeft: NormPunkt(x: 0.205, y: 0.748),
@@ -71,12 +145,16 @@ struct BoardTrapez: Codable, Equatable, Hashable {
     )
 
     func punkt(u: Double, v: Double, in size: CGSize) -> CGPoint {
-        let tx = topLeft.x + (topRight.x - topLeft.x) * u
-        let ty = topLeft.y + (topRight.y - topLeft.y) * u
-        let bx = bottomLeft.x + (bottomRight.x - bottomLeft.x) * u
-        let by = bottomLeft.y + (bottomRight.y - bottomLeft.y) * u
-        let x = tx + (bx - tx) * v
-        let y = ty + (by - ty) * v
+        let ax = topRight.x - bottomRight.x, ay = topRight.y - bottomRight.y
+        let bx = bottomLeft.x - bottomRight.x, by = bottomLeft.y - bottomRight.y
+        let sx = topLeft.x - topRight.x + bottomRight.x - bottomLeft.x
+        let sy = topLeft.y - topRight.y + bottomRight.y - bottomLeft.y
+        let det = ax * by - bx * ay
+        let g = abs(det) < 1e-9 ? 0 : (sx * by - bx * sy) / det
+        let h = abs(det) < 1e-9 ? 0 : (ax * sy - sx * ay) / det
+        let w = max(0.05, g * u + h * v + 1)
+        let x = ((topRight.x - topLeft.x + g * topRight.x) * u + (bottomLeft.x - topLeft.x + h * bottomLeft.x) * v + topLeft.x) / w
+        let y = ((topRight.y - topLeft.y + g * topRight.y) * u + (bottomLeft.y - topLeft.y + h * bottomLeft.y) * v + topLeft.y) / w
         return CGPoint(x: x * size.width, y: y * size.height)
     }
 
@@ -116,11 +194,22 @@ struct Runde: Comparable, Hashable {
               let s = Int(m.1), let r = Int(m.2) else { return nil }
         return Runde(stage: s, round: r)
     }
+
+    static func ausPhase(_ text: String) -> Runde? {
+        if let r = lesen(text) { return r }
+        guard let m = text.firstMatch(of: /(?i)(?:stage|phase|runde|round)\s*([1-9])(?:$|[^0-9])/), let s = Int(m.1) else { return nil }
+        return Runde(stage: s, round: 1)
+    }
 }
 
 extension Comp {
     func index(fuer runde: Runde) -> Int {
-        phasen.lastIndex { Runde.lesen($0.ab)! <= runde } ?? 0
+        var bester: (idx: Int, ab: Runde)?
+        for (i, p) in phasen.enumerated() {
+            guard let ab = Runde.ausPhase(p.ab), ab <= runde else { continue }
+            if bester == nil || ab >= bester!.ab { bester = (i, ab) }
+        }
+        return bester?.idx ?? 0
     }
 
     func alleUnits(ab phaseIndex: Int) -> [UnitInfo] {
@@ -135,18 +224,18 @@ extension Comp {
 
     func aktuelleAufstellung(phaseIndex: Int) -> [HexPlatz] {
         if phasen.indices.contains(phaseIndex), let p = phasen[phaseIndex].aufstellung, !p.isEmpty {
-            return p
+            return HexOrdnung.entzerren(p)
         }
         if let a = aufstellung, !a.isEmpty {
-            return a
+            return HexOrdnung.entzerren(a)
         }
         // Fallback if custom comps.json has no hex coords yet
-        return (phasen.indices.contains(phaseIndex) ? phasen[phaseIndex].board : board).enumerated().map { idx, u in
+        return HexOrdnung.entzerren((phasen.indices.contains(phaseIndex) ? phasen[phaseIndex].board : board).enumerated().map { idx, u in
             let isCarry = items.first?.unit.bild == u.bild
             let row = isCarry ? 3 : (idx < 5 ? 0 : 3)
             let col = isCarry ? 0 : (idx % 7)
             return HexPlatz(name: u.name, bild: u.bild, kosten: u.kosten, row: row, col: col, rolle: isCarry ? "carry" : "tank")
-        }
+        })
     }
 }
 
@@ -206,7 +295,7 @@ enum AboAnbieter: String, CaseIterable, Identifiable {
     }
     var loginBefehl: String {
         switch self {
-        case .claude: "claude login"
+        case .claude: "claude auth login"
         case .codex: "codex login"
         case .gemini: "gemini"
         case .api: ""
@@ -217,13 +306,26 @@ enum AboAnbieter: String, CaseIterable, Identifiable {
 enum CoachModell: String, CaseIterable, Identifiable {
     case sonnet
     case haiku
+    case opus
+    static let live: [CoachModell] = [.sonnet, .haiku]
+    static let meta: [CoachModell] = [.opus, .sonnet]
     var id: String { rawValue }
     var titel: String {
         switch self {
         case .sonnet: "Sonnet"
         case .haiku: "Haiku"
+        case .opus: "Opus 5.6"
         }
     }
+    var apiName: String {
+        switch self {
+        case .sonnet: "claude-sonnet-5-6"
+        case .haiku: "claude-haiku-5-5"
+        case .opus: "claude-opus-5-6"
+        }
+    }
+    var cliName: String { self == .opus ? apiName : rawValue }
+    var effort: String { self == .opus ? "medium" : "low" }
 }
 
 enum LiveAktion: String, Codable, Hashable {
@@ -286,6 +388,8 @@ struct LiveRat: Hashable {
     let pivot: PivotHinweis
     let pivotCompIndex: Int?
     let dauerMs: Int?
+    var bank: [BankPlatz?] = []
+    var verkaufen: [Verkauf] = []
 
     var standKurz: String? {
         var teile: [String] = []
@@ -375,16 +479,61 @@ struct LiveRat: Hashable {
             empfehlung: empfehlung,
             itemsTipp: itemsTipp,
             boardTipp: boardTipp,
-            aufstellung: aufstellung,
+            aufstellung: HexOrdnung.entzerren(aufstellung),
             pivot: PivotHinweis(empfohlen: pivotEmpfohlen, comp: pivotCompName, grund: pivotGrund),
             pivotCompIndex: pivotIdx,
-            dauerMs: dauerMs
+            dauerMs: dauerMs,
+            bank: (raw["bank"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? [],
+            verkaufen: ((raw["verkaufen"] as? [Any]) ?? []).compactMap { e in
+                guard let v = e as? [String: Any], let platz = ganzzahl(v["platz"]), let unit = v["unit"] as? String else { return nil }
+                return Verkauf(platz: platz, unit: unit.trimmingCharacters(in: .whitespacesAndNewlines), grund: (v["grund"] as? String) ?? "")
+            }
         )
     }
 
-    private static func ganzzahl(_ wert: Any?) -> Int? {
+    static func teilweise(aus text: String, vorher: LiveRat?) -> LiveRat? {
+        guard let empfehlung = fertigesFeld("empfehlung", in: text), !empfehlung.isEmpty else { return nil }
+        return LiveRat(
+            aktion: LiveAktion(aus: fertigesFeld("aktion", in: text) ?? "HALTEN"),
+            runde: fertigesFeld("runde", in: text),
+            level: fertigeZahl("level", in: text),
+            gold: fertigeZahl("gold", in: text),
+            hp: fertigeZahl("hp", in: text),
+            kaufen: fertigeListe("kaufen", in: text),
+            empfehlung: empfehlung,
+            itemsTipp: nil,
+            boardTipp: nil,
+            aufstellung: vorher?.aufstellung ?? [],
+            pivot: PivotHinweis(empfohlen: false, comp: nil, grund: ""),
+            pivotCompIndex: nil,
+            dauerMs: nil
+        )
+    }
+
+    private static func treffer(_ muster: String, in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: muster),
+              let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let r = Range(m.range(at: 1), in: text) else { return nil }
+        return String(text[r])
+    }
+
+    private static func fertigesFeld(_ name: String, in text: String) -> String? {
+        guard let roh = treffer("\"\(name)\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")", in: text) else { return nil }
+        return try? JSONDecoder().decode(String.self, from: Data(roh.utf8))
+    }
+
+    private static func fertigeZahl(_ name: String, in text: String) -> Int? {
+        treffer("\"\(name)\"\\s*:\\s*(-?[0-9]{1,4})\\s*[,}]", in: text).flatMap { Int($0) }
+    }
+
+    private static func fertigeListe(_ name: String, in text: String) -> [String] {
+        guard let roh = treffer("\"\(name)\"\\s*:\\s*(\\[[^\\]]*\\])", in: text) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: Data(roh.utf8))) ?? []
+    }
+
+    static func ganzzahl(_ wert: Any?) -> Int? {
         if let i = wert as? Int { return i }
-        if let d = wert as? Double { return Int(d) }
+        if let d = wert as? Double { return Int(exactly: d.rounded(.towardZero)) }
         if let s = wert as? String { return Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
         return nil
     }
@@ -420,6 +569,14 @@ struct HudStand: Hashable {
     let level: Int?
     let gold: Int?
     let shopNamen: [String]
+    var shopAlle: [String] = []
+
+    func mitShop(_ zeilen: [String]) -> HudStand {
+        let keys = zeilen.compactMap { Bank.championKey($0) ?? Bank.championKey($0.replacingOccurrences(of: #"[^A-Za-z]+\d*$"#, with: "", options: .regularExpression)) }
+        let bekannt = Set(shopNamen.compactMap { Daten.unit(fuer: $0)?.bild })
+        let neu = Set(keys).subtracting(bekannt).sorted().compactMap { Daten.unit(fuer: $0)?.name }
+        return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted())
+    }
 
     var kurz: String? {
         var teile: [String] = []
@@ -429,15 +586,35 @@ struct HudStand: Hashable {
     }
 }
 
+struct HudZeile: Hashable {
+    let text: String
+    var x: Double?
+    var y: Double?
+
+    var imGoldFeld: Bool {
+        guard let x, let y else { return false }
+        return (0.38...0.56).contains(x) && (0.18...0.5).contains(y)
+    }
+}
+
 enum ShopAbgleich {
     static func erkenneHud(aus zeilen: [String]) -> HudStand {
+        erkenneHud(aus: zeilen.map { HudZeile(text: $0) })
+    }
+
+    private static func goldZahl(_ text: String) -> Int? {
+        guard let m = text.firstMatch(of: /^([0-9]{1,3})g?$/), let g = Int(m.1), (0...250).contains(g) else { return nil }
+        return g
+    }
+
+    static func erkenneHud(aus zeilen: [HudZeile]) -> HudStand {
         var level: Int?
-        var gold: Int?
+        var gold = zeilen.lazy.filter(\.imGoldFeld).compactMap { goldZahl($0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.first
         var gesehen = Set<String>()
         var shop: [String] = []
 
         for z in zeilen {
-            let sauber = z.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sauber = z.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !sauber.isEmpty else { continue }
 
             if level == nil, let m = sauber.firstMatch(of: /(?i)(?:lvl?|level|stufe)\.?\s*([1-9]|10)(?:$|[^0-9])/),
@@ -445,11 +622,8 @@ enum ShopAbgleich {
                 level = l
             }
 
-            if gold == nil, let m = sauber.firstMatch(of: /^([0-9]{1,3})g?$/),
-               let g = Int(m.1), (0...250).contains(g) {
-                if g == 0 || g >= 6 {
-                    gold = g
-                }
+            if gold == nil, let g = goldZahl(sauber), g == 0 || g >= 6 {
+                gold = g
             }
 
             if let u = Daten.unit(fuer: sauber), gesehen.insert(u.bild).inserted {
@@ -482,6 +656,10 @@ enum ShopAbgleich {
     }
 }
 
+func champKey(_ name: String) -> String {
+    name.lowercased().replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+}
+
 func normalisiere(_ text: String) -> String {
     text.lowercased()
         .replacingOccurrences(of: "'", with: "")
@@ -498,34 +676,52 @@ enum Daten {
         return base.appending(path: "TFT-Planer", directoryHint: .isDirectory)
     }()
 
-    static var plan: Plan = ladePlan()
-    static var alleUnits: [UnitInfo] = baueAlleUnits(aus: plan)
-    private static var unitByKey: [String: UnitInfo] = baueIndex(aus: alleUnits)
+    static let nurMitgeliefert = CommandLine.arguments.contains("--pruefen")
+
+    private struct Stand {
+        let plan: Plan
+        let alleUnits: [UnitInfo]
+        let unitByKey: [String: UnitInfo]
+
+        init(_ plan: Plan) {
+            self.plan = plan
+            alleUnits = Daten.baueAlleUnits(aus: plan)
+            unitByKey = Daten.baueIndex(aus: alleUnits)
+        }
+    }
+
+    private static let sperre = NSLock()
+    private static var aktuell = Stand(ladePlan())
     private static var cache: [String: NSImage] = [:]
+
+    private static var stand: Stand { sperre.withLock { aktuell } }
+    static var plan: Plan { stand.plan }
+    static var alleUnits: [UnitInfo] { stand.alleUnits }
 
     static var benutzerCompsPfad: URL { benutzerOrdner.appending(path: "comps.json") }
     static var benutzerImgOrdner: URL { benutzerOrdner.appending(path: "img", directoryHint: .isDirectory) }
 
     static func ladePlan() -> Plan {
         let fm = FileManager.default
-        if fm.fileExists(atPath: benutzerCompsPfad.path),
+        if !nurMitgeliefert, fm.fileExists(atPath: benutzerCompsPfad.path),
            let data = try? Data(contentsOf: benutzerCompsPfad),
            let p = try? JSONDecoder().decode(Plan.self, from: data),
-           !p.comps.isEmpty {
+           p.brauchbar {
             return p
         }
         return try! JSONDecoder().decode(Plan.self, from: Data(contentsOf: ordner.appending(path: "comps.json")))
     }
 
     static func neuLaden() {
-        plan = ladePlan()
-        alleUnits = baueAlleUnits(aus: plan)
-        unitByKey = baueIndex(aus: alleUnits)
-        cache.removeAll()
+        let neu = Stand(ladePlan())
+        sperre.withLock {
+            aktuell = neu
+            cache.removeAll()
+        }
     }
 
     static func speichereBenutzerPlan(_ neuerPlan: Plan) throws {
-        guard !neuerPlan.comps.isEmpty else { throw CocoaError(.fileWriteUnknown) }
+        guard neuerPlan.brauchbar else { throw CocoaError(.fileWriteUnknown) }
         let fm = FileManager.default
         try fm.createDirectory(at: benutzerOrdner, withIntermediateDirectories: true)
         if fm.fileExists(atPath: benutzerCompsPfad.path) {
@@ -558,7 +754,7 @@ enum Daten {
         var gesehen = Set<String>()
         var erg: [UnitInfo] = []
         for c in plan.comps {
-            for u in c.board + c.phasen.flatMap(\.board) + c.items.map(\.unit) {
+            for u in c.board + c.phasen.flatMap(\.board) + c.items.map(\.unit) + c.phasen.flatMap { ($0.halter ?? []).map(\.unit) } {
                 if gesehen.insert(u.bild).inserted { erg.append(u) }
             }
         }
@@ -576,21 +772,30 @@ enum Daten {
 
     static func unit(fuer name: String) -> UnitInfo? {
         let norm = normalisiere(name)
+        let unitByKey = stand.unitByKey
         if let u = unitByKey[norm] { return u }
         let kompakt = norm.replacingOccurrences(of: " ", with: "")
         return unitByKey[kompakt]
     }
 
     static func bild(_ n: String) -> NSImage {
-        if let b = cache[n] { return b }
-        let userUrl = benutzerImgOrdner.appending(path: "\(n).webp")
-        if FileManager.default.fileExists(atPath: userUrl.path), let b = NSImage(contentsOf: userUrl) {
-            cache[n] = b
-            return b
-        }
-        let b = NSImage(contentsOf: ordner.appending(path: "img/\(n).webp")) ?? NSImage()
-        cache[n] = b
+        if let b = sperre.withLock({ cache[n] }) { return b }
+        let eigenes = benutzerImgOrdner.appending(path: "\(n).webp")
+        let b = (istWebp(eigenes) ? NSImage(contentsOf: eigenes) : nil)
+            ?? NSImage(contentsOf: ordner.appending(path: "img/\(n).webp"))
+            ?? NSImage()
+        sperre.withLock { cache[n] = b }
         return b
+    }
+
+    static func istWebp(_ d: Data) -> Bool {
+        d.count > 12 && d.prefix(4).elementsEqual("RIFF".utf8) && d.dropFirst(8).prefix(4).elementsEqual("WEBP".utf8)
+    }
+
+    static func istWebp(_ url: URL) -> Bool {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? h.close() }
+        return istWebp((try? h.read(upToCount: 16)) ?? Data())
     }
 }
 

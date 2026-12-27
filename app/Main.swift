@@ -70,11 +70,14 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
 @MainActor final class Zustand: ObservableObject {
     static let shared = Zustand()
-    private let d = UserDefaults.standard
+    private let d: UserDefaults
+    private let schluesselbund: Schluesselbund?
     private let coach = ClaudeCoach()
     private let metaAgent = MetaResearchAgent()
     private let leisteDelegate = LeisteDelegate()
 
+    let partien: PartienSpeicher
+    @Published var seite = Seite.comps
     @Published var compIndex = 0
     @Published var phase = 0
     @Published var runde: Runde?
@@ -87,15 +90,21 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var skala: Double { didSet { d.set(skala, forKey: "skala") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
-    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv") } }
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if liveAktiv { waermeCoachVor() } else { Task { await coach.kaltstellen() } } } }
     @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
+    static func menueSprache(_ s: Sprache) {
+        NSApplication.shared.mainMenu?.items.first?.submenu?.items.first?.title = L("TFT-Planer beenden", "Quit TFT-Planer", s)
+    }
+
     @Published var anbieter: AboAnbieter { didSet { d.set(anbieter.rawValue, forKey: "aboAnbieter") } }
     @Published var modell: CoachModell { didSet { d.set(modell.rawValue, forKey: "coachModell") } }
-    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
-    @Published var apiKey: String { didSet { d.set(apiKey, forKey: "customApiKey") } }
+    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
+    @Published var apiKey: String { didSet { if apiKey != oldValue { speichereApiKey() } } }
     @Published var shopTreffer: [UnitInfo] = []
     @Published var ocrStand: HudStand?
     @Published var rat: LiveRat?
+    @Published var teilRat: LiveRat?
+    @Published var sofortTipp: String?
     @Published var coachLaedt = false
     @Published var coachFehler: String?
 
@@ -109,6 +118,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var boardAktiv: Bool { didSet { d.set(boardAktiv, forKey: "boardAktiv"); aktualisiereBoardSichtbarkeit() } }
     @Published var boardKalibrieren = false
     @Published var boardTrapez: BoardTrapez { didSet { speichereBoardTrapez() } }
+    @Published var boardManuell: Bool { didSet { d.set(boardManuell, forKey: "boardManuell") } }
+    @Published private(set) var spielFlaeche: CGRect?
+    @Published private(set) var verkauf: [Verkauf] = []
+    @Published private(set) var verkaufSichtbar: Set<Int> = []
+    @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
+    @Published var metaModell: CoachModell { didSet { d.set(metaModell.rawValue, forKey: "metaModell") } }
 
     var comp: Comp { Daten.plan.comps[min(compIndex, max(0, Daten.plan.comps.count - 1))] }
     var overlayBasisGroesse: NSSize {
@@ -128,27 +143,68 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var rahmen: Panel?
     private var boardPanel: Panel?
     private var schleife: Task<Void, Never>?
+    private var partienSchleife: Task<Void, Never>?
     private var coachTask: Task<Void, Never>?
     private var verlauf: [String] = []
+    private var coachLauf = 0
+    private var letzteHp: Int?
     private var passeGroesseAn = false
+    private var bankTask: Task<Void, Never>?
+    private var bankVorlage: BankStand?
+    private var einkauf = Einkauf()
+    private var fensterRahmen: CGRect?
+    private var oben: Double?
+    private var obenVersuche = 0
+    private var obenAnteil = 0.0
+    private var boardBezug: CGRect? { didSet { d.set(boardBezug.map { NSStringFromRect($0) }, forKey: "boardBezug") } }
 
-    init() {
-        let s = UserDefaults.standard.double(forKey: "skala")
+    var bankTrapez: BoardTrapez { spielFlaeche.map { BoardTrapez.standard.gelegt(auf: $0) } ?? boardTrapez }
+
+    init(d: UserDefaults = .standard, schluesselbund: Schluesselbund? = Schluesselbund(), partien: PartienSpeicher? = nil) {
+        self.d = d
+        self.partien = partien ?? PartienSpeicher(ordner: PartienSpeicher.standardOrdner())
+        self.schluesselbund = schluesselbund
+        let s = d.double(forKey: "skala")
         skala = s == 0 ? 0.9 : min(max(s, 0.45), 1.6)
-        gesperrt = UserDefaults.standard.bool(forKey: "gesperrt")
-        compIndex = min(max(0, UserDefaults.standard.integer(forKey: "comp")), max(0, Daten.plan.comps.count - 1))
-        liveAktiv = UserDefaults.standard.object(forKey: "liveAktiv") as? Bool ?? true
-        autoBeiRunde = UserDefaults.standard.object(forKey: "autoBeiRunde") as? Bool ?? true
-        anbieter = AboAnbieter(rawValue: UserDefaults.standard.string(forKey: "aboAnbieter") ?? "") ?? .claude
-        modell = CoachModell(rawValue: UserDefaults.standard.string(forKey: "coachModell") ?? "") ?? .sonnet
-        sprache = Sprache(rawValue: UserDefaults.standard.string(forKey: "sprache") ?? "") ?? .de
-        apiKey = UserDefaults.standard.string(forKey: "customApiKey") ?? ""
-        boardAktiv = UserDefaults.standard.object(forKey: "boardAktiv") as? Bool ?? false
-        if let raw = UserDefaults.standard.data(forKey: "boardTrapez"),
-           let t = try? JSONDecoder().decode(BoardTrapez.self, from: raw) {
+        gesperrt = d.bool(forKey: "gesperrt")
+        compIndex = min(max(0, d.integer(forKey: "comp")), max(0, Daten.plan.comps.count - 1))
+        liveAktiv = d.object(forKey: "liveAktiv") as? Bool ?? true
+        autoBeiRunde = d.object(forKey: "autoBeiRunde") as? Bool ?? true
+        anbieter = AboAnbieter(rawValue: d.string(forKey: "aboAnbieter") ?? "") ?? .claude
+        modell = CoachModell.live.first { $0.rawValue == d.string(forKey: "coachModell") } ?? .sonnet
+        metaModell = CoachModell.meta.first { $0.rawValue == d.string(forKey: "metaModell") } ?? .opus
+        rang = Rang(rawValue: d.string(forKey: "rang") ?? "") ?? .ohne
+        sprache = Sprache(rawValue: d.string(forKey: "sprache") ?? "") ?? .de
+        apiKey = Self.ladeApiKey(d, schluesselbund)
+        boardAktiv = d.object(forKey: "boardAktiv") as? Bool ?? false
+        if let raw = d.data(forKey: "boardTrapez"),
+           let t = try? JSONDecoder().decode(BoardTrapez.self, from: raw), t != .alterStandard {
             boardTrapez = t
+            boardManuell = d.object(forKey: "boardManuell") as? Bool ?? true
         } else {
             boardTrapez = .standard
+            boardManuell = false
+        }
+        boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
+    }
+
+    static func ladeApiKey(_ d: UserDefaults, _ bund: Schluesselbund?) -> String {
+        guard let alt = d.string(forKey: "customApiKey") else { return bund?.lesen() ?? "" }
+        guard let bund else { return alt }
+        if alt.isEmpty {
+            d.removeObject(forKey: "customApiKey")
+            return bund.lesen() ?? ""
+        }
+        if bund.schreiben(alt) { d.removeObject(forKey: "customApiKey") }
+        return alt
+    }
+
+    private func speichereApiKey() {
+        guard let schluesselbund else { return }
+        if schluesselbund.schreiben(apiKey) {
+            d.removeObject(forKey: "customApiKey")
+        } else {
+            status = L("API-Key konnte nicht im Schlüsselbund gespeichert werden.", "The API key could not be saved to the keychain.", sprache)
         }
     }
 
@@ -169,6 +225,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         phase = runde.map { comp.index(fuer: $0) } ?? 0
         vonHand = false
         rat = nil
+        loescheVerkauf()
         coachFehler = nil
         if let h = ocrStand {
             shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
@@ -176,7 +233,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func pivotUmschalten() {
-        let ab = Runde.lesen(comp.phasen[phase].ab) ?? Runde(stage: 2, round: 1)
+        let ab = Runde.ausPhase(comp.phasen[min(phase, comp.phasen.count - 1)].ab) ?? Runde(stage: 2, round: 1)
         let stand = vonHand ? ab : (runde ?? ab)
         if let alt = vorPivot {
             compIndex = min(alt, Daten.plan.comps.count - 1)
@@ -195,6 +252,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         kopiert = false
         phase = comp.index(fuer: stand)
         rat = nil
+        loescheVerkauf()
         coachFehler = nil
         if let h = ocrStand {
             shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
@@ -240,7 +298,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             aktualisiereInteraktion()
         }
         if boardPanel == nil {
-            let s = aktiveBildschirm()
+            let s = boardSchirm()
             let p = Panel(s.frame)
             p.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
             p.contentView = NSHostingView(rootView: BoardOverlayView(z: self))
@@ -254,6 +312,117 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             return s
         }
         return schirm
+    }
+
+    private func oberkanteGlobal(_ s: NSScreen) -> CGRect {
+        CGRect(x: s.frame.minX, y: schirm.frame.maxY - s.frame.maxY, width: s.frame.width, height: s.frame.height)
+    }
+
+    private func boardSchirm() -> NSScreen {
+        if let r = fensterRahmen, let s = NSScreen.screens.first(where: { oberkanteGlobal($0).contains(CGPoint(x: r.midX, y: r.midY)) }) { return s }
+        return aktiveBildschirm()
+    }
+
+    private func merkeFenster(_ r: CGRect?) {
+        guard let r else { return }
+        if let alt = fensterRahmen, max(abs(alt.minX - r.minX), abs(alt.minY - r.minY), abs(alt.width - r.width), abs(alt.height - r.height)) < 2 { return }
+        fensterRahmen = r
+        oben = nil
+        obenVersuche = 0
+        platziereBoard()
+        if boardPanel?.isVisible == true { aktualisiereBoardSichtbarkeit() }
+    }
+
+    private func platziereBoard() {
+        guard let r = fensterRahmen else { return }
+        let s = oberkanteGlobal(boardSchirm())
+        let randlos = r.height >= s.height - 1
+        let anteil = oben ?? (randlos ? 0 : min(0.1, 28 / max(1, r.height)))
+        obenAnteil = anteil
+        let fenster = CGRect(x: (r.minX - s.minX) / s.width, y: (r.minY - s.minY) / s.height, width: r.width / s.width, height: r.height / s.height)
+        lege(SpielFeld.auf(SpielFeld.inhalt(breite: r.width, hoehe: r.height, oben: anteil), in: fenster), sicher: oben != nil)
+    }
+
+    func lege(_ flaeche: CGRect, sicher: Bool) {
+        spielFlaeche = flaeche
+        guard !boardKalibrieren else { return }
+        let automatisch = BoardTrapez.standard.gelegt(auf: flaeche)
+        if boardManuell {
+            guard sicher else { return }
+            if boardTrapez.abstand(zu: automatisch) < 0.02 {
+                boardManuell = false
+            } else {
+                if let alt = boardBezug, alt != flaeche { boardTrapez = boardTrapez.umgezogen(von: alt, nach: flaeche) }
+                boardBezug = flaeche
+                return
+            }
+        }
+        if boardTrapez != automatisch { boardTrapez = automatisch }
+        boardBezug = nil
+    }
+
+    private func sucheOberkante() async {
+        guard fensterRahmen != nil, oben == nil else { return }
+        obenVersuche += 1
+        guard obenVersuche < 4 || obenVersuche % 4 == 0 else { return }
+        let r = fensterRahmen
+        guard let bild = try? await spielBild(), let y = await Task.detached(priority: .utility, operation: { SpielFeld.oberkante(bild) }).value, r == fensterRahmen else { return }
+        oben = y
+        platziereBoard()
+    }
+
+    func boardVonHand() {
+        boardManuell = true
+        boardBezug = spielFlaeche
+    }
+
+    func boardZuruecksetzen() {
+        boardManuell = false
+        boardBezug = nil
+        boardTrapez = BoardTrapez.standard.gelegt(auf: spielFlaeche ?? SpielFeld.vollbild)
+    }
+
+    private func loescheVerkauf() {
+        bankTask?.cancel()
+        bankTask = nil
+        bankVorlage = nil
+        verkauf = []
+        verkaufSichtbar = []
+        if boardPanel?.isVisible == true { aktualisiereBoardSichtbarkeit() }
+    }
+
+    func setzeVerkauf(_ v: [Verkauf], vorlage: BankStand?) {
+        loescheVerkauf()
+        guard !v.isEmpty else { return }
+        verkauf = v
+        guard laeuft, let vorlage else { return }
+        bankVorlage = vorlage
+        bankTask = Task { await bewacheBank() }
+    }
+
+    func zeigeVerkauf(_ stand: BankStand) {
+        guard let vorlage = bankVorlage else { return }
+        let neu = Set(verkauf.map(\.platz).filter { Bank.unveraendert($0, vorher: vorlage, jetzt: stand) })
+        guard neu != verkaufSichtbar else { return }
+        verkaufSichtbar = neu
+        aktualisiereBoardSichtbarkeit()
+    }
+
+    private func bewacheBank() async {
+        while !Task.isCancelled, !verkauf.isEmpty {
+            var stand: BankStand?
+            if let bild = try? await spielBild() {
+                let inhalt = bildInhalt(bild)
+                stand = await Task.detached(priority: .utility) { Bank.lesen(bild, inhalt: inhalt) }.value
+            }
+            if Task.isCancelled { return }
+            if let stand { zeigeVerkauf(stand) } else if !verkaufSichtbar.isEmpty { verkaufSichtbar = []; aktualisiereBoardSichtbarkeit() }
+            try? await Task.sleep(for: .seconds(0.8))
+        }
+    }
+
+    private func bildInhalt(_ bild: CGImage) -> CGRect {
+        SpielFeld.inhalt(breite: Double(bild.width), hoehe: Double(bild.height), oben: obenAnteil)
     }
 
     func aktualisiereInteraktion() {
@@ -312,10 +481,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func aktualisiereBoardSichtbarkeit() {
         fenster()
-        let s = aktiveBildschirm()
-        boardPanel?.setFrame(s.frame, display: true)
+        let s = boardSchirm()
+        if boardPanel?.frame != s.frame { boardPanel?.setFrame(s.frame, display: true) }
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
-        if (laeuft && boardAktiv) || boardKalibrieren {
+        if (laeuft && (boardAktiv || !verkaufSichtbar.isEmpty)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
             leiste?.orderFrontRegardless()
         } else {
@@ -328,30 +497,38 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         boardKalibrieren.toggle()
         if boardKalibrieren {
             boardAktiv = true
-            status = "4 orange Ecken auf die Ecken deines 4×7 TFT-Boards ziehen oder Auto (Vision) klicken"
+            status = L("4 orange Ecken auf die Ecken deines 4×7 TFT-Boards ziehen oder Auto (Vision) klicken", "Drag the 4 orange corners onto the corners of your 4×7 TFT board or click Auto (Vision)", sprache)
         } else {
             speichereBoardTrapez()
-            status = "Board-Position gespeichert (⌃⌥B zum Ein-/Ausblenden)"
+            status = L("Board-Position gespeichert (⌃⌥B zum Ein-/Ausblenden)", "Board position saved (⌃⌥B to show/hide)", sprache)
         }
         aktualisiereBoardSichtbarkeit()
     }
 
     func boardPerVisionErkennen() {
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            status = "Bildschirmaufnahme in den Systemeinstellungen erlauben."
+            status = L("Bildschirmaufnahme in den Systemeinstellungen erlauben.", "Allow screen recording in System Settings.", sprache)
             return
         }
-        status = "Suche 4×7 TFT-Board per Apple Vision…"
+        status = L("Suche 4×7 TFT-Board per Apple Vision…", "Looking for the 4×7 TFT board with Apple Vision…", sprache)
         Task {
             do {
-                let voll = try await ganzerSchirm()
-                let erg = await Task.detached { BoardErkenner.erkenneBoard(voll) }.value
-                boardTrapez = erg.trapez
+                let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                merkeFenster(SpielFenster.finde(in: inhalt)?.frame)
+                let bild = try await spielBild()
+                guard fensterRahmen != nil, let y = await Task.detached(operation: { SpielFeld.oberkante(bild) }).value else {
+                    status = L("Kein TFT-Board gefunden, deine Kalibrierung bleibt. Im Spiel erneut versuchen.", "No TFT board found, your calibration stays. Try again in game.", sprache)
+                    return
+                }
+                oben = y
+                boardManuell = false
+                boardKalibrieren = false
                 boardAktiv = true
+                platziereBoard()
                 aktualisiereBoardSichtbarkeit()
-                status = "Board erkannt: \(erg.konfidenz)"
+                status = L("Board liegt automatisch auf dem Spielfenster", "Board now follows the game window automatically", sprache)
             } catch {
-                status = "Board-Erkennung fehlgeschlagen: \(error.localizedDescription)"
+                status = L("Board-Erkennung fehlgeschlagen: \(error.localizedDescription)", "Board detection failed: \(error.localizedDescription)", sprache)
             }
         }
     }
@@ -359,41 +536,69 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func aktualisiereMetaMitAgent() {
         guard !metaLaedt else { return }
         metaLaedt = true
-        metaStatus = "Starte Meta-Research-Agent (\(anbieter.titel))…"
+        metaStatus = L("Starte Meta-Research-Agent (\(anbieter.titel))…", "Starting meta research agent (\(anbieter.titel))…", sprache)
         let aktAnbieter = anbieter
-        let aktModell = modell
+        let aktModell = metaModell
+        let aktRang = rang
         let aktKey = apiKey
         let aktSprache = sprache
 
         Task {
+            defer { metaLaedt = false }
             do {
-                let neuerPlan = try await metaAgent.aktualisiereMeta(anbieter: aktAnbieter, modell: aktModell, apiKey: aktKey, sprache: aktSprache) { msg in
-                    Task { @MainActor in self.metaStatus = msg }
+                let neuerPlan = try await metaAgent.aktualisiereMeta(anbieter: aktAnbieter, modell: aktModell, apiKey: aktKey, sprache: aktSprache, rang: aktRang) { msg in
+                    Task { @MainActor in if self.metaLaedt { self.metaStatus = msg } }
                 }
-                compIndex = min(compIndex, max(0, neuerPlan.comps.count - 1))
-                phase = 0
-                rat = nil
-                planRevision += 1
-                metaLaedt = false
-                metaStatus = "Aktualisiert: Patch \(neuerPlan.patch) (\(neuerPlan.comps.count) Comps, Stand \(neuerPlan.stand))"
-                status = "Meta aktualisiert (Patch \(neuerPlan.patch))"
+                let vorher = comp.name
+                try Daten.speichereBenutzerPlan(neuerPlan)
+                planGewechselt(vorher: vorher)
+                metaStatus = L("Aktualisiert: Patch \(neuerPlan.patch) (\(neuerPlan.comps.count) Comps, Stand \(neuerPlan.stand))", "Updated: patch \(neuerPlan.patch) (\(neuerPlan.comps.count) comps, as of \(neuerPlan.stand))", sprache)
+                status = L("Meta aktualisiert (Patch \(neuerPlan.patch))", "Meta updated (patch \(neuerPlan.patch))", sprache)
             } catch {
-                metaLaedt = false
-                metaStatus = error.localizedDescription
-                status = error.localizedDescription
+                metaStatus = fehlerText(error, sprache)
+                status = metaStatus
             }
         }
     }
 
     func stelleStandardMetaWiederHer() {
+        let vorher = comp.name
         try? FileManager.default.removeItem(at: Daten.benutzerCompsPfad)
         Daten.neuLaden()
-        compIndex = 0
-        phase = 0
-        rat = nil
-        planRevision += 1
-        metaStatus = "Standard-Meta wiederhergestellt (Patch \(Daten.plan.patch))"
+        planGewechselt(vorher: vorher)
+        metaStatus = L("Standard-Meta wiederhergestellt (Patch \(Daten.plan.patch))", "Default meta restored (patch \(Daten.plan.patch))", sprache)
         status = metaStatus
+    }
+
+    private func planGewechselt(vorher: String) {
+        let liefCoach = coachLaedt
+        brecheCoachAb()
+        vorPivot = nil
+        compIndex = Daten.plan.comps.firstIndex { $0.name == vorher } ?? min(compIndex, max(0, Daten.plan.comps.count - 1))
+        d.set(compIndex, forKey: "comp")
+        vonHand = false
+        phase = runde.map { comp.index(fuer: $0) } ?? 0
+        rat = nil
+        kopiert = false
+        shopTreffer = ocrStand.map { ShopAbgleich.treffer(im: $0, fuer: comp, phaseIndex: phase) } ?? []
+        planRevision += 1
+        loescheVerkauf()
+        if liefCoach && liveAktiv { liveAnalyse(grund: "Meta") } else { waermeCoachVor() }
+    }
+
+    private func brecheCoachAb() {
+        coachLauf += 1
+        coachTask?.cancel()
+        coachTask = nil
+        coachLaedt = false
+        teilRat = nil
+        sofortTipp = nil
+    }
+
+    private func waermeCoachVor() {
+        guard laeuft, liveAktiv, anbieter == .claude else { return }
+        let m = modell, p = Daten.plan, s = sprache, g = rang
+        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g) }
     }
 
     func start() {
@@ -406,14 +611,23 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         ocrStand = nil
         coachFehler = nil
         verlauf = []
+        letzteHp = nil
+        einkauf = Einkauf()
+        loescheVerkauf()
         laeuft = true
         leiste?.orderFrontRegardless()
         aktualisiereBoardSichtbarkeit()
         if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() {
-            status = liveAktiv ? "Suche Runde & Shop (Live-Coach aktiv)" : "Suche die Rundenanzeige"
+            status = liveAktiv
+                ? L("Suche Runde & Shop (Live-Coach aktiv)", "Looking for round & shop (live coach active)", sprache)
+                : L("Suche die Rundenanzeige", "Looking for the round display", sprache)
+            waermeCoachVor()
+            schleife?.cancel()
             schleife = Task { await lesen() }
+            partienSchleife?.cancel()
+            partienSchleife = Task { await verfolgePartie() }
         } else {
-            status = "Bildschirmaufnahme in den Systemeinstellungen erlauben, dann App neu starten. Tasten gehen auch so."
+            status = L("Bildschirmaufnahme in den Systemeinstellungen erlauben, dann App neu starten. Tasten gehen auch so.", "Allow screen recording in System Settings, then restart the app. Hotkeys work either way.", sprache)
         }
     }
 
@@ -422,14 +636,19 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if boardKalibrieren { boardKalibrierenUmschalten() }
         schleife?.cancel()
         schleife = nil
-        coachTask?.cancel()
-        coachTask = nil
-        Task { await coach.abbrechen() }
-        coachLaedt = false
+        partienSchleife?.cancel()
+        partienSchleife = nil
+        partien.beenden()
+        brecheCoachAb()
+        loescheVerkauf()
+        Task {
+            await coach.abbrechen()
+            await coach.kaltstellen()
+        }
         leiste?.orderOut(nil)
         boardPanel?.orderOut(nil)
         laeuft = false
-        status = "Bereit"
+        status = L("Bereit", "Ready", sprache)
     }
 
     func einrichtenUmschalten() {
@@ -439,13 +658,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if einrichten {
             leiste?.orderFrontRegardless()
             rahmen?.orderFrontRegardless()
-            status = "Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig"
+            status = L("Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig", "Drag the orange frame around the round display, then Done", sprache)
         } else {
             rahmen?.orderOut(nil)
             if let r = rahmen { d.set(NSStringFromRect(r.frame), forKey: "rahmen") }
             if let l = leiste { d.set(NSStringFromRect(l.frame), forKey: "leiste_v4") }
             if !laeuft { leiste?.orderOut(nil) }
-            status = laeuft ? "Suche die Rundenanzeige" : "Lage gespeichert"
+            status = laeuft ? L("Suche die Rundenanzeige", "Looking for the round display", sprache) : L("Lage gespeichert", "Position saved", sprache)
         }
     }
 
@@ -460,7 +679,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     if let r = b.neu(gelesen), r != runde {
                         uebernehme(r)
                         if liveAktiv && autoBeiRunde {
-                            liveAnalyse(grund: "Runde \(r.text)", verzoegerungSek: 0.7)
+                            liveAnalyse(grund: L("Runde \(r.text)", "Round \(r.text)", sprache), verzoegerungSek: 0.7)
                         }
                     }
 
@@ -469,22 +688,58 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         let hud = await Task.detached { HudScanner.leseShopUndHud(shopBild) }.value
                         if Task.isCancelled { return }
                         ocrStand = hud
+                        einkauf.neu(hud.shopAlle)
                         shopTreffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
+                    } else if boardAktiv {
+                        merkeFenster(SpielFenster.finde(in: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))?.frame)
                     }
+                    await sucheOberkante()
                 } catch {
                     if Task.isCancelled { return }
-                    status = "Kein Zugriff auf den Bildschirm. Weiterschalten geht per Taste."
+                    status = L("Kein Zugriff auf den Bildschirm. Weiterschalten geht per Taste.", "No access to the screen. You can still switch phases by hotkey.", sprache)
                 }
             }
             try? await Task.sleep(for: .seconds(1.5))
         }
     }
 
+    private func verfolgePartie() async {
+        var letzte: Runde?
+        var fehltSeit: Date?
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(4))
+            if Task.isCancelled { return }
+            if let r = runde, r != letzte {
+                letzte = r
+                partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp)
+            }
+            guard partien.laeuft else { continue }
+            guard let bild = try? await spielBild() else {
+                if Task.isCancelled { return }
+                if fehltSeit == nil { fehltSeit = Date() }
+                if let f = fehltSeit, Date().timeIntervalSince(f) > 180 { partien.beenden(); fehltSeit = nil }
+                continue
+            }
+            if Task.isCancelled { return }
+            fehltSeit = nil
+            partien.gesehen()
+            let gezeigt = comp
+            let platz = (partien.aktive?.stage ?? 0) >= 3 ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
+            if Task.isCancelled { return }
+            if platz == nil, partien.bildFaellig(gezeigt), let jpg = await Task.detached(priority: .utility, operation: { PartienSpeicher.jpg(bild) }).value {
+                if Task.isCancelled { return }
+                partien.merkeBild(jpg, comp: gezeigt)
+            }
+            partien.gelesen(platz: platz) { PartienSpeicher.jpg(bild) }
+        }
+    }
+
     func uebernehme(_ r: Runde) {
+        if r != runde { loescheVerkauf() }
         runde = r
         let neu = comp.index(fuer: r)
         if !vonHand { phase = neu }
-        status = "Runde \(r.text) erkannt"
+        status = L("Runde \(r.text) erkannt", "Round \(r.text) detected", sprache)
     }
 
     func liveAnalyse(grund: String, verzoegerungSek: Double = 0) {
@@ -494,85 +749,123 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             leiste?.orderFrontRegardless()
         }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            coachFehler = "Bildschirmaufnahme in Systemeinstellungen erlauben."
+            coachFehler = L("Bildschirmaufnahme in Systemeinstellungen erlauben.", "Allow screen recording in System Settings.", sprache)
             status = coachFehler!
             return
         }
 
-        coachTask?.cancel()
+        brecheCoachAb()
+        let lauf = coachLauf
         coachFehler = nil
         coachLaedt = true
-        status = "Live-Coach (\(anbieter.kurz)) prüft (\(grund))…"
+        status = L("Live-Coach (\(anbieter.kurz)) prüft (\(grund))…", "Live coach (\(anbieter.kurz)) is checking (\(grund))…", sprache)
+        zeigeSofortTipp()
 
         let zielComp = compIndex
-        let zielPhase = phase
-        let aktRunde = runde
-        let aktHud = ocrStand
-        let aktVerlauf = verlauf
-        let gewaehlterAnbieter = anbieter
-        let gewaehltesModell = modell
-        let aktApiKey = apiKey
-        let aktSprache = sprache
-
         coachTask = Task {
             if verzoegerungSek > 0 {
                 try? await Task.sleep(for: .seconds(verzoegerungSek))
             }
-            if Task.isCancelled { return }
-            do {
-                let voll = try await ganzerSchirm()
-                if Task.isCancelled { return }
-                let anfrage = CoachAnfrage(
-                    bild: voll,
-                    aktiveCompIndex: zielComp,
-                    aktivePhaseIndex: zielPhase,
-                    erkannteRunde: aktRunde,
-                    hudHinweis: aktHud,
-                    verlauf: aktVerlauf,
-                    anbieter: gewaehlterAnbieter,
-                    modell: gewaehltesModell,
-                    apiKey: aktApiKey,
-                    sprache: aktSprache
-                )
-                let ergebnis = try await coach.analysiere(anfrage)
-                if Task.isCancelled { return }
-                guard compIndex == zielComp else {
+            guard lauf == coachLauf else { return }
+            defer {
+                if lauf == coachLauf {
                     coachLaedt = false
-                    return
+                    teilRat = nil
+                    sofortTipp = nil
+                    waermeCoachVor()
                 }
+            }
+            do {
+                let bild = try await spielBild(maxBreite: 2400)
+                let inhalt = bildInhalt(bild)
+                let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
+                guard lauf == coachLauf, compIndex == zielComp else { return }
+                let anfrage = CoachAnfrage(
+                    bild: bild,
+                    aktiveCompIndex: zielComp,
+                    aktivePhaseIndex: phase,
+                    erkannteRunde: runde,
+                    hudHinweis: ocrStand,
+                    verlauf: verlauf,
+                    anbieter: anbieter,
+                    modell: modell,
+                    apiKey: apiKey,
+                    sprache: sprache,
+                    hp: letzteHp,
+                    letzterRat: rat,
+                    rang: rang,
+                    bank: bank,
+                    gekauft: einkauf.gekauft
+                )
+                let ergebnis = try await coach.analysiere(anfrage) { teil in
+                    Task { @MainActor in
+                        if lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp { self.teilRat = teil }
+                    }
+                }
+                guard lauf == coachLauf, compIndex == zielComp else { return }
                 rat = ergebnis
                 coachFehler = nil
-                coachLaedt = false
+                if let bank {
+                    var schutz = comp.behalten(ab: anfrage.aktivePhaseIndex)
+                    if ergebnis.pivot.empfohlen, let i = ergebnis.pivotCompIndex, Daten.plan.comps.indices.contains(i) { schutz.formUnion(Daten.plan.comps[i].behalten(ab: 0)) }
+                    setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: anfrage.gekauft, geschuetzt: schutz, stand: bank.stand), vorlage: bank.stand)
+                }
+                letzteHp = ergebnis.hp ?? letzteHp
 
                 if runde == nil, let rText = ergebnis.runde, let rParsed = Runde.lesen(rText) {
                     uebernehme(rParsed)
                 }
 
-                let kurz = "\(ergebnis.runde ?? aktRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)"
+                let kurz = "\(ergebnis.runde ?? anfrage.erkannteRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)"
                 verlauf.append(kurz)
                 if verlauf.count > 3 { verlauf.removeFirst(verlauf.count - 3) }
 
                 let zeit = ergebnis.dauerMs.map { String(format: " in %.1fs", Double($0) / 1000) } ?? ""
-                status = "Live-Coach: \(ergebnis.aktion.titel)\(zeit)"
+                status = L("Live-Coach: ", "Live coach: ", sprache) + ergebnis.aktion.titel(fuer: sprache) + zeit
             } catch is CancellationError {
-                coachLaedt = false
+                return
             } catch {
-                if Task.isCancelled { return }
-                coachLaedt = false
-                coachFehler = error.localizedDescription
-                status = error.localizedDescription
+                guard lauf == coachLauf else { return }
+                coachFehler = fehlerText(error, sprache)
+                status = coachFehler!
             }
         }
     }
 
-    private func aktivesDisplay() async throws -> (NSScreen, SCDisplay, SCContentFilter) {
+    private func zeigeSofortTipp() {
+        if let alt = rat?.runde, alt == runde?.text { return }
+        guard let runde else { return }
+        let lage = SpielLage(runde: runde, level: ocrStand?.level, gold: ocrStand?.gold, hp: letzteHp, comp: comp, rang: rang)
+        sofortTipp = Wissen.sofortRegel(lage, aus: Wissen.basis.passend(zu: Daten.plan.patch))?.text(sprache)
+    }
+
+    private func spielBild(maxBreite: Double = 1440) async throws -> CGImage {
+        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        if let spiel = SpielFenster.finde(in: inhalt) {
+            merkeFenster(spiel.frame)
+            return try await SpielFenster.bild(von: spiel, maxBreite: maxBreite)
+        }
+        if let r = rahmen?.frame {
+            let punkt = CGPoint(x: r.midX, y: schirm.frame.maxY - r.midY)
+            if let kandidat = SpielFenster.vorderstes(unter: punkt, in: inhalt) {
+                let bild = try await SpielFenster.bild(von: kandidat, maxBreite: maxBreite)
+                if await Task.detached(operation: { SpielFenster.zeigtRunde(bild) }).value {
+                    merkeFenster(kandidat.frame)
+                    return bild
+                }
+            }
+        }
+        throw CoachFehler.spielNichtGefunden
+    }
+
+    private func aktivesDisplay() async throws -> (NSScreen, SCShareableContent, SCContentFilter) {
         let s = aktiveBildschirm()
         let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = inhalt.displays.first(where: { $0.displayID == id }) else { throw CocoaError(.featureUnsupported) }
         let eigene = inhalt.applications.filter { $0.processID == getpid() }
         let filter = SCContentFilter(display: display, excludingApplications: eigene, exceptingWindows: [])
-        return (s, display, filter)
+        return (s, inhalt, filter)
     }
 
     private func ausschnitt() async throws -> CGImage {
@@ -588,26 +881,18 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func shopStreifen() async throws -> CGImage {
-        let (s, _, filter) = try await aktivesDisplay()
+        let (s, inhalt, filter) = try await aktivesDisplay()
         let k = SCStreamConfiguration()
-        let h = s.frame.height * 0.26
-        let w = s.frame.width * 0.84
-        let x = s.frame.width * 0.08
-        k.sourceRect = CGRect(x: x, y: s.frame.height - h, width: w, height: h)
+        let voll = CGRect(origin: .zero, size: s.frame.size)
+        let versatz = CGPoint(x: s.frame.minX, y: schirm.frame.maxY - s.frame.maxY)
+        merkeFenster(SpielFenster.finde(in: inhalt)?.frame)
+        let spiel = SpielFenster.finde(in: inhalt)?.frame.offsetBy(dx: -versatz.x, dy: -versatz.y).intersection(voll)
+        let flaeche = spiel.flatMap { $0.width >= 500 && $0.height >= 300 ? $0 : nil } ?? voll
+        let h = flaeche.height * 0.26
+        let w = flaeche.width * 0.84
+        k.sourceRect = CGRect(x: flaeche.minX + flaeche.width * 0.08, y: flaeche.maxY - h, width: w, height: h)
         k.width = Int(min(1800, w * 1.5))
         k.height = Int(min(600, h * 1.5))
-        k.showsCursor = false
-        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
-    }
-
-    private func ganzerSchirm() async throws -> CGImage {
-        let (s, _, filter) = try await aktivesDisplay()
-        let k = SCStreamConfiguration()
-        k.sourceRect = CGRect(origin: .zero, size: s.frame.size)
-        let zielBreite = min(1440.0, s.frame.width * 1.5)
-        let faktor = zielBreite / max(1, s.frame.width)
-        k.width = Int(zielBreite)
-        k.height = Int(s.frame.height * faktor)
         k.showsCursor = false
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
     }
@@ -619,11 +904,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         case 3: vonHand = false; if let r = runde { phase = comp.index(fuer: r) }
         case 4: schmal.toggle()
         case 6: pivotUmschalten()
-        case 7: liveAnalyse(grund: "Manuell")
-        case 8: gesperrt.toggle(); status = gesperrt ? "Overlay gesperrt (klickdurchlässig)" : "Overlay frei verschieb- & skalierbar"
+        case 7: liveAnalyse(grund: L("Manuell", "Manual", sprache))
+        case 8: gesperrt.toggle(); status = gesperrt ? L("Overlay gesperrt (klickdurchlässig)", "Overlay locked (click-through)", sprache) : L("Overlay frei verschieb- & skalierbar", "Overlay can be moved & resized", sprache)
         case 9:
             boardAktiv.toggle()
-            status = boardAktiv ? "4×7 Board-Hex-Overlay aktiv (⌃⌥B)" : "4×7 Board-Hex-Overlay ausgeblendet"
+            status = boardAktiv ? L("4×7 Board-Hex-Overlay aktiv (⌃⌥B)", "4×7 board hex overlay on (⌃⌥B)", sprache) : L("4×7 Board-Hex-Overlay ausgeblendet", "4×7 board hex overlay hidden", sprache)
         default:
             guard laeuft, let l = leiste else { return }
             l.isVisible ? l.orderOut(nil) : l.orderFrontRegardless()
@@ -703,7 +988,11 @@ func tastenRegistrieren() {
     let treffer = ShopAbgleich.treffer(im: hud, fuer: q, phaseIndex: 2)
     soll(hud.level == 6 && hud.gold == 54 && treffer.map(\.name) == ["Qiyana", "Ekko", "Gragas"], "Shop- & HUD-Abgleich")
 
-    let z = Zustand()
+    let suite = URL(filePath: ordner).standardizedFileURL.appending(path: "pruefung-einstellungen").path
+    let probe = UserDefaults(suiteName: suite)!
+    probe.removePersistentDomain(forName: suite)
+    pruefeRobustheit(soll, probe)
+    let z = Zustand(d: probe, schluesselbund: nil)
     z.compIndex = 1
     z.uebernehme(r)
     z.pivotUmschalten()
@@ -724,38 +1013,129 @@ func tastenRegistrieren() {
         for u in c.phasen.flatMap(\.board) + c.board { if Daten.bild(u.bild).size.width == 0 { soll(false, "Bild fehlt \(u.name)") } }
     }
 
+    let deutsch = try! NSRegularExpression(pattern: "[äöüÄÖÜß]|\\b(und|oder|auf|dazu|bis|sammeln|rollen|freischalten|Sterne|umkämpft|wechsle|Frühe|raus|hält|aktiv)\\b")
+    for c in Daten.plan.comps {
+        let e = c.fuer(.en)
+        let texte = [e.name, e.stil, e.start, e.pivot, e.pivotKurz] + e.phasen.flatMap { [$0.kurz, $0.ziel, uebersetzeAktion($0.aktion, .en)] }
+        soll(c.en != nil && c.phasen.allSatisfy { $0.en?.kurz != nil && $0.en?.ziel != nil } && texte.allSatisfy { deutsch.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) == nil }, "Englisch vollständig: \(e.name)")
+        soll(c.fuer(.de) == c, "Deutsch unverändert: \(c.name)")
+    }
+
     let alle = HStack(alignment: .top, spacing: 18) {
         VStack(spacing: 14) {
             VStack(spacing: 5) {
                 Leiste(comp: q, index: 2, runde: "3-2", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
-                LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
-            }.frame(width: 650, height: 295)
+                LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650, verkauf: [Verkauf(platz: 2, unit: "Kennen", grund: "bringt 30 Gold")])
+            }.frame(width: 650, height: 340)
             VStack(spacing: 5) {
                 Leiste(comp: q, index: 2, runde: "3-5", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
                 LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
             }.frame(width: 650, height: 260)
         }
         VStack(spacing: 5) {
-            Leiste(comp: q, index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
-            LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
+            Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
+            LiveFeedbackZeile(comp: q.fuer(.en), rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
         }.frame(width: 340, height: 569)
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
 
     // Render 4x7 Hex Board Overlay preview
-    let demoBoard = Zustand()
+    let demoBoard = Zustand(d: probe, schluesselbund: nil)
     demoBoard.compIndex = 2
     demoBoard.phase = 5
     demoBoard.boardAktiv = true
     demoBoard.boardTrapez = .standard
+    demoBoard.laeuft = true
+    demoBoard.setzeVerkauf([Verkauf(platz: 2, unit: "Kennen", grund: ""), Verkauf(platz: 5, unit: "Lillia", grund: "")], vorlage: BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
+    demoBoard.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
+    soll(demoBoard.verkaufSichtbar == [2, 5], "Verkaufsmarken sichtbar")
     let boardPreview = ZStack {
         LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.18), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.08, green: 0.12, blue: 0.16)], startPoint: .top, endPoint: .bottom)
         BoardOverlayView(z: demoBoard)
     }.frame(width: 1280, height: 720)
     speichere(boardPreview, ordner + "/board-overlay.png")
 
+    demoBoard.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [0, 1], count: 9)))
+    soll(demoBoard.verkaufSichtbar.isEmpty, "Marke verschwindet, wenn auf dem Platz etwas anderes steht")
+    demoBoard.uebernehme(Runde(stage: 6, round: 1))
+    soll(demoBoard.verkauf.isEmpty, "Neue Runde löscht die Marken")
+    demoBoard.laeuft = false
+    demoBoard.sprache = .en
+    pruefePartien(soll, demoBoard.partien)
+    for i in 0...Daten.plan.comps.count {
+        demoBoard.compIndex = i % Daten.plan.comps.count
+        demoBoard.seite = i == Daten.plan.comps.count ? .partien : .comps
+        let h = NSHostingView(rootView: Hauptfenster(z: demoBoard))
+        h.frame = NSRect(origin: .zero, size: Hauptfenster.groesse)
+        let w = NSWindow(contentRect: h.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = h
+        h.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds)!
+        h.cacheDisplay(in: h.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(filePath: ordner + "/fenster-\(i).png"))
+    }
+
+    try? FileManager.default.removeItem(at: demoBoard.partien.ordner)
+    probe.removePersistentDomain(forName: suite)
     print(fehler == 0 ? "ALLES OK" : "\(fehler) FEHLER")
     exit(fehler == 0 ? 0 : 1)
+}
+
+func metaTest() {
+    Task {
+        let start = Date()
+        do {
+            let p = try await MetaResearchAgent().aktualisiereMeta(anbieter: .claude, modell: .opus, apiKey: "", sprache: .en) { print("  \($0)") }
+            print("Meta \(p.patch), \(p.comps.count) Comps in \(Int(Date().timeIntervalSince(start)))s")
+            for c in p.comps {
+                print("\n\(c.name) (\(c.stil), \(c.schnitt)) -> \(p.comps[c.pivotZu].name) · \(c.itemplan?.reihenfolge.map(\.name).joined(separator: " > ") ?? "ohne Reihenfolge")")
+                for f in c.phasen {
+                    print("  \(f.ab) \(f.aktion) · \(f.en?.ziel ?? "-") · \(f.board.map(\.name).joined(separator: ", "))")
+                    print("     \(f.halter?.map { "\($0.unit.name): \($0.items.map(\.name).joined(separator: "+"))" }.joined(separator: "; ") ?? "ohne Halter") · \(f.itemText?.en ?? "-")")
+                }
+            }
+            exit(0)
+        } catch { print("FEHLER: \(error)"); exit(1) }
+    }
+    RunLoop.main.run()
+}
+
+@MainActor func feldTest(_ pfad: String, _ ziel: String) {
+    guard let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("FEHLER: Bild"); exit(1) }
+    let oben = SpielFeld.oberkante(bild)
+    let inhalt = SpielFeld.inhalt(breite: Double(bild.width), hoehe: Double(bild.height), oben: oben ?? 0)
+    let start = Date()
+    let auf = Bank.aufnahme(bild, inhalt: inhalt)
+    print("oben \(oben.map { String(format: "%.4f", $0) } ?? "-") Bank \(auf?.stand.belegt.map { "\($0)" } ?? "ohne Balken") in \(Int(Date().timeIntervalSince(start) * 1000))ms")
+    let shopTeil = bild.cropping(to: CGRect(x: Double(bild.width) * 0.08, y: Double(bild.height) * 0.74, width: Double(bild.width) * 0.84, height: Double(bild.height) * 0.26))
+    print("Shop:", shopTeil.map { HudScanner.leseShopUndHud($0).shopAlle } ?? [])
+    let klein = BildKompressor.zuJpegDaten(bild, maxBreite: 1440).flatMap { NSImage(data: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+    if let a = auf?.stand, let k = klein, let b = Bank.lesen(k, inhalt: inhalt) {
+        print("Abstand 1440 px:", (0..<9).map { String(format: "%.2f", Bank.abstand(a.signatur[$0], b.signatur[$0])) }.joined(separator: " "), b.belegt ?? [])
+    }
+    let probe = UserDefaults(suiteName: ziel)!
+    let z = Zustand(d: probe, schluesselbund: nil)
+    z.boardAktiv = true
+    z.compIndex = 3
+    z.phase = 1
+    z.laeuft = true
+    z.lege(inhalt, sicher: true)
+    z.setzeVerkauf([Verkauf(platz: 1, unit: "Test", grund: ""), Verkauf(platz: 5, unit: "Test", grund: ""), Verkauf(platz: 9, unit: "Test", grund: "")], vorlage: auf?.stand)
+    if let s = auf?.stand { z.zeigeVerkauf(s) }
+    let b = 1440.0, h = 1440 * Double(bild.height) / Double(bild.width)
+    speichere(ZStack { Image(decorative: bild, scale: 1).resizable(); BoardOverlayView(z: z) }.frame(width: b, height: h), ziel + ".png")
+    if let s = auf?.streifen { try? NSBitmapImageRep(cgImage: s).representation(using: .png, properties: [:])?.write(to: URL(filePath: ziel + "-bank.png")) }
+    probe.removePersistentDomain(forName: ziel)
+    exit(0)
+}
+
+final class ErsterZeitpunkt: @unchecked Sendable {
+    private let sperre = NSLock()
+    private var wert: Date?
+    var zeit: Date? { sperre.withLock { wert } }
+    func merke() { sperre.withLock { wert = wert ?? Date() } }
 }
 
 @MainActor func coachTest(_ bildPfad: String, modellName: String) {
@@ -770,26 +1150,45 @@ func tastenRegistrieren() {
     var code: Int32 = 0
     Task.detached {
         do {
-            let anfrage = CoachAnfrage(
-                bild: cgBild,
-                aktiveCompIndex: 1,
-                aktivePhaseIndex: 2,
-                erkannteRunde: Runde(stage: 3, round: 2),
-                hudHinweis: HudStand(level: 6, gold: 54, shopNamen: ["Qiyana", "Gragas"]),
-                verlauf: ["2-5 (Lv 5 · 34g) -> Leveln"],
-                anbieter: .claude,
-                modell: modell,
-                apiKey: "",
-                sprache: .de
-            )
-            let rat = try await coach.analysiere(anfrage)
-            print("OK (\(modell.rawValue), \(rat.dauerMs ?? 0)ms):")
-            print("  aktion:     \(rat.aktion.rawValue)")
-            print("  stand:      \(rat.standKurz ?? "-") (runde: \(rat.runde ?? "-"))")
-            print("  kaufen:     \(rat.kaufen)")
-            print("  empfehlung: \(rat.empfehlung)")
-            print("  aufstell.:  \(rat.aufstellung.count) hexes")
-            print("  pivot:      \(rat.pivot.empfohlen) -> \(rat.pivot.comp ?? "-") (\(rat.pivot.grund))")
+            let lagen: [(Runde, HudStand, Int)] = [
+                (Runde(stage: 3, round: 2), HudStand(level: 6, gold: 54, shopNamen: ["Qiyana", "Gragas"]), 74),
+                (Runde(stage: 3, round: 7), HudStand(level: 6, gold: 18, shopNamen: ["Taric", "Zac"]), 41),
+                (Runde(stage: 4, round: 5), HudStand(level: 7, gold: 11, shopNamen: ["Kennen", "Braum"]), 22),
+                (Runde(stage: 5, round: 1), HudStand(level: 8, gold: 70, shopNamen: ["Draven", "Evelynn"]), 58)
+            ]
+            let testSprache: Sprache = CommandLine.arguments.contains("--en") ? .en : .de
+            if CommandLine.arguments.contains("--warm") {
+                await coach.vorwaermen(modell: modell, plan: Daten.plan, sprache: testSprache)
+                try await Task.sleep(for: .seconds(4))
+            }
+            if CommandLine.arguments.contains("--abbruch") {
+                let alt = Task { try await coach.analysiere(CoachAnfrage(bild: cgBild, aktiveCompIndex: 1, aktivePhaseIndex: 2, erkannteRunde: nil, hudHinweis: nil, verlauf: [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache)) }
+                try await Task.sleep(for: .seconds(1))
+                alt.cancel()
+                do { _ = try await alt.value; print("FEHLER: Abbruch wirkt nicht") } catch { print("abgebrochen: \(error is CancellationError)") }
+            }
+            let mitBank = CommandLine.arguments.contains("--bank")
+            let inhalt = SpielFeld.inhalt(breite: Double(cgBild.width), hoehe: Double(cgBild.height), oben: SpielFeld.oberkante(cgBild) ?? 0)
+            let argumente = CommandLine.arguments
+            let gekauft = Set(argumente.firstIndex(of: "--gekauft").map { argumente[$0 + 1].split(separator: ",").map(String.init) } ?? [])
+            let bank = mitBank ? Bank.aufnahme(cgBild, inhalt: inhalt) : nil
+            for (runde, hud, hp) in lagen {
+                let anfrage = CoachAnfrage(
+                    bild: cgBild, aktiveCompIndex: 1, aktivePhaseIndex: 2, erkannteRunde: runde, hudHinweis: hud,
+                    verlauf: ["2-5 (Lv 5 · 34g) -> Leveln"], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft
+                )
+                let start = Date()
+                let ersterRat = ErsterZeitpunkt()
+                let rat = try await coach.analysiere(anfrage) { _ in ersterRat.merke() }
+                let bisRat = ersterRat.zeit.map { Int($0.timeIntervalSince(start) * 1000) }
+                print("OK \(runde.text) (\(modell.rawValue)) Empfehlung \(bisRat.map(String.init) ?? "-")ms, mit Details \(Int(Date().timeIntervalSince(start) * 1000))ms")
+                print("  \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
+                if let bank {
+                    let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[1].behalten(ab: 2), stand: bank.stand)
+                    print("  bank: \(rat.bank.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" }.joined(separator: ", ")) · roh \(rat.verkaufen.map { "\($0.platz) \($0.unit)" }) · gezeigt \(rein.map { "\($0.platz) \($0.unit): \($0.grund)" })")
+                }
+                print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen): \(rat.pivot.grund)")
+            }
         } catch {
             print("FEHLER:", error.localizedDescription)
             code = 1
@@ -804,11 +1203,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
     var fenster: NSWindow!
     @MainActor func applicationDidFinishLaunching(_ n: Notification) {
         let menue = NSMenu(), eintrag = NSMenuItem(), sub = NSMenu()
-        sub.addItem(withTitle: "TFT-Planer beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        sub.addItem(withTitle: "", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         eintrag.submenu = sub
         menue.addItem(eintrag)
         NSApp.mainMenu = menue
-        fenster = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 800), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        Zustand.menueSprache(Zustand.shared.sprache)
+        fenster = NSWindow(contentRect: NSRect(origin: .zero, size: Hauptfenster.groesse), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         fenster.title = "TFT-Planer"
         fenster.isReleasedWhenClosed = false
         fenster.contentView = NSHostingView(rootView: Hauptfenster(z: .shared))
@@ -818,6 +1218,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         if CommandLine.arguments.contains("--leiste") { Zustand.shared.start() }
     }
+    @MainActor func applicationWillTerminate(_ n: Notification) { Zustand.shared.partien.beenden() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster.makeKeyAndOrderFront(nil); return true }
 }
 
@@ -825,6 +1226,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @MainActor static func main() {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
+        if a.contains("--meta-test") { metaTest() }
+        if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {
             let m = (i + 2 < a.count) ? a[i + 2] : "sonnet"
             coachTest(a[i + 1], modellName: m)

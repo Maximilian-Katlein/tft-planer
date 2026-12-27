@@ -144,9 +144,10 @@ public partial class OverlayWindow : Window
 
     public void RenderState()
     {
-        var comp = _state.Comp;
-        var phase = _state.CurrentPhase;
         var lang = _state.Language;
+        var comp = _state.Comp.For(lang);
+        var phase = _state.CurrentPhase.For(lang);
+        ResizeGrip.ToolTip = Lang.T("Breite & Höhe frei ziehen", "Drag to resize", lang);
         bool narrow = _state.Schmal;
         bool vertical = !narrow && Width < 470;
         double f = Math.Clamp(_state.Skala, 0.75, 1.35);
@@ -203,7 +204,8 @@ public partial class OverlayWindow : Window
         LiveBadgeBg.Width = vertical ? double.NaN : Math.Round((narrow ? 64 : 82) * f);
         LiveBadgeStack.Orientation = vertical ? Orientation.Horizontal : Orientation.Vertical;
 
-        var rat = _state.Rat;
+        var rat = _state.TeilRat ?? _state.Rat;
+        string? instant = _state.CoachLaedt && _state.TeilRat is null ? _state.SofortTipp : null;
         var hits = _state.ShopTreffer;
         var hud = _state.OcrStand;
 
@@ -246,13 +248,13 @@ public partial class OverlayWindow : Window
 
         var freeBuys = rat?.UnmappedBuys(_state.Store).Take(3).ToList() ?? new List<string>();
 
-        string mainText = rat is not null
+        string mainText = instant ?? (rat is not null
             ? rat.Empfehlung
             : (_state.CoachFehler ?? (hits.Count > 0
                 ? Lang.T("Passende Units im Shop — Ctrl+Alt+F für volle Board- & Pivot-Analyse", "Matching units in shop — Ctrl+Alt+F for full board & pivot analysis", lang)
                 : (_state.AutoBeiRunde
                     ? Lang.T($"Coach ({_state.Provider.Short()}) bereit — prüft bei Rundenwechsel & per Ctrl+Alt+F", $"Coach ({_state.Provider.Short()}) ready — checks on round change & Ctrl+Alt+F", lang)
-                    : Lang.T($"Coach ({_state.Provider.Short()}) bereit — Ctrl+Alt+F für sofortige Empfehlung", $"Coach ({_state.Provider.Short()}) ready — press Ctrl+Alt+F for instant advice", lang))));
+                    : Lang.T($"Coach ({_state.Provider.Short()}) bereit — Ctrl+Alt+F für sofortige Empfehlung", $"Coach ({_state.Provider.Short()}) ready — press Ctrl+Alt+F for instant advice", lang)))));
 
         Brush textBrush = (_state.CoachFehler is not null && rat is null)
             ? new SolidColorBrush(Color.FromRgb(184, 31, 41))
@@ -305,9 +307,11 @@ public partial class OverlayWindow : Window
                 LivePivotPill.Background = new SolidColorBrush(LiveAktion.Pivot.Color());
                 LivePivotPillText.Foreground = Brushes.White;
                 LivePivotPillText.FontSize = 11 * f;
-                LivePivotPillText.Text = $"Pivot → {rat.Pivot.Comp ?? comp.PivotKurz} (Ctrl+Alt+P)";
+                var comps = _state.Store.Plan.Comps;
+                var pivotName = rat.PivotCompIndex is int pi && pi >= 0 && pi < comps.Count ? comps[pi].For(lang).Name : rat.Pivot.Comp;
+                LivePivotPillText.Text = $"Pivot → {pivotName ?? comp.PivotKurz} (Ctrl+Alt+P)";
             }
-            else if (rat is not null)
+            else if (rat?.DauerMs is not null)
             {
                 LivePivotPill.Background = Brushes.Transparent;
                 LivePivotPillText.Foreground = new SolidColorBrush(Color.FromRgb(26, 122, 66));
@@ -327,7 +331,7 @@ public partial class OverlayWindow : Window
             LiveAdviceText.FontSize = 13.5 * f;
             LiveAdviceText.Foreground = textBrush;
 
-            bool hasExtra = rat is not null && (!string.IsNullOrEmpty(rat.ItemsTipp) || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));
+            bool hasExtra = rat is not null && instant is null && (!string.IsNullOrEmpty(rat.ItemsTipp) || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));
             LiveExtraRow.Visibility = hasExtra ? Visibility.Visible : Visibility.Collapsed;
             if (hasExtra && rat is not null)
             {

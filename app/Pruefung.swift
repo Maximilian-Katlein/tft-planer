@@ -1,0 +1,304 @@
+import Foundation
+import SwiftUI
+
+private func antwort(_ aufstellung: String, gold: String = "54", kaufen: String = "[]") -> String {
+    #"{"aktion":"HALTEN","runde":"3-2","level":6,"gold":\#(gold),"hp":70,"kaufen":\#(kaufen),"empfehlung":"Halten.","aufstellung":\#(aufstellung),"pivot":{"empfohlen":false,"comp":null,"grund":""}}"#
+}
+
+private func comp(phasen: [Phase]) -> Comp {
+    let q = Daten.plan.comps[1]
+    return Comp(name: q.name, stil: q.stil, start: q.start, pivot: q.pivot, pivotKurz: q.pivotKurz, schnitt: q.schnitt, code: q.code, pivotZu: q.pivotZu, board: q.board, aufstellung: q.aufstellung, items: q.items, phasen: phasen)
+}
+
+private func phase(_ ab: String) -> Phase {
+    let p = Daten.plan.comps[1].phasen[0]
+    return Phase(ab: ab, aktion: p.aktion, kurz: p.kurz, ziel: p.ziel, board: p.board, aufstellung: nil)
+}
+
+@MainActor func pruefeRobustheit(_ soll: (Bool, String) -> Void, _ probe: UserDefaults) {
+    let comps = Daten.plan.comps
+    func felder(_ p: [HexPlatz]) -> Int { Set(p.map { $0.row * 7 + $0.col }).count }
+
+    let doppelt = LiveRat.parsen(aus: antwort(#"[{"unit":"Qiyana","row":0,"col":3,"rolle":"carry"},{"unit":"Gragas","row":0,"col":3,"rolle":"tank"},{"unit":"Olaf","row":9,"col":-4,"rolle":"tank"}]"#), comps: comps, dauerMs: 1)
+    soll(doppelt?.aufstellung.count == 3 && felder(doppelt?.aufstellung ?? []) == 3, "Doppelte Hex-Felder werden getrennt")
+    let voll = (0..<40).map { HexPlatz(name: "U\($0)", bild: "u", kosten: 1, row: 0, col: 0, rolle: "tank") }
+    soll(HexOrdnung.entzerren(voll).count == 28 && felder(HexOrdnung.entzerren(voll)) == 28, "Mehr Units als Felder")
+    soll(LiveRat.parsen(aus: antwort("[]", gold: "1e30"), comps: comps, dauerMs: 1) != nil, "Riesige Goldzahl")
+    soll(LiveRat.parsen(aus: antwort("[]", kaufen: "[null, 3, \"Qiyana\"]"), comps: comps, dauerMs: 1)?.empfehlung == "Halten.", "Null in der Kaufliste")
+
+    let schief = comp(phasen: [phase("4-1"), phase("später"), phase("Stage 3"), phase("2-1")])
+    soll(schief.index(fuer: Runde(stage: 3, round: 5)) == 2 && schief.index(fuer: Runde(stage: 5, round: 1)) == 0 && schief.index(fuer: Runde(stage: 1, round: 1)) == 0, "Unlesbare und unsortierte Phasen")
+    soll(!Plan(patch: "", stand: "", comps: [comp(phasen: [])]).brauchbar, "Plan ohne Phasen wird abgelehnt")
+
+    let phasenRoh: [[String: Any]] = [["ab": "Stage 4", "board": ["Vayne"]], ["ab": "irgendwann"], ["ab": "2-1", "board": ["Olaf", "Taric"]]]
+    let gebaut = MetaResearchAgent.pruefeAufbau([
+        ["slug": "gibtsnicht", "pivotZu": 1],
+        ["slug": "eins", "pivotZu": 2.0, "phasen": phasenRoh],
+        ["slug": "ZWEI", "pivotZu": "1"],
+        ["slug": "eins"]
+    ], slugs: ["eins", "zwei"])
+    soll(gebaut.map(\.name) == ["eins", "zwei"] && gebaut.map(\.pivotZu) == [1, 0], "Meta-Agent: unbekannte und doppelte Slugs")
+    soll(gebaut.first?.phasen.map(\.ab) == ["2-1", "4-1"] && gebaut.allSatisfy { !$0.phasen.isEmpty && felder($0.aufstellung ?? []) == 4 }, "Meta-Agent: Phasen und Felder")
+    soll(MetaResearchAgent.pruefeAufbau([["slug": "x"]], slugs: ["eins"]).isEmpty, "Meta-Agent: nichts Passendes")
+
+    let gold = ShopAbgleich.erkenneHud(aus: [HudZeile(text: "Lvl. 6", x: 0.1, y: 0.3), HudZeile(text: "12", x: 0.2, y: 0.3), HudZeile(text: "4", x: 0.46, y: 0.3)])
+    soll(gold.gold == 4 && gold.level == 6, "Kleines Gold über die Position")
+    soll(ShopAbgleich.erkenneHud(aus: ["Lvl. 6", "4", "12"]).gold == 12, "Gold ohne Position wie bisher")
+
+    let anthropic = try? ClaudeCoach.leseAnthropic(["stop_reason": "end_turn", "content": [["type": "thinking", "thinking": ""], ["type": "text", "text": "ja"]]])
+    soll(anthropic == "ja", "API-Antwort mit Denkblock")
+    soll((try? ClaudeCoach.leseAnthropic(["stop_reason": "refusal", "content": []])) == nil && (try? ClaudeCoach.leseAnthropic(["stop_reason": "max_tokens", "content": [["type": "text", "text": "{"]]])) == nil, "API: abgelehnt und abgeschnitten")
+    let (anfrage, _) = try! ClaudeCoach.baueApiAnfrage(key: "sk-ant-x", systemPrompt: "s", userPrompt: "u", jpeg: nil, modell: .haiku, timeoutSek: 25)
+    let koerper = anfrage.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    soll(koerper?["model"] as? String == "claude-haiku-5-5" && anfrage.timeoutInterval == 25, "API nutzt gewähltes Modell und Zeitlimit")
+    let (gemini, _) = try! ClaudeCoach.baueApiAnfrage(key: "AIzaGeheim", systemPrompt: "s", userPrompt: "u", jpeg: nil, modell: .sonnet, timeoutSek: 25)
+    soll(gemini.url?.absoluteString.contains("Geheim") == false, "Gemini-Schlüssel nicht in der URL")
+    soll(ClaudeCoach.codexArgumente(bild: "/b.jpg") == ["exec", "--skip-git-repo-check", "-i", "/b.jpg", "--", "-"], "Codex-Aufruf")
+
+    let anfang = #"{"runde":"3-2","level":6,"gold":54,"hp":70,"aktion":"ROLLEN","kaufen":["Qiyana"],"empfehlung":"Rolle bis 50 \"Gold\".","ite"#
+    let teil = LiveRat.teilweise(aus: anfang, vorher: nil)
+    soll(teil?.empfehlung == #"Rolle bis 50 "Gold"."# && teil?.aktion == .rollen && teil?.gold == 54 && teil?.kaufen == ["Qiyana"], "Teilantwort lesbar")
+    soll(LiveRat.teilweise(aus: String(anfang.prefix(110)), vorher: nil) == nil, "Unfertige Empfehlung wird nicht gezeigt")
+    let sammler = Kasten()
+    let strom = StreamSammler { sammler.text = $0 }
+    let zeile = Data(#"{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Größe"}}}"#.utf8) + Data([0x0A])
+    for b in zeile { strom.nimm(Data([b])) }
+    soll(sammler.text == "Größe", "Stream in Einzelbytes")
+
+    soll(SpielFenster.istSpiel(bundle: "com.riotgames.league.teamfighttactics", name: "Teamfight Tactics") && SpielFenster.istSpiel(bundle: "", name: "League of Legends (TM) Client.exe") && !SpielFenster.istSpiel(bundle: "com.riotgames.RiotGames.RiotClientUx", name: "Riot Client") && !SpielFenster.istSpiel(bundle: "com.apple.Safari", name: "Safari"), "Nur das Spielfenster")
+    soll(Daten.istWebp(Data("RIFF1234WEBPVP8 ".utf8)) && !Daten.istWebp(Data("<html>Not found</html>".utf8)), "Bildprüfung")
+    soll(MetaResearchAgent.bildUrl("https://cdn.example/a.webp") == "https://cdn.example/a.webp" && MetaResearchAgent.bildUrl("/img/a.webp") == "https://tft.build/img/a.webp", "Absolute und relative Bildadressen")
+    soll([Sprache.de, .en].allSatisfy { CoachFehler.spielNichtGefunden.text($0).isEmpty == false } && CoachFehler.apiKeyFehlt.text(.en).hasPrefix("Please"), "Fehlertexte in beiden Sprachen")
+
+    let bund = Schluesselbund(dienst: "dev.katlein.tftplaner.pruefung", konto: "\(getpid())")
+    probe.set("alt-klartext", forKey: "customApiKey")
+    let gelesen = Zustand.ladeApiKey(probe, bund)
+    soll(gelesen == "alt-klartext" && probe.string(forKey: "customApiKey") == nil && bund.lesen() == "alt-klartext", "Schlüssel wandert in den Schlüsselbund")
+    soll(bund.loeschen() && bund.lesen() == nil, "Schlüsselbund aufgeräumt")
+
+    pruefeWissen(soll)
+    pruefeSpielfeld(soll, probe)
+    pruefeRangUndItems(soll)
+}
+
+@MainActor private func pruefeSpielfeld(_ soll: (Bool, String) -> Void, _ probe: UserDefaults) {
+    let eins = CGSize(width: 1, height: 1), t = BoardTrapez.standard
+    let ecken = [(0.0, 0.0, t.topLeft), (1, 0, t.topRight), (0, 1, t.bottomLeft), (1, 1, t.bottomRight)]
+    soll(ecken.allSatisfy { u, v, e in let p = t.punkt(u: u, v: v, in: eins); return abs(p.x - e.x) < 1e-9 && abs(p.y - e.y) < 1e-9 }, "Projektion trifft die vier Ecken")
+    let zeilen = (0..<4).map { t.hexMitte(row: $0, col: 3, in: eins).y }
+    soll(zip(zip(zeilen, zeilen.dropFirst()), zeilen.dropFirst(2)).allSatisfy { $1 - $0.1 > $0.1 - $0.0 }, "Reihen werden nach vorn größer")
+    let q = BoardTrapez(topLeft: NormPunkt(x: 0, y: 0), topRight: NormPunkt(x: 1, y: 0), bottomLeft: NormPunkt(x: 0, y: 1), bottomRight: NormPunkt(x: 1, y: 1))
+    soll(abs(q.punkt(u: 0.3, v: 0.7, in: eins).x - 0.3) < 1e-9, "Rechteck bleibt Rechteck")
+    let mess = [425.0, 542, 658, 778, 892, 1010, 1128, 1244, 1359]
+    soll((1...9).allSatisfy { abs(Bank.punkt($0).x * 1920 - mess[$0 - 1]) < 5 && abs(Bank.punkt($0).y * 1080 - 777) < 5 }, "Bankplätze wie gemessen")
+    soll(SpielFeld.oberkante(rundeY: 22.0 / 1080) == 0 && SpielFeld.oberkante(rundeY: 0.5) == nil && abs((SpielFeld.oberkante(rundeY: 0.05) ?? 0) - 0.0302) < 0.001, "Titelleiste aus der Rundenanzeige")
+    let breit = SpielFeld.inhalt(breite: 3440, hoehe: 1440, oben: 0)
+    soll(abs(breit.midX - 0.5) < 1e-9 && abs(breit.width - 2560.0 / 3440) < 1e-6 && SpielFeld.inhalt(breite: 1440, hoehe: 900, oben: 0).width == 1, "Ultrawide mittig, 16:10 voll")
+
+    let suite = probe.dictionaryRepresentation().keys.filter { $0.hasPrefix("board") }
+    for k in suite { probe.removeObject(forKey: k) }
+    probe.set(try! JSONEncoder().encode(BoardTrapez.alterStandard), forKey: "boardTrapez")
+    let neu = Zustand(d: probe, schluesselbund: nil)
+    soll(!neu.boardManuell && neu.boardTrapez == .standard && neu.rang == .ohne, "Alter Standard wird automatisch, Vorgabe ohne Rang")
+    let flaeche = CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5)
+    neu.lege(flaeche, sicher: false)
+    soll(neu.boardTrapez == BoardTrapez.standard.gelegt(auf: flaeche), "Board folgt dem Spielfenster")
+    let eigen = BoardTrapez(topLeft: NormPunkt(x: 0.2663, y: 0.3731), topRight: NormPunkt(x: 0.7156, y: 0.3704), bottomLeft: NormPunkt(x: 0.2369, y: 0.6404), bottomRight: NormPunkt(x: 0.7378, y: 0.6374))
+    probe.removeObject(forKey: "boardManuell")
+    probe.set(try! JSONEncoder().encode(eigen), forKey: "boardTrapez")
+    let alt = Zustand(d: probe, schluesselbund: nil)
+    alt.lege(SpielFeld.vollbild, sicher: false)
+    soll(alt.boardManuell && alt.boardTrapez == eigen, "Eigene Kalibrierung bleibt")
+    alt.lege(CGRect(x: 0, y: 0.029, width: 1, height: 0.952), sicher: true)
+    soll(!alt.boardManuell && alt.boardTrapez.abstand(zu: eigen) < 0.02, "Passende Kalibrierung geht in die Automatik über")
+    var schief = eigen
+    schief.topLeft.x = 0.35
+    alt.boardTrapez = schief
+    alt.boardVonHand()
+    alt.lege(CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.476), sicher: true)
+    soll(alt.boardManuell && abs(alt.boardTrapez.topLeft.x - (0.5 + 0.35 / 2)) < 1e-9, "Kalibrierung von Hand wandert mit dem Fenster")
+    alt.boardZuruecksetzen()
+    soll(!alt.boardManuell, "Zurücksetzen schaltet auf Automatik")
+    for k in ["boardTrapez", "boardManuell", "boardBezug"] { probe.removeObject(forKey: k) }
+
+    let c = Daten.plan.comps[1]
+    let stand = BankStand(balken: [true, true, true, false, false, false, false, false, false], signatur: Array(repeating: [1, 0], count: 9))
+    let bank: [BankPlatz?] = [BankPlatz("Kennen 90"), BankPlatz("Olaf 80"), BankPlatz("Ahri 50"), nil, nil, nil, nil, nil, nil]
+    let roh = [Verkauf(platz: 1, unit: "Kennen", grund: ""), Verkauf(platz: 2, unit: "Olaf", grund: ""), Verkauf(platz: 2, unit: "Olaf", grund: ""), Verkauf(platz: 3, unit: "Teemo", grund: ""), Verkauf(platz: 4, unit: "Ahri", grund: ""), Verkauf(platz: 12, unit: "Ahri", grund: ""), Verkauf(platz: 3, unit: "Unsinn", grund: "")]
+    soll(Bank.pruefe(roh, bank: bank, geschuetzt: c.behalten(ab: 0), stand: stand).map(\.platz) == [2], "Verkauf: gebrauchte, leere, falsche und unbekannte Plätze fallen weg")
+    let unsicher = [Verkauf(platz: 3, unit: "Ahri", grund: "")]
+    soll(Bank.pruefe(unsicher, bank: bank, geschuetzt: [], stand: stand).isEmpty && Bank.pruefe(unsicher, bank: bank, gekauft: ["ahri"], geschuetzt: [], stand: stand).count == 1, "Halb sichere Units nur, wenn sie gekauft wurden")
+    soll(BankPlatz("Kai'Sa 72").unit == "Kai'Sa" && BankPlatz("Kai'Sa: 72%").sicher == 72 && BankPlatz("Olaf").sicher == 0, "Sicherheit je Bankplatz lesbar")
+    var e = Einkauf()
+    e.neu(["ahri", "garen", "locke", "varus", "viego"])
+    e.neu(["ahri", "garen", "locke", "viego"])
+    e.neu([])
+    soll(e.gekauft == ["varus"], "Kauf erkannt, verdeckter Shop ist kein Kauf")
+    e.neu(["ahri", "garen", "viego"])
+    e.neu(["ahri", "garen", "locke", "viego"])
+    soll(e.gekauft == ["varus"], "Kurz übersehener Name ist kein Kauf")
+    e.neu(["draven", "gwen", "olaf", "sona", "zac"])
+    soll(e.gekauft == ["varus"], "Neuer Shop ist kein Kauf")
+    soll(HudStand(level: nil, gold: nil, shopNamen: ["Vayne"]).mitShop(["Garen 4", "Kai'Sa", "Vayne", "Synthwave", "• 4"]) == HudStand(level: nil, gold: nil, shopNamen: ["Vayne", "Kai'Sa"], shopAlle: ["garen", "kaisa", "vayne"]), "Shop kennt alle Champions")
+    let vayne = Daten.plan.comps[2]
+    soll(vayne.behalten(ab: 1).contains("varus") && !vayne.behalten(ab: 4).contains("varus"), "Halter bleibt, bis der Carry da ist")
+    let rat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","bank":["Olaf 85",null,3],"verkaufen":[{"platz":"1","unit":"Olaf","grund":"Zins"},7,{"unit":"Olaf"}]}"#, comps: Daten.plan.comps)
+    soll(rat?.bank == [BankPlatz("Olaf 85"), nil, nil] && rat?.verkaufen == [Verkauf(platz: 1, unit: "Olaf", grund: "Zins")], "Bank und Verkauf lesbar, kaputte Einträge fallen weg")
+}
+
+private func pruefeRangUndItems(_ soll: (Bool, String) -> Void) {
+    let plan = Daten.plan
+    soll(plan.reihenfolge(fuer: .ohne) == [0, 3, 1, 4, 2] && plan.reihenfolge(fuer: .diamant).first == 1, "Reihenfolge der Comps je Rang")
+    soll(plan.comps[0].schnitt(fuer: .ohne) == "3.94" && plan.comps[1].schnitt(fuer: .meister) == "3.91", "Schnitt je Rang")
+    var items = Set<String>()
+    for c in plan.comps {
+        let kits = c.items + c.phasen.flatMap { $0.halter ?? [] } + (c.itemplan?.alternativen.map { Kit(unit: $0.unit, items: $0.items) } ?? [])
+        let p = c.itemplan
+        items.formUnion(kits.flatMap(\.items).map(\.bild) + (p?.reihenfolge ?? []).map(\.bild) + (p?.komponenten ?? []).map(\.bild))
+        soll(c.items.count == 3 && c.items.allSatisfy { $0.items.count == 3 } && p?.reihenfolge.count == 5 && p?.komponenten.count == 6 && c.phasen.allSatisfy { $0.halter?.isEmpty == false && $0.itemText != nil && max($0.itemText!.de.count, $0.itemText!.en.count) <= 90 }, "Item-Plan vollständig: \(c.name)")
+        soll(c.phasen.allSatisfy { ph in (ph.halter ?? []).allSatisfy { $0.items.count <= 3 } }, "Höchstens drei Items je Unit: \(c.name)")
+    }
+    soll(items.allSatisfy { Daten.bild($0).size.width > 0 }, "Alle \(items.count) Item-Bilder vorhanden")
+
+    let gueltig = Set(Rang.allCases.map(\.rawValue)), w = Wissen.basis
+    soll(w.regeln.compactMap(\.rang).allSatisfy { !$0.isEmpty && $0.allSatisfy(gueltig.contains) }, "Rang-Angaben gültig")
+    func ids(_ r: Rang, _ comp: Int, _ s: Int, _ n: Int, _ lv: Int) -> [String] {
+        Wissen.auswahl(SpielLage(runde: Runde(stage: s, round: n), level: lv, gold: 40, hp: 70, comp: plan.comps[comp], rang: r), maximal: 40, jeThema: 40).map(\.id)
+    }
+    soll(ids(.ohne, 1, 4, 5, 7).contains("rang-ohne") && !ids(.diamant, 1, 4, 5, 7).contains("rang-ohne"), "Einstufungsregel nur ohne Rang")
+    soll(ids(.diamant, 1, 2, 5, 5).contains("rang-reroll") && !ids(.ohne, 1, 2, 5, 5).contains("rang-reroll") && ids(.meister, 1, 3, 2, 6).contains("rang-nutzen"), "Regeln ab Diamond und Master")
+    let p = { (r: Rang) in ClaudeCoach.baueSystemPrompt(plan: plan, rang: r) }
+    soll(p(.ohne).contains("Standard ist Fast 8") && !p(.meister).contains("Standard ist Fast 8") && p(.meister).contains("Ab Diamond"), "Grundwissen je Rang")
+    let oben = Wissen.auswahl(SpielLage(runde: Runde(stage: 2, round: 4), level: 4, gold: 12, hp: 90, comp: plan.comps[1])).map(\.id)
+    soll(oben.contains("karussell-2"), "Karussellregel kommt beim Karussell an")
+
+    let z = w.zeitlos
+    soll(z.regeln.count >= 40 && z.regeln.allSatisfy { ($0.units ?? []).isEmpty } && z.regeln.count < w.regeln.count, "Zeitlose Regeln ohne Set-Champions")
+    soll(w.passend(zu: "19.3").regeln.count == w.regeln.count && w.passend(zu: "20.1").regeln.count == z.regeln.count && w.passend(zu: "").regeln.count == w.regeln.count, "Neues Set nutzt nur zeitlose Regeln")
+    let namen = Set(Daten.ladeChampionIds().keys).filter { $0.count >= 4 }
+    let fremd = z.regeln.filter { r in r.de.split(whereSeparator: { !$0.isLetter }).contains { namen.contains($0.lowercased()) } }.map(\.id)
+    soll(fremd.isEmpty, "Keine Champion-Namen im zeitlosen Wissen \(fremd)")
+    let meta = MetaResearchAgent.baueMetaPrompt(patch: "20.1", rang: .ohne, kuerzel: ["Blue Buff"])
+    soll(z.regeln.filter { $0.rang?.contains("ohne") ?? true }.allSatisfy { meta.contains($0.de) } && !meta.contains("Seraphine frei"), "Meta-Check bekommt das zeitlose Wissen")
+    soll(CoachModell.meta.first == .opus && CoachModell.opus.cliName == "claude-opus-5-6" && !CoachModell.live.contains(.opus), "Opus 5.6 nur für den Meta-Check")
+    let gebaut = MetaResearchAgent.pruefeAufbau([["slug": "eins", "reihenfolge": ["Blue Buff", "Quatsch"], "phasen": [["ab": "2-1", "board": ["Olaf"], "halter": [["unit": "Vayne", "items": ["blue buff", "Quatsch"]], ["unit": "Niemand", "items": ["Blue Buff"]]], "itemText": ["de": "a", "en": "b"]]]]], slugs: ["eins"])
+    soll(gebaut.first?.itemplan?.reihenfolge.map(\.name) == ["Blue Buff"] && gebaut.first?.phasen.first?.halter?.map(\.unit.name) == ["Vayne"] && gebaut.first?.phasen.first?.itemText?.en == "b", "Meta-Check: Item-Plan ohne erfundene Items")
+}
+
+private final class Kasten: @unchecked Sendable { var text = "" }
+
+private func regel(_ id: String, _ thema: String = "eco", ab: String? = nil, bis: String? = nil, gold: Bereich? = nil, hp: Bereich? = nil, stil: [String]? = nil, prio: Int = 2, sofort: Bool = false) -> Regel {
+    Regel(id: id, thema: thema, ab: ab, bis: bis, level: nil, gold: gold, hp: hp, stil: stil, units: nil, prio: prio, sofort: sofort, de: id, en: id, quelle: nil, patch: nil)
+}
+
+private func pruefeWissen(_ soll: (Bool, String) -> Void) {
+    let c = Daten.plan.comps[1]
+    let basis = WissensBasis(patch: "19.2", stand: "", grundlagen: [], regeln: [
+        regel("spaet", ab: "5-1", prio: 3),
+        regel("passt", ab: "3-1", bis: "3-7", gold: Bereich(von: 50, bis: nil), sofort: true),
+        regel("arm", gold: Bereich(von: nil, bis: 20), prio: 3, sofort: true),
+        regel("fast8", stil: ["fast8"], prio: 3),
+        regel("reroll", stil: ["reroll"]),
+        regel("immer", prio: 1),
+        regel("hp", "hp", hp: Bereich(von: nil, bis: 40), sofort: true)
+    ])
+    let lage = SpielLage(runde: Runde(stage: 3, round: 2), level: 6, gold: 54, hp: nil, comp: c)
+    soll(Wissen.auswahl(lage, aus: basis).map(\.id) == ["passt", "reroll", "hp", "immer"], "Regelauswahl nach Lage")
+    soll(Wissen.sofortRegel(lage, aus: basis)?.id == "passt", "Sofort-Regel nur bei sicherer Lage")
+    let w = Wissen.basis
+    let bilder = Set(Daten.plan.comps.flatMap(\.board).map(\.bild))
+    soll(w.regeln.count >= 40 && Set(w.regeln.map(\.id)).count == w.regeln.count && w.regeln.allSatisfy { r in
+        [r.ab, r.bis].allSatisfy { $0 == nil || Runde.lesen($0!) != nil } && (r.units ?? []).allSatisfy(bilder.contains) && !r.de.isEmpty && !r.en.isEmpty && r.quelle != nil && r.patch != nil
+            && (r.sofort != true || max(r.de.count, r.en.count) <= 110)
+    }, "Wissensbasis geladen und lesbar")
+    let faelle: [(Int, Int, Int, Int, Int?, Int?, String?)] = [
+        (1, 2, 1, 3, 10, nil, "lv4"),
+        (3, 2, 1, 4, 12, nil, "jax-seraphine"),
+        (4, 3, 2, 5, 30, nil, "lv6"),
+        (1, 3, 2, 6, 54, 80, "slowroll6"),
+        (1, 3, 5, 6, 30, 70, "reroll-sparen"),
+        (0, 3, 5, 7, 60, 70, "slowroll7"),
+        (4, 4, 1, 7, 50, 35, "lv8-kritisch"),
+        (4, 4, 2, 7, 60, 70, "lv8"),
+        (2, 4, 2, 7, 20, 70, "lv8-arm"),
+        (2, 4, 2, 8, 40, 70, "roll8"),
+        (4, 4, 5, 8, 40, 30, "hp-lv8"),
+        (1, 4, 3, 6, 30, 25, "hp-reroll"),
+        (4, 5, 1, 8, 60, 70, "lv9"),
+        (4, 5, 3, 8, 30, 20, "hp-allin"),
+        (4, 5, 5, 9, 40, 60, "fuenfkosten"),
+        (1, 2, 2, 4, nil, nil, nil)
+    ]
+    for f in faelle {
+        let l = SpielLage(runde: Runde(stage: f.1, round: f.2), level: f.3, gold: f.4, hp: f.5, comp: Daten.plan.comps[f.0])
+        let id = Wissen.sofortRegel(l)?.id
+        soll(id == f.6, "Tipp \(Daten.plan.comps[f.0].name) \(f.1)-\(f.2) Lv \(f.3): \(id ?? "keiner")")
+    }
+    soll(SpielLage.stilSchluessel("Reroll auf Level 6") == "reroll6" && SpielLage.stilSchluessel("Fast 8") == "fast8", "Stil erkannt")
+}
+
+@MainActor func pruefePartien(_ soll: (Bool, String) -> Void, _ demo: PartienSpeicher) {
+    for (t, e) in [("4TH PLACE", 4), ("You finished 2nd", 2), ("1st Place!", 1), ("7. Platz", 7), ("Platz 3", 3), ("VICTORY", nil), ("Top 4", nil), ("Stage 4-1", nil), ("Platz 12", nil), ("14th place", nil)] as [(String, Int?)] {
+        soll(PlatzLeser.platz(aus: [TextZeile(text: t, hoehe: 0.02)]) == e, "Platzierung lesen: \(t)")
+    }
+    soll(PlatzLeser.platz(aus: [TextZeile(text: "5th", hoehe: 0.06)]) == 5 && PlatzLeser.platz(aus: [TextZeile(text: "5th", hoehe: 0.02)]) == nil, "Einzelne Platzzahl nur in großer Schrift")
+    for n in [1, 4, 8] {
+        let i = ImageRenderer(content: Text("\(platzText(n, .en).uppercased()) PLACE").font(.system(size: 60, weight: .bold)).foregroundStyle(.white).frame(width: 1440, height: 810).background(Color(red: 0.08, green: 0.1, blue: 0.2)))
+        soll(PlatzLeser.lesen(i.cgImage!) == n, "Endbild lesen: \(n)")
+    }
+
+    let ordner = FileManager.default.temporaryDirectory.appending(path: "tft-partien-test-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: ordner) }
+    let c = Daten.plan.comps, t0 = Date(timeIntervalSince1970: 1_790_000_000)
+    let sp = PartienSpeicher(ordner: ordner)
+    func runde(_ s: Int, _ r: Int, _ i: Int, _ min: Double) { sp.neueRunde(Runde(stage: s, round: r), comp: c[i], patch: "19.2", level: 6, hp: 50, jetzt: t0.addingTimeInterval(min * 60)) }
+    let bild = Data([1, 2, 3])
+    runde(1, 2, 0, 0)
+    soll(sp.partien.isEmpty && !sp.bildFaellig(c[0]), "Vor 2-1 wird nichts gespeichert")
+    runde(2, 1, 1, 3)
+    soll(sp.partien.count == 1 && sp.partien[0].comps.map(\.name) == [c[1].name] && sp.bildFaellig(c[1]), "Partie ab 2-1")
+    sp.merkeBild(bild, comp: c[1])
+    soll(!sp.bildFaellig(c[1]), "Ein Bild je Runde")
+    runde(3, 2, 2, 10)
+    sp.merkeBild(bild, comp: c[2])
+    soll(sp.partien[0].comps.count == 2 && sp.partien[0].aufnahmen.map(\.runde) == ["2-1", "3-2"], "Screenshot je gespielter Comp")
+    runde(3, 4, 2, 12)
+    soll(!sp.bildFaellig(c[2]), "Kein Bild vom Karussell")
+    runde(3, 1, 2, 12)
+    soll(sp.partien[0].runde.text == "3-4", "Runde läuft nie zurück")
+    sp.beenden()
+    runde(3, 5, 2, 14)
+    soll(sp.partien.count == 1 && sp.laeuft, "Nach Neustart der Leiste dieselbe Partie")
+    sp.gelesen(platz: 3, jpg: { bild })
+    sp.gelesen(platz: nil, jpg: { bild })
+    sp.gelesen(platz: 3, jpg: { bild })
+    soll(sp.partien[0].platz == nil, "Platzierung braucht zwei gleiche Lesungen")
+    sp.gelesen(platz: 3, jpg: { bild }, jetzt: t0.addingTimeInterval(30 * 60))
+    soll(sp.partien[0].platz == 3 && sp.partien[0].endbild != nil && !sp.laeuft, "Platzierung und Endbild gespeichert")
+    runde(5, 1, 2, 32)
+    soll(sp.partien.count == 1 && !sp.laeuft, "Zuschauen nach dem Aus zählt nicht als neue Partie")
+    runde(1, 1, 3, 40)
+    runde(2, 2, 3, 44)
+    runde(4, 5, 3, 60)
+    runde(2, 1, 0, 80)
+    soll(sp.partien.count == 3 && sp.partien[0].comp?.name == c[0].name && sp.partien[1].runde.text == "4-5", "Nächste Partie wird erkannt")
+    sp.beenden()
+    sp.setzePlatz(1, fuer: sp.partien[0].id)
+    let b = PartienBilanz(sp.partien)
+    soll(b.spiele == 3 && b.gewertet == 2 && b.siege == 1 && b.schnitt == 2 && sp.ohnePlatz == 1, "Bilanz")
+    soll(PartienSpeicher(ordner: ordner).partien == sp.partien, "Verlauf übersteht Neustart")
+    try? Data("kaputt".utf8).write(to: ordner.appending(path: "partien.json"))
+    let neu = PartienSpeicher(ordner: ordner)
+    soll(neu.partien.isEmpty && ((try? FileManager.default.contentsOfDirectory(atPath: ordner.path)) ?? []).contains { $0.hasPrefix("partien-defekt") }, "Kaputte Datei bleibt gesichert")
+
+    let probe = ImageRenderer(content: Text("3-2").font(.system(size: 60)).frame(width: 1440, height: 810).background(LinearGradient(colors: [.teal, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))).cgImage!
+    let jpg = PartienSpeicher.jpg(probe)!
+    for (i, platz) in [(1, 1), (4, 6), (0, nil), (3, 3)] as [(Int, Int?)] {
+        let t = Date().addingTimeInterval(Double(i) * -7200 - 86400)
+        demo.neueRunde(Runde(stage: 2, round: 1), comp: c[i], patch: "19.2", level: 4, hp: 90, jetzt: t)
+        demo.merkeBild(jpg, comp: c[i])
+        demo.neueRunde(Runde(stage: 5, round: 3), comp: c[i == 4 ? 0 : i], patch: "19.2", level: 8, hp: 20, jetzt: t.addingTimeInterval(1800))
+        demo.merkeBild(jpg, comp: c[i == 4 ? 0 : i])
+        if platz != nil { demo.gelesen(platz: platz, jpg: { jpg }); demo.gelesen(platz: platz, jpg: { jpg }) } else { demo.beenden() }
+    }
+}

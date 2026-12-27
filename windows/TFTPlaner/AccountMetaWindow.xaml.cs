@@ -14,7 +14,9 @@ public partial class AccountMetaWindow : Window
     {
         _state = state;
         InitializeComponent();
-        _state.PropertyChanged += (_, _) => Dispatcher.Invoke(Sync);
+        System.ComponentModel.PropertyChangedEventHandler onChange = (_, _) => Dispatcher.Invoke(Sync);
+        _state.PropertyChanged += onChange;
+        Closed += (_, _) => _state.PropertyChanged -= onChange;
         Sync();
     }
 
@@ -56,7 +58,7 @@ public partial class AccountMetaWindow : Window
                 : Lang.T($"{_state.Provider.Title()} nicht gefunden — CLI installieren & einloggen.", $"{_state.Provider.Title()} not found — install CLI & sign in.", lang);
 
             LoginBtn.Visibility = _state.Provider == AboAnbieter.Api ? Visibility.Collapsed : Visibility.Visible;
-            ClaudeModelRow.Visibility = _state.Provider == AboAnbieter.Claude ? Visibility.Visible : Visibility.Collapsed;
+            ClaudeModelRow.Visibility = _state.Provider == AboAnbieter.Claude || (_state.Provider == AboAnbieter.Api && _state.ApiKey.Trim().StartsWith("sk-ant-", StringComparison.Ordinal)) ? Visibility.Visible : Visibility.Collapsed;
             ApiKeyRow.Visibility = _state.Provider == AboAnbieter.Api ? Visibility.Visible : Visibility.Collapsed;
 
             UpdateMetaBtn.IsEnabled = !_state.MetaLaedt && ready;

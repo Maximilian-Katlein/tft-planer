@@ -1,0 +1,1324 @@
+{
+ "patch": "19.2b",
+ "stand": "27.12.2026",
+ "grundlagen": [
+  {
+   "de": "Standard ist Fast 8: Level 4 auf 2-1, 5 auf 2-5, 6 auf 3-2, 7 auf 3-5, 8 auf 4-2, dort Carry und Haupttank auf zwei Sterne rollen.",
+   "en": "Default is Fast 8: level 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-2, then two-star carry and main tank.",
+   "zeitlos": true,
+   "rang": [
+    "ohne",
+    "eisen",
+    "gold",
+    "platin",
+    "smaragd"
+   ]
+  },
+  {
+   "de": "Ab Diamond schlägt ein offener, gescouteter Reroll das Standard-Fast-8. Reroll zuerst prüfen, Fast 8 ist der Ausweg.",
+   "en": "From Diamond up, an open, scouted reroll beats the default Fast 8. Check the reroll first, Fast 8 is the fallback.",
+   "rang": [
+    "diamant",
+    "meister"
+   ]
+  },
+  {
+   "de": "Bei widersprüchlichen Regeln gilt: Überleben vor Gegnern auf derselben Comp, vor Kopien kurz vor drei Sternen, vor Leveln, vor Zinsen.",
+   "en": "When rules clash: survival before contested comps, before copies near a three-star, before levelling, before interest.",
+   "zeitlos": true
+  },
+  {
+   "de": "Ein fehlender Stern beim Carry kostet 1,35 bis 1,98 Plätze, ein unpassendes Item nur 0,15 bis 0,24.",
+   "en": "One missing star on the carry costs 1.35 to 1.98 places, one off-list item only 0.15 to 0.24."
+  },
+  {
+   "de": "Eine Reroll-Comp liegt allein im Schnitt bei Platz 4,17, mit einem Rivalen bei 4,93. Fast 8 fällt nur von 4,28 auf 4,51.",
+   "en": "A reroll comp averages 4.17 alone and 4.93 with one rival. Fast 8 only drops from 4.28 to 4.51."
+  },
+  {
+   "de": "Shop-Chancen für 1/2/3/4/5 Kosten: Level 5 45/33/20/2/0, Level 6 30/40/25/5/0, Level 8 15/20/32/30/3, Level 9 10/17/25/33/15. Kopien je Champion: 30/25/18/10/9.",
+   "en": "Shop odds for 1/2/3/4/5-costs: level 5 45/33/20/2/0, level 6 30/40/25/5/0, level 8 15/20/32/30/3, level 9 10/17/25/33/15. Copies per champion: 30/25/18/10/9."
+  },
+  {
+   "de": "Nie auf ein Prismatic-Trait planen.",
+   "en": "Never plan on a prismatic trait.",
+   "zeitlos": true
+  }
+ ],
+ "regeln": [
+  {
+   "id": "lv4",
+   "thema": "tempo",
+   "ab": "2-1",
+   "bis": "2-2",
+   "level": {
+    "bis": 3
+   },
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 4 kaufen und das stärkste Board aufstellen.",
+   "en": "Buy level 4 and field your strongest board.",
+   "quelle": "https://www.pivottft.com/guides/leveling-and-rolling/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv5",
+   "thema": "tempo",
+   "ab": "2-5",
+   "bis": "2-7",
+   "level": {
+    "bis": 4
+   },
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 5 kaufen, dann Zinsen aufbauen.",
+   "en": "Buy level 5, then build interest.",
+   "quelle": "https://www.pivottft.com/guides/leveling-and-rolling/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv6",
+   "thema": "tempo",
+   "ab": "3-2",
+   "bis": "3-3",
+   "level": {
+    "bis": 5
+   },
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 6 kaufen.",
+   "en": "Buy level 6.",
+   "quelle": "https://www.pivottft.com/guides/leveling-and-rolling/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv7-fast",
+   "thema": "tempo",
+   "ab": "3-5",
+   "bis": "3-7",
+   "level": {
+    "bis": 6
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 7 kaufen, nicht rollen, für Level 8 sparen.",
+   "en": "Buy level 7, do not roll, save for level 8.",
+   "quelle": "https://www.pivottft.com/guides/leveling-and-rolling/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv7-reroll7",
+   "thema": "tempo",
+   "ab": "3-5",
+   "bis": "4-1",
+   "level": {
+    "bis": 6
+   },
+   "stil": [
+    "reroll7"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 7 kaufen, dann nur Gold über 50 rollen, wenn du vier bis fünf Kopien des Carrys hast.",
+   "en": "Buy level 7, then roll only gold above 50 if you hold four to five copies of your carry.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "winstreak-31",
+   "thema": "tempo",
+   "ab": "3-1",
+   "bis": "3-1",
+   "level": {
+    "bis": 5
+   },
+   "prio": 2,
+   "sofort": false,
+   "de": "Bei Siegesserie in Stage 2 schon auf 3-1 Level 6 kaufen.",
+   "en": "On a Stage 2 win streak, buy level 6 already at 3-1.",
+   "quelle": "https://bunnymuffins.lol/meta/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv8-kritisch",
+   "thema": "tempo",
+   "ab": "4-1",
+   "bis": "4-1",
+   "level": {
+    "von": 7,
+    "bis": 7
+   },
+   "gold": {
+    "von": 40
+   },
+   "hp": {
+    "von": 1,
+    "bis": 39
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 6,
+   "sofort": true,
+   "de": "Unter 40 HP: Level 8 jetzt kaufen und rollen, nicht auf 4-2 warten.",
+   "en": "Below 40 HP: buy level 8 now and roll, do not wait for 4-2.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv8",
+   "thema": "tempo",
+   "ab": "4-2",
+   "bis": "4-7",
+   "level": {
+    "von": 7,
+    "bis": 7
+   },
+   "gold": {
+    "von": 40
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 4,
+   "sofort": true,
+   "de": "Erst Level 8 kaufen, dann rollen. Auf Level 7 nicht für 4-Kosten-Units rollen.",
+   "en": "Buy level 8 first, then roll. Do not roll for 4-costs on level 7.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "lv8-arm",
+   "thema": "tempo",
+   "ab": "4-2",
+   "bis": "4-5",
+   "level": {
+    "von": 7,
+    "bis": 7
+   },
+   "gold": {
+    "von": 0,
+    "bis": 39
+   },
+   "hp": {
+    "von": 40
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 4,
+   "sofort": true,
+   "de": "Gesund, aber wenig Gold: nicht rollen, Level 8 auf 4-3 oder 4-5 mit etwa 40 Gold kaufen.",
+   "en": "Healthy but short on gold: do not roll, buy level 8 at 4-3 or 4-5 with about 40 gold.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "kein9",
+   "thema": "tempo",
+   "ab": "4-5",
+   "bis": "4-7",
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "hp": {
+    "von": 1,
+    "bis": 49
+   },
+   "prio": 4,
+   "sofort": true,
+   "de": "Unter 50 HP nicht auf Level 9 gehen. Auf Level 8 rollen, bis das Board hält.",
+   "en": "Below 50 HP do not go level 9. Roll on level 8 until the board holds.",
+   "quelle": "https://tftanalytics.com/en/guides/econ-leveling-mistakes",
+   "patch": "19.1",
+   "zeitlos": true
+  },
+  {
+   "id": "lv9",
+   "thema": "tempo",
+   "ab": "5-1",
+   "bis": "5-7",
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "hp": {
+    "von": 40
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Level 9 nur, wenn Carry und Tank zwei Sterne haben und danach 20 bis 30 Gold bleiben. Sonst auf 8 rollen.",
+   "en": "Go level 9 only if carry and tank are two-star and 20 to 30 gold remains afterwards. Otherwise roll on 8.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-9-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "reroll-lv8",
+   "thema": "tempo",
+   "ab": "5-1",
+   "bis": "5-7",
+   "level": {
+    "von": 6,
+    "bis": 7
+   },
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Sind die geplanten 3-Sterne-Units fertig: Level 8. Fehlt eine freie Kopie, weiter rollen.",
+   "en": "Once your planned three-stars are done: level 8. One uncontested copy short: keep rolling.",
+   "quelle": "https://www.pivottft.com/guides/how-to-pivot/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "roll8",
+   "thema": "rollen",
+   "ab": "4-2",
+   "bis": "4-7",
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "gold": {
+    "von": 21
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 4,
+   "sofort": true,
+   "de": "Rollen, bis Carry und Tank zwei Sterne haben oder 10 bis 20 Gold bleiben. Beide fertig: sparen.",
+   "en": "Roll until carry and tank are two-star or 10 to 20 gold remains. Both done: save.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "roll8-beide",
+   "thema": "rollen",
+   "ab": "4-2",
+   "bis": "5-7",
+   "level": {
+    "von": 8,
+    "bis": 9
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Nicht nach dem Carry aufhören: Nur ein aufgewerteter Partner bringt kaum etwas, Carry und Haupttank brauchen beide zwei Sterne.",
+   "en": "Do not stop after the carry: upgrading only one of the two barely helps, carry and main tank both need two stars.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "roll-45",
+   "thema": "rollen",
+   "ab": "4-5",
+   "bis": "5-1",
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Carry oder Haupttank auf 4-5 noch ein Stern: auf Level 8 erneut rollen statt für 9 zu sparen.",
+   "en": "Carry or main tank still one-star at 4-5: roll again on level 8 instead of saving for 9.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "slowroll6",
+   "thema": "rollen",
+   "ab": "3-2",
+   "bis": "4-1",
+   "level": {
+    "von": 6,
+    "bis": 6
+   },
+   "gold": {
+    "von": 52
+   },
+   "stil": [
+    "reroll6"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Nur das Gold über 50 rollen und auf Level 6 bleiben.",
+   "en": "Roll only the gold above 50 and stay level 6.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "slowroll7",
+   "thema": "rollen",
+   "ab": "3-5",
+   "bis": "4-7",
+   "level": {
+    "von": 7,
+    "bis": 7
+   },
+   "gold": {
+    "von": 52
+   },
+   "stil": [
+    "reroll7"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Nur das Gold über 50 rollen und auf Level 7 bleiben.",
+   "en": "Roll only the gold above 50 and stay level 7.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "reroll-sparen",
+   "thema": "rollen",
+   "ab": "3-2",
+   "bis": "4-7",
+   "level": {
+    "von": 6,
+    "bis": 7
+   },
+   "gold": {
+    "von": 0,
+    "bis": 49
+   },
+   "hp": {
+    "von": 40
+   },
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": true,
+   "de": "Unter 50 Gold nicht rollen, auf 50 sparen. Ausnahme: sieben oder acht freie Kopien des Carrys.",
+   "en": "Below 50 gold do not roll, save to 50. Exception: seven or eight uncontested copies of your carry.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "sieben-kopien",
+   "thema": "rollen",
+   "ab": "3-2",
+   "bis": "5-7",
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Mit sieben oder acht Kopien eines Reroll-Carrys, den sonst niemand spielt, auch unter 50 Gold rollen.",
+   "en": "With seven or eight copies of an uncontested reroll carry, roll below 50 gold as well.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "reroll-einstieg",
+   "thema": "rollen",
+   "ab": "2-5",
+   "bis": "3-2",
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Reroll erst festlegen, wenn am Ende von Stage 2 zwei Paare der Comp da sind und niemand sonst sie spielt. Sonst Fast 8.",
+   "en": "Commit to a reroll only with two pairs of the comp at the end of Stage 2 and nobody else on it. Otherwise Fast 8.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "reroll7-abbruch",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "4-3",
+   "stil": [
+    "reroll7"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Auf 4-1 noch höchstens vier Kopien des 3-Kosten-Carrys: Reroll aufgeben und auf Level 8 gehen.",
+   "en": "Still four copies or fewer of the 3-cost carry at 4-1: drop the reroll and go level 8.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "reroll-ohne-gold",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "6-7",
+   "gold": {
+    "von": 0,
+    "bis": 20
+   },
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Letzte 20 Gold und noch drei Kopien entfernt: Items auf die beste 2-Sterne-Unit und leveln.",
+   "en": "Last 20 gold and still three copies short: put the items on your best two-star unit and level.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "fuenfkosten",
+   "thema": "rollen",
+   "ab": "5-1",
+   "bis": "7-7",
+   "level": {
+    "von": 9,
+    "bis": 9
+   },
+   "gold": {
+    "von": 20
+   },
+   "prio": 3,
+   "sofort": true,
+   "de": "Auf Level 9 für Carry und Tank rollen, bis beide zwei Sterne haben. Erst danach an Level 10 denken.",
+   "en": "On level 9 roll for carry and tank until both are two-star. Only then think about level 10.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-9-guide/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "hp-lv8",
+   "thema": "hp",
+   "ab": "4-1",
+   "bis": "4-7",
+   "level": {
+    "von": 8,
+    "bis": 9
+   },
+   "gold": {
+    "von": 4
+   },
+   "hp": {
+    "von": 1,
+    "bis": 39
+   },
+   "prio": 6,
+   "sofort": true,
+   "de": "Unter 40 HP: rollen, bis das Board wieder gewinnt. Zinsen zählen jetzt nicht.",
+   "en": "Below 40 HP: roll until the board wins again. Interest does not matter now.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "hp-lv7",
+   "thema": "hp",
+   "ab": "4-2",
+   "bis": "4-7",
+   "level": {
+    "von": 7,
+    "bis": 7
+   },
+   "hp": {
+    "von": 1,
+    "bis": 39
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 6,
+   "sofort": true,
+   "de": "Unter 40 HP: Level 8 kaufen und rollen. Reicht das Gold nicht und du überlebst sonst nicht, auf 7 rollen.",
+   "en": "Below 40 HP: buy level 8 and roll. If gold falls short and you would die first, roll on 7.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "hp-reroll",
+   "thema": "hp",
+   "ab": "4-1",
+   "bis": "4-7",
+   "level": {
+    "von": 5,
+    "bis": 7
+   },
+   "gold": {
+    "von": 4
+   },
+   "hp": {
+    "von": 1,
+    "bis": 39
+   },
+   "stil": [
+    "reroll"
+   ],
+   "prio": 6,
+   "sofort": true,
+   "de": "Unter 40 HP: Zinsen aufgeben und nach den fehlenden Kopien rollen, bis das Board hält.",
+   "en": "Below 40 HP: give up interest and roll for the missing copies until the board holds.",
+   "quelle": "https://www.pivottft.com/guides/tft-reroll-comps/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "hp-allin",
+   "thema": "hp",
+   "ab": "5-1",
+   "bis": "7-7",
+   "gold": {
+    "von": 4
+   },
+   "hp": {
+    "von": 1,
+    "bis": 30
+   },
+   "prio": 7,
+   "sofort": true,
+   "de": "Nur noch etwa zwei Niederlagen übrig: alles Gold ins Board stecken.",
+   "en": "Only about two losses left: put all gold into the board.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "hp-stage4-ok",
+   "thema": "hp",
+   "ab": "4-1",
+   "bis": "4-7",
+   "hp": {
+    "von": 40
+   },
+   "prio": 2,
+   "sofort": false,
+   "de": "Über 40 HP und nur knapp verloren: beim Plan bleiben, nicht panisch rollen.",
+   "en": "Above 40 HP and losing only narrowly: keep the plan, do not panic roll.",
+   "quelle": "https://www.pivottft.com/guides/tft-fast-8-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "zins",
+   "thema": "eco",
+   "ab": "2-2",
+   "bis": "4-1",
+   "gold": {
+    "von": 10,
+    "bis": 49
+   },
+   "prio": 1,
+   "sofort": true,
+   "de": "Ohne geplanten Kauf bis zur nächsten Zehnerstufe sparen, höchstens bis 50.",
+   "en": "With no planned purchase, save to the next ten, up to 50.",
+   "quelle": "https://www.metatft.com/tables/shop-odds",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "zins-brechen",
+   "thema": "eco",
+   "ab": "2-5",
+   "bis": "4-2",
+   "gold": {
+    "von": 30,
+    "bis": 49
+   },
+   "prio": 1,
+   "sofort": false,
+   "de": "Ab etwa 30 Gold darf eine Zinsstufe fallen, wenn die Unit nächste Runde aufs Board kommt oder den Carry auf zwei Sterne bringt.",
+   "en": "From about 30 gold you may break one interest step for a unit you field next level or that two-stars your carry.",
+   "quelle": "https://www.tftclimb.com/en/guides/tft-advanced-guide",
+   "patch": "vor 19.1",
+   "zeitlos": true
+  },
+  {
+   "id": "serie",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "2-3",
+   "prio": 2,
+   "sofort": false,
+   "de": "Eine Niederlagenserie nur planen, wenn das Board auf 2-1 klar nicht gewinnen kann. Ein gewinnendes Board nie für Gold wegwerfen.",
+   "en": "Plan a loss streak only if the 2-1 board clearly cannot win. Never throw a winning board for gold.",
+   "quelle": "https://bunnymuffins.lol/openers/",
+   "patch": "19.2",
+   "zeitlos": true
+  },
+  {
+   "id": "serie-ende",
+   "thema": "eco",
+   "ab": "3-1",
+   "bis": "3-5",
+   "prio": 2,
+   "sofort": false,
+   "de": "Niederlagenserie spätestens auf 3-5 beenden und das Board stabilisieren.",
+   "en": "End a loss streak by 3-5 at the latest and stabilise the board.",
+   "quelle": "https://bunnymuffins.lol/openers/",
+   "patch": "19.2",
+   "zeitlos": true
+  },
+  {
+   "id": "rivale-reroll",
+   "thema": "rivalen",
+   "ab": "2-5",
+   "bis": "4-5",
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Ein Gegner auf deiner Reroll-Comp: mit mehr Kopien als er bleiben und zuerst rollen, mit weniger jetzt wechseln, solange Gold da ist.",
+   "en": "One rival on your reroll comp: with more copies than they have, stay and roll first; with fewer, switch now while you still have gold.",
+   "quelle": "https://www.pivottft.com/guides/how-to-pivot/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "rivale-fast",
+   "thema": "rivalen",
+   "ab": "3-5",
+   "bis": "5-7",
+   "stil": [
+    "fast"
+   ],
+   "prio": 2,
+   "sofort": false,
+   "de": "Ein Gegner auf derselben Fast-8-Comp ist kein Grund zu wechseln.",
+   "en": "One rival on the same Fast 8 comp is no reason to switch.",
+   "quelle": "https://www.pivottft.com/guides/how-to-scout-tft/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "zwei-rivalen",
+   "thema": "rivalen",
+   "ab": "3-1",
+   "bis": "5-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Zwei oder mehr Gegner auf deiner Comp: Carry wechseln, Frontline behalten. Unter 30 Gold das Board fertigstellen.",
+   "en": "Two or more rivals on your comp: change the carry, keep the front line. Below 30 gold finish your board.",
+   "quelle": "https://www.pivottft.com/guides/how-to-pivot/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "nicht-wechseln",
+   "thema": "rivalen",
+   "ab": "3-5",
+   "bis": "6-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Nicht wechseln unter etwa 30 Gold, auf einer Siegesserie, mit 2-Sterne-4-Kosten-Carry oder eine Kopie vor drei Sternen.",
+   "en": "Do not switch below about 30 gold, on a win streak, with a two-star 4-cost carry, or one copy from a three-star.",
+   "quelle": "https://www.pivottft.com/guides/how-to-pivot/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "wechsel-ablauf",
+   "thema": "rivalen",
+   "ab": "3-2",
+   "bis": "5-7",
+   "prio": 1,
+   "sofort": false,
+   "de": "Beim Wechsel erst die neuen Units kaufen, dann die alten verkaufen, und beim gleichen Schadenstyp bleiben.",
+   "en": "When switching, buy the new units first, then sell the old ones, and keep the same damage type.",
+   "quelle": "https://www.pivottft.com/guides/how-to-pivot/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "scouten",
+   "thema": "rivalen",
+   "ab": "2-5",
+   "bis": "4-2",
+   "prio": 2,
+   "sofort": false,
+   "de": "Vor dem ersten großen Rollen Kopien auf Boards und Bänken der Gegner zählen, nicht die Namen der Comps.",
+   "en": "Before your first big roll, count copies on enemy boards and benches, not comp names.",
+   "quelle": "https://www.pivottft.com/guides/how-to-scout-tft/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "slam",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "4-1",
+   "prio": 2,
+   "sofort": false,
+   "de": "Breite Items sofort bauen, Gargoyle Stoneplate zuerst. Ein Item daneben kostet wenig, ein fehlender Stern viel.",
+   "en": "Slam broad items right away, Gargoyle Stoneplate first. One off-list item costs little, one missing star a lot.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "halten",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "4-4",
+   "prio": 1,
+   "sofort": false,
+   "de": "Nur enge Items wie Blue Buff oder falscher Schadenstyp werden gehalten, höchstens bis zum nächsten Karussell.",
+   "en": "Hold only narrow items like Blue Buff or the wrong damage type, at most until the next carousel.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "halter",
+   "thema": "items",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Items ab Stage 4 auf den Haltern auf drei auffüllen, keine Komponenten auf der Bank lassen.",
+   "en": "From Stage 4 fill your item holders to three, leave no components on the bench.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "cut-burn",
+   "thema": "items",
+   "ab": "3-5",
+   "bis": "6-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Dem Team fehlt noch Rüstungs- oder Magieresistenz-Senkung passend zum Schaden oder Verbrennung? Das nächste Item dafür nehmen.",
+   "en": "Is the team missing the armor or magic resist cut that fits its damage, or burn? Use the next item for that.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "aug21-reroll",
+   "thema": "augment",
+   "ab": "2-1",
+   "bis": "2-1",
+   "stil": [
+    "reroll"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Augment 2-1: Eco nehmen. Schwache Optionen einzeln neu rollen, eine gute behalten.",
+   "en": "Augment 2-1: take economy. Reroll weak options one by one and keep a good one.",
+   "quelle": "https://www.pivottft.com/guides/augment-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "aug21-fast",
+   "thema": "augment",
+   "ab": "2-1",
+   "bis": "2-1",
+   "stil": [
+    "fast"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Augment 2-1: starker Start nimmt Item oder Kampf, sonst Eco.",
+   "en": "Augment 2-1: a strong opener takes an item or combat augment, otherwise economy.",
+   "quelle": "https://www.pivottft.com/guides/augment-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "aug32",
+   "thema": "augment",
+   "ab": "3-2",
+   "bis": "3-2",
+   "prio": 3,
+   "sofort": false,
+   "de": "Augment 3-2: Items oder das, was dem Board fehlt.",
+   "en": "Augment 3-2: items, or whatever the board is missing.",
+   "quelle": "https://www.pivottft.com/guides/augment-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "aug42",
+   "thema": "augment",
+   "ab": "4-2",
+   "bis": "4-2",
+   "prio": 3,
+   "sofort": false,
+   "de": "Augment 4-2: Kampf-Augment, das das Endboard sofort nutzt. Eco nur, wenn du es in dieser Runde ausgibst.",
+   "en": "Augment 4-2: a combat augment your final board uses right now. Economy only if you spend it this round.",
+   "quelle": "https://www.pivottft.com/guides/augment-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "pos-grund",
+   "thema": "stellung",
+   "ab": "3-2",
+   "bis": "7-7",
+   "prio": 1,
+   "sofort": false,
+   "de": "Haupttank in die Mitte der ersten Reihe mit vier bis fünf Units daneben, Fernkampf-Carry in die hintere Ecke.",
+   "en": "Main tank in the middle of the front row with four to five units in that row, ranged carry in the back corner.",
+   "quelle": "https://www.pivottft.com/guides/positioning-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "pos-gegner",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Nächster Gegner mit Locke: Carry in die Ecke weg von seiner Seite. Mit Evelynn: Tank neben den Carry. Mit Mordekaiser: Carry nicht in die Spalte hinter dem Tank.",
+   "en": "Next opponent has Locke: carry to the corner away from their side. Evelynn: tank beside the carry. Mordekaiser: carry out of the column behind the tank.",
+   "quelle": "https://www.pivottft.com/guides/positioning-guide/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "pos-carry-zuletzt",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 1,
+   "sofort": false,
+   "de": "Mögliche Gegner ansehen und den Carry als Letztes umstellen.",
+   "en": "Look at your possible opponents and move the carry last.",
+   "quelle": "https://www.pivottft.com/guides/positioning-guide/",
+   "patch": "19.2b",
+   "zeitlos": true
+  },
+  {
+   "id": "jax-seraphine",
+   "thema": "comp",
+   "ab": "2-1",
+   "bis": "2-3",
+   "level": {
+    "von": 4
+   },
+   "units": [
+    "jax"
+   ],
+   "prio": 5,
+   "sofort": true,
+   "de": "Vor dem Karussell in Stage 2 viermal rollen, das schaltet Seraphine frei.",
+   "en": "Roll four times before the Stage 2 carousel to unlock Seraphine.",
+   "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+   "patch": "19.2b"
+  },
+  {
+   "id": "jax-rivale",
+   "thema": "comp",
+   "ab": "2-5",
+   "bis": "4-5",
+   "units": [
+    "jax"
+   ],
+   "prio": 2,
+   "sofort": false,
+   "de": "Jax umkämpft und du liegst bei den Kopien zurück: wechseln, solange noch Gold da ist.",
+   "en": "Jax is contested and you are behind on copies: switch while you still have gold.",
+   "quelle": "https://www.pivottft.com/comps/bodyguard-jax-reroll/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "qiyana-evelynn",
+   "thema": "comp",
+   "ab": "2-1",
+   "bis": "3-5",
+   "units": [
+    "qiyana"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Drei verschiedene K/DA- oder Renegade-Champions aufs Board, das schaltet Evelynn frei. Ziel bis 3-2.",
+   "en": "Field three different K/DA or Renegade champions to unlock Evelynn. Aim for 3-2.",
+   "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+   "patch": "19.2b"
+  },
+  {
+   "id": "qiyana-ablauf",
+   "thema": "comp",
+   "ab": "3-2",
+   "bis": "4-7",
+   "units": [
+    "qiyana"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Erst Qiyana und Gragas auf Level 6 auf drei Sterne, dann auf Level 7 nach Evelynn rollen.",
+   "en": "First three-star Qiyana and Gragas on level 6, then roll for Evelynn on level 7.",
+   "quelle": "https://www.pivottft.com/comps/k-da-evelynn-reroll/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "draven-ziel",
+   "thema": "comp",
+   "ab": "3-5",
+   "bis": "5-7",
+   "units": [
+    "draven"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Draven auf drei Sterne zählt am meisten, danach Braum und Kai'Sa.",
+   "en": "A three-star Draven matters most, then Braum and Kai'Sa.",
+   "quelle": "https://www.pivottft.com/comps/illbeats-draven-reroll/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "draven-rivale",
+   "thema": "comp",
+   "ab": "3-2",
+   "bis": "4-5",
+   "units": [
+    "draven"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Draven umkämpft und du liegst zurück: Juggernaut Vayne ist der beste Ausstieg.",
+   "en": "Draven is contested and you are behind: Juggernaut Vayne is the best exit.",
+   "quelle": "https://www.pivottft.com/comps/illbeats-draven-reroll/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "kayle-frei",
+   "thema": "comp",
+   "ab": "3-5",
+   "bis": "4-2",
+   "units": [
+    "kayle"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Kayle erscheint ab Level 7 mit vier verschiedenen Pentakill- oder Swiftstriker-Champions. Vor 4-2 erledigen.",
+   "en": "Kayle appears from level 7 with four different Pentakill or Swiftstriker champions. Get it done before 4-2.",
+   "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+   "patch": "19.2b"
+  },
+  {
+   "id": "kayle-ziel",
+   "thema": "comp",
+   "ab": "4-2",
+   "bis": "5-7",
+   "units": [
+    "kayle"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Kayle und Yorick brauchen beide zwei Sterne, bevor du für Level 9 sparst.",
+   "en": "Kayle and Yorick both need two stars before you save for level 9.",
+   "quelle": "https://www.pivottft.com/comps/rock-kayle/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "vayne-zac",
+   "thema": "comp",
+   "ab": "3-5",
+   "bis": "4-2",
+   "units": [
+    "zac"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Zac erscheint ab Level 7 mit fünf verschiedenen Beach-Pop- oder Juggernaut-Champions.",
+   "en": "Zac appears from level 7 with five different Beach Pop or Juggernaut champions.",
+   "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+   "patch": "19.2b"
+  },
+  {
+   "id": "vayne-serie",
+   "thema": "comp",
+   "ab": "2-5",
+   "bis": "4-1",
+   "units": [
+    "zac"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Vayne braucht einen gesunden Start. Aus einer Niederlagenserie heraus nicht auf sie setzen.",
+   "en": "Vayne needs a healthy start. Do not commit to her from a loss streak.",
+   "quelle": "https://www.pivottft.com/comps/trickshot-vayne/",
+   "patch": "19.2b"
+  },
+  {
+   "id": "rang-ohne",
+   "thema": "rang",
+   "prio": 2,
+   "sofort": false,
+   "de": "Einstufungsspiele: Platz 5 bis 8 kostet keine LP, Top 4 bringt extra. Bei gleich guten Wegen den nehmen, der auf Platz 1 zielt.",
+   "en": "Placement games: 5th to 8th costs no LP, top four pays extra. Between equal lines take the one that aims for 1st.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2",
+   "rang": [
+    "ohne"
+   ],
+   "ab": "4-1",
+   "bis": "7-7",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-plan",
+   "thema": "rang",
+   "prio": 2,
+   "sofort": false,
+   "de": "Bei einer Comp bleiben: bis zur nächsten Zehnerstufe sparen, Level nach Plan kaufen, nur für ein sofortiges Upgrade Gold ausgeben.",
+   "en": "Stay on one comp: save to the next ten, level on schedule, spend only for an upgrade you field right now.",
+   "quelle": "https://www.tftclimb.com/en/guides/tft-ranked-guide",
+   "patch": "vor 19.1",
+   "rang": [
+    "ohne",
+    "eisen"
+   ],
+   "ab": "2-1",
+   "bis": "4-1",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-scout",
+   "thema": "rang",
+   "prio": 3,
+   "sofort": false,
+   "de": "Vor dem ersten Rollen scouten: In Gold teilen 22 Prozent der Rerolls ihre Comp mit einem Gegner.",
+   "en": "Scout before your first roll: in Gold 22 percent of rerolls share their comp with a rival.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2",
+   "rang": [
+    "ohne",
+    "eisen",
+    "gold"
+   ],
+   "stil": [
+    "reroll"
+   ],
+   "ab": "2-5",
+   "bis": "3-5"
+  },
+  {
+   "id": "rang-dreistern",
+   "thema": "rang",
+   "prio": 3,
+   "sofort": false,
+   "de": "Erst den 3-Sterne-Carry fertig rollen, dann Level 8. Ausnahme: Die HP zwingen dich.",
+   "en": "Finish the three-star carry before level 8. Exception: your HP forces you.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2",
+   "rang": [
+    "ohne",
+    "eisen",
+    "gold",
+    "platin"
+   ],
+   "stil": [
+    "reroll"
+   ],
+   "ab": "4-1",
+   "bis": "5-7",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-lv9",
+   "thema": "rang",
+   "prio": 3,
+   "sofort": false,
+   "de": "Level 8 allein reicht hier nicht mehr: Carry auf zwei Sterne, dann für Level 9 sparen.",
+   "en": "Level 8 alone is no longer enough here: two-star the carry, then save for level 9.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2",
+   "rang": [
+    "platin",
+    "smaragd",
+    "diamant",
+    "meister"
+   ],
+   "stil": [
+    "fast"
+   ],
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "hp": {
+    "von": 50
+   },
+   "ab": "4-5",
+   "bis": "5-7",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-items",
+   "thema": "rang",
+   "prio": 2,
+   "sofort": false,
+   "de": "Träger auf drei Items auffüllen statt zu verteilen. Kein Item zurückhalten, nur weil es für den Carry gedacht war.",
+   "en": "Fill carriers to three items instead of spreading. Never bench an item just because it was meant for the carry.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "rang": [
+    "smaragd",
+    "diamant",
+    "meister"
+   ],
+   "ab": "3-5",
+   "bis": "7-7",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-reroll",
+   "thema": "rang",
+   "prio": 4,
+   "sofort": false,
+   "de": "Zeigt das Scouting niemanden auf deinen Units, früh auf den Reroll festlegen. Umkämpft sofort Fast 8.",
+   "en": "If scouting shows nobody on your units, commit to the reroll early. Contested means Fast 8 at once.",
+   "quelle": "https://www.pivottft.com/guides/how-to-climb-ranked/",
+   "patch": "19.2",
+   "rang": [
+    "diamant",
+    "meister"
+   ],
+   "stil": [
+    "reroll"
+   ],
+   "ab": "2-3",
+   "bis": "3-2",
+   "zeitlos": true
+  },
+  {
+   "id": "rang-nutzen",
+   "thema": "rang",
+   "prio": 2,
+   "sofort": false,
+   "de": "Ab etwa 30 Gold nützliche Units kaufen, die nächste Runde spielen, statt nur Zinsen zu schützen.",
+   "en": "From about 30 gold buy useful units you will field next, instead of only protecting interest.",
+   "quelle": "https://www.tftclimb.com/en/guides/tft-advanced-guide",
+   "patch": "vor 19.1",
+   "rang": [
+    "meister"
+   ],
+   "gold": {
+    "von": 30
+   },
+   "ab": "2-5",
+   "bis": "4-2",
+   "zeitlos": true
+  },
+  {
+   "id": "karussell-2",
+   "thema": "karussell",
+   "prio": 4,
+   "sofort": false,
+   "de": "Karussell: die Komponente nehmen, die das erste offene Item der Reihenfolge fertig macht. Eine Kopie, die den Carry aufwertet, geht vor.",
+   "en": "Carousel: take the component that finishes the first open item in the order. A copy that upgrades the carry comes first.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "2-3",
+   "bis": "2-4",
+   "zeitlos": true
+  },
+  {
+   "id": "karussell-3",
+   "thema": "karussell",
+   "prio": 4,
+   "sofort": false,
+   "de": "Karussell: die Komponente nehmen, die das erste offene Item der Reihenfolge fertig macht. Eine Kopie, die den Carry aufwertet, geht vor.",
+   "en": "Carousel: take the component that finishes the first open item in the order. A copy that upgrades the carry comes first.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "3-3",
+   "bis": "3-4",
+   "zeitlos": true
+  },
+  {
+   "id": "karussell-4",
+   "thema": "karussell",
+   "prio": 4,
+   "sofort": false,
+   "de": "Karussell: die Komponente nehmen, die das erste offene Item der Reihenfolge fertig macht. Eine Kopie, die den Carry aufwertet, geht vor.",
+   "en": "Carousel: take the component that finishes the first open item in the order. A copy that upgrades the carry comes first.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "4-3",
+   "bis": "4-4",
+   "zeitlos": true
+  },
+  {
+   "id": "karussell-5",
+   "thema": "karussell",
+   "prio": 4,
+   "sofort": false,
+   "de": "Karussell mit fertigen Items: das nehmen, was einem Träger noch zum dritten Item fehlt.",
+   "en": "Carousel with finished items: take the one that gives a carrier its third item.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "5-3",
+   "bis": "5-4",
+   "zeitlos": true
+  },
+  {
+   "id": "karussell-6",
+   "thema": "karussell",
+   "prio": 4,
+   "sofort": false,
+   "de": "Karussell mit fertigen Items: das nehmen, was einem Träger noch zum dritten Item fehlt.",
+   "en": "Carousel with finished items: take the one that gives a carrier its third item.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "6-3",
+   "bis": "6-4",
+   "zeitlos": true
+  },
+  {
+   "id": "halter-tausch",
+   "thema": "items",
+   "prio": 2,
+   "sofort": false,
+   "de": "Halter verkaufen gibt die Items zurück. Kommt der Carry, Halter verkaufen und alle Items umsetzen.",
+   "en": "Selling the holder returns the items. When the carry arrives, sell the holder and move everything over.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "3-5",
+   "bis": "5-1",
+   "zeitlos": true
+  },
+  {
+   "id": "tank-items",
+   "thema": "items",
+   "prio": 2,
+   "sofort": false,
+   "de": "Haupttank: Gargoyle zuerst. Danach Dragon's Claw gegen Magie, Bramble Vest gegen Angreifer.",
+   "en": "Main tank: Gargoyle first. Then Dragon's Claw against casters, Bramble Vest against attackers.",
+   "quelle": "https://www.pivottft.com/guides/item-guide/",
+   "patch": "19.2b",
+   "ab": "3-5",
+   "bis": "7-7",
+   "zeitlos": true
+  }
+ ]
+}

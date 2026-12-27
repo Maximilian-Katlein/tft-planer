@@ -49,6 +49,10 @@ public sealed class AppState : INotifyPropertyChanged
     private CancellationTokenSource? _loopCts;
     private CancellationTokenSource? _coachCts;
     private readonly List<string> _history = new();
+    private int _coachRun;
+    private int? _lastHp;
+    private LiveRat? _teilRat;
+    private string? _sofortTipp;
 
     private OverlayWindow? _overlay;
     private RegionWindow? _regionWindow;
@@ -159,6 +163,8 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 Settings.LiveAktiv = value;
                 Settings.Save();
+                if (value) WarmCoach();
+                else _ = Task.Run(_coach.CoolDown);
                 RefreshOverlays();
                 _overlay?.SyncBounds();
             }
@@ -228,6 +234,8 @@ public sealed class AppState : INotifyPropertyChanged
     public List<UnitInfo> ShopTreffer { get => _shopTreffer; private set { if (Set(ref _shopTreffer, value)) RefreshOverlays(); } }
     public HudStand? OcrStand { get => _ocrStand; private set { if (Set(ref _ocrStand, value)) RefreshOverlays(); } }
     public LiveRat? Rat { get => _rat; private set { if (Set(ref _rat, value)) RefreshOverlays(); } }
+    public LiveRat? TeilRat { get => _teilRat; private set { if (Set(ref _teilRat, value)) RefreshOverlays(); } }
+    public string? SofortTipp { get => _sofortTipp; private set { if (Set(ref _sofortTipp, value)) RefreshOverlays(); } }
     public bool CoachLaedt { get => _coachLaedt; private set { if (Set(ref _coachLaedt, value)) RefreshOverlays(); } }
     public string? CoachFehler { get => _coachFehler; private set { if (Set(ref _coachFehler, value)) RefreshOverlays(); } }
 
@@ -272,7 +280,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void TogglePivot()
     {
-        var ab = Runde.Parse(Comp.Phasen[PhaseIndex].Ab) ?? new Runde(2, 1);
+        var ab = Runde.FromPhase(CurrentPhase.Ab) ?? new Runde(2, 1);
         var stand = VonHand ? ab : (Runde ?? ab);
         if (_vorPivot is int alt)
         {
@@ -348,17 +356,22 @@ public sealed class AppState : INotifyPropertyChanged
             try
             {
                 var screen = ScreenService.ActiveScreen(region);
-                (BoardTrapez trapez, string conf) res;
+                (BoardTrapez trapez, bool found, string de, string en) res;
                 using (var full = ScreenService.CaptureFullScreen(screen))
                 {
                     res = await ScreenService.DetectBoardAsync(full, Store);
                 }
                 await _dispatcher.InvokeAsync(() =>
                 {
+                    if (!res.found)
+                    {
+                        Status = Lang.T("Kein TFT-Board gefunden, deine Kalibrierung bleibt. Im Spiel erneut versuchen.", "No TFT board found, your calibration stays. Try again in game.", Language);
+                        return;
+                    }
                     BoardTrapez = res.trapez;
                     BoardAktiv = true;
                     UpdateBoardVisibility();
-                    Status = Lang.T($"Board erkannt: {res.conf}", $"Board detected: {res.conf}", Language);
+                    Status = Lang.T($"Board erkannt: {res.de}", $"Board detected: {res.en}", Language);
                 });
             }
             catch (Exception ex)
@@ -383,37 +396,63 @@ public sealed class AppState : INotifyPropertyChanged
             try
             {
                 var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l,
-                    msg => _dispatcher.InvokeAsync(() => MetaStatus = msg), CancellationToken.None);
+                    msg => _dispatcher.InvokeAsync(() => { if (MetaLaedt) MetaStatus = msg; }), CancellationToken.None);
                 await _dispatcher.InvokeAsync(() =>
                 {
-                    ScreenService.ClearImageCache();
-                    CompIndex = Math.Min(CompIndex, Math.Max(0, newPlan.Comps.Count - 1));
-                    PhaseIndex = 0;
-                    Rat = null;
+                    var before = Comp.Name;
+                    Store.SaveUserPlan(newPlan);
+                    PlanChanged(before);
                     MetaLaedt = false;
                     MetaStatus = Lang.T($"Aktualisiert: Patch {newPlan.Patch} ({newPlan.Comps.Count} Comps, Stand {newPlan.Stand})",
                         $"Updated: Patch {newPlan.Patch} ({newPlan.Comps.Count} comps, {newPlan.Stand})", Language);
-                    Status = $"Meta updated (Patch {newPlan.Patch})";
-                    OnPropertyChanged(nameof(Comp));
+                    Status = Lang.T($"Meta aktualisiert (Patch {newPlan.Patch})", $"Meta updated (patch {newPlan.Patch})", Language);
                 });
             }
             catch (Exception ex)
             {
-                await _dispatcher.InvokeAsync(() => { MetaLaedt = false; MetaStatus = ex.Message; Status = ex.Message; });
+                await _dispatcher.InvokeAsync(() => { MetaLaedt = false; MetaStatus = CoachException.Describe(ex, Language); Status = MetaStatus; });
             }
         });
     }
 
     public void RestoreDefaultMeta()
     {
+        var before = Comp.Name;
         Store.RestoreDefaultPlan();
-        ScreenService.ClearImageCache();
-        CompIndex = 0;
-        PhaseIndex = 0;
-        Rat = null;
+        PlanChanged(before);
         MetaStatus = Lang.T($"Standard-Meta wiederhergestellt (Patch {Store.Plan.Patch})", $"Default meta restored (Patch {Store.Plan.Patch})", Language);
         Status = MetaStatus;
+    }
+
+    private void PlanChanged(string previousComp)
+    {
+        bool wasChecking = CoachLaedt;
+        AbortCoach();
+        ScreenService.ClearImageCache();
+        _vorPivot = null;
+        int same = Store.Plan.Comps.FindIndex(c => c.Name == previousComp);
+        CompIndex = same >= 0 ? same : Math.Min(CompIndex, Store.Plan.Comps.Count - 1);
+        Settings.CompIndex = CompIndex;
+        Settings.Save();
+        VonHand = false;
+        PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
+        Rat = null;
+        Kopiert = false;
+        ShopTreffer = OcrStand is null ? new() : ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
         OnPropertyChanged(nameof(Comp));
+        OnPropertyChanged(nameof(CurrentPhase));
+        RefreshOverlays();
+        if (wasChecking && LiveAktiv) TriggerLiveAnalysis("Meta");
+    }
+
+    private void AbortCoach()
+    {
+        _coachRun++;
+        _coachCts?.Cancel();
+        _coachCts = null;
+        CoachLaedt = false;
+        TeilRat = null;
+        SofortTipp = null;
     }
 
     public void Start()
@@ -427,6 +466,7 @@ public sealed class AppState : INotifyPropertyChanged
         OcrStand = null;
         CoachFehler = null;
         _history.Clear();
+        _lastHp = null;
         Laeuft = true;
 
         _overlay!.SyncBounds();
@@ -442,6 +482,14 @@ public sealed class AppState : INotifyPropertyChanged
         _loopCts?.Cancel();
         _loopCts = new CancellationTokenSource();
         _ = RunScanLoopAsync(_loopCts.Token);
+        WarmCoach();
+    }
+
+    private void WarmCoach()
+    {
+        if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
+        var (model, plan, lang, wissen) = (Modell, Store.Plan, Language, Store.Wissen);
+        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen));
     }
 
     public void Stop()
@@ -450,10 +498,9 @@ public sealed class AppState : INotifyPropertyChanged
         if (BoardKalibrieren) ToggleBoardCalibration();
         _loopCts?.Cancel();
         _loopCts = null;
-        _coachCts?.Cancel();
-        _coachCts = null;
+        AbortCoach();
         _coach.CancelRunning();
-        CoachLaedt = false;
+        _coach.CoolDown();
         _overlay?.Hide();
         _boardOverlay?.Hide();
         Laeuft = false;
@@ -520,7 +567,7 @@ public sealed class AppState : INotifyPropertyChanged
                         {
                             ApplyRound(confirmed);
                             if (LiveAktiv && AutoBeiRunde)
-                                TriggerLiveAnalysis($"Runde {confirmed.Text}", delaySeconds: 0.7);
+                                TriggerLiveAnalysis(Lang.T($"Runde {confirmed.Text}", $"Round {confirmed.Text}", Language), delaySeconds: 0.7);
                         });
                     }
 
@@ -563,64 +610,74 @@ public sealed class AppState : INotifyPropertyChanged
             _overlay.ApplyInteraction();
         }
 
-        _coachCts?.Cancel();
+        AbortCoach();
         _coachCts = new CancellationTokenSource();
         var ct = _coachCts.Token;
+        int run = _coachRun;
+        int targetComp = CompIndex;
+        var region = CurrentRegion;
 
         CoachFehler = null;
         CoachLaedt = true;
         Status = Lang.T($"Live-Coach ({Provider.Short()}) prüft ({reason})…", $"Live Coach ({Provider.Short()}) checking ({reason})…", Language);
+        if (Runde is not null && Rat?.Runde != Runde.Text)
+            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), Store.Wissen.ForPlan(Store.Plan.Patch))?.Text(Language);
 
-        int targetComp = CompIndex;
-        int targetPhase = PhaseIndex;
-        var currentRound = Runde;
-        var currentHud = OcrStand;
-        var histCopy = _history.ToList();
-        var chosenProvider = Provider;
-        var chosenModel = Modell;
-        var keyCopy = ApiKey;
-        var langCopy = Language;
-        var region = CurrentRegion;
+        bool Current() => run == _coachRun && CompIndex == targetComp;
 
         _ = Task.Run(async () =>
         {
             try
             {
                 if (delaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
-                var screen = ScreenService.ActiveScreen(region);
                 string jpgB64;
-                using (var fullBmp = ScreenService.CaptureFullScreen(screen))
-                    jpgB64 = ScreenService.EncodeJpegBase64(fullBmp);
+                using (var bmp = await GameWindow.CaptureAsync(region, ScreenService) ?? throw CoachException.GameNotFound())
+                    jpgB64 = ScreenService.EncodeJpegBase64(bmp);
                 ct.ThrowIfCancellationRequested();
 
-                var req = new CoachRequest(jpgB64, targetComp, targetPhase, currentRound, currentHud, histCopy, chosenProvider, chosenModel, keyCopy, langCopy);
-                var result = await _coach.AnalyzeAsync(req, Store, ct);
-                ct.ThrowIfCancellationRequested();
+                var req = await _dispatcher.InvokeAsync(() => new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat));
+                var result = await _coach.AnalyzeAsync(req, Store, ct,
+                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
 
                 await _dispatcher.InvokeAsync(() =>
                 {
-                    if (CompIndex != targetComp) { CoachLaedt = false; return; }
+                    if (!Current()) return;
                     Rat = result;
                     CoachFehler = null;
-                    CoachLaedt = false;
+                    _lastHp = result.Hp ?? _lastHp;
 
                     if (Runde is null && result.Runde is not null && Runde.Parse(result.Runde) is { } parsed)
                         ApplyRound(parsed);
 
-                    _history.Add($"{result.Runde ?? currentRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}");
+                    _history.Add($"{result.Runde ?? req.DetectedRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}");
                     if (_history.Count > 3) _history.RemoveRange(0, _history.Count - 3);
 
                     var sec = result.DauerMs is int ms ? $" in {ms / 1000.0:0.0}s" : "";
-                    Status = $"Live-Coach: {result.Aktion.Title(Language)}{sec}";
+                    Status = Lang.T("Live-Coach: ", "Live coach: ", Language) + result.Aktion.Title(Language) + sec;
                 });
             }
-            catch (OperationCanceledException) { await _dispatcher.InvokeAsync(() => CoachLaedt = false); }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                if (ct.IsCancellationRequested) return;
-                await _dispatcher.InvokeAsync(() => { CoachLaedt = false; CoachFehler = ex.Message; Status = ex.Message; });
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    if (run != _coachRun) return;
+                    CoachFehler = CoachException.Describe(ex, Language);
+                    Status = CoachFehler;
+                });
             }
-        }, ct);
+            finally
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    if (run != _coachRun) return;
+                    CoachLaedt = false;
+                    TeilRat = null;
+                    SofortTipp = null;
+                    WarmCoach();
+                });
+            }
+        });
     }
 
     public void HandleHotkey(int id)

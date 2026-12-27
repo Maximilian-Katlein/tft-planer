@@ -18,7 +18,56 @@ public sealed record CoachRequest(
     AboAnbieter Provider,
     CoachModell Model,
     string ApiKey,
-    AppLanguage Language);
+    AppLanguage Language,
+    int? Hp = null,
+    LiveRat? LastRat = null);
+
+public sealed class CoachException(string de, string en) : Exception(de)
+{
+    public string Text(AppLanguage lang) => Lang.T(Message, en, lang);
+
+    public static string Describe(Exception ex, AppLanguage lang) => ex is CoachException c ? c.Text(lang) : ex.Message;
+
+    public static CoachException CliMissing(string name) =>
+        new($"{name} CLI nicht gefunden. Bitte im Konto-Dialog verbinden oder installieren.", $"{name} CLI not found. Please connect or install it in the account dialog.");
+
+    public static CoachException Timeout(int seconds) =>
+        new($"KI hat zu lange gebraucht (>{seconds}s).", $"The AI took too long (>{seconds}s).");
+
+    public static CoachException Unreadable(string answer)
+    {
+        var kurz = answer[..Math.Min(80, answer.Length)];
+        return new($"Antwort unlesbar: {kurz}", $"Unreadable answer: {kurz}");
+    }
+
+    public static CoachException Process(string message) => new($"KI-Fehler: {message}", $"AI error: {message}");
+    public static CoachException CutOff() => new("Antwort war zu lang und wurde abgeschnitten.", "The answer was too long and got cut off.");
+    public static CoachException Refused() => new("Die KI hat die Anfrage abgelehnt.", "The AI declined the request.");
+    public static CoachException GameNotFound() =>
+        new("TFT-Fenster nicht gefunden, nichts gesendet. Spiel sichtbar machen und Ctrl+Alt+F drücken.", "TFT window not found, nothing sent. Bring the game to the front and press Ctrl+Alt+F.");
+}
+
+public sealed class StreamCollector(Action<string> report)
+{
+    private readonly StringBuilder _text = new();
+
+    public void Take(string line)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("type", out var t) || t.GetString() != "stream_event"
+                || !root.TryGetProperty("event", out var ev) || !ev.TryGetProperty("delta", out var delta)
+                || !delta.TryGetProperty("type", out var dt) || dt.GetString() != "text_delta"
+                || !delta.TryGetProperty("text", out var tx)) return;
+            _text.Append(tx.GetString());
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { return; }
+        report(_text.ToString());
+    }
+}
 
 public static class CliHelper
 {
@@ -52,6 +101,31 @@ public static class CliHelper
         return null;
     }
 
+    public static bool IsBatch(string path) =>
+        path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+    public static string BatchArguments(string path, IEnumerable<string> args)
+    {
+        static string Quote(string a)
+        {
+            if (a.AsSpan().IndexOfAny("\"\r\n") >= 0) throw new ArgumentException("Argument not allowed for a batch file.", nameof(a));
+            return $"\"{a}\"";
+        }
+        return $"/d /s /c \"{string.Join(" ", args.Prepend(path).Select(Quote))}\"";
+    }
+
+    public static string[] ClaudeArgs(CoachModell model, string systemPromptFile, bool partial)
+    {
+        string[] args = ["-p", "--model", model.CliName(), "--setting-sources", "", "--strict-mcp-config",
+            "--system-prompt-file", systemPromptFile, "--input-format", "stream-json", "--output-format", "stream-json",
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", model.Effort()];
+        return partial ? [.. args, "--include-partial-messages"] : args;
+    }
+
+    public static string[] CodexArgs(string? imagePath) => imagePath is null
+        ? ["exec", "--skip-git-repo-check", "--", "-"]
+        : ["exec", "--skip-git-repo-check", "-i", imagePath, "--", "-"];
+
     public static void OpenLoginInTerminal(AboAnbieter provider)
     {
         var cmd = provider.LoginCommand();
@@ -71,9 +145,11 @@ public static class CliHelper
 
 public sealed class ClaudeCoach
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Http = new() { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
     private readonly object _procLock = new();
     private Process? _running;
+    private CoachSession? _session;
+    public string? ClaudePath { get; init; }
 
     public void CancelRunning()
     {
@@ -89,10 +165,87 @@ public sealed class ClaudeCoach
         }
     }
 
+    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen) =>
+        BuildSystemPrompt(plan, lang, wissen) + """
+
+
+        ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
+        - Beginnt die Nachricht mit START, antworte nur mit {}.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        """;
+
+    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen) => EnsureSession(model, plan, lang, wissen);
+
+    public void CoolDown()
+    {
+        CoachSession? old;
+        lock (_procLock) { old = _session; _session = null; }
+        old?.Dispose();
+    }
+
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen)
+    {
+        var prompt = BuildSessionPrompt(plan, lang, wissen);
+        var key = $"{model}\n{prompt}";
+        lock (_procLock)
+        {
+            if (_session is { Usable: true } s && s.Key == key) return s;
+            _session?.Dispose();
+            _session = null;
+            if ((ClaudePath ?? FindClaudePath()) is not { } path) return null;
+            var dir = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var promptFile = Path.Combine(dir, "system.txt");
+                File.WriteAllText(promptFile, prompt, new UTF8Encoding(false));
+                var fresh = new CoachSession(StartInfo(path, CliHelper.ClaudeArgs(model, promptFile, partial: true), true, ["ANTHROPIC_API_KEY"], dir), key, dir);
+                _session = fresh;
+                _ = Task.Run(async () => { try { await fresh.AskAsync("START", null, 15, CancellationToken.None); } catch { } });
+                return fresh;
+            }
+            catch { return null; }
+        }
+    }
+
+    public static string Merge(string quick, string details)
+    {
+        var all = new Dictionary<string, JsonElement>();
+        foreach (var part in new[] { details, quick })
+        {
+            if (LiveRat.ExtractJsonObject(part) is not { } json) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                foreach (var p in doc.RootElement.EnumerateObject()) all[p.Name] = p.Value.Clone();
+            }
+            catch (JsonException) { }
+        }
+        return JsonSerializer.Serialize(all);
+    }
+
+    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
+    {
+        var quick = await session.AskAsync("LAGE\n" + prompt, jpegB64, 10, ct, onText);
+        int ms = (int)sw.ElapsedMilliseconds;
+        if (LiveRat.Parse(quick, plan.Comps, ms, store) is not { } first) return null;
+        try
+        {
+            var details = await session.AskAsync("DETAILS", null, 15, ct);
+            return LiveRat.Parse(Merge(quick, details), plan.Comps, ms, store) ?? first;
+        }
+        catch (CoachException) { return first; }
+    }
+
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
 
-    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De)
+    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null)
     {
+        var wissen = basis?.ForPlan(plan.Patch);
+        string wissensBlock = wissen is { Grundlagen.Count: > 0 }
+            ? $"GRUNDWISSEN (Stand {wissen.Stand}, Patch {wissen.Patch}):\n{string.Join("\n", wissen.Grundlagen.Select(g => $"- {g.De}"))}\n"
+            : "";
         string answerLang = lang == AppLanguage.En ? "English" : "Deutsch";
         string noBoardText = lang == AppLanguage.En ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt.";
 
@@ -122,6 +275,7 @@ public sealed class ClaudeCoach
 
         {{sb}}
 
+        {{wissensBlock}}
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
@@ -137,14 +291,18 @@ public sealed class ClaudeCoach
         3. Gib optional "aufstellung" zurück, wenn eine konkrete Hex-Positionierung hilft (max. 9 Units, row 0..3, col 0..6).
         4. Wenn kein TFT-Spielbildschirm sichtbar ist, setze aktion="HALTEN", kaufen=[], empfehlung="{{noBoardText}}", aufstellung=[], pivot.empfohlen=false.
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
+        6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
+        7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
+        8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative.
+        9. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
-          "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "runde": "3-2" oder null,
           "level": 6 oder null,
           "gold": 52 oder null,
           "hp": 74 oder null,
+          "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "kaufen": ["Unit1", "Unit2"],
           "empfehlung": "Maximal 210 Zeichen auf {{answerLang}} (kaufen, rollen/leveln, Goldgrenze).",
           "items": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
@@ -159,13 +317,13 @@ public sealed class ClaudeCoach
         """;
     }
 
-    public async Task<LiveRat> AnalyzeAsync(CoachRequest request, DataStore store, CancellationToken ct)
+    public async Task<LiveRat> AnalyzeAsync(CoachRequest request, DataStore store, CancellationToken ct, Action<LiveRat>? partial = null)
     {
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
         var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language);
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen);
 
         var contextLines = new List<string>
         {
@@ -181,103 +339,89 @@ public sealed class ClaudeCoach
             if (parts.Count > 0) contextLines.Add("Lokaler Hinweis: " + string.Join(" | ", parts));
         }
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
+        var regeln = Wissen.Select(SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp), store.Wissen.ForPlan(plan.Patch));
+        contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
+        if (regeln.Count > 0)
+            contextLines.Add("Regeln für diese Lage (wichtigste zuerst):\n" + string.Join("\n", regeln.Select(r => $"- [{r.Thema}] {r.De}")));
         contextLines.Add("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.");
         var userPrompt = string.Join("\n", contextLines);
 
         var sw = Stopwatch.StartNew();
-        string answer = request.Provider switch
+        Action<string>? onText = partial is null ? null : text =>
         {
-            AboAnbieter.Claude => await RunClaudeCliAsync(systemPrompt, userPrompt, request.JpegBase64, request.Model, ct),
-            AboAnbieter.Codex => await RunCodexCliAsync(systemPrompt, userPrompt, request.JpegBase64, ct),
-            AboAnbieter.Gemini => await RunGeminiCliAsync(systemPrompt, userPrompt, request.JpegBase64, ct),
-            _ => await RunDirectApiAsync(request.ApiKey, systemPrompt, userPrompt, request.JpegBase64, ct)
+            if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen) is { } session)
+        {
+            try
+            {
+                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, plan, store, sw, ct, onText) is { } quick) return quick;
+            }
+            catch (CoachException)
+            {
+                lock (_procLock) { if (ReferenceEquals(_session, session)) _session = null; }
+                session.Dispose();
+            }
+        }
+        int timeout = request.Provider is AboAnbieter.Claude or AboAnbieter.Api ? 25 : 30;
+        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, request.JpegBase64, timeout, ct, onText);
 
         return LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
-               ?? throw new InvalidOperationException($"Antwort unlesbar: {answer[..Math.Min(80, answer.Length)]}");
+               ?? throw CoachException.Unreadable(answer);
     }
 
-    public async Task<string> RunTextPromptAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, CancellationToken ct)
+    public Task<string> RunTextPromptAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, int timeoutSeconds, CancellationToken ct) =>
+        AskAsync(provider, model, apiKey, systemPrompt, userPrompt, null, timeoutSeconds, ct, null);
+
+    private async Task<string> AskAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, string? jpegB64, int timeoutSeconds, CancellationToken ct, Action<string>? onText)
     {
-        return provider switch
+        if (provider == AboAnbieter.Api)
+            return await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, jpegB64, model, timeoutSeconds, ct);
+
+        var (cli, label) = provider switch
         {
-            AboAnbieter.Claude => await RunClaudeTextAsync(systemPrompt, userPrompt, model, ct),
-            AboAnbieter.Codex => await RunProcessAsync(
-                CliHelper.FindCli("codex") ?? throw new InvalidOperationException("Codex CLI nicht gefunden."),
-                ["exec", $"{systemPrompt}\n\n{userPrompt}"], null, ["OPENAI_API_KEY"], 60, ct),
-            AboAnbieter.Gemini => await RunProcessAsync(
-                CliHelper.FindCli("gemini") ?? throw new InvalidOperationException("Gemini CLI nicht gefunden."),
-                ["-p", $"{systemPrompt}\n\n{userPrompt}"], null, ["GEMINI_API_KEY"], 60, ct),
-            _ => await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, null, ct)
+            AboAnbieter.Codex => ("codex", "Codex"),
+            AboAnbieter.Gemini => ("gemini", "Gemini"),
+            _ => ("claude", "Claude")
         };
-    }
-
-    private async Task<string> RunClaudeTextAsync(string systemPrompt, string userPrompt, CoachModell model, CancellationToken ct)
-    {
-        var path = CliHelper.FindCli("claude") ?? throw new InvalidOperationException("Claude CLI nicht gefunden.");
-        var payload = JsonSerializer.Serialize(new
+        var path = CliHelper.FindCli(cli) ?? throw CoachException.CliMissing(label);
+        var dir = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
         {
-            type = "user",
-            message = new { role = "user", content = new object[] { new { type = "text", text = userPrompt } } }
-        }) + "\n";
-        string[] args = ["-p", "--model", model.CliName(), "--setting-sources", "", "--strict-mcp-config",
-            "--system-prompt", systemPrompt, "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", "low"];
-        var stdout = await RunProcessAsync(path, args, payload, ["ANTHROPIC_API_KEY"], 60, ct);
-        return ExtractStreamAnswer(stdout);
-    }
+            var image = Path.Combine(dir, "board.jpg");
+            if (jpegB64 is not null && provider != AboAnbieter.Claude)
+                await File.WriteAllBytesAsync(image, Convert.FromBase64String(jpegB64), ct);
 
-    private async Task<string> RunClaudeCliAsync(string systemPrompt, string userPrompt, string jpegB64, CoachModell model, CancellationToken ct)
-    {
-        var path = CliHelper.FindCli("claude") ?? throw new InvalidOperationException("Claude CLI nicht gefunden.");
-        var payload = JsonSerializer.Serialize(new
-        {
-            type = "user",
-            message = new
+            if (provider == AboAnbieter.Codex)
+                return await RunProcessAsync(path, CliHelper.CodexArgs(jpegB64 is null ? null : image), $"{systemPrompt}\n\n{userPrompt}", ["OPENAI_API_KEY"], timeoutSeconds, dir, ct);
+
+            if (provider == AboAnbieter.Gemini)
             {
-                role = "user",
-                content = new object[]
-                {
-                    new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } },
-                    new { type = "text", text = userPrompt }
-                }
+                var hint = jpegB64 is null ? "" : "Analysiere das Bild @board.jpg\n";
+                return await RunProcessAsync(path, ["-p", "Antworte jetzt mit dem geforderten JSON."], $"{systemPrompt}\n\n{hint}{userPrompt}", ["GEMINI_API_KEY"], timeoutSeconds, dir, ct);
             }
-        }) + "\n";
-        string[] args = ["-p", "--model", model.CliName(), "--setting-sources", "", "--strict-mcp-config",
-            "--system-prompt", systemPrompt, "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", "low"];
-        var stdout = await RunProcessAsync(path, args, payload, ["ANTHROPIC_API_KEY"], 25, ct);
-        return ExtractStreamAnswer(stdout);
-    }
 
-    private async Task<string> RunCodexCliAsync(string systemPrompt, string userPrompt, string jpegB64, CancellationToken ct)
-    {
-        var path = CliHelper.FindCli("codex") ?? throw new InvalidOperationException("Codex CLI nicht gefunden.");
-        var tmp = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}.jpg");
-        await File.WriteAllBytesAsync(tmp, Convert.FromBase64String(jpegB64), ct);
-        try
-        {
-            return await RunProcessAsync(path, ["exec", "-i", tmp, $"{systemPrompt}\n\n{userPrompt}"], null, ["OPENAI_API_KEY"], 30, ct);
+            var promptFile = Path.Combine(dir, "system.txt");
+            await File.WriteAllTextAsync(promptFile, systemPrompt, new UTF8Encoding(false), ct);
+            var content = new List<object>();
+            if (jpegB64 is not null)
+                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
+            content.Add(new { type = "text", text = userPrompt });
+            var payload = JsonSerializer.Serialize(new { type = "user", message = new { role = "user", content } }) + "\n";
+            var collector = onText is null ? null : new StreamCollector(onText);
+            var stdout = await RunProcessAsync(path, CliHelper.ClaudeArgs(model, promptFile, partial: onText is not null), payload, ["ANTHROPIC_API_KEY"], timeoutSeconds, dir, ct, collector is null ? null : collector.Take);
+            return ExtractStreamAnswer(stdout);
         }
-        finally { try { File.Delete(tmp); } catch { } }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
 
-    private async Task<string> RunGeminiCliAsync(string systemPrompt, string userPrompt, string jpegB64, CancellationToken ct)
+    public static (HttpRequestMessage Request, Func<JsonElement, string> Read) BuildApiRequest(string key, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model)
     {
-        var path = CliHelper.FindCli("gemini") ?? throw new InvalidOperationException("Gemini CLI nicht gefunden.");
-        var tmp = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}.jpg");
-        await File.WriteAllBytesAsync(tmp, Convert.FromBase64String(jpegB64), ct);
-        try
+        static HttpRequestMessage Post(string url, object body) => new(HttpMethod.Post, url)
         {
-            return await RunProcessAsync(path, ["-p", $"{systemPrompt}\n\nAnalysiere das Bild {tmp}.\n{userPrompt}"], null, ["GEMINI_API_KEY"], 30, ct);
-        }
-        finally { try { File.Delete(tmp); } catch { } }
-    }
-
-    private async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, string? jpegB64, CancellationToken ct)
-    {
-        var key = (apiKey ?? "").Trim();
-        if (string.IsNullOrEmpty(key)) throw new InvalidOperationException("Bitte API-Key im Konto-Dialog eintragen.");
+            Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
+        };
 
         if (key.StartsWith("sk-ant-", StringComparison.Ordinal))
         {
@@ -285,83 +429,146 @@ public sealed class ClaudeCoach
             if (jpegB64 is not null)
                 content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
             content.Add(new { type = "text", text = userPrompt });
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages");
+            var req = Post("https://api.anthropic.com/v1/messages", new
+            {
+                model = model.ApiName(),
+                max_tokens = jpegB64 is null ? 32000 : 4000,
+                output_config = new { effort = model.Effort() },
+                system = new[] { new { type = "text", text = systemPrompt, cache_control = new { type = "ephemeral" } } },
+                messages = new[] { new { role = "user", content } }
+            });
             req.Headers.Add("x-api-key", key);
             req.Headers.Add("anthropic-version", "2023-06-01");
-            req.Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                model = "claude-sonnet-4-5",
-                max_tokens = 900,
-                system = systemPrompt,
-                messages = new[] { new { role = "user", content } }
-            }), Encoding.UTF8, "application/json");
-            using var resp = await Http.SendAsync(req, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
-            resp.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.GetProperty("content")[0].GetProperty("text").GetString() ?? "";
+            return (req, ReadAnthropic);
         }
-        else if (key.StartsWith("AIza", StringComparison.Ordinal))
+
+        if (key.StartsWith("AIza", StringComparison.Ordinal))
         {
             var parts = new List<object>();
             if (jpegB64 is not null)
                 parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = jpegB64 } });
             parts.Add(new { text = $"{systemPrompt}\n\n{userPrompt}" });
-            var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(key)}";
-            using var req = new HttpRequestMessage(HttpMethod.Post, url)
-            {
-                Content = new StringContent(JsonSerializer.Serialize(new { contents = new[] { new { parts } } }), Encoding.UTF8, "application/json")
-            };
-            using var resp = await Http.SendAsync(req, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
-            resp.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "";
+            var req = Post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", new { contents = new[] { new { parts } } });
+            req.Headers.Add("x-goog-api-key", key);
+            return (req, ReadGemini);
         }
-        else
+
+        var parts2 = new List<object>();
+        if (jpegB64 is not null)
+            parts2.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpegB64}" } });
+        parts2.Add(new { type = "text", text = userPrompt });
+        var openAi = Post("https://api.openai.com/v1/chat/completions", new
         {
-            var content = new List<object>();
-            if (jpegB64 is not null)
-                content.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpegB64}" } });
-            content.Add(new { type = "text", text = userPrompt });
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions");
-            req.Headers.Add("Authorization", $"Bearer {key}");
-            req.Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                model = "gpt-4o-mini",
-                messages = new object[] { new { role = "system", content = systemPrompt }, new { role = "user", content } }
-            }), Encoding.UTF8, "application/json");
-            using var resp = await Http.SendAsync(req, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
-            resp.EnsureSuccessStatusCode();
+            model = "gpt-6-luna",
+            reasoning_effort = "low",
+            messages = new object[] { new { role = "system", content = systemPrompt }, new { role = "user", content = parts2 } }
+        });
+        openAi.Headers.Add("Authorization", $"Bearer {key}");
+        return (openAi, ReadOpenAi);
+    }
+
+    private static string? Str(JsonElement el, string prop) =>
+        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static IEnumerable<JsonElement> Items(JsonElement el, string prop) =>
+        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+
+    private static string NotEmpty(string text, JsonElement root) => text.Length > 0 ? text : throw CoachException.Unreadable(root.GetRawText());
+
+    public static string ReadAnthropic(JsonElement root)
+    {
+        if (Str(root, "stop_reason") == "max_tokens") throw CoachException.CutOff();
+        if (Str(root, "stop_reason") == "refusal") throw CoachException.Refused();
+        return NotEmpty(string.Concat(Items(root, "content").Where(b => Str(b, "type") == "text").Select(b => Str(b, "text"))), root);
+    }
+
+    public static string ReadGemini(JsonElement root)
+    {
+        var first = Items(root, "candidates").FirstOrDefault();
+        if (Str(first, "finishReason") == "MAX_TOKENS") throw CoachException.CutOff();
+        if (first.ValueKind != JsonValueKind.Object || !first.TryGetProperty("content", out var content)) return NotEmpty("", root);
+        return NotEmpty(string.Concat(Items(content, "parts")
+            .Where(p => !(p.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True))
+            .Select(p => Str(p, "text"))), root);
+    }
+
+    public static string ReadOpenAi(JsonElement root)
+    {
+        var first = Items(root, "choices").FirstOrDefault();
+        if (Str(first, "finish_reason") == "length") throw CoachException.CutOff();
+        if (first.ValueKind != JsonValueKind.Object || !first.TryGetProperty("message", out var message)) return NotEmpty("", root);
+        return NotEmpty(Str(message, "content") ?? "", root);
+    }
+
+    private static async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model, int timeoutSeconds, CancellationToken ct)
+    {
+        var key = (apiKey ?? "").Trim();
+        if (key.Length == 0)
+            throw new CoachException("Bitte API-Key im Konto-Dialog eintragen.", "Please enter your API key in the account dialog.");
+
+        var (request, read) = BuildApiRequest(key, systemPrompt, userPrompt, jpegB64, model);
+        using var req = request;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            using var resp = await Http.SendAsync(req, timeout.Token);
+            var body = await resp.Content.ReadAsStringAsync(timeout.Token);
+            if (!resp.IsSuccessStatusCode) throw CoachException.Process($"HTTP {(int)resp.StatusCode} {ErrorMessage(body)}".Trim());
             using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
+            return read(doc.RootElement);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw CoachException.Timeout(timeoutSeconds);
         }
     }
 
-    private async Task<string> RunProcessAsync(string cliPath, string[] args, string? stdinPayload, string[] removeKeys, int timeoutSeconds, CancellationToken ct)
+    private static string ErrorMessage(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var msg = doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var err) ? Str(err, "message") ?? "" : "";
+            return msg[..Math.Min(100, msg.Length)];
+        }
+        catch (JsonException) { return ""; }
+    }
+
+    private static ProcessStartInfo StartInfo(string cliPath, string[] args, bool withInput, string[] removeKeys, string workDir)
     {
         var psi = new ProcessStartInfo
         {
-            WorkingDirectory = Path.GetTempPath(),
+            WorkingDirectory = workDir,
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardInput = stdinPayload is not null,
+            RedirectStandardInput = withInput,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
-        if (stdinPayload is not null) psi.StandardInputEncoding = new UTF8Encoding(false);
+        if (withInput) psi.StandardInputEncoding = new UTF8Encoding(false);
 
-        bool isBatch = cliPath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || cliPath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
-        if (isBatch) { psi.FileName = "cmd.exe"; psi.ArgumentList.Add("/c"); psi.ArgumentList.Add(cliPath); }
-        else { psi.FileName = cliPath; }
-        foreach (var a in args) psi.ArgumentList.Add(a);
+        if (CliHelper.IsBatch(cliPath))
+        {
+            psi.FileName = "cmd.exe";
+            psi.Arguments = CliHelper.BatchArguments(cliPath, args);
+        }
+        else
+        {
+            psi.FileName = cliPath;
+            foreach (var a in args) psi.ArgumentList.Add(a);
+        }
         foreach (var k in removeKeys) psi.Environment.Remove(k);
+        return psi;
+    }
 
+    private async Task<string> RunProcessAsync(string cliPath, string[] args, string? stdinPayload, string[] removeKeys, int timeoutSeconds, string workDir, CancellationToken ct, Action<string>? onLine = null)
+    {
+        var psi = StartInfo(cliPath, args, stdinPayload is not null, removeKeys, workDir);
         using var proc = new Process { StartInfo = psi };
-        if (!proc.Start()) throw new InvalidOperationException("KI-Prozess konnte nicht gestartet werden.");
+        if (!proc.Start()) throw new CoachException("KI-Prozess konnte nicht gestartet werden.", "The AI process could not be started.");
         lock (_procLock) _running = proc;
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -375,12 +582,16 @@ public sealed class ClaudeCoach
             {
                 tasks.Add(Task.Run(async () =>
                 {
-                    await proc.StandardInput.WriteAsync(stdinPayload);
-                    await proc.StandardInput.FlushAsync();
-                    proc.StandardInput.Close();
+                    try
+                    {
+                        await proc.StandardInput.WriteAsync(stdinPayload);
+                        await proc.StandardInput.FlushAsync();
+                        proc.StandardInput.Close();
+                    }
+                    catch (IOException) { }
                 }, timeoutCts.Token));
             }
-            var outTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var outTask = ReadLinesAsync(proc.StandardOutput, onLine, timeoutCts.Token);
             var errTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
             tasks.Add(outTask);
             tasks.Add(errTask);
@@ -392,18 +603,30 @@ public sealed class ClaudeCoach
             if (proc.ExitCode != 0)
             {
                 var msg = (string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim();
-                throw new InvalidOperationException($"KI-Fehler: {msg[..Math.Min(120, msg.Length)]}");
+                throw CoachException.Process(msg[..Math.Min(120, msg.Length)]);
             }
             return stdout;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException($"KI hat zu lange gebraucht (>{timeoutSeconds}s).");
+            throw CoachException.Timeout(timeoutSeconds);
         }
         finally
         {
             lock (_procLock) { if (ReferenceEquals(_running, proc)) _running = null; }
         }
+    }
+
+    private static async Task<string> ReadLinesAsync(StreamReader reader, Action<string>? onLine, CancellationToken ct)
+    {
+        if (onLine is null) return await reader.ReadToEndAsync(ct);
+        var all = new StringBuilder();
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            all.Append(line).Append('\n');
+            onLine(line);
+        }
+        return all.ToString();
     }
 
     public static string ExtractStreamAnswer(string streamJson)
@@ -459,7 +682,7 @@ public sealed class MetaResearchAgent
         var indexHtml = await Http.GetStringAsync("https://tft.build/comps/", ct);
         var slugs = Regex.Matches(indexHtml, @"/comps/([a-z0-9-]+)/")
             .Select(m => m.Groups[1].Value).Where(s => s.Length >= 4).Distinct().Take(6).ToList();
-        if (slugs.Count == 0) throw new InvalidOperationException("Keine Comps auf tft.build gefunden.");
+        if (slugs.Count == 0) throw new CoachException("Keine Comps auf tft.build gefunden.", "No comps found on tft.build.");
 
         reportProgress(Lang.T($"Analysiere {slugs.Count} Top-Comps & 4×7-Aufstellungen…", $"Analyzing {slugs.Count} top comps & 4×7 hex layouts…", lang));
         var rawComps = new List<RohComp>();
@@ -481,17 +704,67 @@ public sealed class MetaResearchAgent
             }
             catch { }
         }
-        if (rawComps.Count < 3) throw new InvalidOperationException("Zu wenige Comp-Seiten geladen.");
+        if (rawComps.Count < 3) throw new CoachException("Zu wenige Comp-Seiten geladen.", "Too few comp pages loaded.");
 
         var patch = rawComps.FirstOrDefault(r => !string.IsNullOrEmpty(r.Patch))?.Patch ?? store.Plan.Patch;
         reportProgress(Lang.T($"KI-Agent ({provider.Short()}) erstellt Spielpläne für Patch {patch}…", $"AI Agent ({provider.Short()}) building plans for Patch {patch}…", lang));
 
         var overview = string.Join("\n", rawComps.Select((r, idx) =>
-            $"[{idx}] slug={r.Slug} | {r.Title} | avg={r.Avg} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle})"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
+            $"[{idx}] slug={r.Slug} | {r.Title} | avg={r.Avg} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
 
-        var targetLang = lang == AppLanguage.En ? "English" : "Deutsch";
-        var sysPrompt = $$"""
-        Du bist ein TFT-Meta-Research-Agent. Wähle aus den Live-Daten von tft.build (Patch {{patch}}) die 5 besten Comps und erzeuge je Comp einen präzisen Spielplan auf {{targetLang}}.
+        var sysPrompt = BuildMetaPrompt(patch, store.Wissen);
+        var metaModel = provider == AboAnbieter.Claude || (provider == AboAnbieter.Api && apiKey.Trim().StartsWith("sk-ant-", StringComparison.Ordinal)) ? CoachModell.Opus : model;
+
+        var answer = await _coach.RunTextPromptAsync(provider, metaModel, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
+        var json = LiveRat.ExtractJsonObject(answer) ?? throw CoachException.Unreadable(answer);
+
+        reportProgress(Lang.T("Lade fehlende Champion-/Item-Icons & baue Team-Codes…", "Downloading missing icons & building team codes…", lang));
+        Directory.CreateDirectory(store.UserImgDir);
+        foreach (var (fileName, relUrl) in allImgs)
+        {
+            var target = Path.Combine(store.UserImgDir, fileName);
+            var bundled = Path.Combine(store.ResourcesDir, "img", fileName);
+            if (!DataStore.IsWebp(target) && !File.Exists(bundled))
+            {
+                try
+                {
+                    var bytes = await Http.GetByteArrayAsync(ImageUrl(relUrl), ct);
+                    if (!DataStore.IsWebp(bytes)) continue;
+                    await File.WriteAllBytesAsync(target, bytes, ct);
+                }
+                catch { }
+            }
+        }
+
+        List<Comp> comps;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            comps = BuildComps(doc.RootElement, rawComps, allCosts, store.LoadChampionIds());
+        }
+        catch (JsonException) { throw CoachException.Unreadable(answer); }
+        if (comps.Count == 0)
+            throw new CoachException("Antwort passt zu keiner geladenen Comp, alter Plan bleibt.", "The answer matches none of the loaded comps, keeping the old plan.");
+        return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), comps);
+    }
+
+    public static string BuildMetaPrompt(string patch, WissensBasis wissen)
+    {
+        var timeless = wissen.OnlyTimeless();
+        var regeln = string.Join("\n", timeless.Grundlagen.Select(g => $"- {g.De}").Concat(timeless.Regeln.Select(r =>
+        {
+            var wann = string.Join(" bis ", new[] { r.Ab, r.Bis }.Where(x => x is not null));
+            return $"- [{r.Thema}{(wann.Length > 0 ? ", " + wann : "")}{(r.Stil is { Count: > 0 } ? ", " + string.Join(", ", r.Stil) : "")}] {r.De}";
+        })));
+        return $$"""
+        Du bist ein TFT-Meta-Research-Agent. Wähle aus den Live-Daten von tft.build (Patch {{patch}}) die 5 besten Comps und erzeuge je Comp einen präzisen Spielplan.
+
+        GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
+        {{regeln}}
+
+        Baue Level-Zeitpunkte, Rollen, Sparen und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
+        Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
+        Alle Texte schreibst du auf Deutsch und zusätzlich im Feld "en" auf natürlichem Englisch, nie gemischt. "aktion" bleibt immer Sammeln, Leveln oder Rollen.
         Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
         {
           "comps": [
@@ -503,86 +776,88 @@ public sealed class MetaResearchAgent
               "pivot": "Konkrete Pivot-Regel",
               "pivotKurz": "Kurzform max 38 Zeichen",
               "pivotZu": 1,
+              "en": {"name": "...", "stil": "Reroll at level 6 | Reroll at level 7 | Fast 8", "start": "...", "pivot": "...", "pivotKurz": "max 38 characters"},
               "phasen": [
-                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Phasenziel", "board": ["Unit1","Unit2","Unit3"]},
-                {"ab": "2-5", "aktion": "Leveln", "kurz": "Level 5", "ziel": "...", "board": [...]},
-                {"ab": "3-2", "aktion": "Leveln", "kurz": "Level 6", "ziel": "...", "board": [...]},
-                {"ab": "4-2", "aktion": "Rollen", "kurz": "Level 8, rollen", "ziel": "...", "board": [...]}
+                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Phasenziel", "en": {"kurz": "Collect pairs", "ziel": "Short phase goal"}, "board": ["Unit1","Unit2","Unit3"]},
+                {"ab": "2-5", "aktion": "Leveln", "kurz": "Level 5", "ziel": "...", "en": {"kurz": "Level 5", "ziel": "..."}, "board": [...]},
+                {"ab": "3-2", "aktion": "Leveln", "kurz": "Level 6", "ziel": "...", "en": {"kurz": "Level 6", "ziel": "..."}, "board": [...]},
+                {"ab": "4-2", "aktion": "Rollen", "kurz": "Level 8, rollen", "ziel": "...", "en": {"kurz": "Level 8, roll", "ziel": "..."}, "board": [...]}
               ]
             }
           ]
         }
         """;
+    }
 
-        var answer = await _coach.RunTextPromptAsync(provider, model, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", ct);
-        var json = LiveRat.ExtractJsonObject(answer) ?? throw new InvalidOperationException("Meta-Agent-Antwort unlesbar.");
+    public static Uri ImageUrl(string path) => new(new Uri("https://tft.build/"), path);
 
-        reportProgress(Lang.T("Lade fehlende Champion-/Item-Icons & baue Team-Codes…", "Downloading missing icons & building team codes…", lang));
-        Directory.CreateDirectory(store.UserImgDir);
-        foreach (var (fileName, relUrl) in allImgs)
+    private static List<Comp> BuildComps(JsonElement root, List<RohComp> rawComps, Dictionary<string, int> costs, Dictionary<string, int> ids)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("comps", out var list) || list.ValueKind != JsonValueKind.Array) return [];
+        var bySlug = rawComps.DistinctBy(r => r.Slug, StringComparer.OrdinalIgnoreCase).ToDictionary(r => r.Slug, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var built = new List<(int Source, Comp Comp)>();
+        UnitInfo Unit(string n) => new(n, Key(n), costs.GetValueOrDefault(Key(n), 1));
+        static string Text(JsonElement el, string prop, string fallback) =>
+            el.TryGetProperty(prop, out var e) && e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString()) ? e.GetString()!.Trim() : fallback;
+
+        static string? English(JsonElement el, string prop) =>
+            el.TryGetProperty("en", out var en) && en.ValueKind == JsonValueKind.Object && Text(en, prop, "") is { Length: > 0 } t ? t : null;
+
+        int source = -1;
+        foreach (var item in list.EnumerateArray())
         {
-            var target = Path.Combine(store.UserImgDir, fileName);
-            var bundled = Path.Combine(store.ResourcesDir, "img", fileName);
-            if (!File.Exists(target) && !File.Exists(bundled))
-            {
-                try
-                {
-                    var bytes = await Http.GetByteArrayAsync("https://tft.build" + relUrl, ct);
-                    await File.WriteAllBytesAsync(target, bytes, ct);
-                }
-                catch { }
-            }
-        }
+            source++;
+            if (built.Count >= 5 || item.ValueKind != JsonValueKind.Object) continue;
+            var slug = Text(item, "slug", "");
+            if (!bySlug.TryGetValue(slug, out var roh) || !seen.Add(slug)) continue;
 
-        using var doc = JsonDocument.Parse(json);
-        var compsEl = doc.RootElement.GetProperty("comps");
-        var ids = store.LoadChampionIds();
-        var bySlug = rawComps.ToDictionary(r => r.Slug, StringComparer.OrdinalIgnoreCase);
-        var newComps = new List<Comp>();
-
-        foreach (var item in compsEl.EnumerateArray().Take(5))
-        {
-            var slug = item.TryGetProperty("slug", out var sl) ? sl.GetString() ?? "" : "";
-            var roh = bySlug.TryGetValue(slug, out var found) ? found : rawComps[0];
-            string Str(string p, string fb) => item.TryGetProperty(p, out var e) && e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString()) ? e.GetString()! : fb;
-            int pivotZu = item.TryGetProperty("pivotZu", out var pz) && pz.ValueKind == JsonValueKind.Number ? pz.GetInt32() : 0;
-
-            var hexByKey = roh.Hex.ToDictionary(h => h.Bild, StringComparer.OrdinalIgnoreCase);
-            var boardUnits = roh.Board.Select(n => new UnitInfo(n, Key(n), allCosts.GetValueOrDefault(Key(n), 1))).ToList();
-            var phasen = new List<Phase>();
+            var hexByKey = roh.Hex.DistinctBy(h => h.Bild, StringComparer.OrdinalIgnoreCase).ToDictionary(h => h.Bild, StringComparer.OrdinalIgnoreCase);
+            var boardUnits = roh.Board.Select(Unit).ToList();
+            var phasen = new List<(Runde Ab, Phase Phase)>();
             if (item.TryGetProperty("phasen", out var phArr) && phArr.ValueKind == JsonValueKind.Array)
             {
                 foreach (var p in phArr.EnumerateArray())
                 {
-                    string PStr(string prop, string fb) => p.TryGetProperty(prop, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? fb : fb;
-                    var bNames = p.TryGetProperty("board", out var bArr) && bArr.ValueKind == JsonValueKind.Array
+                    if (p.ValueKind != JsonValueKind.Object || Runde.FromPhase(Text(p, "ab", "")) is not { } ab) continue;
+                    var names = p.TryGetProperty("board", out var bArr) && bArr.ValueKind == JsonValueKind.Array
                         ? bArr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList()
-                        : roh.Board.Take(5).ToList();
-                    var bUnits = bNames.Select(n => new UnitInfo(n, Key(n), allCosts.GetValueOrDefault(Key(n), 1))).ToList();
-                    var pHex = bUnits.Select((u, idx) => hexByKey.TryGetValue(u.Bild, out var h)
-                        ? h : new HexPlatz(u.Name, u.Bild, u.Kosten, idx < 4 ? 0 : 3, idx % 7, idx == 0 ? "carry" : "tank")).ToList();
-                    phasen.Add(new Phase(PStr("ab", "2-1"), PStr("aktion", "Leveln"), PStr("kurz", "Level"), PStr("ziel", ""), bUnits, pHex));
+                        : [];
+                    if (names.Count == 0) names = roh.Board.Take(5).ToList();
+                    var units = names.Select(Unit).ToList();
+                    var known = units.Where(u => hexByKey.ContainsKey(u.Bild)).Select(u => hexByKey[u.Bild]);
+                    var rest = units.Select((u, idx) => (u, idx)).Where(x => !hexByKey.ContainsKey(x.u.Bild))
+                        .Select(x => new HexPlatz(x.u.Name, x.u.Bild, x.u.Kosten, x.idx < 4 ? 0 : 3, x.idx % 7, x.idx == 0 ? "carry" : "tank"));
+                    var kurz = Text(p, "kurz", ab.Text);
+                    phasen.Add((ab, new Phase(ab.Text, Text(p, "aktion", "Leveln"), kurz, Text(p, "ziel", kurz), units, HexOrdnung.Entzerren(known.Concat(rest)), new PhaseText(English(p, "kurz"), English(p, "ziel")))));
                 }
             }
-            if (phasen.Count == 0)
-                phasen.Add(new Phase("2-1", "Sammeln", "Build", Str("start", ""), boardUnits.Take(4).ToList(), roh.Hex.Take(4).ToList()));
+            var start = Text(item, "start", "");
+            var plan = phasen.OrderBy(x => x.Ab).Select(x => x.Phase).ToList();
+            if (plan.Count == 0)
+                plan.Add(new Phase("2-1", "Sammeln", "Aufbau", start, boardUnits.Take(4).ToList(), HexOrdnung.Entzerren(roh.Hex.Take(4)), new PhaseText("Build up", English(item, "start"))));
 
             var codeHex = string.Concat(roh.Board.Take(10).Where(n => ids.ContainsKey(Key(n))).Select(n => ids[Key(n)].ToString("x3")));
-            var teamCode = "02" + codeHex.PadRight(30, '0') + "TFTSet19";
-
-            newComps.Add(new Comp(Str("name", roh.Title), Str("stil", "Fast 8"), Str("start", ""), Str("pivot", ""), Str("pivotKurz", ""),
-                string.IsNullOrEmpty(roh.Avg) ? "4.3" : roh.Avg, teamCode, pivotZu, boardUnits, roh.Kits, phasen, roh.Hex));
+            built.Add((source, new Comp(Text(item, "name", roh.Title), Text(item, "stil", "Fast 8"), start, Text(item, "pivot", ""), Text(item, "pivotKurz", ""),
+                string.IsNullOrEmpty(roh.Avg) ? "4.3" : roh.Avg, "02" + codeHex.PadRight(30, '0') + "TFTSet19",
+                LiveRat.ReadInt(item, "pivotZu") ?? -1, boardUnits, roh.Kits, plan, HexOrdnung.Entzerren(roh.Hex),
+                new CompText(English(item, "name"), English(item, "stil"), English(item, "start"), English(item, "pivot"), English(item, "pivotKurz")))));
         }
 
-        var fixedComps = newComps.Select((c, idx) =>
+        return built.Select((b, idx) =>
         {
-            int target = (c.PivotZu >= 0 && c.PivotZu < newComps.Count && c.PivotZu != idx) ? c.PivotZu : ((idx + 1) % Math.Max(1, newComps.Count));
-            return c with { PivotZu = target };
+            int target = built.FindIndex(x => x.Source == b.Comp.PivotZu);
+            return b.Comp with { PivotZu = target >= 0 && target != idx ? target : (idx + 1) % built.Count };
         }).ToList();
+    }
 
-        var newPlan = new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), fixedComps);
-        store.SaveUserPlan(newPlan);
-        return newPlan;
+    public static List<Comp> BuildForTest(string json, params string[] slugs)
+    {
+        string[] units = ["Olaf", "Taric", "Vayne", "Gnar"];
+        var raw = slugs.Select(s => new RohComp(s, s, "4.1", "19.2", units.ToList(),
+            units.Select(u => new HexPlatz(u, Key(u), 1, 0, 2, "tank")).ToList(), new(), new(), new())).ToList();
+        using var doc = JsonDocument.Parse(json);
+        return BuildComps(doc.RootElement, raw, new(), new());
     }
 
     private static string Key(string name) => Regex.Replace(name.ToLowerInvariant(), @"[^a-z0-9]", "");

@@ -142,4 +142,42 @@ public sealed class CoreTests
             }
         }
     }
+
+    [Fact]
+    public void ItemPlanIsCompleteAndReachesTheCoach()
+    {
+        var store = LoadStore();
+        foreach (var c in store.Plan.Comps)
+        {
+            Assert.Equal(5, c.ItemPlan!.Reihenfolge.Count);
+            for (int i = 0; i < c.Phasen.Count; i++)
+            {
+                Assert.NotEmpty(c.Phasen[i].Halter!);
+                Assert.Equal(c.ItemPlan.Alternativen.Count > 0 ? 4 : 3, c.ItemLines(i).Count());
+            }
+        }
+    }
+
+    [Fact]
+    public void KnowledgeFollowsRankAndSet()
+    {
+        var wissen = LoadStore().Wissen;
+        Assert.Contains(wissen.Regeln, r => r.Id == "rang-ohne");
+        Assert.DoesNotContain(wissen.Regeln, r => r.Id is "rang-reroll" or "rang-nutzen");
+        Assert.Same(wissen, wissen.ForPlan("19.3"));
+        var next = wissen.ForPlan("20.1");
+        Assert.InRange(next.Regeln.Count, 40, wissen.Regeln.Count - 1);
+        Assert.All(next.Regeln, r => Assert.True(r.Zeitlos));
+    }
+
+    [Fact]
+    public void MetaCheckGetsTimelessKnowledgeAndOpus()
+    {
+        var wissen = LoadStore().Wissen;
+        var prompt = MetaResearchAgent.BuildMetaPrompt("20.1", wissen);
+        Assert.All(wissen.OnlyTimeless().Regeln, r => Assert.Contains(r.De, prompt));
+        Assert.Contains("\"phasen\"", prompt);
+        Assert.Equal("claude-opus-5-6", CoachModell.Opus.ApiName());
+        Assert.Contains("medium", CliHelper.ClaudeArgs(CoachModell.Opus, "x", false));
+    }
 }

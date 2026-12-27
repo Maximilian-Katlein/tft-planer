@@ -41,7 +41,7 @@ public static class AboAnbieterExtensions
 
     public static string LoginCommand(this AboAnbieter a) => a switch
     {
-        AboAnbieter.Claude => "claude login",
+        AboAnbieter.Claude => "claude auth login",
         AboAnbieter.Codex => "codex login",
         AboAnbieter.Gemini => "gemini",
         _ => ""
@@ -69,6 +69,15 @@ public sealed record Kit(
     [property: JsonPropertyName("unit")] UnitInfo Unit,
     [property: JsonPropertyName("items")] List<ItemInfo> Items);
 
+public sealed record ItemAlternative(
+    [property: JsonPropertyName("unit")] UnitInfo Unit,
+    [property: JsonPropertyName("items")] List<ItemInfo> Items);
+
+public sealed record ItemPlan(
+    [property: JsonPropertyName("reihenfolge")] List<ItemInfo> Reihenfolge,
+    [property: JsonPropertyName("komponenten")] List<ItemInfo> Komponenten,
+    [property: JsonPropertyName("alternativen")] List<ItemAlternative> Alternativen);
+
 public sealed record HexPlatz(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("bild")] string Bild,
@@ -91,13 +100,65 @@ public sealed record HexPlatz(
     }
 }
 
+public static class HexOrdnung
+{
+    public static List<HexPlatz> Entzerren(IEnumerable<HexPlatz> plaetze)
+    {
+        var belegt = new HashSet<int>();
+        var result = new List<HexPlatz>();
+        foreach (var p in plaetze)
+        {
+            int row = Math.Clamp(p.Row, 0, 3), col = Math.Clamp(p.Col, 0, 6);
+            if (NextFree(row, col, belegt) is not { } frei) break;
+            belegt.Add(frei.Row * 7 + frei.Col);
+            result.Add(p with { Row = frei.Row, Col = frei.Col });
+        }
+        return result;
+    }
+
+    private static (int Row, int Col)? NextFree(int row, int col, HashSet<int> belegt)
+    {
+        static double X(int r, int c) => c + (r % 2 == 1 ? 0.5 : 0);
+        (int Row, int Col)? best = null;
+        double bestDist = double.MaxValue;
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 7; c++)
+            {
+                if (belegt.Contains(r * 7 + c)) continue;
+                double dx = X(r, c) - X(row, col), dy = (r - row) * 1.5;
+                double dist = dx * dx + dy * dy;
+                if (dist < bestDist) { bestDist = dist; best = (r, c); }
+            }
+        return best;
+    }
+}
+
+public sealed record PhaseText(
+    [property: JsonPropertyName("kurz")] string? Kurz = null,
+    [property: JsonPropertyName("ziel")] string? Ziel = null);
+
+public sealed record CompText(
+    [property: JsonPropertyName("name")] string? Name = null,
+    [property: JsonPropertyName("stil")] string? Stil = null,
+    [property: JsonPropertyName("start")] string? Start = null,
+    [property: JsonPropertyName("pivot")] string? Pivot = null,
+    [property: JsonPropertyName("pivotKurz")] string? PivotKurz = null);
+
 public sealed record Phase(
     [property: JsonPropertyName("ab")] string Ab,
     [property: JsonPropertyName("aktion")] string Aktion,
     [property: JsonPropertyName("kurz")] string Kurz,
     [property: JsonPropertyName("ziel")] string Ziel,
     [property: JsonPropertyName("board")] List<UnitInfo> Board,
-    [property: JsonPropertyName("aufstellung")] List<HexPlatz>? Aufstellung = null);
+    [property: JsonPropertyName("aufstellung")] List<HexPlatz>? Aufstellung = null,
+    [property: JsonPropertyName("en")] PhaseText? En = null,
+    [property: JsonPropertyName("halter")] List<Kit>? Halter = null,
+    [property: JsonPropertyName("itemText")] GrundlagenText? ItemText = null)
+{
+    public Phase For(AppLanguage lang) => lang == AppLanguage.En && En is not null
+        ? this with { Kurz = En.Kurz ?? Kurz, Ziel = En.Ziel ?? Ziel }
+        : this;
+}
 
 public sealed record Comp(
     [property: JsonPropertyName("name")] string Name,
@@ -111,17 +172,45 @@ public sealed record Comp(
     [property: JsonPropertyName("board")] List<UnitInfo> Board,
     [property: JsonPropertyName("items")] List<Kit> Items,
     [property: JsonPropertyName("phasen")] List<Phase> Phasen,
-    [property: JsonPropertyName("aufstellung")] List<HexPlatz>? Aufstellung = null)
+    [property: JsonPropertyName("aufstellung")] List<HexPlatz>? Aufstellung = null,
+    [property: JsonPropertyName("en")] CompText? En = null,
+    [property: JsonPropertyName("raenge")] Dictionary<string, double>? Raenge = null,
+    [property: JsonPropertyName("itemplan")] ItemPlan? ItemPlan = null)
 {
+    public IEnumerable<string> ItemLines(int phaseIndex)
+    {
+        static string Names(IEnumerable<ItemInfo> items) => string.Join(", ", items.Select(i => i.Name));
+        static string Holders(IEnumerable<(UnitInfo Unit, List<ItemInfo> Items)> kits) => string.Join("; ", kits.Select(k => $"{k.Unit.Name} = {Names(k.Items)}"));
+        if (ItemPlan is { Reihenfolge.Count: > 0 } plan)
+            yield return $"Item-Reihenfolge: {string.Join(" > ", plan.Reihenfolge.Select(i => i.Name))}. Komponenten: {Names(plan.Komponenten)}.";
+        if (phaseIndex >= 0 && phaseIndex < Phasen.Count)
+        {
+            var phase = Phasen[phaseIndex];
+            if (phase.Halter is { Count: > 0 } halter) yield return $"Jetzt trägt: {Holders(halter.Select(k => (k.Unit, k.Items)))}.";
+            if (phase.ItemText is { } text) yield return $"Items in dieser Phase: {text.De}";
+        }
+        if (ItemPlan is { Alternativen.Count: > 0 } alt) yield return $"Gute Alternativen: {Holders(alt.Alternativen.Select(a => (a.Unit, a.Items)))}.";
+    }
+
+    public Comp For(AppLanguage lang) => lang == AppLanguage.En
+        ? this with
+        {
+            Name = En?.Name ?? Name, Stil = En?.Stil ?? Stil, Start = En?.Start ?? Start, Pivot = En?.Pivot ?? Pivot,
+            PivotKurz = En?.PivotKurz ?? PivotKurz, Phasen = Phasen.Select(p => p.For(lang)).ToList()
+        }
+        : this;
+
     public int IndexForRound(Runde runde)
     {
-        for (int i = Phasen.Count - 1; i >= 0; i--)
+        int best = 0;
+        Runde? bestAb = null;
+        for (int i = 0; i < Phasen.Count; i++)
         {
-            var ab = Runde.Parse(Phasen[i].Ab);
-            if (ab is not null && ab.CompareTo(runde) <= 0)
-                return i;
+            var ab = Runde.FromPhase(Phasen[i].Ab);
+            if (ab is null || ab.CompareTo(runde) > 0) continue;
+            if (bestAb is null || ab.CompareTo(bestAb) >= 0) { best = i; bestAb = ab; }
         }
-        return 0;
+        return best;
     }
 
     public List<UnitInfo> AllUnits(int phaseIndex)
@@ -140,22 +229,30 @@ public sealed record Comp(
     public List<HexPlatz> CurrentLayout(int phaseIndex)
     {
         if (phaseIndex >= 0 && phaseIndex < Phasen.Count && Phasen[phaseIndex].Aufstellung is { Count: > 0 } p)
-            return p;
+            return HexOrdnung.Entzerren(p);
         if (Aufstellung is { Count: > 0 } a)
-            return a;
+            return HexOrdnung.Entzerren(a);
         var list = (phaseIndex >= 0 && phaseIndex < Phasen.Count) ? Phasen[phaseIndex].Board : Board;
-        return list.Select((u, idx) =>
+        return HexOrdnung.Entzerren(list.Select((u, idx) =>
         {
             bool isCarry = Items.Count > 0 && Items[0].Unit.Bild.Equals(u.Bild, StringComparison.OrdinalIgnoreCase);
             return new HexPlatz(u.Name, u.Bild, u.Kosten, isCarry ? 3 : (idx < 5 ? 0 : 3), isCarry ? 0 : (idx % 7), isCarry ? "carry" : "tank");
-        }).ToList();
+        }));
     }
 }
 
 public sealed record Plan(
     [property: JsonPropertyName("patch")] string Patch,
     [property: JsonPropertyName("stand")] string Stand,
-    [property: JsonPropertyName("comps")] List<Comp> Comps);
+    [property: JsonPropertyName("comps")] List<Comp> Comps)
+{
+    [JsonIgnore]
+    public bool Usable => Comps is { Count: > 0 } && Comps.All(c =>
+        c is { Phasen.Count: > 0, Board: not null, Items: not null, Name: not null, Stil: not null, Code: not null }
+        && c.Items.All(k => k is { Unit.Bild: not null, Items: not null })
+        && c.Board.All(u => u is { Name: not null, Bild: not null })
+        && c.Phasen.All(p => p is { Ab: not null, Board: not null } && p.Board.All(u => u is { Name: not null, Bild: not null })));
+}
 
 public sealed class NormPunkt
 {
@@ -225,6 +322,15 @@ public sealed record Runde(int Stage, int Round) : IComparable<Runde>
         if (!m.Success) return null;
         return int.TryParse(m.Groups[1].Value, out int s) && int.TryParse(m.Groups[2].Value, out int r) ? new Runde(s, r) : null;
     }
+
+    private static readonly Regex PhaseRegex = new(@"(?i)(?:stage|phase|runde|round)\s*([1-9])(?:$|[^0-9])", RegexOptions.Compiled);
+
+    public static Runde? FromPhase(string? text)
+    {
+        if (Parse(text) is { } r) return r;
+        var m = PhaseRegex.Match(text ?? "");
+        return m.Success ? new Runde(int.Parse(m.Groups[1].Value), 1) : null;
+    }
 }
 
 public sealed class Bestaetigung
@@ -239,12 +345,14 @@ public sealed class Bestaetigung
     }
 }
 
-public enum CoachModell { Sonnet, Haiku }
+public enum CoachModell { Sonnet, Haiku, Opus }
 
 public static class CoachModellExtensions
 {
-    public static string CliName(this CoachModell m) => m == CoachModell.Haiku ? "haiku" : "sonnet";
-    public static string Title(this CoachModell m) => m == CoachModell.Haiku ? "Haiku" : "Sonnet";
+    public static string CliName(this CoachModell m) => m switch { CoachModell.Haiku => "haiku", CoachModell.Opus => "claude-opus-5-6", _ => "sonnet" };
+    public static string ApiName(this CoachModell m) => m switch { CoachModell.Haiku => "claude-haiku-5-5", CoachModell.Opus => "claude-opus-5-6", _ => "claude-sonnet-5-6" };
+    public static string Title(this CoachModell m) => m switch { CoachModell.Haiku => "Haiku", CoachModell.Opus => "Opus 5.6", _ => "Sonnet" };
+    public static string Effort(this CoachModell m) => m == CoachModell.Opus ? "medium" : "low";
 }
 
 public enum LiveAktion { Kaufen, Rollen, Leveln, Halten, Pivot }
@@ -395,7 +503,7 @@ public sealed record LiveRat(
             var finalAktion = pivotEmpfohlen && aktion == LiveAktion.Halten ? LiveAktion.Pivot : aktion;
 
             return new LiveRat(
-                finalAktion, runde, level, gold, hp, kaufen, empfehlung, itemsTipp, boardTipp, aufstellung,
+                finalAktion, runde, level, gold, hp, kaufen, empfehlung, itemsTipp, boardTipp, HexOrdnung.Entzerren(aufstellung),
                 new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs);
         }
         catch
@@ -403,6 +511,38 @@ public sealed record LiveRat(
             return null;
         }
     }
+
+    public static LiveRat? ParsePartial(string text, LiveRat? previous)
+    {
+        var empfehlung = DoneString(text, "empfehlung");
+        if (string.IsNullOrEmpty(empfehlung)) return null;
+        var kaufen = new List<string>();
+        if (Capture(text, "\"kaufen\"\\s*:\\s*(\\[[^\\]]*\\])") is { } roh)
+        {
+            try { kaufen = JsonSerializer.Deserialize<List<string>>(roh)?.Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? kaufen; }
+            catch (JsonException) { }
+        }
+        return new LiveRat(LiveAktionExtensions.Parse(DoneString(text, "aktion") ?? "HALTEN"), DoneString(text, "runde"),
+            DoneInt(text, "level"), DoneInt(text, "gold"), DoneInt(text, "hp"), kaufen, empfehlung, null, null,
+            previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null);
+    }
+
+    private static string? Capture(string text, string pattern)
+    {
+        var m = Regex.Match(text, pattern);
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    private static string? DoneString(string text, string field)
+    {
+        var roh = Capture(text, "\"" + field + "\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")");
+        if (roh is null) return null;
+        try { return JsonSerializer.Deserialize<string>(roh); }
+        catch (JsonException) { return null; }
+    }
+
+    private static int? DoneInt(string text, string field) =>
+        int.TryParse(Capture(text, "\"" + field + "\"\\s*:\\s*(-?[0-9]{1,4})\\s*[,}]"), out int v) ? v : null;
 
     public static int? FindCompIndex(string name, IReadOnlyList<Comp> comps)
     {
@@ -453,11 +593,11 @@ public sealed record LiveRat(
         return string.IsNullOrEmpty(t) || t.Equals("null", StringComparison.OrdinalIgnoreCase) || t.Equals("keine", StringComparison.OrdinalIgnoreCase) ? null : t;
     }
 
-    private static int? ReadInt(JsonElement el, string prop)
+    internal static int? ReadInt(JsonElement el, string prop)
     {
         if (!el.TryGetProperty(prop, out var v)) return null;
         if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i)) return i;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d)) return (int)Math.Round(d);
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d)) return Math.Abs(d) < int.MaxValue ? (int)Math.Truncate(d) : null;
         if (v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString()?.Trim(), out int p)) return p;
         return null;
     }
@@ -477,24 +617,35 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
     }
 }
 
+public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false)
+{
+    public bool InGoldField => X is >= 0.38 and <= 0.56 && Y is >= 0.18 and <= 0.5;
+}
+
 public static class ShopAbgleich
 {
     private static readonly Regex LevelRegex = new(@"(?i)(?:lvl?|level|stufe)\.?\s*([1-9]|10)(?:$|[^0-9])", RegexOptions.Compiled);
     private static readonly Regex GoldRegex = new(@"^([0-9]{1,3})g?$", RegexOptions.Compiled);
 
-    public static HudStand RecognizeHud(IEnumerable<string> lines, DataStore store)
+    public static HudStand RecognizeHud(IEnumerable<string> lines, DataStore store) =>
+        RecognizeHud(lines.Select(l => new HudZeile(l)).ToList(), store);
+
+    private static int? GoldNumber(string text) =>
+        GoldRegex.Match(text.Trim()) is { Success: true } m && int.TryParse(m.Groups[1].Value, out int g) && g is >= 0 and <= 250 ? g : null;
+
+    public static HudStand RecognizeHud(IReadOnlyList<HudZeile> lines, DataStore store)
     {
         int? level = null;
-        int? gold = null;
+        int? gold = lines.Where(l => l.InGoldField).Select(l => GoldNumber(l.Text)).FirstOrDefault(g => g is not null);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var shop = new List<string>();
 
-        foreach (var raw in lines)
+        foreach (var raw in lines.Where(l => !l.NurPosition))
         {
-            var line = raw.Trim();
+            var line = raw.Text.Trim();
             if (string.IsNullOrEmpty(line)) continue;
             if (level is null && LevelRegex.Match(line) is { Success: true } lm && int.TryParse(lm.Groups[1].Value, out int l)) level = l;
-            if (gold is null && GoldRegex.Match(line) is { Success: true } gm && int.TryParse(gm.Groups[1].Value, out int g) && g is >= 0 and <= 250 && (g == 0 || g >= 6)) gold = g;
+            if (gold is null && GoldNumber(line) is int g && (g == 0 || g >= 6)) gold = g;
 
             var exact = store.FindUnit(line);
             if (exact is not null) { if (seen.Add(exact.Bild)) shop.Add(exact.Name); continue; }
@@ -513,7 +664,7 @@ public static class ShopAbgleich
     public static List<UnitInfo> Matches(HudStand hud, Comp comp, int phaseIndex, DataStore store)
     {
         var targets = comp.AllUnits(phaseIndex);
-        var byKey = targets.ToDictionary(u => u.Bild, u => u, StringComparer.OrdinalIgnoreCase);
+        var byKey = targets.DistinctBy(u => u.Bild, StringComparer.OrdinalIgnoreCase).ToDictionary(u => u.Bild, StringComparer.OrdinalIgnoreCase);
         var prio = phaseIndex >= 0 && phaseIndex < comp.Phasen.Count
             ? new HashSet<string>(comp.Phasen[phaseIndex].Board.Select(u => u.Bild), StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -536,17 +687,21 @@ public static class TextUtil
 
 public sealed class DataStore
 {
-    public Plan Plan { get; private set; } = null!;
+    private sealed record Snapshot(Plan Plan, List<UnitInfo> AllUnits, Dictionary<string, UnitInfo> ByKey);
+
+    private volatile Snapshot _snapshot = null!;
+    public Plan Plan => _snapshot.Plan;
+    public List<UnitInfo> AllUnits => _snapshot.AllUnits;
+    public WissensBasis Wissen { get; }
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
     public string UserCompsPath => Path.Combine(UserDataDir, "comps.json");
     public string UserImgDir => Path.Combine(UserDataDir, "img");
-    public List<UnitInfo> AllUnits { get; private set; } = new();
-    private Dictionary<string, UnitInfo> _byKey = new(StringComparer.OrdinalIgnoreCase);
 
     public DataStore(string resourcesDir, string? userDataDir = null)
     {
         ResourcesDir = resourcesDir;
+        Wissen = WissensBasis.Load(resourcesDir);
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         Reload();
     }
@@ -561,37 +716,36 @@ public sealed class DataStore
         }
         catch { }
 
-        if (loaded is null || loaded.Comps.Count == 0)
+        if (loaded is null || !loaded.Usable)
         {
             var bundlePath = Path.Combine(ResourcesDir, "comps.json");
             loaded = JsonSerializer.Deserialize<Plan>(File.ReadAllText(bundlePath))
                      ?? throw new InvalidOperationException($"Failed to parse {bundlePath}");
         }
 
-        Plan = loaded;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var units = new List<UnitInfo>();
-        foreach (var c in Plan.Comps)
+        foreach (var c in loaded.Comps)
             foreach (var u in c.Board.Concat(c.Phasen.SelectMany(p => p.Board)).Concat(c.Items.Select(k => k.Unit)))
                 if (seen.Add(u.Bild)) units.Add(u);
-        AllUnits = units;
-
         var map = new Dictionary<string, UnitInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var u in AllUnits)
+        foreach (var u in units)
         {
             map[u.Bild] = u;
             map[TextUtil.Normalize(u.Name)] = u;
         }
-        _byKey = map;
+        _snapshot = new Snapshot(loaded, units, map);
     }
 
     public void SaveUserPlan(Plan newPlan)
     {
-        if (newPlan.Comps.Count == 0) throw new InvalidOperationException("Plan has no comps.");
+        if (!newPlan.Usable) throw new InvalidOperationException("Plan has no usable comps.");
         Directory.CreateDirectory(UserDataDir);
         if (File.Exists(UserCompsPath))
             File.Copy(UserCompsPath, Path.Combine(UserDataDir, "comps.backup.json"), overwrite: true);
-        File.WriteAllText(UserCompsPath, JsonSerializer.Serialize(newPlan, new JsonSerializerOptions { WriteIndented = true }));
+        var temp = UserCompsPath + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(newPlan, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temp, UserCompsPath, overwrite: true);
         Reload();
     }
 
@@ -618,16 +772,32 @@ public sealed class DataStore
 
     public UnitInfo? FindUnit(string name)
     {
+        var byKey = _snapshot.ByKey;
         var norm = TextUtil.Normalize(name);
-        if (_byKey.TryGetValue(norm, out var u)) return u;
+        if (byKey.TryGetValue(norm, out var u)) return u;
         var compact = norm.Replace(" ", "");
-        return _byKey.TryGetValue(compact, out var u2) ? u2 : null;
+        return byKey.TryGetValue(compact, out var u2) ? u2 : null;
     }
 
     public string ImagePath(string key)
     {
         var userPath = Path.Combine(UserImgDir, $"{key}.webp");
-        return File.Exists(userPath) ? userPath : Path.Combine(ResourcesDir, "img", $"{key}.webp");
+        return IsWebp(userPath) ? userPath : Path.Combine(ResourcesDir, "img", $"{key}.webp");
+    }
+
+    public static bool IsWebp(ReadOnlySpan<byte> d) =>
+        d.Length > 12 && d[..4].SequenceEqual("RIFF"u8) && d.Slice(8, 4).SequenceEqual("WEBP"u8);
+
+    public static bool IsWebp(string path)
+    {
+        try
+        {
+            using var f = File.OpenRead(path);
+            var head = new byte[16];
+            int n = f.Read(head, 0, head.Length);
+            return IsWebp(head.AsSpan(0, n));
+        }
+        catch { return false; }
     }
 
     public static MediaColor ActionColor(string aktion) => aktion switch
@@ -658,7 +828,11 @@ public sealed class AppSettings
     public string Anbieter { get; set; } = "claude";
     public string Modell { get; set; } = "sonnet";
     public string Sprache { get; set; } = "de";
+    [JsonIgnore]
     public string ApiKey { get; set; } = "";
+    public string? ApiKeyProtected { get; set; }
+    [JsonPropertyName("ApiKey"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyApiKey { get; set; }
     public double? OverlayLeft { get; set; }
     public double? OverlayTop { get; set; }
     public double OverlayWidth { get; set; } = 650;
@@ -669,7 +843,7 @@ public sealed class AppSettings
     public int RegionH { get; set; } = 60;
     public BoardTrapez BoardTrapez { get; set; } = BoardTrapez.Standard();
 
-    private static string SettingsPath =>
+    public static string SettingsPath { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer", "settings.json");
 
     public static AppSettings Load()
@@ -682,6 +856,8 @@ public sealed class AppSettings
                 if (loaded is not null)
                 {
                     loaded.BoardTrapez ??= BoardTrapez.Standard();
+                    loaded.ApiKey = SecretStore.Unprotect(loaded.ApiKeyProtected) ?? loaded.LegacyApiKey ?? "";
+                    if (loaded.LegacyApiKey is not null) loaded.Save();
                     return loaded;
                 }
             }
@@ -695,7 +871,11 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            ApiKeyProtected = string.IsNullOrEmpty(ApiKey) ? null : SecretStore.Protect(ApiKey);
+            LegacyApiKey = ApiKeyProtected is null && !string.IsNullOrEmpty(ApiKey) ? ApiKey : null;
+            var temp = SettingsPath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, SettingsPath, overwrite: true);
         }
         catch { }
     }

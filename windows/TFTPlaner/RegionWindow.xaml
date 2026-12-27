@@ -10,7 +10,7 @@
         MinWidth="60"
         MinHeight="24">
     <Border Background="#28FF8C00" BorderBrush="#FFFF8C00" BorderThickness="3">
-        <TextBlock Text="Rundenanzeige" Foreground="White" FontSize="11" FontWeight="Bold"
+        <TextBlock x:Name="RegionLabel" Text="Rundenanzeige" Foreground="White" FontSize="11" FontWeight="Bold"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85"/>
     </Border>
 </Window>

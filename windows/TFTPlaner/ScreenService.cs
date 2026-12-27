@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
@@ -24,6 +25,11 @@ public sealed class ScreenService
 {
     private readonly ConcurrentDictionary<string, BitmapImage?> _imageCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly OcrEngine? _ocrEngine;
+    private static readonly SixLabors.ImageSharp.Formats.DecoderOptions WebpOnly = new()
+    {
+        Configuration = new Configuration(new WebpConfigurationModule()),
+        SkipMetadata = true
+    };
 
     public ScreenService()
     {
@@ -40,7 +46,7 @@ public sealed class ScreenService
             try
             {
                 if (!File.Exists(p)) return null;
-                using var img = ImageSharpImage.Load(p);
+                using var img = ImageSharpImage.Load(WebpOnly, p);
                 using var ms = new MemoryStream();
                 img.Save(ms, new PngEncoder());
                 ms.Position = 0;
@@ -83,6 +89,11 @@ public sealed class ScreenService
     public static DrawingBitmap CaptureShopStrip(Screen screen)
     {
         var b = screen.Bounds;
+        if (GameWindow.FindBounds() is { } game)
+        {
+            game.Intersect(screen.Bounds);
+            if (game.Width >= 500 && game.Height >= 300) b = game;
+        }
         int h = (int)(b.Height * 0.26);
         int w = (int)(b.Width * 0.84);
         int x = b.Left + (int)(b.Width * 0.08);
@@ -95,7 +106,7 @@ public sealed class ScreenService
         var lines = await RecognizeLinesAsync(bmp, upscale: 3);
         foreach (var line in lines)
         {
-            var r = Runde.Parse(line);
+            var r = Runde.Parse(line.Text);
             if (r is not null) return r;
         }
         return null;
@@ -111,7 +122,7 @@ public sealed class ScreenService
     /// Detects the 4x7 TFT board perspective trapezoid using Windows.Media.Ocr HUD anchors (stage bar + shop bar)
     /// and screen aspect ratio.
     /// </summary>
-    public async Task<(BoardTrapez Trapez, string Confidence)> DetectBoardAsync(DrawingBitmap bmp, DataStore store)
+    public async Task<(BoardTrapez Trapez, bool Found, string De, string En)> DetectBoardAsync(DrawingBitmap bmp, DataStore store)
     {
         double? stageBottomY = null;
         double? shopTopY = null;
@@ -169,18 +180,16 @@ public sealed class ScreenService
             BottomRight = new NormPunkt(XNorm(0.775), yBot)
         };
 
-        string conf = (stageBottomY is not null && shopTopY is not null)
-            ? "Windows Vision (Runde + Shop erkannt)"
-            : (stageBottomY is not null || shopTopY is not null)
-                ? "Windows Vision (HUD-Anker erkannt)"
-                : "Standard-16:9-Perspektive";
-
-        return (trapez, conf);
+        if (stageBottomY is not null && shopTopY is not null)
+            return (trapez, true, "Windows Vision (Runde + Shop erkannt)", "Windows Vision (round + shop detected)");
+        if (stageBottomY is not null || shopTopY is not null)
+            return (trapez, true, "Windows Vision (HUD-Anker erkannt)", "Windows Vision (HUD anchor detected)");
+        return (trapez, false, "kein TFT-HUD gefunden", "no TFT HUD found");
     }
 
-    private async Task<List<string>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)
+    private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)
     {
-        var result = new List<string>();
+        var result = new List<HudZeile>();
         if (_ocrEngine is null) return result;
 
         try
@@ -209,8 +218,17 @@ public sealed class ScreenService
             var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras);
             using var softwareBitmap = await decoder.GetSoftwareBitmapAsync();
             var ocrResult = await _ocrEngine.RecognizeAsync(softwareBitmap);
+            double w = Math.Max(1, bmp.Width * upscale), h = Math.Max(1, bmp.Height * upscale);
             foreach (var line in ocrResult.Lines)
-                if (!string.IsNullOrWhiteSpace(line.Text)) result.Add(line.Text);
+            {
+                if (string.IsNullOrWhiteSpace(line.Text)) continue;
+                result.Add(new HudZeile(line.Text));
+                foreach (var word in line.Words)
+                {
+                    var r = word.BoundingRect;
+                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true));
+                }
+            }
         }
         catch { }
 
