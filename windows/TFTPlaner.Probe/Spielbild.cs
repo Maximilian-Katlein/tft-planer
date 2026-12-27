@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Georgia");
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria");
 
 public static class Zeichner
 {

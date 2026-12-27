@@ -21,7 +21,9 @@ readline.createInterface({ input: process.stdin }).on('line', zeile => {
     bilder.forEach(b => fs.writeFileSync(`${log}-${art}.jpg`, b));
   }
   const antwort = JSON.stringify(antworten[art] || {});
+  setTimeout(() => {
   for (let i = 0; i < antwort.length; i += 40)
     console.log(JSON.stringify({ type: 'stream_event', event: { delta: { type: 'text_delta', text: antwort.slice(i, i + 40) } } }));
   console.log(JSON.stringify({ type: 'result', is_error: false, result: antwort }));
+  }, 1200);
 });

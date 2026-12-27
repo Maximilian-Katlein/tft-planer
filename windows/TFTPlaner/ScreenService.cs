@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
 using SixLabors.ImageSharp;
@@ -202,29 +203,17 @@ public sealed class ScreenService
 
         try
         {
-            using var pngStream = new MemoryStream();
-            if (upscale > 1)
+            using var scaled = new DrawingBitmap(bmp.Width * upscale, bmp.Height * upscale, PixelFormat.Format32bppRgb);
+            using (var g = Graphics.FromImage(scaled))
             {
-                using var scaled = new DrawingBitmap(bmp.Width * upscale, bmp.Height * upscale, PixelFormat.Format32bppArgb);
-                using (var g = Graphics.FromImage(scaled))
-                {
-                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(bmp, 0, 0, scaled.Width, scaled.Height);
-                }
-                scaled.Save(pngStream, ImageFormat.Png);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(bmp, 0, 0, scaled.Width, scaled.Height);
             }
-            else
-            {
-                bmp.Save(pngStream, ImageFormat.Png);
-            }
-
-            pngStream.Position = 0;
-            using var ras = new InMemoryRandomAccessStream();
-            await pngStream.CopyToAsync(ras.AsStreamForWrite());
-            ras.Seek(0);
-
-            var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras);
-            using var softwareBitmap = await decoder.GetSoftwareBitmapAsync();
+            var data = scaled.LockBits(new DrawingRectangle(0, 0, scaled.Width, scaled.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            var pixels = new byte[data.Stride * scaled.Height];
+            try { Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
+            finally { scaled.UnlockBits(data); }
+            using var softwareBitmap = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, scaled.Width, scaled.Height, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore);
             var ocrResult = await _ocrEngine.RecognizeAsync(softwareBitmap);
             double w = Math.Max(1, bmp.Width * upscale), h = Math.Max(1, bmp.Height * upscale);
             foreach (var line in ocrResult.Lines)

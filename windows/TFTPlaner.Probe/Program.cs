@@ -80,7 +80,7 @@ public static class Program
         var store = Daten();
         var ocr = new ScreenService();
         var bilder = new List<(Bitmap Bild, Szene S, double F)>();
-        foreach (var schrift in new[] { "Georgia", "Cambria", "Segoe UI" })
+        foreach (var schrift in new[] { "Cambria", "Times New Roman", "Segoe UI" })
             foreach (var hoehe in new[] { 900, 1080, 1440 })
                 foreach (var (r, l, gold) in new[] { ("2-1", 4, 8), ("3-2", 6, 54), ("4-7", 8, 31), ("5-1", 9, 0), ("1-3", 3, 17) })
                 {
