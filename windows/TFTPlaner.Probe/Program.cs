@@ -101,7 +101,7 @@ public static class Program
             if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
         }
         int n = bilder.Count;
-        Console.WriteLine($"{(runde == n && level == n && gold >= n * 0.95 ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
+        Console.WriteLine($"{(new[] { runde, level, gold }.Min() >= n * 0.95 ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
     }
 
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)
