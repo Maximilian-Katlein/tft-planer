@@ -1,6 +1,11 @@
 # Compiled macOS app bundle & local code signatures
 app/build/
 
+# Compiled Windows .NET build outputs
+windows/**/bin/
+windows/**/obj/
+dist/
+
 # Local design mockups / scratch files
 design/
 

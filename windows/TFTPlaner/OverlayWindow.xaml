@@ -1,0 +1,120 @@
+<Window x:Class="TFTPlaner.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        SizeToContent="Manual">
+    <Grid x:Name="RootGrid">
+        <Grid x:Name="ScaledHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid.LayoutTransform>
+                <ScaleTransform x:Name="RootScale" ScaleX="0.9" ScaleY="0.9"/>
+            </Grid.LayoutTransform>
+            <StackPanel x:Name="CardsStack" Orientation="Vertical">
+                <!-- Card 1: Phase Plan -->
+                <Border x:Name="PlanCard" Width="680" Height="126" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="PlanBadgeCol" Width="84"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="PlanBadgeBg" Grid.Column="0" Background="#1C5ED1">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock x:Name="PlanRoundText" Text="2-1" Foreground="White" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="PlanActionText" Text="Leveln" Foreground="White" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="PlanCarryText" Text="Vayne" Foreground="#EBFFFFFF" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="76"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Narrow mode content -->
+                        <TextBlock x:Name="PlanNarrowGoal" Grid.Column="1" Visibility="Collapsed"
+                                   VerticalAlignment="Center" Margin="12,0" FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="#17202B" TextTrimming="CharacterEllipsis"/>
+
+                        <!-- Full mode content -->
+                        <Grid x:Name="PlanFullBody" Grid.Column="1" Margin="14,8,14,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True">
+                                <TextBlock x:Name="PlanNextText" DockPanel.Dock="Right" Text="→ 4-1 Level 7" FontSize="11.5" Foreground="#667080" Margin="8,2,0,0" VerticalAlignment="Bottom"/>
+                                <TextBlock x:Name="PlanGoalText" Text="Ziel" FontSize="14.5" FontWeight="SemiBold" Foreground="#17202B" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <StackPanel x:Name="PlanUnitsPanel" Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,2"/>
+                            <DockPanel Grid.Row="2" LastChildFill="False">
+                                <StackPanel x:Name="PlanKitsPanel" Orientation="Horizontal" DockPanel.Dock="Left"/>
+                                <TextBlock x:Name="PlanPivotText" DockPanel.Dock="Right" FontSize="11.5" Foreground="#667080" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="270"/>
+                            </DockPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Card 2: Live Feedback -->
+                <Border x:Name="LiveCard" Width="680" Height="108" Margin="0,5,0,0" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="LiveBadgeCol" Width="84"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="LiveBadgeBg" Grid.Column="0" Background="#455469">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock x:Name="LiveActionText" Text="Live" Foreground="White" FontSize="13.5" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="LiveStats1Text" Text="" Foreground="#EBFFFFFF" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="LiveStats2Text" Text="" Foreground="#E0FFFFFF" FontSize="10" FontWeight="Medium" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Narrow mode -->
+                        <DockPanel x:Name="LiveNarrowBody" Grid.Column="1" Visibility="Collapsed" Margin="10,0" VerticalAlignment="Center">
+                            <Border x:Name="LiveNarrowPivotBadge" DockPanel.Dock="Right" Visibility="Collapsed" Background="#C22438" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Pivot Ctrl+Alt+P" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
+                            </Border>
+                            <StackPanel x:Name="LiveNarrowChips" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="LiveNarrowText" VerticalAlignment="Center" FontSize="11.5" FontWeight="Medium" Foreground="#17202B" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+
+                        <!-- Full mode -->
+                        <Grid x:Name="LiveFullBody" Grid.Column="1" Margin="14,8,14,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True">
+                                <Border x:Name="LivePivotPill" DockPanel.Dock="Right" Background="Transparent" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LivePivotPillText" Text="Ctrl+Alt+F" FontSize="11" FontWeight="Bold" Foreground="#667080"/>
+                                </Border>
+                                <StackPanel x:Name="LiveBuyRow" Orientation="Horizontal" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="LiveAdviceText" Grid.Row="1" Margin="0,4,0,2" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="#17202B" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38"/>
+                            <StackPanel x:Name="LiveExtraRow" Grid.Row="2" Visibility="Collapsed" Orientation="Vertical">
+                                <Border Height="1" Background="#16000000" Margin="0,2,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="LiveItemsLabel" Text="Items: " FontSize="11" FontWeight="Bold" Foreground="#1C5ED1" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="LiveItemsText" FontSize="11.5" Foreground="#17202B" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                                    <TextBlock x:Name="LiveBoardLabel" Text="Board: " FontSize="11" FontWeight="Bold" Foreground="#B84A00" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="LiveBoardText" FontSize="11.5" Foreground="#17202B" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bottom-right resize grip -->
+        <Canvas x:Name="ResizeGrip" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="Transparent" Cursor="SizeNWSE" ToolTip="Ziehen zum Vergrößern/Verkleinern">
+            <Line X1="10" Y1="19" X2="19" Y2="10" Stroke="#7017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Line X1="14" Y1="19" X2="19" Y2="14" Stroke="#7017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Line X1="18" Y1="19" X2="19" Y2="18" Stroke="#7017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Canvas>
+    </Grid>
+</Window>

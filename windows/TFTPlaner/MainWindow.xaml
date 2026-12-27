@@ -1,0 +1,91 @@
+<Window x:Class="TFTPlaner.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TFT-Planer"
+        Width="1040"
+        Height="780"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="White"
+        Foreground="#17202B">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="1"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <DockPanel Grid.Column="0" Margin="24">
+            <TextBlock DockPanel.Dock="Top" Text="Comps" FontSize="26" FontWeight="Bold" Margin="0,0,0,12"/>
+            <TextBlock x:Name="PatchInfoText" DockPanel.Dock="Bottom" FontSize="13" Foreground="#5A6676"/>
+            <StackPanel x:Name="CompListPanel" Orientation="Vertical"/>
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="#E4E8EE"/>
+
+        <!-- Main content -->
+        <Grid Grid.Column="2" Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="CopyCodeBtn" Content="Team-Code kopieren" Padding="14,7" Margin="0,0,8,0" Click="CopyCodeBtn_Click"/>
+                    <Button x:Name="StartStopBtn" Content="Leiste starten" Padding="16,7" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Click="StartStopBtn_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="CompTitleText" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+
+            <!-- Start hint -->
+            <TextBlock x:Name="CompStartText" Grid.Row="1" FontSize="14.5" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+            <!-- Item Kits -->
+            <StackPanel x:Name="MainKitsPanel" Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,14"/>
+
+            <!-- Phases & Pivot -->
+            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
+                <StackPanel x:Name="PhasesPanel" Orientation="Vertical"/>
+            </ScrollViewer>
+
+            <Border Grid.Row="4" Height="1" Background="#E4E8EE" Margin="0,0,0,12"/>
+
+            <!-- Live Coach Controls -->
+            <DockPanel Grid.Row="5" Margin="0,0,0,10">
+                <Button x:Name="CheckNowBtn" DockPanel.Dock="Right" Content="Jetzt prüfen (Ctrl+Alt+F)" Padding="12,5" Click="CheckNowBtn_Click"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="LiveCheckBox" Content="Live-Feedback" Margin="0,0,14,0" VerticalAlignment="Center" Click="LiveCheckBox_Click"/>
+                    <CheckBox x:Name="AutoRoundCheckBox" Content="Auto bei Rundenwechsel" Margin="0,0,14,0" VerticalAlignment="Center" Click="AutoRoundCheckBox_Click"/>
+                    <ComboBox x:Name="ModelCombo" Width="95" SelectionChanged="ModelCombo_SelectionChanged">
+                        <ComboBoxItem Content="Sonnet" Tag="sonnet"/>
+                        <ComboBoxItem Content="Haiku" Tag="haiku"/>
+                    </ComboBox>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Region, Lock, Scale, Status -->
+            <DockPanel Grid.Row="6" Margin="0,0,0,8">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RegionBtn" Content="Runden-Rahmen" Padding="10,4" Margin="0,0,12,0" Click="RegionBtn_Click"/>
+                    <CheckBox x:Name="LockCheckBox" Content="Sperren" Margin="0,0,14,0" VerticalAlignment="Center" ToolTip="Overlay klickdurchlässig sperren (Ctrl+Alt+L)" Click="LockCheckBox_Click"/>
+                    <TextBlock Text="Größe" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Slider x:Name="ScaleSlider" Minimum="0.5" Maximum="1.4" Width="120" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" FontSize="13" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="14,0,0,0" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+
+            <!-- Hotkey legend -->
+            <TextBlock Grid.Row="7" FontSize="11.5" Foreground="#5A6676"
+                       Text="Overlay direkt ziehen &amp; rechts unten skalieren · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+↓ schmal · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden"/>
+        </Grid>
+    </Grid>
+</Window>
