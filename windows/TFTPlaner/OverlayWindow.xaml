@@ -50,6 +50,7 @@
                         <TextBlock x:Name="PlanPivotText" DockPanel.Dock="Right" FontSize="11" Foreground="#667080" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0"/>
                         <WrapPanel x:Name="PlanKitsPanel" Orientation="Horizontal"/>
                     </DockPanel>
+                    <TextBlock x:Name="PlanItemText" FontSize="11.5" Foreground="#17202B" TextWrapping="Wrap" Margin="0,2,0,0"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -85,6 +86,7 @@
                         </DockPanel>
                         <TextBlock x:Name="LiveAdviceText" Margin="0,0,0,4" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="#17202B" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="LiveSellBlock" FontSize="12" Foreground="#17202B" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed"/>
                         <StackPanel x:Name="LiveExtraRow" Visibility="Collapsed" Orientation="Vertical">
                             <Border Height="1" Background="#16000000" Margin="0,2,0,5"/>
                             <TextBlock x:Name="LiveItemsBlock" FontSize="12" Foreground="#17202B" TextWrapping="Wrap" Margin="0,0,0,3" Visibility="Collapsed"/>

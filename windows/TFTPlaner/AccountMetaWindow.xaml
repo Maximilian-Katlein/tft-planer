@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Konto &amp; KI-Meta-Agent"
         Width="560"
-        Height="410"
+        SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="White"
@@ -47,6 +47,13 @@
             <StackPanel>
                 <TextBlock x:Name="MetaDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="#5A6676" Margin="0,0,0,10"
                            Text="Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne &amp; Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live."/>
+                <StackPanel x:Name="MetaModelRow" Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock x:Name="MetaModelLabel" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="MetaModelCombo" Width="120" SelectionChanged="MetaModelCombo_SelectionChanged">
+                        <ComboBoxItem Content="Opus 5.6"/>
+                        <ComboBoxItem Content="Sonnet"/>
+                    </ComboBox>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="UpdateMetaBtn" Content="Meta jetzt per KI aktualisieren" Padding="12,6" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,8,0" Click="UpdateMetaBtn_Click"/>
                     <Button x:Name="RestoreMetaBtn" Content="Standard-Meta wiederherstellen" Padding="10,6" Click="RestoreMetaBtn_Click"/>

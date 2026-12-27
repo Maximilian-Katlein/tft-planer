@@ -37,7 +37,10 @@ public sealed record GrundlagenText(
     [property: JsonPropertyName("de")] string De,
     [property: JsonPropertyName("en")] string En,
     [property: JsonPropertyName("rang")] List<string>? Rang = null,
-    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null);
+    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null)
+{
+    public string Text(AppLanguage lang) => Lang.T(De, En, lang);
+}
 
 public sealed record WissensBasis(
     [property: JsonPropertyName("patch")] string Patch,
@@ -46,7 +49,6 @@ public sealed record WissensBasis(
     [property: JsonPropertyName("regeln")] List<Regel> Regeln)
 {
     public static readonly WissensBasis Leer = new("", "", new(), new());
-    private const string OhneRang = "ohne";
 
     public WissensBasis OnlyTimeless() => this with
     {
@@ -60,10 +62,10 @@ public sealed record WissensBasis(
         return planPatch.Length > 0 && Patch.Length > 0 && Set(planPatch) != Set(Patch) ? OnlyTimeless() : this;
     }
 
-    public WissensBasis Unranked() => this with
+    public WissensBasis ForRank(Rang rang) => this with
     {
-        Grundlagen = Grundlagen.Where(g => g.Rang?.Contains(OhneRang) ?? true).ToList(),
-        Regeln = Regeln.Where(r => r.Rang?.Contains(OhneRang) ?? true).ToList()
+        Grundlagen = Grundlagen.Where(g => g.Rang?.Contains(rang.Key()) ?? true).ToList(),
+        Regeln = Regeln.Where(r => r.Rang?.Contains(rang.Key()) ?? true).ToList()
     };
 
     public static WissensBasis Load(string resourcesDir)
@@ -71,7 +73,7 @@ public sealed record WissensBasis(
         try
         {
             var b = JsonSerializer.Deserialize<WissensBasis>(File.ReadAllText(Path.Combine(resourcesDir, "wissen.json")));
-            return b is { Grundlagen: not null, Regeln: not null } ? b.Unranked() : Leer;
+            return b is { Grundlagen: not null, Regeln: not null } ? b : Leer;
         }
         catch { return Leer; }
     }

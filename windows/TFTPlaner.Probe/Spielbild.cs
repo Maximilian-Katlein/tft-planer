@@ -1,0 +1,109 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+
+namespace TFTPlaner.Probe;
+
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null);
+
+public static class Zeichner
+{
+    private static Bitmap? Portraet(DataStore store, string bild)
+    {
+        var pfad = store.ImagePath(bild);
+        if (!File.Exists(pfad)) return null;
+        using var img = SixLabors.ImageSharp.Image.Load(pfad);
+        using var ms = new MemoryStream();
+        img.Save(ms, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+        return new Bitmap(ms);
+    }
+
+    public static Bitmap Zeichne(DataStore store, Szene s, int breite, int hoehe)
+    {
+        var bmp = new Bitmap(breite, hoehe);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.ScaleTransform(breite / 1920f, hoehe / 1080f);
+        using (var grund = new LinearGradientBrush(new Rectangle(0, 0, 1920, 1080), Color.FromArgb(52, 66, 104), Color.FromArgb(30, 33, 62), 90f)) g.FillRectangle(grund, 0, 0, 1920, 1080);
+
+        void Text(string t, float x, float y, float px, Color farbe, bool mitte = false)
+        {
+            using var schrift = new Font("Segoe UI", px, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var pinsel = new SolidBrush(farbe);
+            using var format = new StringFormat { Alignment = mitte ? StringAlignment.Center : StringAlignment.Near, LineAlignment = StringAlignment.Center };
+            g.DrawString(t, schrift, pinsel, x, y, format);
+        }
+
+        if (s.Ende is int platz)
+        {
+            Text($"{PartienView.PlatzText(platz, AppLanguage.En).ToUpperInvariant()} PLACE", 960, 420, 96, Color.White, true);
+            Text(s.Comp.For(AppLanguage.En).Name, 960, 540, 40, Color.Gainsboro, true);
+            return bmp;
+        }
+
+        var trapez = BoardTrapez.Standard();
+        var feld = new System.Windows.Size(1920, 1080);
+        using (var insel = new SolidBrush(Color.FromArgb(74, 92, 132)))
+        using (var hex = new SolidBrush(Color.FromArgb(92, 112, 154)))
+        using (var linie = new Pen(Color.FromArgb(120, 142, 186), 2))
+        {
+            var ecken = new[] { (-0.12, -0.12), (1.12, -0.12), (1.14, 1.5), (-0.14, 1.5) }.Select(p => trapez.Project(p.Item1, p.Item2, feld)).Select(p => new PointF((float)p.X, (float)p.Y)).ToArray();
+            g.FillPolygon(insel, ecken);
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 7; c++)
+                {
+                    var p = trapez.HexPolygon(r, c, feld, 0.94).Select(q => new PointF((float)q.X, (float)q.Y)).ToArray();
+                    g.FillPolygon(hex, p);
+                    g.DrawPolygon(linie, p);
+                }
+        }
+
+        void Figur(string bild, float x, float y, float r)
+        {
+            using var schatten = new SolidBrush(Color.FromArgb(70, 0, 0, 0));
+            g.FillEllipse(schatten, x - r, y + r * 0.55f, r * 2, r * 0.7f);
+            using var pfad = new GraphicsPath();
+            pfad.AddEllipse(x - r, y - r, r * 2, r * 2);
+            var alt = g.Save();
+            g.SetClip(pfad);
+            using (var p = Portraet(store, bild)) if (p is not null) g.DrawImage(p, x - r, y - r, r * 2, r * 2);
+            g.Restore(alt);
+            using var rand = new Pen(Color.FromArgb(230, 232, 240), 3);
+            g.DrawEllipse(rand, x - r, y - r, r * 2, r * 2);
+            using var balken = new SolidBrush(Color.FromArgb(46, 204, 64));
+            g.FillRectangle(balken, x - 38, y - r - 20, 76, 9);
+        }
+
+        foreach (var h in s.Comp.CurrentLayout(s.Phase))
+        {
+            var p = trapez.HexCenter(h.Row, h.Col, feld);
+            Figur(h.Bild, (float)p.X, (float)p.Y - 14, 34);
+        }
+        foreach (var (slot, bild) in s.Bank)
+        {
+            var p = TFTPlaner.Bank.Punkt(slot);
+            Figur(bild, (float)p.X * 1920, (float)p.Y * 1080, 38);
+        }
+
+        using (var leiste = new SolidBrush(Color.FromArgb(18, 24, 42)))
+        {
+            g.FillRectangle(leiste, 690, 4, 380, 38);
+            g.FillRectangle(leiste, 270, 868, 1380, 212);
+        }
+        Text(s.Runde, 810, 23, 25, Color.White);
+        Text($"Lvl. {s.Level}", 300, 895, 26, Color.White);
+        Text($"{s.Gold}", 890, 895, 28, Color.FromArgb(255, 214, 96));
+        for (int i = 0; i < s.Shop.Length; i++)
+        {
+            float x = 480 + i * 205;
+            using (var karte = new SolidBrush(Color.FromArgb(44, 56, 88))) g.FillRectangle(karte, x, 925, 192, 143);
+            if (store.FindUnit(s.Shop[i]) is { } u)
+                using (var p = Portraet(store, u.Bild)) if (p is not null) g.DrawImage(p, x + 51, 932, 90, 90);
+            using (var fuss = new SolidBrush(Color.FromArgb(18, 24, 42))) g.FillRectangle(fuss, x, 1031, 192, 37);
+            Text(s.Shop[i], x + 8, 1050, 23, Color.White);
+        }
+        return bmp;
+    }
+}

@@ -2,13 +2,14 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
@@ -17,7 +18,6 @@ using Windows.Storage.Streams;
 using DrawingBitmap = System.Drawing.Bitmap;
 using DrawingRectangle = System.Drawing.Rectangle;
 using ImageSharpImage = SixLabors.ImageSharp.Image;
-using ImageSharpSize = SixLabors.ImageSharp.Size;
 
 namespace TFTPlaner;
 
@@ -30,6 +30,8 @@ public sealed class ScreenService
         Configuration = new Configuration(new WebpConfigurationModule()),
         SkipMetadata = true
     };
+
+    public bool OcrReady => _ocrEngine is not null;
 
     public ScreenService()
     {
@@ -84,16 +86,8 @@ public sealed class ScreenService
         return bmp;
     }
 
-    public static DrawingBitmap CaptureFullScreen(Screen screen) => CaptureRegion(screen.Bounds);
-
-    public static DrawingBitmap CaptureShopStrip(Screen screen)
+    public static DrawingBitmap CaptureShopStrip(DrawingRectangle b)
     {
-        var b = screen.Bounds;
-        if (GameWindow.FindBounds() is { } game)
-        {
-            game.Intersect(screen.Bounds);
-            if (game.Width >= 500 && game.Height >= 300) b = game;
-        }
         int h = (int)(b.Height * 0.26);
         int w = (int)(b.Width * 0.84);
         int x = b.Left + (int)(b.Width * 0.08);
@@ -115,76 +109,45 @@ public sealed class ScreenService
     public async Task<HudStand> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
     {
         var lines = await RecognizeLinesAsync(bmp, upscale: 1);
-        return ShopAbgleich.RecognizeHud(lines, store);
+        var hud = ShopAbgleich.RecognizeHud(lines, store);
+        using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
+        return hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
     }
 
-    /// <summary>
-    /// Detects the 4x7 TFT board perspective trapezoid using Windows.Media.Ocr HUD anchors (stage bar + shop bar)
-    /// and screen aspect ratio.
-    /// </summary>
-    public async Task<(BoardTrapez Trapez, bool Found, string De, string En)> DetectBoardAsync(DrawingBitmap bmp, DataStore store)
+    public async Task<int?> RecognizePlacementAsync(DrawingBitmap bmp) => PlatzLeser.Platz(await RecognizeLinesAsync(bmp, upscale: 1));
+
+    public static Image<Rgba32> ToImage(DrawingBitmap bmp)
     {
-        double? stageBottomY = null;
-        double? shopTopY = null;
-
-        if (_ocrEngine is not null)
+        var data = bmp.LockBits(new DrawingRectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        try
         {
-            try
-            {
-                using var pngStream = new MemoryStream();
-                bmp.Save(pngStream, ImageFormat.Png);
-                pngStream.Position = 0;
-                using var ras = new InMemoryRandomAccessStream();
-                await pngStream.CopyToAsync(ras.AsStreamForWrite());
-                ras.Seek(0);
-                var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras);
-                using var softBmp = await decoder.GetSoftwareBitmapAsync();
-                var ocrRes = await _ocrEngine.RecognizeAsync(softBmp);
-
-                double w = Math.Max(1, bmp.Width);
-                double h = Math.Max(1, bmp.Height);
-                foreach (var line in ocrRes.Lines)
-                {
-                    if (line.Words.Count == 0) continue;
-                    double minY = line.Words.Min(wd => wd.BoundingRect.Top) / h;
-                    double maxY = line.Words.Max(wd => wd.BoundingRect.Bottom) / h;
-                    double midX = line.Words.Average(wd => (wd.BoundingRect.Left + wd.BoundingRect.Right) * 0.5) / w;
-                    var text = line.Text ?? "";
-
-                    if (minY < 0.14 && midX > 0.28 && midX < 0.72 && Runde.Parse(text) is not null)
-                        stageBottomY = Math.Max(stageBottomY ?? 0, maxY);
-
-                    if (minY > 0.74 && (Regex.IsMatch(text, @"(?i)lvl|level|stufe|buy xp|refresh|reroll") || store.FindUnit(text) is not null))
-                        shopTopY = Math.Min(shopTopY ?? 1.0, minY);
-                }
-            }
-            catch { }
+            var bytes = new byte[data.Stride * bmp.Height];
+            Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+            for (int i = 3; i < bytes.Length; i += 4) bytes[i] = 255;
+            using var bgra = ImageSharpImage.LoadPixelData<Bgra32>(bytes, bmp.Width, bmp.Height);
+            return bgra.CloneAs<Rgba32>();
         }
+        finally { bmp.UnlockBits(data); }
+    }
 
-        double aspect = bmp.Width / Math.Max(1.0, (double)bmp.Height);
-        double refAspect = 16.0 / 9.0;
-        double xScale = aspect > refAspect ? (refAspect / aspect) : 1.0;
-        double XNorm(double refX) => 0.5 + (refX - 0.5) * xScale;
+    public static bool IsBlack(DrawingBitmap bmp)
+    {
+        for (int y = 0; y < bmp.Height; y += Math.Max(1, bmp.Height / 12))
+            for (int x = 0; x < bmp.Width; x += Math.Max(1, bmp.Width / 40))
+                if (bmp.GetPixel(x, y) is var c && c.R + c.G + c.B > 0) return false;
+        return true;
+    }
 
-        double topAnchor = stageBottomY ?? 0.055;
-        double bottomAnchor = shopTopY ?? 0.805;
-        double span = Math.Max(0.45, bottomAnchor - topAnchor);
-        double yTop = Math.Clamp(topAnchor + span * 0.555, 0.35, 0.62);
-        double yBot = Math.Clamp(topAnchor + span * 0.922, 0.58, 0.84);
-
-        var trapez = new BoardTrapez
+    public static byte[] EncodeJpeg(Image<Rgba32> img, int maxWidth = 1440, int quality = 78)
+    {
+        using var ms = new MemoryStream();
+        if (img.Width <= maxWidth) img.Save(ms, new JpegEncoder { Quality = quality });
+        else
         {
-            TopLeft = new NormPunkt(XNorm(0.258), yTop),
-            TopRight = new NormPunkt(XNorm(0.722), yTop),
-            BottomLeft = new NormPunkt(XNorm(0.205), yBot),
-            BottomRight = new NormPunkt(XNorm(0.775), yBot)
-        };
-
-        if (stageBottomY is not null && shopTopY is not null)
-            return (trapez, true, "Windows Vision (Runde + Shop erkannt)", "Windows Vision (round + shop detected)");
-        if (stageBottomY is not null || shopTopY is not null)
-            return (trapez, true, "Windows Vision (HUD-Anker erkannt)", "Windows Vision (HUD anchor detected)");
-        return (trapez, false, "kein TFT-HUD gefunden", "no TFT HUD found");
+            using var small = img.Clone(x => x.Resize(maxWidth, Math.Max(1, (int)Math.Round(img.Height * (maxWidth / (double)img.Width))), KnownResamplers.Lanczos3));
+            small.Save(ms, new JpegEncoder { Quality = quality });
+        }
+        return ms.ToArray();
     }
 
     private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)
@@ -222,7 +185,7 @@ public sealed class ScreenService
             foreach (var line in ocrResult.Lines)
             {
                 if (string.IsNullOrWhiteSpace(line.Text)) continue;
-                result.Add(new HudZeile(line.Text));
+                result.Add(new HudZeile(line.Text, Hoehe: line.Words.Max(x => x.BoundingRect.Height) / h));
                 foreach (var word in line.Words)
                 {
                     var r = word.BoundingRect;
@@ -233,28 +196,5 @@ public sealed class ScreenService
         catch { }
 
         return result;
-    }
-
-    public static string EncodeJpegBase64(DrawingBitmap bmp, int maxWidth = 1440, int quality = 78)
-    {
-        using var pngMs = new MemoryStream();
-        bmp.Save(pngMs, ImageFormat.Png);
-        pngMs.Position = 0;
-
-        using var img = ImageSharpImage.Load(pngMs);
-        if (img.Width > maxWidth)
-        {
-            int targetH = Math.Max(1, (int)Math.Round(img.Height * (maxWidth / (double)img.Width)));
-            img.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new ImageSharpSize(maxWidth, targetH),
-                Mode = ResizeMode.Stretch,
-                Sampler = KnownResamplers.Lanczos3
-            }));
-        }
-
-        using var jpgMs = new MemoryStream();
-        img.Save(jpgMs, new JpegEncoder { Quality = quality });
-        return Convert.ToBase64String(jpgMs.ToArray());
     }
 }

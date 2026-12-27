@@ -26,6 +26,23 @@ jobs:
       - name: Run unit tests
         run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity normal
 
+      - name: Run the app against a simulated match
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          dotnet build windows/TFTPlaner.Probe/TFTPlaner.Probe.csproj -c Release
+          $exe = (Get-ChildItem windows/TFTPlaner.Probe/bin/Release -Recurse -Filter TFTClient-Probe.exe | Select-Object -First 1).FullName
+          & $exe "$PWD/probe"
+          exit $LASTEXITCODE
+
+      - name: Upload probe screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-screenshots
+          path: probe
+
       - name: Publish self-contained Windows x64 executable
         run: |
           dotnet publish windows/TFTPlaner/TFTPlaner.csproj `
@@ -35,6 +52,16 @@ jobs:
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -o dist/TFT-Planer-win-x64
+
+      - name: Start the published app
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/TFT-Planer-win-x64/TFT-Planer.exe -PassThru
+          Start-Sleep 12
+          $p.Refresh()
+          if ($p.HasExited) { throw "The app closed with exit code $($p.ExitCode)" }
+          if ($p.MainWindowHandle -eq 0) { throw "The app has no window" }
+          Stop-Process $p
 
       - name: Package zip archive
         shell: pwsh

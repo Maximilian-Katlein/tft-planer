@@ -7,7 +7,6 @@ using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
-using Image = System.Windows.Controls.Image;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
 using Point = System.Windows.Point;
@@ -192,8 +191,11 @@ public partial class OverlayWindow : Window
                 PlanUnitsPanel.Children.Add(BuildUnitTile(u, 35 * f, 49 * f, f));
 
             PlanKitsPanel.Children.Clear();
-            foreach (var k in comp.Items)
-                PlanKitsPanel.Children.Add(BuildCompactKit(k, f));
+            foreach (var k in phase.Halter ?? comp.Items)
+                PlanKitsPanel.Children.Add(Kachel.Kit(_state, k.Unit, k.Items, 24 * f, 10));
+            PlanItemText.Text = phase.ItemText?.Text(lang) ?? "";
+            PlanItemText.FontSize = 11.5 * f;
+            PlanItemText.Visibility = phase.ItemText is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         // Card 2: Live Feedback
@@ -331,6 +333,9 @@ public partial class OverlayWindow : Window
             LiveAdviceText.FontSize = 13.5 * f;
             LiveAdviceText.Foreground = textBrush;
 
+            var sales = _state.Verkauf.Select(v => $"{v.Unit} ({Lang.T("Platz", "slot", lang)} {v.Platz}){(v.Grund.Length > 0 ? ", " + v.Grund : "")}");
+            SetLabeledBlock(LiveSellBlock, Lang.T("Verkaufen: ", "Sell: ", lang), string.Join(" · ", sales), Color.FromRgb(204, 13, 26), 12 * f);
+
             bool hasExtra = rat is not null && instant is null && (!string.IsNullOrEmpty(rat.ItemsTipp) || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));
             LiveExtraRow.Visibility = hasExtra ? Visibility.Visible : Visibility.Collapsed;
             if (hasExtra && rat is not null)
@@ -374,44 +379,7 @@ public partial class OverlayWindow : Window
         return panel;
     }
 
-    private Border BuildPortrait(UnitInfo u, double size)
-    {
-        var img = new Image
-        {
-            Source = _state.ScreenService.LoadWebpImage(_state.Store.ImagePath(u.Bild)),
-            Width = size, Height = size, Stretch = Stretch.UniformToFill
-        };
-        return new Border
-        {
-            Width = size, Height = size,
-            CornerRadius = new CornerRadius(size < 28 ? 4 : 6),
-            BorderBrush = new SolidColorBrush(DataStore.CostColor(u.Kosten)),
-            BorderThickness = new Thickness(size < 28 ? 1.8 : 2.2),
-            ClipToBounds = true, Child = img, ToolTip = u.Name
-        };
-    }
-
-    private UIElement BuildCompactKit(Kit kit, double f)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 3) };
-        var lead = BuildPortrait(kit.Unit, 24 * f);
-        lead.Margin = new Thickness(0, 0, 4, 0);
-        row.Children.Add(lead);
-        foreach (var it in kit.Items)
-        {
-            row.Children.Add(new Border
-            {
-                Width = 22 * f, Height = 22 * f, CornerRadius = new CornerRadius(4), ClipToBounds = true,
-                Margin = new Thickness(0, 0, 3, 0), ToolTip = it.Name,
-                Child = new Image
-                {
-                    Source = _state.ScreenService.LoadWebpImage(_state.Store.ImagePath(it.Bild)),
-                    Width = 22 * f, Height = 22 * f, Stretch = Stretch.UniformToFill
-                }
-            });
-        }
-        return row;
-    }
+    private Border BuildPortrait(UnitInfo u, double size) => Kachel.Portraet(_state, u, size);
 
     private UIElement BuildBuyChip(UnitInfo u, double f)
     {

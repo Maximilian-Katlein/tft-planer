@@ -58,7 +58,11 @@ public partial class AccountMetaWindow : Window
                 : Lang.T($"{_state.Provider.Title()} nicht gefunden — CLI installieren & einloggen.", $"{_state.Provider.Title()} not found — install CLI & sign in.", lang);
 
             LoginBtn.Visibility = _state.Provider == AboAnbieter.Api ? Visibility.Collapsed : Visibility.Visible;
-            ClaudeModelRow.Visibility = _state.Provider == AboAnbieter.Claude || (_state.Provider == AboAnbieter.Api && _state.ApiKey.Trim().StartsWith("sk-ant-", StringComparison.Ordinal)) ? Visibility.Visible : Visibility.Collapsed;
+            ClaudeModelRow.Visibility = _state.ClaudeAktiv ? Visibility.Visible : Visibility.Collapsed;
+            MetaModelRow.Visibility = ClaudeModelRow.Visibility;
+            MetaModelLabel.Text = Lang.T("Modell für den Meta-Check:", "Meta check model:", lang);
+            MetaModelCombo.SelectedIndex = _state.MetaModell == CoachModell.Sonnet ? 1 : 0;
+            MetaModelCombo.IsEnabled = !_state.MetaLaedt;
             ApiKeyRow.Visibility = _state.Provider == AboAnbieter.Api ? Visibility.Visible : Visibility.Collapsed;
 
             UpdateMetaBtn.IsEnabled = !_state.MetaLaedt && ready;
@@ -84,6 +88,11 @@ public partial class AccountMetaWindow : Window
     {
         if (_syncing) return;
         _state.Modell = ClaudeModelCombo.SelectedIndex == 1 ? CoachModell.Haiku : CoachModell.Sonnet;
+    }
+
+    private void MetaModelCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing) _state.MetaModell = MetaModelCombo.SelectedIndex == 1 ? CoachModell.Sonnet : CoachModell.Opus;
     }
 
     private void ApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)

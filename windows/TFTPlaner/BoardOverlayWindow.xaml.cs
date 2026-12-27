@@ -7,7 +7,6 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
-using Image = System.Windows.Controls.Image;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
@@ -38,7 +37,7 @@ public partial class BoardOverlayWindow : Window
 
     public void FitToActiveScreen()
     {
-        var screen = ScreenService.ActiveScreen(_state.CurrentRegion);
+        var screen = _state.BoardScreen;
         var dpi = VisualTreeHelper.GetDpi(this);
         Left = screen.Bounds.Left / dpi.DpiScaleX;
         Top = screen.Bounds.Top / dpi.DpiScaleY;
@@ -63,7 +62,45 @@ public partial class BoardOverlayWindow : Window
         var byCell = new Dictionary<(int, int), HexPlatz>();
         foreach (var p in plaetze) byCell[(p.Row, p.Col)] = p;
 
-        // 1. Perspective 4x7 hex polygons
+        if (_state.BoardAktiv || _state.BoardKalibrieren) DrawBoard(trapez, plaetze, byCell, size);
+        foreach (var v in _state.Verkauf.Where(v => _state.VerkaufSichtbar.Contains(v.Platz))) DrawSale(v, trapez, size);
+
+        if (_dragging) return;
+        DrawHandles(trapez, size);
+    }
+
+    private void DrawSale(Verkauf v, BoardTrapez trapez, Size size)
+    {
+        var red = Color.FromRgb(242, 20, 36);
+        var floor = trapez.Project(Bank.U(v.Platz), 1.30, size);
+        double w = Math.Abs(trapez.Project(Bank.U(v.Platz) + Bank.Abstand, 1.30, size).X - floor.X), h = w * 1.55;
+        HexCanvas.Children.Add(new Polygon
+        {
+            Points = [new(floor.X - w * 0.13, floor.Y - h), new(floor.X + w * 0.13, floor.Y - h), new(floor.X + w * 0.46, floor.Y), new(floor.X - w * 0.46, floor.Y)],
+            Fill = new LinearGradientBrush(Color.FromArgb(13, red.R, red.G, red.B), Color.FromArgb(107, red.R, red.G, red.B), 90)
+        });
+        var ring = new Ellipse
+        {
+            Width = w * 0.94, Height = w * 0.36, StrokeThickness = 3, Stroke = new SolidColorBrush(red),
+            Fill = new SolidColorBrush(Color.FromArgb(89, red.R, red.G, red.B)),
+            Effect = new DropShadowEffect { Color = red, BlurRadius = 18, ShadowDepth = 0 }
+        };
+        Canvas.SetLeft(ring, floor.X - ring.Width / 2);
+        Canvas.SetTop(ring, floor.Y - ring.Height / 2);
+        HexCanvas.Children.Add(ring);
+        var pill = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(204, 13, 26)), CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 3, 8, 3),
+            Child = new TextBlock { Text = $"{Lang.T("Verkaufen", "Sell", _state.Language)} {v.Unit}", Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold }
+        };
+        pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(pill, floor.X - pill.DesiredSize.Width / 2);
+        Canvas.SetTop(pill, floor.Y + w * 0.3 + v.Platz % 2 * 18 - pill.DesiredSize.Height / 2);
+        HexCanvas.Children.Add(pill);
+    }
+
+    private void DrawBoard(BoardTrapez trapez, List<HexPlatz> plaetze, Dictionary<(int, int), HexPlatz> byCell, Size size)
+    {
         for (int r = 0; r < 4; r++)
         {
             for (int c = 0; c < 7; c++)
@@ -106,7 +143,6 @@ public partial class BoardOverlayWindow : Window
             }
         }
 
-        // 2. Champion badges on occupied target hexes
         foreach (var p in plaetze)
         {
             var center = trapez.HexCenter(p.Row, p.Col, size);
@@ -122,13 +158,7 @@ public partial class BoardOverlayWindow : Window
                 BorderThickness = new Thickness(2.2),
                 ClipToBounds = true,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                Child = new Image
-                {
-                    Source = _state.ScreenService.LoadWebpImage(_state.Store.ImagePath(p.Bild)),
-                    Width = 28,
-                    Height = 28,
-                    Stretch = Stretch.UniformToFill
-                }
+                Background = Kachel.Bild(_state, p.Bild)
             };
             badge.Children.Add(portrait);
 
@@ -155,9 +185,10 @@ public partial class BoardOverlayWindow : Window
             HexCanvas.Children.Add(badge);
         }
 
-        if (_dragging) return;
+    }
 
-        // 3. Calibration handles
+    private void DrawHandles(BoardTrapez trapez, Size size)
+    {
         foreach (var h in _handles) CalibCanvas.Children.Remove(h);
         _handles.Clear();
 
@@ -212,7 +243,7 @@ public partial class BoardOverlayWindow : Window
             if (!_dragging) return;
             _dragging = false;
             sp.ReleaseMouseCapture();
-            _state.SaveBoardTrapez();
+            _state.BoardVonHand();
             RenderBoard();
         }
 

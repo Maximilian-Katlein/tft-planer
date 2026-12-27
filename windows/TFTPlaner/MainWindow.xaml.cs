@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Microsoft.VisualBasic.FileIO;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
-using Image = System.Windows.Controls.Image;
 using Orientation = System.Windows.Controls.Orientation;
 
 namespace TFTPlaner;
@@ -17,16 +17,26 @@ public partial class MainWindow : Window
     private HwndSource? _hwndSource;
     private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-    public MainWindow()
+    private readonly PartienView _partien;
+
+    public MainWindow() : this(LoadState()) { }
+
+    private static AppState LoadState()
+    {
+        var data = Path.GetDirectoryName(AppSettings.SettingsPath)!;
+        var partien = new PartienSpeicher(data, path => FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin));
+        return new AppState(new DataStore(Path.Combine(AppContext.BaseDirectory, "Resources")), new ScreenService(), AppSettings.Load(), System.Windows.Threading.Dispatcher.CurrentDispatcher, partien);
+    }
+
+    public MainWindow(AppState state)
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
 
-        var resDir = Path.Combine(AppContext.BaseDirectory, "Resources");
-        var store = new DataStore(resDir);
-        var screenService = new ScreenService();
-        var settings = AppSettings.Load();
-        _state = new AppState(store, screenService, settings, Dispatcher);
-        _state.PropertyChanged += (_, _) => SyncUi();
+        _state = state;
+        _partien = new PartienView(state);
+        PartienHost.Content = _partien;
+        _state.PropertyChanged += (_, e) => SyncUi(e.PropertyName);
 
         SourceInitialized += MainWindow_SourceInitialized;
         Closing += (_, _) =>
@@ -83,8 +93,9 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    private void SyncUi()
+    private void SyncUi(string? changed = null)
     {
+        if (changed is null or nameof(AppState.Partien) or nameof(AppState.Seite) or nameof(AppState.Language) or nameof(AppState.Comp)) SyncSeiten();
         _syncingUi = true;
         try
         {
@@ -124,9 +135,16 @@ public partial class MainWindow : Window
                 "Overlay freely resizable on all edges & draggable · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H Hide",
                 lang);
 
+            RankLabel.Text = Lang.T("Rang", "Rank", lang);
+            RankCombo.ItemsSource = Enum.GetValues<Rang>().Select(r => r.Title(lang)).ToList();
+            RankCombo.SelectedIndex = (int)_state.Rang;
+            PivotText.Inlines.Clear();
+            PivotText.Inlines.Add(new System.Windows.Documents.Run("Pivot: ") { FontWeight = FontWeights.Bold });
+            PivotText.Inlines.Add(new System.Windows.Documents.Run(comp.Pivot));
+
             BuildCompSidebar(lang);
             BuildMainKits(comp);
-            BuildPhases(comp);
+            BuildPhases(comp, lang);
         }
         finally { _syncingUi = false; }
     }
@@ -134,10 +152,9 @@ public partial class MainWindow : Window
     private void BuildCompSidebar(AppLanguage lang)
     {
         CompListPanel.Children.Clear();
-        for (int i = 0; i < _state.Store.Plan.Comps.Count; i++)
+        foreach (int idx in _state.Store.Plan.OrderFor(_state.Rang))
         {
-            int idx = i;
-            var c = _state.Store.Plan.Comps[i].For(lang);
+            var c = _state.Store.Plan.Comps[idx].For(lang);
             bool selected = idx == _state.CompIndex;
 
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -150,21 +167,15 @@ public partial class MainWindow : Window
 
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(new TextBlock { Text = c.Name, FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(23, 32, 43)) });
-            var avg = lang == AppLanguage.De ? c.Schnitt.Replace('.', ',') : c.Schnitt;
+            var avg = c.AverageFor(_state.Rang);
+            if (lang == AppLanguage.De) avg = avg.Replace('.', ',');
             texts.Children.Add(new TextBlock { Text = $"{c.Stil}, {Lang.T("Schnitt", "Avg", lang)} {avg}", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(74, 85, 104)) });
             row.Children.Add(texts);
 
-            var btn = new Button
-            {
-                Content = row,
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
-                Padding = new Thickness(8),
-                Margin = new Thickness(0, 0, 0, 4),
-                BorderThickness = new Thickness(0),
-                Background = selected ? new SolidColorBrush(Color.FromRgb(222, 235, 255)) : System.Windows.Media.Brushes.Transparent,
-                Cursor = System.Windows.Input.Cursors.Hand
-            };
-            btn.Click += (_, _) => _state.SelectComp(idx);
+            var btn = Kachel.Knopf(row, selected ? Kachel.Gewaehlt : null, 10, () => _state.SelectComp(idx));
+            btn.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
+            btn.Padding = new Thickness(8);
+            btn.Margin = new Thickness(0, 0, 0, 4);
             CompListPanel.Children.Add(btn);
         }
     }
@@ -172,26 +183,87 @@ public partial class MainWindow : Window
     private void BuildMainKits(Comp comp)
     {
         MainKitsPanel.Children.Clear();
-        foreach (var kit in comp.Items)
+        foreach (var kit in comp.Items) MainKitsPanel.Children.Add(Kachel.Kit(_state, kit.Unit, kit.Items, 38, 24));
+
+        ItemPlanPanel.Children.Clear();
+        AlternativesPanel.Children.Clear();
+        if (comp.ItemPlan is not { } plan) return;
+        var lang = _state.Language;
+        AddItems(Lang.T("Reihenfolge", "Build order", lang), plan.Reihenfolge, "→");
+        if (plan.Komponenten.Count > 0) AddItems(Lang.T("Karussell", "Carousel", lang), plan.Komponenten, null);
+        if (plan.Alternativen.Count == 0) return;
+        AlternativesPanel.Children.Add(Label(Lang.T("Alternativen", "Alternatives", lang)));
+        foreach (var alt in plan.Alternativen) AlternativesPanel.Children.Add(Kachel.Kit(_state, alt.Unit, alt.Items, 24, 14));
+    }
+
+    private static TextBlock Label(string text)
+    {
+        var t = Kachel.Text(text, 13, FontWeights.SemiBold);
+        t.Margin = new Thickness(0, 0, 10, 0);
+        return t;
+    }
+
+    private void AddItems(string title, IReadOnlyList<ItemInfo> items, string? arrow)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 26, 6) };
+        row.Children.Add(Label(title));
+        for (int i = 0; i < items.Count; i++)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 28, 0) };
-            var u = BuildPortrait(kit.Unit, 42);
-            u.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(u);
-            foreach (var it in kit.Items)
+            if (i > 0 && arrow is not null)
             {
-                row.Children.Add(new Border
-                {
-                    Width = 42, Height = 42, CornerRadius = new CornerRadius(7), ClipToBounds = true,
-                    Margin = new Thickness(0, 0, 5, 0), ToolTip = it.Name,
-                    Child = new Image { Source = _state.ScreenService.LoadWebpImage(_state.Store.ImagePath(it.Bild)), Width = 42, Height = 42, Stretch = Stretch.UniformToFill }
-                });
+                var a = Kachel.Text(arrow, 12, farbe: Kachel.Leise);
+                a.Margin = new Thickness(0, 0, 4, 0);
+                row.Children.Add(a);
             }
-            MainKitsPanel.Children.Add(row);
+            row.Children.Add(Kachel.Item(_state, items[i], 26));
+        }
+        ItemPlanPanel.Children.Add(row);
+    }
+
+    private void SyncSeiten()
+    {
+        bool partien = _state.Seite == Seite.Partien;
+        CompsSeite.Visibility = partien ? Visibility.Collapsed : Visibility.Visible;
+        PartienHost.Visibility = partien ? Visibility.Visible : Visibility.Collapsed;
+        if (partien) _partien.Render();
+
+        TaschenPanel.Children.Clear();
+        foreach (var seite in Enum.GetValues<Seite>())
+        {
+            bool gewaehlt = _state.Seite == seite;
+            var fach = new Grid { Width = 60, Height = 56 };
+            var kachel = new Border
+            {
+                Width = 52, Height = 52, CornerRadius = new CornerRadius(9), Background = System.Windows.Media.Brushes.White, Padding = new Thickness(3),
+                BorderBrush = gewaehlt ? Kachel.Blau : Kachel.Fest(194, 194, 194), BorderThickness = new Thickness(gewaehlt ? 3 : 1.5)
+            };
+            if (seite == Seite.Comps)
+                kachel.Child = new Border { CornerRadius = new CornerRadius(5), Background = _state.Comp.Items.FirstOrDefault() is { } k ? Kachel.Bild(_state, k.Unit.Bild) : null };
+            else
+                kachel.Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M6,2 H18 V4 H22 V7 C22,10 20,12 17,12 C16,14 15,15 13,15 V18 H17 V21 H7 V18 H11 V15 C9,15 8,14 7,12 C4,12 2,10 2,7 V4 H6 Z M4,6 V7 C4,8.5 5,9.6 6.3,9.9 C6.1,9 6,8 6,6 Z M20,6 H18 C18,8 17.9,9 17.7,9.9 C19,9.6 20,8.5 20,7 Z"),
+                    Fill = Kachel.Fest(194, 135, 20), Stretch = Stretch.Uniform, Margin = new Thickness(8)
+                };
+            fach.Children.Add(kachel);
+            if (seite == Seite.Partien && _state.Partien.Partien.Count > 0)
+                fach.Children.Add(new Border
+                {
+                    Background = Kachel.Tinte, CornerRadius = new CornerRadius(5), Padding = new Thickness(5, 0, 5, 1),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                    Child = Kachel.Text($"{_state.Partien.Partien.Count}", 11, FontWeights.Bold, System.Windows.Media.Brushes.White)
+                });
+            var titel = Kachel.Text(seite == Seite.Comps ? "Comps" : Lang.T("Verlauf", "History", _state.Language), 11, gewaehlt ? FontWeights.Bold : FontWeights.Medium, gewaehlt ? Kachel.Tinte : Kachel.Leise);
+            titel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+            titel.Margin = new Thickness(0, 3, 0, 0);
+            var knopf = Kachel.Knopf(new StackPanel { Children = { fach, titel } }, null, 9, () => _state.Seite = seite);
+            knopf.Margin = new Thickness(0, 0, 0, 14);
+            System.Windows.Automation.AutomationProperties.SetName(knopf, titel.Text);
+            TaschenPanel.Children.Add(knopf);
         }
     }
 
-    private void BuildPhases(Comp comp)
+    private void BuildPhases(Comp comp, AppLanguage lang)
     {
         PhasesPanel.Children.Clear();
         foreach (var p in comp.Phasen)
@@ -221,22 +293,21 @@ public partial class MainWindow : Window
                 unitsRow.Children.Add(portrait);
             }
             right.Children.Add(unitsRow);
+            if (p.Halter is { Count: > 0 } halter)
+            {
+                var kits = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+                foreach (var h in halter) kits.Children.Add(Kachel.Kit(_state, h.Unit, h.Items, 24, 14));
+                right.Children.Add(kits);
+            }
+            if (p.ItemText is { } hint)
+                right.Children.Add(new TextBlock { Text = hint.Text(lang), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             Grid.SetColumn(right, 1);
             grid.Children.Add(right);
             PhasesPanel.Children.Add(grid);
         }
-
-        PhasesPanel.Children.Add(new TextBlock { Text = "Pivot", FontSize = 16.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 4) });
-        PhasesPanel.Children.Add(new TextBlock { Text = comp.Pivot, FontSize = 14.5, TextWrapping = TextWrapping.Wrap });
     }
 
-    private Border BuildPortrait(UnitInfo u, double size) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(7),
-        BorderBrush = new SolidColorBrush(DataStore.CostColor(u.Kosten)), BorderThickness = new Thickness(2.5),
-        ClipToBounds = true, ToolTip = u.Name,
-        Child = new Image { Source = _state.ScreenService.LoadWebpImage(_state.Store.ImagePath(u.Bild)), Width = size, Height = size, Stretch = Stretch.UniformToFill }
-    };
+    private Border BuildPortrait(UnitInfo u, double size) => Kachel.Portraet(_state, u, size);
 
     private void CopyCodeBtn_Click(object sender, RoutedEventArgs e) => _state.CopyTeamCode();
     private void StartStopBtn_Click(object sender, RoutedEventArgs e) { if (_state.Laeuft) _state.Stop(); else _state.Start(); }
@@ -249,6 +320,7 @@ public partial class MainWindow : Window
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
     private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }
     private void LockCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gesperrt = LockCheckBox.IsChecked == true; }
+    private void RankCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && RankCombo.SelectedIndex >= 0) _state.Rang = (Rang)RankCombo.SelectedIndex; }
     private void LangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi) _state.Language = LangCombo.SelectedIndex == 1 ? AppLanguage.En : AppLanguage.De; }
     private void ScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_syncingUi) _state.Skala = ScaleSlider.Value; }
 }

@@ -244,6 +244,7 @@ public sealed class RobustnessTests
     }
 }
 
+[Collection("settings")]
 public sealed class WindowsOnlyTests
 {
     [Fact]

@@ -20,7 +20,11 @@ public sealed record CoachRequest(
     string ApiKey,
     AppLanguage Language,
     int? Hp = null,
-    LiveRat? LastRat = null);
+    LiveRat? LastRat = null,
+    Rang Rang = Rang.Ohne,
+    BankAnfrage? Bank = null);
+
+public sealed record BankAnfrage(string StreifenBase64, string GanzBase64, string Hinweis);
 
 public sealed class CoachException(string de, string en) : Exception(de)
 {
@@ -45,6 +49,8 @@ public sealed class CoachException(string de, string en) : Exception(de)
     public static CoachException Refused() => new("Die KI hat die Anfrage abgelehnt.", "The AI declined the request.");
     public static CoachException GameNotFound() =>
         new("TFT-Fenster nicht gefunden, nichts gesendet. Spiel sichtbar machen und Ctrl+Alt+F drücken.", "TFT window not found, nothing sent. Bring the game to the front and press Ctrl+Alt+F.");
+    public static CoachException BlackImage() =>
+        new("Das Spielbild ist schwarz. Stell TFT unter Einstellungen, Video auf „Randlos“ und drück Ctrl+Alt+F.", "The game image is black. In TFT, set Settings, Video to Borderless and press Ctrl+Alt+F.");
 }
 
 public sealed class StreamCollector(Action<string> report)
@@ -165,17 +171,17 @@ public sealed class ClaudeCoach
         }
     }
 
-    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen) =>
-        BuildSystemPrompt(plan, lang, wissen) + """
+    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne) =>
+        BuildSystemPrompt(plan, lang, wissen, rang) + """
 
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
         - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
-        - Beginnt sie mit DETAILS, antworte nur mit den Feldern items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """;
 
-    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen) => EnsureSession(model, plan, lang, wissen);
+    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang) => EnsureSession(model, plan, lang, wissen, rang);
 
     public void CoolDown()
     {
@@ -184,9 +190,9 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
-    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen)
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang)
     {
-        var prompt = BuildSessionPrompt(plan, lang, wissen);
+        var prompt = BuildSessionPrompt(plan, lang, wissen, rang);
         var key = $"{model}\n{prompt}";
         lock (_procLock)
         {
@@ -225,14 +231,14 @@ public sealed class ClaudeCoach
         return JsonSerializer.Serialize(all);
     }
 
-    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
+    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, BankAnfrage? bank, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
     {
         var quick = await session.AskAsync("LAGE\n" + prompt, jpegB64, 10, ct, onText);
         int ms = (int)sw.ElapsedMilliseconds;
         if (LiveRat.Parse(quick, plan.Comps, ms, store) is not { } first) return null;
         try
         {
-            var details = await session.AskAsync("DETAILS", null, 15, ct);
+            var details = await session.AskAsync("DETAILS\n" + (bank?.Hinweis ?? "Kein Bankbild: bank [] und verkaufen []."), bank?.StreifenBase64, 15, ct);
             return LiveRat.Parse(Merge(quick, details), plan.Comps, ms, store) ?? first;
         }
         catch (CoachException) { return first; }
@@ -240,9 +246,9 @@ public sealed class ClaudeCoach
 
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
 
-    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null)
+    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne)
     {
-        var wissen = basis?.ForPlan(plan.Patch);
+        var wissen = basis?.ForPlan(plan.Patch).ForRank(rang);
         string wissensBlock = wissen is { Grundlagen.Count: > 0 }
             ? $"GRUNDWISSEN (Stand {wissen.Stand}, Patch {wissen.Patch}):\n{string.Join("\n", wissen.Grundlagen.Select(g => $"- {g.De}"))}\n"
             : "";
@@ -260,7 +266,7 @@ public sealed class ClaudeCoach
             var hexKurz = string.Join(", ", (c.Aufstellung ?? []).Select(h => $"{h.Name}:r{h.Row}c{h.Col}({h.Rolle})"));
             var pivotZiel = c.PivotZu >= 0 && c.PivotZu < plan.Comps.Count ? plan.Comps[c.PivotZu].Name : "-";
 
-            sb.AppendLine($"[{i}] {c.Name} ({c.Stil}, Schnitt {c.Schnitt})");
+            sb.AppendLine($"[{i}] {c.Name} ({c.Stil}, Schnitt auf diesem Rang {c.AverageFor(rang)})");
             sb.AppendLine($"  Start: {c.Start}");
             sb.AppendLine($"  Endboard: {string.Join(", ", c.Board.Select(u => u.Name))}");
             sb.AppendLine($"  Standard-Hex (row 0=Front..3=Back, col 0..6): {hexKurz}");
@@ -271,7 +277,8 @@ public sealed class ClaudeCoach
 
         return $$"""
         Du bist ein ultraschneller Challenger-Live-Coach für Teamfight Tactics (Set 19, Patch {{plan.Patch}}).
-        Du siehst einen Live-Screenshot vom Bildschirm des Spielers und kennst seine aktuellen Meta-Comps:
+        Du siehst einen Live-Screenshot vom Bildschirm des Spielers und kennst seine aktuellen Meta-Comps.
+        Rang des Spielers: {{rang.Title(AppLanguage.De)}}.
 
         {{sb}}
 
@@ -293,8 +300,9 @@ public sealed class ClaudeCoach
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative.
-        9. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
+        8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative. Kennst du die Komponenten auf der Bank nicht sicher, nenne das nächste Item der Reihenfolge.
+        9. Bank: Lies das vergrößerte Bankbild Platz für Platz in "bank" ein (9 Einträge). Leer ist null, sonst immer dein bester Name mit ehrlicher Sicherheit von 0 bis 100 dahinter. Gleiche Figuren haben denselben Namen. "verkaufen" nennt höchstens 3 Plätze von der Bank mit Units, die nicht auf der Liste der gebrauchten Units stehen, mit demselben Namen wie in "bank". Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht, dann einzelne schwache Units. Behalte Paare, die das Board jetzt stärker machen. Ist jede Unit gebraucht oder die Bank leer, gib [] zurück.
+        10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -308,6 +316,8 @@ public sealed class ClaudeCoach
           "items": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "board": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
+          "bank": ["Olaf 85", null, null, null, null, null, null, null, null],
+          "verkaufen": [{"platz": 1, "unit": "Olaf", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -323,7 +333,7 @@ public sealed class ClaudeCoach
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
         var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen);
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang);
 
         var contextLines = new List<string>
         {
@@ -339,7 +349,7 @@ public sealed class ClaudeCoach
             if (parts.Count > 0) contextLines.Add("Lokaler Hinweis: " + string.Join(" | ", parts));
         }
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
-        var regeln = Wissen.Select(SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp), store.Wissen.ForPlan(plan.Patch));
+        var regeln = Wissen.Select(SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp), store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
         contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
         if (regeln.Count > 0)
             contextLines.Add("Regeln für diese Lage (wichtigste zuerst):\n" + string.Join("\n", regeln.Select(r => $"- [{r.Thema}] {r.De}")));
@@ -351,11 +361,11 @@ public sealed class ClaudeCoach
         {
             if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen) is { } session)
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang) is { } session)
         {
             try
             {
-                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, plan, store, sw, ct, onText) is { } quick) return quick;
+                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, request.Bank, plan, store, sw, ct, onText) is { } quick) return quick;
             }
             catch (CoachException)
             {
@@ -364,7 +374,8 @@ public sealed class ClaudeCoach
             }
         }
         int timeout = request.Provider is AboAnbieter.Claude or AboAnbieter.Api ? 25 : 30;
-        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, request.JpegBase64, timeout, ct, onText);
+        if (request.Bank is { } bank) userPrompt += "\nUnten am Bild angehängt: " + bank.Hinweis;
+        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, request.Bank?.GanzBase64 ?? request.JpegBase64, timeout, ct, onText);
 
         return LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
                ?? throw CoachException.Unreadable(answer);
@@ -676,7 +687,7 @@ public sealed class MetaResearchAgent
 
     private sealed record RohComp(string Slug, string Title, string Avg, string Patch, List<string> Board, List<HexPlatz> Hex, List<Kit> Kits, Dictionary<string, string> ImgUrls, Dictionary<string, int> Costs);
 
-    public async Task<Plan> UpdateMetaAsync(DataStore store, AboAnbieter provider, CoachModell model, string apiKey, AppLanguage lang, Action<string> reportProgress, CancellationToken ct)
+    public async Task<Plan> UpdateMetaAsync(DataStore store, AboAnbieter provider, CoachModell model, string apiKey, AppLanguage lang, Rang rang, Action<string> reportProgress, CancellationToken ct)
     {
         reportProgress(Lang.T("Lade aktuelle Meta-Übersicht von tft.build…", "Fetching current meta from tft.build…", lang));
         var indexHtml = await Http.GetStringAsync("https://tft.build/comps/", ct);
@@ -712,10 +723,10 @@ public sealed class MetaResearchAgent
         var overview = string.Join("\n", rawComps.Select((r, idx) =>
             $"[{idx}] slug={r.Slug} | {r.Title} | avg={r.Avg} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
 
-        var sysPrompt = BuildMetaPrompt(patch, store.Wissen);
-        var metaModel = provider == AboAnbieter.Claude || (provider == AboAnbieter.Api && apiKey.Trim().StartsWith("sk-ant-", StringComparison.Ordinal)) ? CoachModell.Opus : model;
+        var items = KnownItems(rawComps.SelectMany(r => r.Kits), store.Plan);
+        var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal));
 
-        var answer = await _coach.RunTextPromptAsync(provider, metaModel, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
+        var answer = await _coach.RunTextPromptAsync(provider, model, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
         var json = LiveRat.ExtractJsonObject(answer) ?? throw CoachException.Unreadable(answer);
 
         reportProgress(Lang.T("Lade fehlende Champion-/Item-Icons & baue Team-Codes…", "Downloading missing icons & building team codes…", lang));
@@ -740,7 +751,7 @@ public sealed class MetaResearchAgent
         try
         {
             using var doc = JsonDocument.Parse(json);
-            comps = BuildComps(doc.RootElement, rawComps, allCosts, store.LoadChampionIds());
+            comps = BuildComps(doc.RootElement, rawComps, allCosts, store.LoadChampionIds(), items);
         }
         catch (JsonException) { throw CoachException.Unreadable(answer); }
         if (comps.Count == 0)
@@ -748,21 +759,31 @@ public sealed class MetaResearchAgent
         return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), comps);
     }
 
-    public static string BuildMetaPrompt(string patch, WissensBasis wissen)
+    private static Dictionary<string, ItemInfo> KnownItems(IEnumerable<Kit> kits, Plan? plan)
     {
-        var timeless = wissen.OnlyTimeless();
+        var all = kits.SelectMany(k => k.Items);
+        if (plan is not null)
+            all = all.Concat(plan.Comps.SelectMany(c => c.Items.SelectMany(k => k.Items)
+                .Concat(c.ItemPlan is { } p ? p.Reihenfolge.Concat(p.Alternativen.SelectMany(a => a.Items)) : [])
+                .Concat(c.Phasen.SelectMany(x => x.Halter ?? []).SelectMany(k => k.Items))));
+        return all.DistinctBy(i => Key(i.Name)).ToDictionary(i => Key(i.Name));
+    }
+
+    public static string BuildMetaPrompt(string patch, WissensBasis wissen, Rang rang, IEnumerable<string> itemNames)
+    {
+        var timeless = wissen.OnlyTimeless().ForRank(rang);
         var regeln = string.Join("\n", timeless.Grundlagen.Select(g => $"- {g.De}").Concat(timeless.Regeln.Select(r =>
         {
             var wann = string.Join(" bis ", new[] { r.Ab, r.Bis }.Where(x => x is not null));
             return $"- [{r.Thema}{(wann.Length > 0 ? ", " + wann : "")}{(r.Stil is { Count: > 0 } ? ", " + string.Join(", ", r.Stil) : "")}] {r.De}";
         })));
         return $$"""
-        Du bist ein TFT-Meta-Research-Agent. Wähle aus den Live-Daten von tft.build (Patch {{patch}}) die 5 besten Comps und erzeuge je Comp einen präzisen Spielplan.
+        Du bist ein TFT-Meta-Research-Agent. Wähle aus den Live-Daten von tft.build (Patch {{patch}}) die 5 besten Comps und erzeuge je Comp einen präzisen Spielplan. Der Spieler ist: {{rang.Title(AppLanguage.De)}}.
 
         GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
         {{regeln}}
 
-        Baue Level-Zeitpunkte, Rollen, Sparen und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
+        Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
         Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
         Alle Texte schreibst du auf Deutsch und zusätzlich im Feld "en" auf natürlichem Englisch, nie gemischt. "aktion" bleibt immer Sammeln, Leveln oder Rollen.
         Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
@@ -771,14 +792,15 @@ public sealed class MetaResearchAgent
             {
               "slug": "exakter-slug",
               "name": "Comp-Name",
-              "stil": "Reroll Level 6 | Reroll Level 7 | Fast 8",
+              "stil": "Reroll auf Level 5 | Reroll auf Level 6 | Reroll auf Level 7 | Fast 8",
               "start": "Kurzer Start-Hinweis",
               "pivot": "Konkrete Pivot-Regel",
               "pivotKurz": "Kurzform max 38 Zeichen",
               "pivotZu": 1,
               "en": {"name": "...", "stil": "Reroll at level 6 | Reroll at level 7 | Fast 8", "start": "...", "pivot": "...", "pivotKurz": "max 38 characters"},
+              "reihenfolge": ["die 5 wichtigsten Items der Comp in Baureihenfolge"],
               "phasen": [
-                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Phasenziel", "en": {"kurz": "Collect pairs", "ziel": "Short phase goal"}, "board": ["Unit1","Unit2","Unit3"]},
+                {"ab": "2-1", "aktion": "Sammeln", "kurz": "Paare sammeln", "ziel": "Phasenziel", "en": {"kurz": "Collect pairs", "ziel": "Short phase goal"}, "board": ["Unit1","Unit2","Unit3"], "halter": [{"unit": "wer in dieser Phase Items trägt", "items": ["Item1", "Item2"]}], "itemText": {"de": "Item-Hinweis für diese Phase, max 90 Zeichen", "en": "same in English"} },
                 {"ab": "2-5", "aktion": "Leveln", "kurz": "Level 5", "ziel": "...", "en": {"kurz": "Level 5", "ziel": "..."}, "board": [...]},
                 {"ab": "3-2", "aktion": "Leveln", "kurz": "Level 6", "ziel": "...", "en": {"kurz": "Level 6", "ziel": "..."}, "board": [...]},
                 {"ab": "4-2", "aktion": "Rollen", "kurz": "Level 8, rollen", "ziel": "...", "en": {"kurz": "Level 8, roll", "ziel": "..."}, "board": [...]}
@@ -786,12 +808,15 @@ public sealed class MetaResearchAgent
             }
           ]
         }
+        Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
+        Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
+        Erlaubte Items, exakt so geschrieben: {{string.Join(", ", itemNames)}}.
         """;
     }
 
     public static Uri ImageUrl(string path) => new(new Uri("https://tft.build/"), path);
 
-    private static List<Comp> BuildComps(JsonElement root, List<RohComp> rawComps, Dictionary<string, int> costs, Dictionary<string, int> ids)
+    private static List<Comp> BuildComps(JsonElement root, List<RohComp> rawComps, Dictionary<string, int> costs, Dictionary<string, int> ids, Dictionary<string, ItemInfo> itemList)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("comps", out var list) || list.ValueKind != JsonValueKind.Array) return [];
         var bySlug = rawComps.DistinctBy(r => r.Slug, StringComparer.OrdinalIgnoreCase).ToDictionary(r => r.Slug, StringComparer.OrdinalIgnoreCase);
@@ -803,6 +828,21 @@ public sealed class MetaResearchAgent
 
         static string? English(JsonElement el, string prop) =>
             el.TryGetProperty("en", out var en) && en.ValueKind == JsonValueKind.Object && Text(en, prop, "") is { Length: > 0 } t ? t : null;
+
+        static IEnumerable<JsonElement> List(JsonElement el, string prop) =>
+            el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+        var champions = rawComps.SelectMany(r => r.Board.Concat(r.Kits.Select(k => k.Unit.Name))).Select(Key).ToHashSet();
+        List<ItemInfo> ItemsOf(JsonElement el, string prop) => List(el, prop)
+            .Where(x => x.ValueKind == JsonValueKind.String).Select(x => itemList.GetValueOrDefault(Key(x.GetString()!))).OfType<ItemInfo>().ToList();
+        List<Kit>? Holders(JsonElement phase)
+        {
+            var kits = List(phase, "halter").Where(h => h.ValueKind == JsonValueKind.Object && champions.Contains(Key(Text(h, "unit", ""))))
+                .Select(h => new Kit(Unit(Text(h, "unit", "")), ItemsOf(h, "items").Take(3).ToList())).Where(k => k.Items.Count > 0).Take(3).ToList();
+            return kits.Count > 0 ? kits : null;
+        }
+        static GrundlagenText? Both(JsonElement el, string prop) =>
+            el.TryGetProperty(prop, out var t) && t.ValueKind == JsonValueKind.Object && Text(t, "de", "") is { Length: > 0 } de && Text(t, "en", "") is { Length: > 0 } en
+                ? new GrundlagenText(de, en) : null;
 
         int source = -1;
         foreach (var item in list.EnumerateArray())
@@ -829,7 +869,7 @@ public sealed class MetaResearchAgent
                     var rest = units.Select((u, idx) => (u, idx)).Where(x => !hexByKey.ContainsKey(x.u.Bild))
                         .Select(x => new HexPlatz(x.u.Name, x.u.Bild, x.u.Kosten, x.idx < 4 ? 0 : 3, x.idx % 7, x.idx == 0 ? "carry" : "tank"));
                     var kurz = Text(p, "kurz", ab.Text);
-                    phasen.Add((ab, new Phase(ab.Text, Text(p, "aktion", "Leveln"), kurz, Text(p, "ziel", kurz), units, HexOrdnung.Entzerren(known.Concat(rest)), new PhaseText(English(p, "kurz"), English(p, "ziel")))));
+                    phasen.Add((ab, new Phase(ab.Text, Text(p, "aktion", "Leveln"), kurz, Text(p, "ziel", kurz), units, HexOrdnung.Entzerren(known.Concat(rest)), new PhaseText(English(p, "kurz"), English(p, "ziel")), Holders(p), Both(p, "itemText"))));
                 }
             }
             var start = Text(item, "start", "");
@@ -837,11 +877,12 @@ public sealed class MetaResearchAgent
             if (plan.Count == 0)
                 plan.Add(new Phase("2-1", "Sammeln", "Aufbau", start, boardUnits.Take(4).ToList(), HexOrdnung.Entzerren(roh.Hex.Take(4)), new PhaseText("Build up", English(item, "start"))));
 
+            var order = ItemsOf(item, "reihenfolge").Take(5).ToList();
             var codeHex = string.Concat(roh.Board.Take(10).Where(n => ids.ContainsKey(Key(n))).Select(n => ids[Key(n)].ToString("x3")));
             built.Add((source, new Comp(Text(item, "name", roh.Title), Text(item, "stil", "Fast 8"), start, Text(item, "pivot", ""), Text(item, "pivotKurz", ""),
                 string.IsNullOrEmpty(roh.Avg) ? "4.3" : roh.Avg, "02" + codeHex.PadRight(30, '0') + "TFTSet19",
                 LiveRat.ReadInt(item, "pivotZu") ?? -1, boardUnits, roh.Kits, plan, HexOrdnung.Entzerren(roh.Hex),
-                new CompText(English(item, "name"), English(item, "stil"), English(item, "start"), English(item, "pivot"), English(item, "pivotKurz")))));
+                new CompText(English(item, "name"), English(item, "stil"), English(item, "start"), English(item, "pivot"), English(item, "pivotKurz")), ItemPlan: order.Count > 0 ? new ItemPlan(order, [], []) : null)));
         }
 
         return built.Select((b, idx) =>
@@ -855,12 +896,12 @@ public sealed class MetaResearchAgent
     {
         string[] units = ["Olaf", "Taric", "Vayne", "Gnar"];
         var raw = slugs.Select(s => new RohComp(s, s, "4.1", "19.2", units.ToList(),
-            units.Select(u => new HexPlatz(u, Key(u), 1, 0, 2, "tank")).ToList(), new(), new(), new())).ToList();
+            units.Select(u => new HexPlatz(u, Key(u), 1, 0, 2, "tank")).ToList(), [new Kit(new UnitInfo("Vayne", "vayne", 4), [new ItemInfo("Guinsoo's Rageblade", "guinsoo")])], new(), new())).ToList();
         using var doc = JsonDocument.Parse(json);
-        return BuildComps(doc.RootElement, raw, new(), new());
+        return BuildComps(doc.RootElement, raw, new(), new(), KnownItems(raw.SelectMany(r => r.Kits), null));
     }
 
-    private static string Key(string name) => Regex.Replace(name.ToLowerInvariant(), @"[^a-z0-9]", "");
+    private static string Key(string name) => TextUtil.Key(name);
 
     private static RohComp? ParseCompPage(string slug, string html)
     {
@@ -916,7 +957,7 @@ public sealed class MetaResearchAgent
             {
                 var k = Key(uname);
                 kits.Add(new Kit(new UnitInfo(uname, k, costs.GetValueOrDefault(k, 1)), items));
-                if (kits.Count >= 2) break;
+                if (kits.Count >= 3) break;
             }
         }
         if (kits.Count == 0)

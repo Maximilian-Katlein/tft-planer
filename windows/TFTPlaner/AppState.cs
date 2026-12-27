@@ -7,6 +7,8 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
+public enum Seite { Comps, Partien }
+
 public sealed class AppState : INotifyPropertyChanged
 {
     public DataStore Store { get; }
@@ -45,6 +47,17 @@ public sealed class AppState : INotifyPropertyChanged
     private bool _boardKalibrieren;
     private BoardTrapez _boardTrapez;
 
+    private Rang _rang;
+    private CoachModell _metaModell;
+    private Seite _seite;
+    private Rectangle? _spiel;
+    private NormRect? _spielFlaeche;
+    private Einkauf _einkauf = new();
+    private List<Verkauf> _verkauf = [];
+    private HashSet<int> _verkaufSichtbar = [];
+    private BankStand? _bankVorlage;
+    private CancellationTokenSource? _bankCts;
+
     private int? _vorPivot;
     private CancellationTokenSource? _loopCts;
     private CancellationTokenSource? _coachCts;
@@ -60,8 +73,12 @@ public sealed class AppState : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public AppState(DataStore store, ScreenService screenService, AppSettings settings, Dispatcher dispatcher)
+    public PartienSpeicher Partien { get; }
+
+    public AppState(DataStore store, ScreenService screenService, AppSettings settings, Dispatcher dispatcher, PartienSpeicher partien)
     {
+        Partien = partien;
+        Partien.Geaendert += () => OnPropertyChanged(nameof(Partien));
         Store = store;
         ScreenService = screenService;
         Settings = settings;
@@ -78,6 +95,8 @@ public sealed class AppState : INotifyPropertyChanged
         _language = settings.Sprache.Equals("en", StringComparison.OrdinalIgnoreCase) ? AppLanguage.En : AppLanguage.De;
         _apiKey = settings.ApiKey ?? "";
         _boardTrapez = settings.BoardTrapez ?? BoardTrapez.Standard();
+        _rang = RangExtensions.Parse(settings.Rang);
+        _metaModell = settings.MetaModell.Equals("sonnet", StringComparison.OrdinalIgnoreCase) ? CoachModell.Sonnet : CoachModell.Opus;
         _status = Lang.T("Bereit", "Ready", _language);
     }
 
@@ -189,6 +208,24 @@ public sealed class AppState : INotifyPropertyChanged
         set { if (Set(ref _modell, value)) { Settings.Modell = value.CliName(); Settings.Save(); RefreshOverlays(); } }
     }
 
+    public CoachModell MetaModell
+    {
+        get => _metaModell;
+        set { if (Set(ref _metaModell, value)) { Settings.MetaModell = value == CoachModell.Sonnet ? "sonnet" : "opus"; Settings.Save(); } }
+    }
+
+    public bool ClaudeAktiv => Provider == AboAnbieter.Claude || (Provider == AboAnbieter.Api && ApiKey.Trim().StartsWith("sk-ant-", StringComparison.Ordinal));
+
+    public Rang Rang
+    {
+        get => _rang;
+        set { if (Set(ref _rang, value)) { Settings.Rang = value.Key(); Settings.Save(); WarmCoach(); } }
+    }
+
+    public Seite Seite { get => _seite; set => Set(ref _seite, value); }
+    public IReadOnlyList<Verkauf> Verkauf => _verkauf;
+    public IReadOnlySet<int> VerkaufSichtbar => _verkaufSichtbar;
+
     public AppLanguage Language
     {
         get => _language;
@@ -242,7 +279,18 @@ public sealed class AppState : INotifyPropertyChanged
     public (double Width, double Height) OverlayBaseSize =>
         Schmal ? (500, LiveAktiv ? 81 : 40) : (680, LiveAktiv ? 239 : 126);
 
-    public Rectangle CurrentRegion => new(Settings.RegionX, Settings.RegionY, Math.Max(40, Settings.RegionW), Math.Max(20, Settings.RegionH));
+    public Rectangle CurrentRegion
+    {
+        get
+        {
+            if (Settings.RegionManuell == true || _spiel is not { } g)
+                return new(Settings.RegionX, Settings.RegionY, Math.Max(40, Settings.RegionW), Math.Max(20, Settings.RegionH));
+            var r = SpielFeld.Runde(g.Width, g.Height);
+            return new(g.X + (int)(r.X * g.Width), g.Y + (int)(r.Y * g.Height), Math.Max(40, (int)(r.W * g.Width)), Math.Max(20, (int)(r.H * g.Height)));
+        }
+    }
+
+    public System.Windows.Forms.Screen BoardScreen => _spiel is { } g ? System.Windows.Forms.Screen.FromRectangle(g) : ScreenService.ActiveScreen(CurrentRegion);
 
     public bool IsProviderReady(AboAnbieter a) => a switch
     {
@@ -260,7 +308,141 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void ResetBoardTrapez()
     {
-        BoardTrapez = BoardTrapez.Standard();
+        Settings.BoardManuell = false;
+        Settings.BoardBezug = null;
+        BoardTrapez = BoardTrapez.Standard().PlacedOn(_spielFlaeche ?? NormRect.Full);
+    }
+
+    public void BoardVonHand()
+    {
+        Settings.BoardManuell = true;
+        Settings.BoardBezug = _spielFlaeche;
+        SaveBoardTrapez();
+    }
+
+    public void MerkeSpiel(Rectangle? rahmen)
+    {
+        if (rahmen is not { } g || g == _spiel) return;
+        _spiel = g;
+        var s = System.Windows.Forms.Screen.FromRectangle(g).Bounds;
+        var fenster = new NormRect((g.X - s.X) / (double)s.Width, (g.Y - s.Y) / (double)s.Height, g.Width / (double)s.Width, g.Height / (double)s.Height);
+        var flaeche = SpielFeld.Inhalt(g.Width, g.Height).Within(fenster);
+        _spielFlaeche = flaeche;
+        if (!BoardKalibrieren)
+        {
+            var neu = SpielFeld.Lege(BoardTrapez, Settings.BoardManuell == true, Settings.BoardBezug, flaeche);
+            Settings.BoardManuell = neu.Manuell;
+            Settings.BoardBezug = neu.Bezug;
+            BoardTrapez = neu.Trapez;
+        }
+        if (_boardOverlay?.IsVisible == true) UpdateBoardVisibility();
+    }
+
+    private void LoescheVerkauf()
+    {
+        _bankCts?.Cancel();
+        _bankCts = null;
+        _bankVorlage = null;
+        if (_verkauf.Count == 0 && _verkaufSichtbar.Count == 0) return;
+        _verkauf = [];
+        _verkaufSichtbar = [];
+        VerkaufGeaendert();
+    }
+
+    public void SetzeVerkauf(List<Verkauf> neu, BankStand vorlage)
+    {
+        LoescheVerkauf();
+        if (neu.Count == 0) return;
+        _verkauf = neu;
+        _bankVorlage = vorlage;
+        VerkaufGeaendert();
+        if (!Laeuft) return;
+        _bankCts = new CancellationTokenSource();
+        _ = BewacheBankAsync(_bankCts.Token);
+    }
+
+    public void ZeigeVerkauf(BankStand? stand)
+    {
+        var neu = stand is null || _bankVorlage is not { } alt ? [] : _verkauf.Select(v => v.Platz).Where(p => Bank.Unveraendert(p, alt, stand)).ToHashSet();
+        if (neu.SetEquals(_verkaufSichtbar)) return;
+        _verkaufSichtbar = neu;
+        VerkaufGeaendert();
+    }
+
+    private void VerkaufGeaendert()
+    {
+        OnPropertyChanged(nameof(Verkauf));
+        RefreshOverlays();
+        if (_boardOverlay is not null) UpdateBoardVisibility();
+    }
+
+    private async Task BewacheBankAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            var region = CurrentRegion;
+            BankStand? stand = null;
+            try
+            {
+                stand = await Task.Run(async () =>
+                {
+                    using var bild = await GameWindow.CaptureAsync(region, ScreenService);
+                    if (bild is null) return null;
+                    using var img = ScreenService.ToImage(bild.Bild);
+                    return Bank.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
+                }, ct);
+            }
+            catch (Exception e) when (IsCaptureError(e)) { }
+            if (ct.IsCancellationRequested) return;
+            ZeigeVerkauf(stand);
+            try { await Task.Delay(800, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private static bool IsCaptureError(Exception e) => e is OperationCanceledException or Win32Exception or System.Runtime.InteropServices.ExternalException or ArgumentException or InvalidOperationException;
+
+    private async Task TrackGameAsync(CancellationToken ct)
+    {
+        Runde? last = null;
+        DateTime? missing = null;
+        while (true)
+        {
+            try { await Task.Delay(4000, ct); } catch (OperationCanceledException) { return; }
+            if (Runde is { } r && r != last)
+            {
+                last = r;
+                Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, _lastHp);
+            }
+            if (!Partien.Laeuft) continue;
+            var region = CurrentRegion;
+            var comp = Comp;
+            bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3;
+            (bool Da, int? Platz, byte[]? Jpg) hit = default;
+            try
+            {
+                hit = await Task.Run<(bool, int?, byte[]?)>(async () =>
+                {
+                    using var bild = await GameWindow.CaptureAsync(region, ScreenService);
+                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null);
+                    int? platz = spaet ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
+                    if (platz is null && !faellig) return (true, null, null);
+                    using var img = ScreenService.ToImage(bild.Bild);
+                    return (true, platz, ScreenService.EncodeJpeg(img));
+                }, ct);
+            }
+            catch (Exception e) when (IsCaptureError(e)) { }
+            if (ct.IsCancellationRequested) return;
+            if (!hit.Da)
+            {
+                missing ??= DateTime.Now;
+                if (DateTime.Now - missing > TimeSpan.FromSeconds(180)) { Partien.Beenden(); missing = null; }
+                continue;
+            }
+            missing = null;
+            Partien.Gesehen();
+            if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
+            Partien.Gelesen(hit.Platz, () => hit.Jpg);
+        }
     }
 
     public void SelectComp(int index)
@@ -273,6 +455,7 @@ public sealed class AppState : INotifyPropertyChanged
         PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
         VonHand = false;
         Rat = null;
+        LoescheVerkauf();
         CoachFehler = null;
         if (OcrStand is not null)
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
@@ -299,6 +482,7 @@ public sealed class AppState : INotifyPropertyChanged
         Kopiert = false;
         PhaseIndex = Comp.IndexForRound(stand);
         Rat = null;
+        LoescheVerkauf();
         CoachFehler = null;
         if (OcrStand is not null)
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
@@ -319,7 +503,7 @@ public sealed class AppState : INotifyPropertyChanged
         _boardOverlay!.FitToActiveScreen();
         _boardOverlay.ApplyInteraction();
         _boardOverlay.RenderBoard();
-        if ((Laeuft && BoardAktiv) || BoardKalibrieren)
+        if ((Laeuft && (BoardAktiv || _verkaufSichtbar.Count > 0)) || BoardKalibrieren)
         {
             _boardOverlay.Show();
             if (Laeuft && _overlay?.IsVisible == true) _overlay.Topmost = true;
@@ -337,7 +521,7 @@ public sealed class AppState : INotifyPropertyChanged
         if (BoardKalibrieren)
         {
             BoardAktiv = true;
-            Status = Lang.T("4 orange Ecken aufs 4×7 Board ziehen oder Auto (Vision) klicken", "Drag 4 orange corners onto your 4×7 board or click Auto (Vision)", Language);
+            Status = Lang.T("4 orange Ecken aufs 4×7 Board ziehen oder Auto klicken", "Drag 4 orange corners onto your 4×7 board or click Auto", Language);
         }
         else
         {
@@ -349,36 +533,16 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void DetectBoardViaVision()
     {
-        Status = Lang.T("Suche 4×7 TFT-Board per Windows Vision…", "Detecting 4×7 TFT board via Windows Vision…", Language);
-        var region = CurrentRegion;
-        _ = Task.Run(async () =>
+        if (GameWindow.FindBounds() is not { } game)
         {
-            try
-            {
-                var screen = ScreenService.ActiveScreen(region);
-                (BoardTrapez trapez, bool found, string de, string en) res;
-                using (var full = ScreenService.CaptureFullScreen(screen))
-                {
-                    res = await ScreenService.DetectBoardAsync(full, Store);
-                }
-                await _dispatcher.InvokeAsync(() =>
-                {
-                    if (!res.found)
-                    {
-                        Status = Lang.T("Kein TFT-Board gefunden, deine Kalibrierung bleibt. Im Spiel erneut versuchen.", "No TFT board found, your calibration stays. Try again in game.", Language);
-                        return;
-                    }
-                    BoardTrapez = res.trapez;
-                    BoardAktiv = true;
-                    UpdateBoardVisibility();
-                    Status = Lang.T($"Board erkannt: {res.de}", $"Board detected: {res.en}", Language);
-                });
-            }
-            catch (Exception ex)
-            {
-                await _dispatcher.InvokeAsync(() => Status = ex.Message);
-            }
-        });
+            Status = Lang.T("TFT-Fenster nicht gefunden, deine Kalibrierung bleibt. Im Spiel erneut versuchen.", "TFT window not found, your calibration stays. Try again in game.", Language);
+            return;
+        }
+        MerkeSpiel(game);
+        ResetBoardTrapez();
+        BoardAktiv = true;
+        UpdateBoardVisibility();
+        Status = Lang.T("Board am Spielfenster ausgerichtet", "Board aligned with the game window", Language);
     }
 
     public void RunMetaResearchAgent()
@@ -387,7 +551,8 @@ public sealed class AppState : INotifyPropertyChanged
         MetaLaedt = true;
         MetaStatus = Lang.T($"Starte Meta-Research-Agent ({Provider.Title()})…", $"Starting Meta Research Agent ({Provider.Title()})…", Language);
         var p = Provider;
-        var m = Modell;
+        var m = ClaudeAktiv ? MetaModell : Modell;
+        var rang = Rang;
         var k = ApiKey;
         var l = Language;
 
@@ -395,7 +560,7 @@ public sealed class AppState : INotifyPropertyChanged
         {
             try
             {
-                var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l,
+                var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l, rang,
                     msg => _dispatcher.InvokeAsync(() => { if (MetaLaedt) MetaStatus = msg; }), CancellationToken.None);
                 await _dispatcher.InvokeAsync(() =>
                 {
@@ -437,6 +602,7 @@ public sealed class AppState : INotifyPropertyChanged
         VonHand = false;
         PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
         Rat = null;
+        LoescheVerkauf();
         Kopiert = false;
         ShopTreffer = OcrStand is null ? new() : ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
         OnPropertyChanged(nameof(Comp));
@@ -467,6 +633,9 @@ public sealed class AppState : INotifyPropertyChanged
         CoachFehler = null;
         _history.Clear();
         _lastHp = null;
+        _einkauf = new();
+        _spiel = null;
+        LoescheVerkauf();
         Laeuft = true;
 
         _overlay!.SyncBounds();
@@ -482,14 +651,15 @@ public sealed class AppState : INotifyPropertyChanged
         _loopCts?.Cancel();
         _loopCts = new CancellationTokenSource();
         _ = RunScanLoopAsync(_loopCts.Token);
+        _ = TrackGameAsync(_loopCts.Token);
         WarmCoach();
     }
 
     private void WarmCoach()
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
-        var (model, plan, lang, wissen) = (Modell, Store.Plan, Language, Store.Wissen);
-        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen));
+        var (model, plan, lang, wissen, rang) = (Modell, Store.Plan, Language, Store.Wissen, Rang);
+        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang));
     }
 
     public void Stop()
@@ -501,6 +671,8 @@ public sealed class AppState : INotifyPropertyChanged
         AbortCoach();
         _coach.CancelRunning();
         _coach.CoolDown();
+        LoescheVerkauf();
+        Partien.Beenden();
         _overlay?.Hide();
         _boardOverlay?.Hide();
         Laeuft = false;
@@ -522,6 +694,7 @@ public sealed class AppState : INotifyPropertyChanged
         }
         else
         {
+            Settings.RegionManuell = true;
             _regionWindow!.SaveToSettings();
             _regionWindow.Hide();
             if (!Laeuft) _overlay?.Hide();
@@ -554,6 +727,8 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 try
                 {
+                    var game = await Task.Run(GameWindow.FindBounds, ct);
+                    MerkeSpiel(game);
                     var region = CurrentRegion;
                     Runde? readRound;
                     using (var regionBmp = ScreenService.CaptureRegion(region))
@@ -573,13 +748,13 @@ public sealed class AppState : INotifyPropertyChanged
 
                     if (LiveAktiv)
                     {
-                        var screen = ScreenService.ActiveScreen(region);
                         HudStand hud;
-                        using (var strip = ScreenService.CaptureShopStrip(screen))
+                        using (var strip = ScreenService.CaptureShopStrip(game ?? ScreenService.ActiveScreen(region).Bounds))
                             hud = await ScreenService.RecognizeShopAndHudAsync(strip, Store);
                         if (ct.IsCancellationRequested) return;
                         await _dispatcher.InvokeAsync(() =>
                         {
+                            _einkauf.Neu(hud.ShopAlle);
                             OcrStand = hud;
                             ShopTreffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                         });
@@ -593,6 +768,8 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void ApplyRound(Runde r)
     {
+        if (r != Runde) LoescheVerkauf();
+        if (Runde is { } alt && r.Stage == 1 && alt.Stage > 1) _einkauf = new();
         Runde = r;
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;
@@ -621,7 +798,7 @@ public sealed class AppState : INotifyPropertyChanged
         CoachLaedt = true;
         Status = Lang.T($"Live-Coach ({Provider.Short()}) prüft ({reason})…", $"Live Coach ({Provider.Short()}) checking ({reason})…", Language);
         if (Runde is not null && Rat?.Runde != Runde.Text)
-            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), Store.Wissen.ForPlan(Store.Plan.Patch))?.Text(Language);
+            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), Store.Wissen.ForPlan(Store.Plan.Patch).ForRank(Rang))?.Text(Language);
 
         bool Current() => run == _coachRun && CompIndex == targetComp;
 
@@ -631,11 +808,31 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 if (delaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
                 string jpgB64;
-                using (var bmp = await GameWindow.CaptureAsync(region, ScreenService) ?? throw CoachException.GameNotFound())
-                    jpgB64 = ScreenService.EncodeJpegBase64(bmp);
+                BankStand? stand = null;
+                string? streifen = null, ganz = null;
+                using (var bild = await GameWindow.CaptureForCoachAsync(region, ScreenService))
+                using (var img = ScreenService.ToImage(bild.Bild))
+                {
+                    jpgB64 = Convert.ToBase64String(ScreenService.EncodeJpeg(img));
+                    if (Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height)) is { } bank)
+                    {
+                        using var s = bank.Streifen;
+                        using var alles = Bank.Angehaengt(s, img);
+                        stand = bank.Stand;
+                        streifen = Convert.ToBase64String(ScreenService.EncodeJpeg(s));
+                        ganz = Convert.ToBase64String(ScreenService.EncodeJpeg(alles));
+                    }
+                }
                 ct.ThrowIfCancellationRequested();
 
-                var req = await _dispatcher.InvokeAsync(() => new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat));
+                HashSet<string> geschuetzt = [], gekauft = [];
+                var req = await _dispatcher.InvokeAsync(() =>
+                {
+                    geschuetzt = Store.Plan.Comps[targetComp].KeepFrom(PhaseIndex);
+                    gekauft = [.. _einkauf.Gekauft];
+                    var bank = stand is null ? null : new BankAnfrage(streifen!, ganz!, Bank.Hinweis(stand, geschuetzt.Select(k => Store.FindUnit(k)?.Name ?? k).Order(StringComparer.Ordinal), gekauft));
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank);
+                });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
 
@@ -644,6 +841,12 @@ public sealed class AppState : INotifyPropertyChanged
                     if (!Current()) return;
                     Rat = result;
                     CoachFehler = null;
+                    if (stand is not null)
+                    {
+                        if (result.Pivot.Empfohlen && result.PivotCompIndex is int pi && pi >= 0 && pi < Store.Plan.Comps.Count) geschuetzt.UnionWith(Store.Plan.Comps[pi].KeepFrom(0));
+                        SetzeVerkauf(Bank.Pruefe(result.Verkaufen, result.Bank, gekauft, geschuetzt, stand, Store.ChampionKey), stand);
+                        ZeigeVerkauf(stand);
+                    }
                     _lastHp = result.Hp ?? _lastHp;
 
                     if (Runde is null && result.Runde is not null && Runde.Parse(result.Runde) is { } parsed)

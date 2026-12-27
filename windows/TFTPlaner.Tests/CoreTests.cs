@@ -161,7 +161,9 @@ public sealed class CoreTests
     [Fact]
     public void KnowledgeFollowsRankAndSet()
     {
-        var wissen = LoadStore().Wissen;
+        var alle = LoadStore().Wissen;
+        Assert.Contains(alle.ForRank(Rang.Meister).Regeln, r => r.Id == "rang-nutzen");
+        var wissen = alle.ForRank(Rang.Ohne);
         Assert.Contains(wissen.Regeln, r => r.Id == "rang-ohne");
         Assert.DoesNotContain(wissen.Regeln, r => r.Id is "rang-reroll" or "rang-nutzen");
         Assert.Same(wissen, wissen.ForPlan("19.3"));
@@ -174,8 +176,9 @@ public sealed class CoreTests
     public void MetaCheckGetsTimelessKnowledgeAndOpus()
     {
         var wissen = LoadStore().Wissen;
-        var prompt = MetaResearchAgent.BuildMetaPrompt("20.1", wissen);
-        Assert.All(wissen.OnlyTimeless().Regeln, r => Assert.Contains(r.De, prompt));
+        var prompt = MetaResearchAgent.BuildMetaPrompt("20.1", wissen, Rang.Ohne, ["Guinsoo's Rageblade"]);
+        Assert.Contains("Guinsoo's Rageblade", prompt);
+        Assert.All(wissen.OnlyTimeless().ForRank(Rang.Ohne).Regeln, r => Assert.Contains(r.De, prompt));
         Assert.Contains("\"phasen\"", prompt);
         Assert.Equal("claude-opus-5-6", CoachModell.Opus.ApiName());
         Assert.Contains("medium", CliHelper.ClaudeArgs(CoachModell.Opus, "x", false));

@@ -6,6 +6,11 @@ using DrawingRectangle = System.Drawing.Rectangle;
 
 namespace TFTPlaner;
 
+public sealed record Spielbild(DrawingBitmap Bild, DrawingRectangle Rahmen) : IDisposable
+{
+    public void Dispose() => Bild.Dispose();
+}
+
 public static class GameWindow
 {
     private sealed record Info(IntPtr Handle, int Pid, DrawingRectangle Bounds, long ExStyle);
@@ -14,19 +19,23 @@ public static class GameWindow
     {
         var p = (processName ?? "").ToLowerInvariant();
         if (p.Contains("riotclient") || p.Contains("riot client") || p.Contains("leagueclient")) return false;
-        return p.Contains("teamfight") || p.Contains("league of legends") || p.Contains("leagueoflegends") || className == "RiotWindowClass";
+        return p.Contains("teamfight") || p.StartsWith("tftclient", StringComparison.Ordinal) || p.Contains("league of legends") || p.Contains("leagueoflegends") || className == "RiotWindowClass";
     }
 
-    public static DrawingRectangle? FindBounds()
+    public static DrawingRectangle? FindBounds() => Find(VisibleWindows())?.Bounds;
+
+    public static async Task<Spielbild> CaptureForCoachAsync(DrawingRectangle region, ScreenService ocr)
     {
-        var hit = Find(VisibleWindows());
-        return hit is null ? null : hit.Bounds;
+        var shot = await CaptureAsync(region, ocr) ?? throw CoachException.GameNotFound();
+        if (!ScreenService.IsBlack(shot.Bild)) return shot;
+        shot.Dispose();
+        throw CoachException.BlackImage();
     }
 
-    public static async Task<DrawingBitmap?> CaptureAsync(DrawingRectangle region, ScreenService ocr)
+    public static async Task<Spielbild?> CaptureAsync(DrawingRectangle region, ScreenService ocr)
     {
         var windows = VisibleWindows();
-        if (Find(windows) is { } game) return Capture(game, windows);
+        if (Find(windows) is { } game) return new Spielbild(Capture(game, windows), game.Bounds);
 
         var center = new System.Drawing.Point(region.Left + region.Width / 2, region.Top + region.Height / 2);
         var front = windows.FirstOrDefault(w => w.Pid != Environment.ProcessId
@@ -35,7 +44,7 @@ public static class GameWindow
 
         var bmp = Capture(front, windows);
         using (var head = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.28), 0, (int)(bmp.Width * 0.44), Math.Max(1, (int)(bmp.Height * 0.2))), PixelFormat.Format32bppArgb))
-            if (await ocr.RecognizeRoundAsync(head) is not null) return bmp;
+            if (await ocr.RecognizeRoundAsync(head) is not null) return new Spielbild(bmp, front.Bounds);
         bmp.Dispose();
         return null;
     }

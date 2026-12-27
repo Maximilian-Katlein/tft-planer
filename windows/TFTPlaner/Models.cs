@@ -264,21 +264,38 @@ public sealed class NormPunkt
 
 public sealed class BoardTrapez
 {
-    public NormPunkt TopLeft { get; set; } = new(0.258, 0.475);
-    public NormPunkt TopRight { get; set; } = new(0.722, 0.475);
-    public NormPunkt BottomLeft { get; set; } = new(0.205, 0.748);
-    public NormPunkt BottomRight { get; set; } = new(0.775, 0.748);
+    public NormPunkt TopLeft { get; set; } = new(0.2645, 0.3606);
+    public NormPunkt TopRight { get; set; } = new(0.708, 0.3602);
+    public NormPunkt BottomLeft { get; set; } = new(0.2322, 0.6429);
+    public NormPunkt BottomRight { get; set; } = new(0.7397, 0.643);
 
     public static BoardTrapez Standard() => new();
 
+    public static BoardTrapez AlterStandard() => new()
+    {
+        TopLeft = new(0.258, 0.475), TopRight = new(0.722, 0.475), BottomLeft = new(0.205, 0.748), BottomRight = new(0.775, 0.748)
+    };
+
+    [JsonIgnore]
+    public NormPunkt[] Corners => [TopLeft, TopRight, BottomLeft, BottomRight];
+
+    public BoardTrapez Map(Func<NormPunkt, NormPunkt> f) => new()
+    {
+        TopLeft = f(TopLeft), TopRight = f(TopRight), BottomLeft = f(BottomLeft), BottomRight = f(BottomRight)
+    };
+
     public WpfPoint Project(double u, double v, WpfSize size)
     {
-        double tx = TopLeft.X + (TopRight.X - TopLeft.X) * u;
-        double ty = TopLeft.Y + (TopRight.Y - TopLeft.Y) * u;
-        double bx = BottomLeft.X + (BottomRight.X - BottomLeft.X) * u;
-        double by = BottomLeft.Y + (BottomRight.Y - BottomLeft.Y) * u;
-        double x = tx + (bx - tx) * v;
-        double y = ty + (by - ty) * v;
+        double ax = TopRight.X - BottomRight.X, ay = TopRight.Y - BottomRight.Y;
+        double bx = BottomLeft.X - BottomRight.X, by = BottomLeft.Y - BottomRight.Y;
+        double sx = TopLeft.X - TopRight.X + BottomRight.X - BottomLeft.X;
+        double sy = TopLeft.Y - TopRight.Y + BottomRight.Y - BottomLeft.Y;
+        double det = ax * by - bx * ay;
+        double g = Math.Abs(det) < 1e-9 ? 0 : (sx * by - bx * sy) / det;
+        double h = Math.Abs(det) < 1e-9 ? 0 : (ax * sy - sx * ay) / det;
+        double w = Math.Max(0.05, g * u + h * v + 1);
+        double x = ((TopRight.X - TopLeft.X + g * TopRight.X) * u + (BottomLeft.X - TopLeft.X + h * BottomLeft.X) * v + TopLeft.X) / w;
+        double y = ((TopRight.Y - TopLeft.Y + g * TopRight.Y) * u + (BottomLeft.Y - TopLeft.Y + h * BottomLeft.Y) * v + TopLeft.Y) / w;
         return new WpfPoint(x * size.Width, y * size.Height);
     }
 
@@ -404,6 +421,9 @@ public sealed record LiveRat(
     int? PivotCompIndex,
     int? DauerMs)
 {
+    public IReadOnlyList<BankPlatz?> Bank { get; init; } = [];
+    public IReadOnlyList<Verkauf> Verkaufen { get; init; } = [];
+
     public string? StandKurz
     {
         get
@@ -504,7 +524,13 @@ public sealed record LiveRat(
 
             return new LiveRat(
                 finalAktion, runde, level, gold, hp, kaufen, empfehlung, itemsTipp, boardTipp, HexOrdnung.Entzerren(aufstellung),
-                new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs);
+                new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs)
+            {
+                Bank = ReadArray(root, "bank").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
+                Verkaufen = ReadArray(root, "verkaufen")
+                    .Where(e => e.ValueKind == JsonValueKind.Object && ReadInt(e, "platz") is not null && ReadNonEmpty(e, "unit") is not null)
+                    .Select(e => new Verkauf(ReadInt(e, "platz")!.Value, ReadNonEmpty(e, "unit")!, ReadNonEmpty(e, "grund") ?? "")).ToList()
+            };
         }
         catch
         {
@@ -581,6 +607,9 @@ public sealed record LiveRat(
     private static string? ReadString(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
+    private static IEnumerable<JsonElement> ReadArray(JsonElement el, string prop) =>
+        el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
+
     private static string? ReadNonEmpty(JsonElement el, string prop)
     {
         var s = ReadString(el, prop)?.Trim();
@@ -605,6 +634,16 @@ public sealed record LiveRat(
 
 public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
+    public List<string> ShopAlle { get; init; } = [];
+
+    public HudStand WithShop(IEnumerable<string> lines, DataStore store)
+    {
+        var keys = lines.SelectMany(l => ShopAbgleich.NamesIn(l, store.ChampionKey)).Order(StringComparer.Ordinal).ToList();
+        var known = ShopNamen.Select(n => store.FindUnit(n)?.Bild).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var more = keys.Distinct().Where(k => !known.Contains(k)).Select(k => store.FindUnit(k)?.Name).OfType<string>();
+        return this with { ShopNamen = [.. ShopNamen, .. more], ShopAlle = keys };
+    }
+
     public string? Kurz
     {
         get
@@ -617,7 +656,7 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
     }
 }
 
-public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false)
+public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false, double Hoehe = 0)
 {
     public bool InGoldField => X is >= 0.38 and <= 0.56 && Y is >= 0.18 and <= 0.5;
 }
@@ -647,18 +686,29 @@ public static class ShopAbgleich
             if (level is null && LevelRegex.Match(line) is { Success: true } lm && int.TryParse(lm.Groups[1].Value, out int l)) level = l;
             if (gold is null && GoldNumber(line) is int g && (g == 0 || g >= 6)) gold = g;
 
-            var exact = store.FindUnit(line);
-            if (exact is not null) { if (seen.Add(exact.Bild)) shop.Add(exact.Name); continue; }
-
-            var normLine = TextUtil.Normalize(line);
-            foreach (var u in store.AllUnits)
-            {
-                var normUnit = TextUtil.Normalize(u.Name);
-                if (normUnit.Length >= 3 && (normLine == normUnit || normLine.StartsWith(normUnit + " ", StringComparison.Ordinal)))
-                    if (seen.Add(u.Bild)) shop.Add(u.Name);
-            }
+            foreach (var name in NamesIn(line, t => store.FindUnit(t)?.Name))
+                if (seen.Add(store.FindUnit(name)!.Bild)) shop.Add(name);
         }
         return new HudStand(level, gold, shop);
+    }
+
+    public static List<string> NamesIn(string line, Func<string, string?> known)
+    {
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var found = new List<string>();
+        for (int i = 0; i < words.Length;)
+        {
+            int used = 1;
+            for (int n = Math.Min(3, words.Length - i); n >= 1; n--)
+            {
+                if (known(string.Join(" ", words[i..(i + n)])) is not { } hit) continue;
+                found.Add(hit);
+                used = n;
+                break;
+            }
+            i += used;
+        }
+        return found;
     }
 
     public static List<UnitInfo> Matches(HudStand hud, Comp comp, int phaseIndex, DataStore store)
@@ -683,6 +733,8 @@ public static class TextUtil
 {
     public static string Normalize(string text) =>
         text.ToLowerInvariant().Replace("'", "").Replace("’", "").Replace("-", " ").Replace(".", "").Trim();
+
+    public static string Key(string text) => Regex.Replace(text.ToLowerInvariant(), "[^a-z0-9]", "");
 }
 
 public sealed class DataStore
@@ -690,6 +742,10 @@ public sealed class DataStore
     private sealed record Snapshot(Plan Plan, List<UnitInfo> AllUnits, Dictionary<string, UnitInfo> ByKey);
 
     private volatile Snapshot _snapshot = null!;
+    private readonly Lazy<HashSet<string>> _champions;
+
+    public string? ChampionKey(string name) => TextUtil.Key(name) is { Length: > 1 } k && _champions.Value.Contains(k) ? k : null;
+
     public Plan Plan => _snapshot.Plan;
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
@@ -701,6 +757,7 @@ public sealed class DataStore
     public DataStore(string resourcesDir, string? userDataDir = null)
     {
         ResourcesDir = resourcesDir;
+        _champions = new(() => LoadChampionIds().Keys.Append("akali").ToHashSet(StringComparer.OrdinalIgnoreCase));
         Wissen = WissensBasis.Load(resourcesDir);
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         Reload();
@@ -828,6 +885,11 @@ public sealed class AppSettings
     public string Anbieter { get; set; } = "claude";
     public string Modell { get; set; } = "sonnet";
     public string Sprache { get; set; } = "de";
+    public string Rang { get; set; } = "ohne";
+    public string MetaModell { get; set; } = "opus";
+    public bool? BoardManuell { get; set; }
+    public NormRect? BoardBezug { get; set; }
+    public bool? RegionManuell { get; set; }
     [JsonIgnore]
     public string ApiKey { get; set; } = "";
     public string? ApiKeyProtected { get; set; }
@@ -856,6 +918,9 @@ public sealed class AppSettings
                 if (loaded is not null)
                 {
                     loaded.BoardTrapez ??= BoardTrapez.Standard();
+                    loaded.BoardManuell ??= loaded.BoardTrapez.DistanceTo(BoardTrapez.AlterStandard()) > 0.001 && loaded.BoardTrapez.DistanceTo(BoardTrapez.Standard()) > 0.001;
+                    if (loaded.BoardManuell == false && loaded.BoardTrapez.DistanceTo(BoardTrapez.AlterStandard()) <= 0.001) loaded.BoardTrapez = BoardTrapez.Standard();
+                    loaded.RegionManuell ??= (loaded.RegionX, loaded.RegionY, loaded.RegionW, loaded.RegionH) != (680, 0, 360, 60);
                     loaded.ApiKey = SecretStore.Unprotect(loaded.ApiKeyProtected) ?? loaded.LegacyApiKey ?? "";
                     if (loaded.LegacyApiKey is not null) loaded.Save();
                     return loaded;
