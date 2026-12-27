@@ -116,8 +116,8 @@ public partial class MainWindow : Window
             BoardHexCheckBox.IsChecked = _state.BoardAktiv;
             LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
             LockCheckBox.IsChecked = _state.Gesperrt;
-            SizeLabel.Text = Lang.T("Größe", "Size", lang);
-            ScaleSlider.Value = _state.Skala;
+            SizeLabel.Text = Lang.T("Schrift", "Text", lang);
+            ScaleSlider.Value = Math.Clamp(_state.Skala, 0.75, 1.35);
             StatusText.Text = _state.Status;
             HotkeyLegendText.Text = Lang.T(
                 "Fenster an allen Kanten frei skalierbar & ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden",

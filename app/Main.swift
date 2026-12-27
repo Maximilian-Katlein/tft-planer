@@ -39,16 +39,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        MainActor.assumeIsolated {
-            let z = Zustand.shared
-            let basis = z.overlayBasisGroesse
-            let alt = sender.frame.size
-            let dw = abs(frameSize.width - alt.width)
-            let dh = abs(frameSize.height - alt.height)
-            let roh = dw >= dh ? (frameSize.width / basis.width) : (frameSize.height / basis.height)
-            let s = min(max(Double(roh), 0.45), 1.6)
-            return NSSize(width: round(basis.width * s), height: round(basis.height * s))
-        }
+        NSSize(
+            width: min(max(round(frameSize.width), 280), 1200),
+            height: min(max(round(frameSize.height), 95), 760)
+        )
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -73,10 +67,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var einrichten = false
     @Published var kopiert = false
     @Published var status = "Bereit"
-    @Published var skala: Double { didSet { d.set(skala, forKey: "skala"); aktualisiereLeisteGroesse() } }
+    @Published var skala: Double { didSet { d.set(skala, forKey: "skala") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
-    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); aktualisiereLeisteGroesse() } }
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv") } }
     @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
     @Published var anbieter: AboAnbieter { didSet { d.set(anbieter.rawValue, forKey: "aboAnbieter") } }
     @Published var modell: CoachModell { didSet { d.set(modell.rawValue, forKey: "coachModell") } }
@@ -214,29 +208,28 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             rahmen = p
         }
         if leiste == nil {
-            let basis = overlayBasisGroesse
-            let zielW = round(basis.width * skala)
-            let zielH = round(basis.height * skala)
             let rFrame = rahmen!.frame
             let xLinks = f.minX + 68
             let topOben = f.maxY - 62
-            let standard = NSRect(x: xLinks, y: topOben - zielH, width: zielW, height: zielH)
-            var rect = gespeichert("leiste_v3", standard)
-            let topAlt = rect.maxY
-            rect.size = NSSize(width: zielW, height: zielH)
-            rect.origin.y = topAlt - zielH
+            let standard = NSRect(x: xLinks, y: topOben - 260, width: 650, height: 260)
+            var rect = gespeichert("leiste_v4", standard)
+            rect.size.width = min(max(rect.size.width, 280), 1200)
+            rect.size.height = min(max(rect.size.height, 95), 760)
             if rect.intersects(rFrame) {
-                if rFrame.minX - xLinks >= zielW {
+                if rFrame.minX - xLinks >= 320 {
                     rect.origin.x = xLinks
+                    if rect.maxX > rFrame.minX - 10 {
+                        rect.size.width = max(280, rFrame.minX - xLinks - 12)
+                    }
                 } else {
                     rect.origin.y = max(f.minY + 20, rFrame.minY - 14 - rect.height)
                 }
-                d.set(NSStringFromRect(rect), forKey: "leiste_v3")
+                d.set(NSStringFromRect(rect), forKey: "leiste_v4")
             }
             let p = Panel(rect, stil: .resizable)
             p.delegate = leisteDelegate
-            p.minSize = NSSize(width: round(basis.width * 0.45), height: round(basis.height * 0.45))
-            p.maxSize = NSSize(width: round(basis.width * 1.6), height: round(basis.height * 1.6))
+            p.minSize = NSSize(width: 280, height: 95)
+            p.maxSize = NSSize(width: 1200, height: 760)
             p.contentView = NSHostingView(rootView: LeisteLive(z: self))
             leiste = p
             aktualisiereInteraktion()
@@ -266,32 +259,43 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func aktualisiereLeisteGroesse() {
         guard let p = leiste, !passeGroesseAn else { return }
-        let basis = overlayBasisGroesse
-        let zielW = round(basis.width * skala)
-        let zielH = round(basis.height * skala)
+        if schmal {
+            let alt = p.frame
+            let neu = NSRect(x: alt.minX, y: alt.maxY - 104, width: min(alt.width, 520), height: 104)
+            passeGroesseAn = true
+            p.setFrame(neu, display: true)
+            passeGroesseAn = false
+        } else {
+            let alt = p.frame
+            if alt.height < 220 {
+                let neu = NSRect(x: alt.minX, y: alt.maxY - 260, width: max(alt.width, 560), height: 260)
+                passeGroesseAn = true
+                p.setFrame(neu, display: true)
+                passeGroesseAn = false
+            }
+        }
+    }
+
+    func setzeLeisteGroesse(breite: CGFloat, hoehe: CGFloat) {
+        guard let p = leiste else { return }
+        let w = min(max(round(breite), 280), 1200)
+        let h = min(max(round(hoehe), 95), 760)
         let alt = p.frame
-        let neu = NSRect(x: alt.minX, y: alt.maxY - zielH, width: zielW, height: zielH)
+        let neu = NSRect(x: alt.minX, y: alt.maxY - h, width: w, height: h)
         passeGroesseAn = true
-        p.minSize = NSSize(width: round(basis.width * 0.45), height: round(basis.height * 0.45))
-        p.maxSize = NSSize(width: round(basis.width * 1.6), height: round(basis.height * 1.6))
         p.setFrame(neu, display: true)
         passeGroesseAn = false
-        d.set(NSStringFromRect(neu), forKey: "leiste_v3")
+        d.set(NSStringFromRect(neu), forKey: "leiste_v4")
     }
 
     func uebernehmeFensterGroesse(_ frame: NSRect) {
         guard !passeGroesseAn else { return }
-        let basis = overlayBasisGroesse
-        let neuSkala = min(max(Double(frame.width / basis.width), 0.45), 1.6)
-        passeGroesseAn = true
-        skala = neuSkala
-        passeGroesseAn = false
-        d.set(NSStringFromRect(frame), forKey: "leiste_v3")
+        d.set(NSStringFromRect(frame), forKey: "leiste_v4")
     }
 
     func speichereLeisteLage(_ frame: NSRect) {
         guard !passeGroesseAn else { return }
-        d.set(NSStringFromRect(frame), forKey: "leiste_v3")
+        d.set(NSStringFromRect(frame), forKey: "leiste_v4")
     }
 
     private func speichereBoardTrapez() {
@@ -433,7 +437,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         } else {
             rahmen?.orderOut(nil)
             if let r = rahmen { d.set(NSStringFromRect(r.frame), forKey: "rahmen") }
-            if let l = leiste { d.set(NSStringFromRect(l.frame), forKey: "leiste_v3") }
+            if let l = leiste { d.set(NSStringFromRect(l.frame), forKey: "leiste_v4") }
             if !laeuft { leiste?.orderOut(nil) }
             status = laeuft ? "Suche die Rundenanzeige" : "Lage gespeichert"
         }
@@ -714,15 +718,21 @@ func tastenRegistrieren() {
         for u in c.phasen.flatMap(\.board) + c.board { if Daten.bild(u.bild).size.width == 0 { soll(false, "Bild fehlt \(u.name)") } }
     }
 
-    let alle = VStack(spacing: 16) {
-        VStack(spacing: 6) {
-            Leiste(comp: q, index: 2, runde: "3-2", schmal: false)
-            LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false)
+    let alle = HStack(alignment: .top, spacing: 18) {
+        VStack(spacing: 14) {
+            VStack(spacing: 5) {
+                Leiste(comp: q, index: 2, runde: "3-2", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
+                LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
+            }.frame(width: 650, height: 295)
+            VStack(spacing: 5) {
+                Leiste(comp: q, index: 2, runde: "3-5", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
+                LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
+            }.frame(width: 650, height: 260)
         }
-        VStack(spacing: 6) {
-            Leiste(comp: q, index: 2, runde: "3-5", schmal: false)
-            LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false)
-        }
+        VStack(spacing: 5) {
+            Leiste(comp: q, index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
+            LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
+        }.frame(width: 340, height: 569)
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
 

@@ -123,14 +123,14 @@ public sealed class AppState : INotifyPropertyChanged
         get => _skala;
         set
         {
-            var clamped = Math.Clamp(value, 0.45, 1.6);
+            var clamped = Math.Clamp(value, 0.75, 1.35);
             if (Math.Abs(_skala - clamped) > 0.001)
             {
                 _skala = clamped;
                 Settings.Skala = clamped;
                 Settings.Save();
                 OnPropertyChanged();
-                _overlay?.SyncBounds();
+                RefreshOverlays();
             }
         }
     }
@@ -480,6 +480,15 @@ public sealed class AppState : INotifyPropertyChanged
             if (!Laeuft) _overlay?.Hide();
             Status = Laeuft ? Lang.T("Suche die Rundenanzeige", "Scanning round indicator", Language) : Lang.T("Lage gespeichert", "Position saved", Language);
         }
+    }
+
+    public void SaveOverlayBounds(double left, double top, double width, double height)
+    {
+        Settings.OverlayLeft = left;
+        Settings.OverlayTop = top;
+        Settings.OverlayWidth = Math.Clamp(width, 280, 1200);
+        Settings.OverlayHeight = Math.Clamp(height, 95, 760);
+        Settings.Save();
     }
 
     public void SaveOverlayPosition(double left, double top)

@@ -146,9 +146,9 @@ public sealed class ClaudeCoach
           "gold": 52 oder null,
           "hp": 74 oder null,
           "kaufen": ["Unit1", "Unit2"],
-          "empfehlung": "Maximal 130 Zeichen auf {{answerLang}}.",
-          "items": "Maximal 65 Zeichen auf {{answerLang}}" oder null,
-          "board": "Maximal 65 Zeichen auf {{answerLang}}" oder null,
+          "empfehlung": "Maximal 210 Zeichen auf {{answerLang}} (kaufen, rollen/leveln, Goldgrenze).",
+          "items": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
+          "board": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
           "pivot": {
             "empfohlen": true | false,

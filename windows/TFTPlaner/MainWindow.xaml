@@ -81,8 +81,8 @@
                     <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Padding="8,4" Margin="0,0,6,0" Click="BoardCalibBtn_Click"/>
                     <Button x:Name="AutoBoardBtn" Content="Auto-Board" Padding="8,4" Margin="0,0,10,0" Click="AutoBoardBtn_Click"/>
                     <CheckBox x:Name="LockCheckBox" Content="Sperren" Margin="0,0,10,0" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
-                    <TextBlock x:Name="SizeLabel" Text="Größe" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <Slider x:Name="ScaleSlider" Minimum="0.45" Maximum="1.6" Width="95" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
+                    <TextBlock x:Name="SizeLabel" Text="Schrift" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="1.35" Width="95" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
                 </StackPanel>
                 <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
