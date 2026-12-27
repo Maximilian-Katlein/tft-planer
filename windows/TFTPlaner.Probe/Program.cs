@@ -19,6 +19,7 @@ public static class Program
     {
         if (args.FirstOrDefault() == "spiel") return Spiel(int.Parse(args[1]), int.Parse(args[2]));
         var ziel = Path.GetFullPath(args.ElementAtOrDefault(0) ?? "bilder");
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
         Directory.CreateDirectory(ziel);
         var arbeit = Directory.CreateTempSubdirectory("tft-probe-").FullName;
         AppSettings.SettingsPath = Path.Combine(arbeit, "settings.json");

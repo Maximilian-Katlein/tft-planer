@@ -13,7 +13,7 @@ namespace TFTPlaner;
 public partial class MainWindow : Window
 {
     private readonly AppState _state;
-    private bool _syncingUi;
+    private bool _syncingUi = true;
     private HwndSource? _hwndSource;
     private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 

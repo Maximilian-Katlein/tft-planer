@@ -24,14 +24,14 @@ jobs:
         run: dotnet restore windows/TFTPlaner.sln
 
       - name: Run unit tests
-        run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity normal
+        run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity minimal
 
       - name: Run the app against a simulated match
         shell: pwsh
         timeout-minutes: 6
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          dotnet build windows/TFTPlaner.Probe/TFTPlaner.Probe.csproj -c Release
+          dotnet build windows/TFTPlaner.Probe/TFTPlaner.Probe.csproj -c Release -v quiet
           $exe = (Get-ChildItem windows/TFTPlaner.Probe/bin/Release -Recurse -Filter TFTClient-Probe.exe | Select-Object -First 1).FullName
           & $exe "$PWD/probe"
           exit $LASTEXITCODE

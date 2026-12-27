@@ -237,7 +237,7 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
     soll(SpielLage.stilSchluessel("Reroll auf Level 6") == "reroll6" && SpielLage.stilSchluessel("Fast 8") == "fast8", "Stil erkannt")
 }
 
-@MainActor func pruefePartien(_ soll: (Bool, String) -> Void, _ demo: PartienSpeicher) {
+@MainActor func pruefePartien(_ soll: (Bool, String) -> Void, _ demo: PartienSpeicher, _ vorschau: CGImage) {
     for (t, e) in [("4TH PLACE", 4), ("You finished 2nd", 2), ("1st Place!", 1), ("7. Platz", 7), ("Platz 3", 3), ("VICTORY", nil), ("Top 4", nil), ("Stage 4-1", nil), ("Platz 12", nil), ("14th place", nil)] as [(String, Int?)] {
         soll(PlatzLeser.platz(aus: [TextZeile(text: t, hoehe: 0.02)]) == e, "Platzierung lesen: \(t)")
     }
@@ -291,14 +291,13 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
     let neu = PartienSpeicher(ordner: ordner)
     soll(neu.partien.isEmpty && ((try? FileManager.default.contentsOfDirectory(atPath: ordner.path)) ?? []).contains { $0.hasPrefix("partien-defekt") }, "Kaputte Datei bleibt gesichert")
 
-    let probe = ImageRenderer(content: Text("3-2").font(.system(size: 60)).frame(width: 1440, height: 810).background(LinearGradient(colors: [.teal, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))).cgImage!
-    let jpg = PartienSpeicher.jpg(probe)!
-    for (i, platz) in [(1, 1), (4, 6), (0, nil), (3, 3)] as [(Int, Int?)] {
-        let t = Date().addingTimeInterval(Double(i) * -7200 - 86400)
-        demo.neueRunde(Runde(stage: 2, round: 1), comp: c[i], patch: "19.2", level: 4, hp: 90, jetzt: t)
-        demo.merkeBild(jpg, comp: c[i])
-        demo.neueRunde(Runde(stage: 5, round: 3), comp: c[i == 4 ? 0 : i], patch: "19.2", level: 8, hp: 20, jetzt: t.addingTimeInterval(1800))
-        demo.merkeBild(jpg, comp: c[i == 4 ? 0 : i])
-        if platz != nil { demo.gelesen(platz: platz, jpg: { jpg }); demo.gelesen(platz: platz, jpg: { jpg }) } else { demo.beenden() }
+    let jpg = PartienSpeicher.jpg(vorschau)!
+    for (comp, platz, ende, level, vor, dauer) in [(4, 6, Runde(stage: 5, round: 3), 8, 75, 31), (0, 2, Runde(stage: 6, round: 5), 9, 51, 37), (1, nil, Runde(stage: 5, round: 5), 7, 27, 33), (2, 1, Runde(stage: 6, round: 6), 9, 3, 38)] as [(Int, Int?, Runde, Int, Double, Double)] {
+        let t = Date().addingTimeInterval(-vor * 3600), schluss = t.addingTimeInterval(dauer * 60)
+        demo.neueRunde(Runde(stage: 2, round: 1), comp: c[comp], patch: "19.2", level: 4, hp: 90, jetzt: t)
+        demo.merkeBild(jpg, comp: c[comp])
+        demo.neueRunde(ende, comp: c[comp], patch: "19.2", level: level, hp: 20, jetzt: schluss)
+        demo.merkeBild(jpg, comp: c[comp])
+        if platz != nil { for _ in 0..<2 { demo.gelesen(platz: platz, jpg: { jpg }, jetzt: schluss) } } else { demo.beenden() }
     }
 }

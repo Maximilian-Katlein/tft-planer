@@ -973,13 +973,13 @@ func tastenRegistrieren() {
     // Live-Coach JSON + Aufstellungs-Override
     let jsonRoh = """
     ```json
-    {"aktion":"ROLLEN","runde":"3-2","level":6,"gold":54,"hp":78,"kaufen":["Qiyana","Gragas"],"empfehlung":"Über 50g slow-rollen bis Qiyana 3★, nicht unter 50g fallen.","items":"Hand of Justice auf Qiyana bauen, Tear halten","board":"K'Sante in Front Mitte, 50g-Grenze halten","aufstellung":[{"unit":"Qiyana","row":1,"col":0,"rolle":"carry","warnung":true},{"unit":"Gragas","row":0,"col":2,"rolle":"tank","warnung":false}],"pivot":{"empfohlen":false,"comp":null,"grund":"Items und Board passen sauber."}}
+    {"aktion":"ROLLEN","runde":"3-2","level":6,"gold":54,"hp":78,"kaufen":["Qiyana","Gragas"],"empfehlung":"Slow roll above 50 gold until Qiyana is 3★. Do not drop below 50.","items":"Build Hand of Justice on Qiyana, hold the Tear","board":"K'Sante front and centre, Qiyana behind","aufstellung":[{"unit":"Qiyana","row":1,"col":0,"rolle":"carry","warnung":true},{"unit":"Gragas","row":0,"col":2,"rolle":"tank","warnung":false}],"pivot":{"empfohlen":false,"comp":null,"grund":"Items and board fit."}}
     ```
     """
     let rat1 = LiveRat.parsen(aus: jsonRoh, comps: Daten.plan.comps, dauerMs: 3100)
     soll(rat1?.aktion == .rollen && rat1?.gold == 54 && rat1?.aufstellung.count == 2 && rat1?.aufstellung.first?.warnung == true, "LiveRat JSON + Hex-Aufstellung")
 
-    let streamZeile = #"{"type":"result","result":"{\"aktion\":\"PIVOT\",\"runde\":\"3-5\",\"level\":6,\"gold\":32,\"hp\":48,\"kaufen\":[\"Draven\",\"Braum\"],\"empfehlung\":\"Qiyana umkämpft, viele AD-Items: auf Draven und Kai'Sa wechseln.\",\"pivot\":{\"empfohlen\":true,\"comp\":\"Draven und Kai'Sa\",\"grund\":\"Zu viele Bögen & Qiyana kaum getroffen\"}}"}"#
+    let streamZeile = #"{"type":"result","result":"{\"aktion\":\"PIVOT\",\"runde\":\"3-5\",\"level\":6,\"gold\":32,\"hp\":48,\"kaufen\":[\"Draven\",\"Braum\"],\"empfehlung\":\"Qiyana is contested and you hold AD items: switch to Draven and Kai'Sa.\",\"pivot\":{\"empfohlen\":true,\"comp\":\"Draven und Kai'Sa\",\"grund\":\"Too many bows, few Qiyana copies\"}}"}"#
     let extra = ClaudeCoach.extrahiereStreamAntwort(streamZeile)
     let rat2 = LiveRat.parsen(aus: extra, comps: Daten.plan.comps, dauerMs: 3600)
     soll(rat2?.aktion == .pivot && rat2?.pivot.empfohlen == true && rat2?.pivotCompIndex == 0, "Stream-JSON & Pivot-Zuordnung")
@@ -1024,12 +1024,12 @@ func tastenRegistrieren() {
     let alle = HStack(alignment: .top, spacing: 18) {
         VStack(spacing: 14) {
             VStack(spacing: 5) {
-                Leiste(comp: q, index: 2, runde: "3-2", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
-                LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650, verkauf: [Verkauf(platz: 2, unit: "Kennen", grund: "bringt 30 Gold")])
+                Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
+                LiveFeedbackZeile(comp: q.fuer(.en), rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650, verkauf: [Verkauf(platz: 2, unit: "Kennen", grund: "reaches 30 gold")])
             }.frame(width: 650, height: 340)
             VStack(spacing: 5) {
-                Leiste(comp: q, index: 2, runde: "3-5", schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
-                LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.0, verfuegbareBreite: 650)
+                Leiste(comp: q.fuer(.en), index: 2, runde: "3-5", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
+                LiveFeedbackZeile(comp: q.fuer(.en), rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
             }.frame(width: 650, height: 260)
         }
         VStack(spacing: 5) {
@@ -1039,8 +1039,8 @@ func tastenRegistrieren() {
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
 
-    // Render 4x7 Hex Board Overlay preview
     let demoBoard = Zustand(d: probe, schluesselbund: nil)
+    demoBoard.sprache = .en
     demoBoard.compIndex = 2
     demoBoard.phase = 5
     demoBoard.boardAktiv = true
@@ -1054,14 +1054,14 @@ func tastenRegistrieren() {
         BoardOverlayView(z: demoBoard)
     }.frame(width: 1280, height: 720)
     speichere(boardPreview, ordner + "/board-overlay.png")
+    let vorschau = ImageRenderer(content: boardPreview).cgImage!
 
     demoBoard.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [0, 1], count: 9)))
     soll(demoBoard.verkaufSichtbar.isEmpty, "Marke verschwindet, wenn auf dem Platz etwas anderes steht")
     demoBoard.uebernehme(Runde(stage: 6, round: 1))
     soll(demoBoard.verkauf.isEmpty, "Neue Runde löscht die Marken")
     demoBoard.laeuft = false
-    demoBoard.sprache = .en
-    pruefePartien(soll, demoBoard.partien)
+    pruefePartien(soll, demoBoard.partien, vorschau)
     for i in 0...Daten.plan.comps.count {
         demoBoard.compIndex = i % Daten.plan.comps.count
         demoBoard.seite = i == Daten.plan.comps.count ? .partien : .comps
