@@ -36,12 +36,20 @@ public partial class OverlayWindow : Window
             ApplyInteraction();
         };
 
-        MouseLeftButtonDown += (_, e) =>
+        PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (_state.Gesperrt && !_state.Einrichten) return;
-            if (e.OriginalSource == ResizeGrip || (e.OriginalSource is FrameworkElement fe && ReferenceEquals(fe.Parent, ResizeGrip)))
-                return;
-            try { DragMove(); } catch { }
+            var p = e.GetPosition(this);
+            const double edge = 9;
+            bool onEdge = p.X < edge || p.X > ActualWidth - edge || p.Y < edge || p.Y > ActualHeight - edge;
+            bool onGrip = p.X > ActualWidth - 24 && p.Y > ActualHeight - 24;
+            if (onEdge || onGrip) return;
+            try
+            {
+                DragMove();
+                e.Handled = true;
+            }
+            catch { }
         };
 
         LocationChanged += (_, _) =>

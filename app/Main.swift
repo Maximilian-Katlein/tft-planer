@@ -20,6 +20,8 @@ func erkenne(_ bild: CGImage) -> Runde? {
 }
 
 final class Panel: NSPanel {
+    var direktZiehbar = false
+
     init(_ rect: NSRect, stil: NSWindow.StyleMask = []) {
         super.init(contentRect: rect, styleMask: stil.union([.borderless, .nonactivatingPanel]), backing: .buffered, defer: false)
         level = .screenSaver
@@ -29,6 +31,21 @@ final class Panel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if direktZiehbar && event.type == .leftMouseDown {
+            let p = event.locationInWindow
+            let sz = frame.size
+            let rand: CGFloat = 9
+            let amRand = p.x < rand || p.x > sz.width - rand || p.y < rand || p.y > sz.height - rand
+            let amGriff = p.x > sz.width - 24 && p.y < 24
+            if !amRand && !amGriff {
+                performDrag(with: event)
+                return
+            }
+        }
+        super.sendEvent(event)
     }
 }
 
@@ -208,24 +225,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             rahmen = p
         }
         if leiste == nil {
-            let rFrame = rahmen!.frame
             let xLinks = f.minX + 68
             let topOben = f.maxY - 62
             let standard = NSRect(x: xLinks, y: topOben - 260, width: 650, height: 260)
             var rect = gespeichert("leiste_v4", standard)
             rect.size.width = min(max(rect.size.width, 280), 1200)
             rect.size.height = min(max(rect.size.height, 95), 760)
-            if rect.intersects(rFrame) {
-                if rFrame.minX - xLinks >= 320 {
-                    rect.origin.x = xLinks
-                    if rect.maxX > rFrame.minX - 10 {
-                        rect.size.width = max(280, rFrame.minX - xLinks - 12)
-                    }
-                } else {
-                    rect.origin.y = max(f.minY + 20, rFrame.minY - 14 - rect.height)
-                }
-                d.set(NSStringFromRect(rect), forKey: "leiste_v4")
-            }
             let p = Panel(rect, stil: .resizable)
             p.delegate = leisteDelegate
             p.minSize = NSSize(width: 280, height: 95)
@@ -255,6 +260,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let frei = einrichten || !gesperrt
         leiste?.ignoresMouseEvents = !frei
         leiste?.isMovableByWindowBackground = frei
+        leiste?.direktZiehbar = frei
     }
 
     func aktualisiereLeisteGroesse() {

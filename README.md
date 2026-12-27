@@ -13,8 +13,8 @@ A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactic
 ### Main App Window
 ![TFT-Planer main window](docs/app-window.png)
 
-### Overlay States (Normal, Pivot Alert, Narrow Mode & Live Shop OCR)
-![TFT-Planer overlay states](docs/overlay-states.png)
+### Responsive Overlay Layouts (Wide Horizontal, Pivot Alert & Narrow Vertical Sidebar)
+![TFT-Planer responsive overlay layouts](docs/overlay-states.png)
 
 ---
 
@@ -23,7 +23,7 @@ A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactic
 - **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. Includes automatic **Apple Vision / Windows Vision** board detection plus 4-corner perspective fine-tuning, and stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 meta hex layouts from `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
 - **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps & hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live.
-- **Freely Draggable & Full-Window Resizable Overlay:** Drag anywhere on the overlay to move it and drag **any edge or corner** of the overlay window (or the bottom-right grip) to scale smoothly (`0.45×–1.6×`). Position and scale persist automatically. Toggle click-through lock anytime with `⌃⌥L` / `Ctrl+Alt+L`.
+- **Freely Movable & Responsive Width/Height Resizable Overlay:** Click and drag **anywhere inside the overlay** to place it wherever you want (no setup mode needed), and drag **any edge or corner** (or the bottom-right grip) to resize width and height independently (`280×95` up to `1200×760`). Narrowing the overlay automatically switches it into a vertical top-to-bottom sidebar; pulling it taller gives unconstrained room for full multi-line coaching, item, and board tips. Text/icon density scales independently (`0.75×–1.35×`), and `⌃⌥L` / `Ctrl+Alt+L` toggles click-through lock anytime.
 - **Automatic Round & Shop OCR:** Detects current stage/round + highlights comp units in your shop with level & gold every ~1.5s locally on-device (`ScreenCaptureKit` + Apple `Vision` on macOS · GDI + `Windows.Media.Ocr` on Windows).
 - **German / English (`DE | EN`) Switch:** Instant UI and AI coach output language switch in the main window.
 
