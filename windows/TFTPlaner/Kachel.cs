@@ -17,6 +17,7 @@ public static class Kachel
     public static readonly Brush Leise = Fest(90, 102, 118);
     public static readonly Brush Blau = Fest(28, 94, 209);
     public static readonly Brush Gewaehlt = Fest(222, 235, 255);
+    public static readonly Brush Schwebe = Fest(232, 236, 242);
     public static readonly Brush Flaeche = Fest(241, 243, 246);
 
     public static Brush Fest(byte r, byte g, byte b)
@@ -67,10 +68,18 @@ public static class Kachel
         platz.SetBinding(FrameworkElement.HorizontalAlignmentProperty, new System.Windows.Data.Binding(nameof(Button.HorizontalContentAlignment)) { RelativeSource = RelativeSource.TemplatedParent });
         platz.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         rahmen.AppendChild(platz);
+        rahmen.Name = "Flaeche";
+        var vorlage = new ControlTemplate(typeof(Button)) { VisualTree = rahmen };
+        if (grund is null)
+        {
+            var schwebe = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            schwebe.Setters.Add(new Setter(Border.BackgroundProperty, Schwebe, "Flaeche"));
+            vorlage.Triggers.Add(schwebe);
+        }
         var b = new Button
         {
             Content = inhalt, Background = grund ?? Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand,
-            HorizontalContentAlignment = HorizontalAlignment.Center, Template = new ControlTemplate(typeof(Button)) { VisualTree = rahmen }
+            HorizontalContentAlignment = HorizontalAlignment.Center, Template = vorlage, MinHeight = 0, Padding = new Thickness(0)
         };
         b.Click += (_, _) => klick();
         return b;

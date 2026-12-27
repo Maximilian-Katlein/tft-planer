@@ -8,6 +8,8 @@
         MinHeight="560"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
         Background="White"
         Foreground="#17202B">
     <Grid>
@@ -30,10 +32,10 @@
 
         <DockPanel Grid.Column="0" Margin="24">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <ComboBox x:Name="LangCombo" DockPanel.Dock="Right" Width="62" VerticalAlignment="Center" SelectionChanged="LangCombo_SelectionChanged">
-                    <ComboBoxItem Content="DE"/>
-                    <ComboBoxItem Content="EN"/>
-                </ComboBox>
+                <ListBox x:Name="LangCombo" DockPanel.Dock="Right" Style="{StaticResource Segmente}" VerticalAlignment="Center" SelectionChanged="LangCombo_SelectionChanged">
+                    <ListBoxItem Content="DE"/>
+                    <ListBoxItem Content="EN"/>
+                </ListBox>
                 <TextBlock Text="Comps" FontSize="26" FontWeight="Bold"/>
             </DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -41,7 +43,7 @@
                 <ComboBox x:Name="RankCombo" SelectionChanged="RankCombo_SelectionChanged"/>
             </DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                <Button x:Name="AccountMetaBtn" Content="Konto &amp; Meta-Agent (Claude)" Padding="10,6" Margin="0,0,0,8" Click="AccountMetaBtn_Click"/>
+                <Button x:Name="AccountMetaBtn" Content="Konto &amp; Meta-Agent (Claude)" Margin="0,0,0,10" Click="AccountMetaBtn_Click"/>
                 <TextBlock x:Name="PatchInfoText" FontSize="13" Foreground="#5A6676"/>
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -66,8 +68,8 @@
             <!-- Header -->
             <DockPanel Grid.Row="0" Margin="0,0,0,12">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="CopyCodeBtn" Content="Team-Code kopieren" Padding="14,7" Margin="0,0,8,0" Click="CopyCodeBtn_Click"/>
-                    <Button x:Name="StartStopBtn" Content="Leiste starten" Padding="16,7" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Click="StartStopBtn_Click"/>
+                    <Button x:Name="CopyCodeBtn" Content="Team-Code kopieren" Margin="0,0,8,0" Click="CopyCodeBtn_Click"/>
+                    <Button x:Name="StartStopBtn" Content="Leiste starten" Style="{StaticResource Haupt}" Click="StartStopBtn_Click"/>
                 </StackPanel>
                 <TextBlock x:Name="CompTitleText" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
@@ -90,22 +92,22 @@
 
             <!-- Row 1: Live Coach & Board Hex Toggles -->
             <DockPanel Grid.Row="5" Margin="0,0,0,10">
-                <Button x:Name="CheckNowBtn" DockPanel.Dock="Right" Content="Jetzt prüfen (Ctrl+Alt+F)" Padding="12,5" Click="CheckNowBtn_Click"/>
+                <Button x:Name="CheckNowBtn" DockPanel.Dock="Right" Content="Jetzt prüfen" ToolTip="Ctrl+Alt+F" Click="CheckNowBtn_Click"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="LiveCheckBox" Content="Live-Feedback" Margin="0,0,12,0" VerticalAlignment="Center" Click="LiveCheckBox_Click"/>
-                    <CheckBox x:Name="AutoRoundCheckBox" Content="Auto bei Rundenwechsel" Margin="0,0,12,0" VerticalAlignment="Center" Click="AutoRoundCheckBox_Click"/>
-                    <CheckBox x:Name="BoardHexCheckBox" Content="Board-Hex (Ctrl+Alt+B)" VerticalAlignment="Center" Click="BoardHexCheckBox_Click"/>
+                    <CheckBox x:Name="LiveCheckBox" Content="Live-Feedback" Margin="0,0,20,0" VerticalAlignment="Center" Click="LiveCheckBox_Click"/>
+                    <CheckBox x:Name="AutoRoundCheckBox" Content="Auto bei Rundenwechsel" Margin="0,0,20,0" VerticalAlignment="Center" Click="AutoRoundCheckBox_Click"/>
+                    <CheckBox x:Name="BoardHexCheckBox" Content="Board-Hex" ToolTip="Ctrl+Alt+B" VerticalAlignment="Center" Click="BoardHexCheckBox_Click"/>
                 </StackPanel>
             </DockPanel>
 
             <!-- Row 2: Region, Board Calibration, Lock, Scale, Status -->
             <DockPanel Grid.Row="6" Margin="0,0,0,8">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="RegionBtn" Content="Runden-Rahmen" Padding="8,4" Margin="0,0,6,0" Click="RegionBtn_Click"/>
-                    <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Padding="8,4" Margin="0,0,6,0" Click="BoardCalibBtn_Click"/>
-                    <Button x:Name="AutoBoardBtn" Content="Auto-Board" Padding="8,4" Margin="0,0,10,0" Click="AutoBoardBtn_Click"/>
-                    <CheckBox x:Name="LockCheckBox" Content="Sperren" Margin="0,0,10,0" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
-                    <TextBlock x:Name="SizeLabel" Text="Schrift" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <Button x:Name="RegionBtn" Content="Runden-Rahmen" Margin="0,0,8,0" Click="RegionBtn_Click"/>
+                    <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Margin="0,0,8,0" Click="BoardCalibBtn_Click"/>
+                    <Button x:Name="AutoBoardBtn" Content="Auto-Board" Margin="0,0,18,0" Click="AutoBoardBtn_Click"/>
+                    <CheckBox x:Name="LockCheckBox" Content="Sperren" ToolTip="Ctrl+Alt+L" Margin="0,0,18,0" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
+                    <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="1.35" Width="95" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
                 </StackPanel>
                 <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>

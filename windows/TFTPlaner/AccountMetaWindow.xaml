@@ -6,12 +6,14 @@
         SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
         Background="White"
         Foreground="#17202B">
-    <StackPanel Margin="22">
+    <StackPanel Margin="26">
         <TextBlock x:Name="HeadingText" Text="Konto &amp; KI-Meta-Agent" FontSize="22" FontWeight="Bold" Margin="0,0,0,14"/>
 
-        <GroupBox x:Name="ProviderGroup" Header="KI-Subscription / Anbieter verbinden" Padding="10" Margin="0,0,0,14">
+        <GroupBox x:Name="ProviderGroup" Header="KI-Subscription / Anbieter verbinden" Margin="0,0,0,24">
             <StackPanel>
                 <ComboBox x:Name="ProviderCombo" Margin="0,0,0,10" SelectionChanged="ProviderCombo_SelectionChanged">
                     <ComboBoxItem Content="Claude (claude CLI)" Tag="claude"/>
@@ -21,7 +23,7 @@
                 </ComboBox>
 
                 <DockPanel Margin="0,0,0,8">
-                    <Button x:Name="LoginBtn" DockPanel.Dock="Right" Content="Abo verbinden (Login)" Padding="10,4" Click="LoginBtn_Click"/>
+                    <Button x:Name="LoginBtn" DockPanel.Dock="Right" Content="Abo verbinden (Login)" Click="LoginBtn_Click"/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="Green" Margin="0,0,8,0"/>
                         <TextBlock x:Name="ProviderStatusText" FontSize="13" VerticalAlignment="Center"/>
@@ -43,7 +45,7 @@
             </StackPanel>
         </GroupBox>
 
-        <GroupBox x:Name="MetaGroup" Header="KI-Meta-Research-Agent" Padding="10">
+        <GroupBox x:Name="MetaGroup" Header="KI-Meta-Research-Agent">
             <StackPanel>
                 <TextBlock x:Name="MetaDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="#5A6676" Margin="0,0,0,10"
                            Text="Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne &amp; Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live."/>
@@ -55,8 +57,8 @@
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="UpdateMetaBtn" Content="Meta jetzt per KI aktualisieren" Padding="12,6" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,8,0" Click="UpdateMetaBtn_Click"/>
-                    <Button x:Name="RestoreMetaBtn" Content="Standard-Meta wiederherstellen" Padding="10,6" Click="RestoreMetaBtn_Click"/>
+                    <Button x:Name="UpdateMetaBtn" Content="Meta jetzt per KI aktualisieren" Style="{StaticResource Haupt}" Margin="0,0,8,0" Click="UpdateMetaBtn_Click"/>
+                    <Button x:Name="RestoreMetaBtn" Content="Standard-Meta wiederherstellen" Click="RestoreMetaBtn_Click"/>
                 </StackPanel>
                 <TextBlock x:Name="MetaStatusText" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>

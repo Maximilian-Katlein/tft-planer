@@ -7,42 +7,34 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 5
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxW = proposal.width ?? .infinity
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var lineH: CGFloat = 0
-        var usedW: CGFloat = 0
-
-        for sub in subviews {
-            let sz = sub.sizeThatFits(.unspecified)
-            if x > 0 && x + sz.width > maxW {
+    func lage(_ groessen: [CGSize], breite: CGFloat) -> (punkte: [CGPoint], groesse: CGSize) {
+        var punkte: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, lineH: CGFloat = 0, usedW: CGFloat = 0
+        for sz in groessen {
+            if x > 0 && x + sz.width > breite + 1 {
                 x = 0
                 y += lineH + lineSpacing
                 lineH = 0
             }
+            punkte.append(CGPoint(x: x, y: y))
             usedW = max(usedW, x + sz.width)
             lineH = max(lineH, sz.height)
             x += sz.width + spacing
         }
-        return CGSize(width: min(usedW, maxW), height: y + lineH)
+        return (punkte, CGSize(width: usedW, height: y + lineH))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxW = proposal.width ?? .infinity
+        let g = lage(subviews.map { $0.sizeThatFits(.unspecified) }, breite: maxW).groesse
+        return CGSize(width: min(g.width, maxW), height: g.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        var y = bounds.minY
-        var lineH: CGFloat = 0
-
-        for sub in subviews {
-            let sz = sub.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + sz.width > bounds.maxX {
-                x = bounds.minX
-                y += lineH + lineSpacing
-                lineH = 0
-            }
-            sub.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
-            lineH = max(lineH, sz.height)
-            x += sz.width + spacing
+        let groessen = subviews.map { $0.sizeThatFits(.unspecified) }
+        let punkte = lage(groessen, breite: bounds.width).punkte
+        for (i, sub) in subviews.enumerated() {
+            sub.place(at: CGPoint(x: bounds.minX + punkte[i].x, y: bounds.minY + punkte[i].y), proposal: ProposedViewSize(groessen[i]))
         }
     }
 }

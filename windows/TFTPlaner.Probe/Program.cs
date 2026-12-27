@@ -28,6 +28,7 @@ public static class Program
         Environment.SetEnvironmentVariable("PATH", AppContext.BaseDirectory + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
 
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources = new ResourceDictionary { Source = new Uri("/TFT-Planer;component/Stil.xaml", UriKind.Relative) };
         app.Startup += async (_, _) =>
         {
             try { await LaufAsync(ziel, arbeit); }

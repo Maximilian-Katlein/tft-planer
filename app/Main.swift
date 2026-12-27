@@ -1021,6 +1021,21 @@ func tastenRegistrieren() {
         soll(c.fuer(.de) == c, "Deutsch unverändert: \(c.name)")
     }
 
+    var falsch = 0
+    for n in 2...9 {
+        for schritt in 0...60 {
+            let k = 0.75 + CGFloat(schritt) * 0.01
+            for start in [12, 94, 82 * k + 12] as [CGFloat] {
+                let g = Array(repeating: CGSize(width: 49 * k, height: 50 * k), count: n)
+                let f = FlowLayout(spacing: 6, lineSpacing: 4)
+                let mass = f.lage(g, breite: .infinity).groesse
+                let feld = CGRect(x: start, y: 0, width: mass.width, height: mass.height)
+                if f.lage(g, breite: feld.maxX - feld.minX).groesse.height != mass.height { falsch += 1 }
+            }
+        }
+    }
+    soll(falsch == 0, "Units bleiben bei jeder Schriftgröße in ihrer Zeile")
+
     let alle = HStack(alignment: .top, spacing: 18) {
         VStack(spacing: 14) {
             VStack(spacing: 5) {

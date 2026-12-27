@@ -242,6 +242,7 @@ public sealed class BildFenster : Window
         Width = Math.Min(1040, SystemParameters.WorkArea.Width);
         Height = Math.Min(700, SystemParameters.WorkArea.Height);
         Background = Brushes.White;
+        FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
 
@@ -252,7 +253,7 @@ public sealed class BildFenster : Window
         wahl.SelectionChanged += (_, _) => bild.Source = wahl.SelectedIndex < 0 ? null : Lade(state.Partien.BildPfad(bilder[wahl.SelectedIndex].Datei), 1440);
         wahl.SelectedIndex = Math.Max(0, bilder.FindIndex(b => b.Datei == start));
 
-        var ordner = new Button { Content = Lang.T("Im Explorer zeigen", "Show in Explorer", lang), Padding = new Thickness(10, 4, 10, 4) };
+        var ordner = new Button { Content = Lang.T("Im Explorer zeigen", "Show in Explorer", lang) };
         ordner.Click += (_, _) => Process.Start("explorer.exe", $"/select,\"{state.Partien.BildPfad(bilder[wahl.SelectedIndex].Datei)}\"");
         var knoepfe = new StackPanel { Orientation = Orientation.Horizontal, Children = { wahl, ordner } };
         DockPanel.SetDock(knoepfe, Dock.Right);

@@ -16,7 +16,7 @@
                     <TextBlock x:Name="CalibTitle" Text="4×7 Board-Kalibrierung" FontSize="13" FontWeight="Bold" Foreground="#17202B" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Button x:Name="AutoVisionBtn" Content="Auto" Padding="9,4" Margin="0,0,6,0" Click="AutoVisionBtn_Click"/>
                     <Button x:Name="ResetBoardBtn" Content="Standard" Padding="9,4" Margin="0,0,6,0" Click="ResetBoardBtn_Click"/>
-                    <Button x:Name="DoneBoardBtn" Content="Fertig" Padding="11,4" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Click="DoneBoardBtn_Click"/>
+                    <Button x:Name="DoneBoardBtn" Content="Fertig" Style="{StaticResource Haupt}" Click="DoneBoardBtn_Click"/>
                 </StackPanel>
             </Border>
         </Canvas>

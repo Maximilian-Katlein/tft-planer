@@ -115,7 +115,7 @@ public partial class MainWindow : Window
             AutoBoardBtn.Content = Lang.T("Auto-Board", "Auto Board", lang);
             CheckNowBtn.Content = _state.CoachLaedt
                 ? Lang.T("Prüfe…", "Checking…", lang)
-                : Lang.T("Jetzt prüfen (Ctrl+Alt+F)", "Check Now (Ctrl+Alt+F)", lang);
+                : Lang.T("Jetzt prüfen", "Check Now", lang);
             CheckNowBtn.IsEnabled = _state.LiveAktiv && !_state.CoachLaedt;
 
             LiveCheckBox.Content = Lang.T("Live-Feedback", "Live Feedback", lang);
@@ -123,7 +123,7 @@ public partial class MainWindow : Window
             AutoRoundCheckBox.Content = Lang.T("Auto bei Rundenwechsel", "Auto on round change", lang);
             AutoRoundCheckBox.IsChecked = _state.AutoBeiRunde;
             AutoRoundCheckBox.IsEnabled = _state.LiveAktiv;
-            BoardHexCheckBox.Content = Lang.T("Board-Hex (Ctrl+Alt+B)", "Board Hex (Ctrl+Alt+B)", lang);
+            BoardHexCheckBox.Content = Lang.T("Board-Hex", "Board Hex", lang);
             BoardHexCheckBox.IsChecked = _state.BoardAktiv;
             LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
             LockCheckBox.IsChecked = _state.Gesperrt;
