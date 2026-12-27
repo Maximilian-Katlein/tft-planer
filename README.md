@@ -7,14 +7,16 @@ A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactic
 ## Screenshots
 
 ### In game
-Real matches on macOS, other players' names blurred. The bar at the top left shows the plan for the current round and the coach's advice, and the glowing hexes show where each unit goes.
-![Overlay with plan, coach advice and one board hex in round 2-7](docs/match-early.jpg)
+Screenshots from a real match with the overlay of the current version drawn on top. The advice is the live coach's own answer to each screenshot. Player names are blurred.
 
-Late game with the full board plan:
-![Overlay with the full board plan in round 5-7](docs/match-late.jpg)
+Round 3-7: buy Vi for a fourth Juggernaut, save the rest. The red spotlights mark bench units the plan does not need.
+![Overlay in round 3-7 with plan, coach advice, board hexes and three sell markers](docs/match-early.jpg)
 
-The red spotlight marks bench units you can sell (drawn by the app on a screenshot from round 4-7 of the same match):
-![Two bench units marked with a red spotlight](docs/sell-marker.jpg)
+Round 4-7, after the pivot from Draven to Vayne: the plan, the board hexes and the sell markers all follow the new comp.
+![Overlay in round 4-7 after switching to Juggernaut Vayne](docs/match-pivot.jpg)
+
+Round 6-1: 106 gold in the bank, so go to level 9.
+![Overlay in round 6-1 with the final board plan](docs/match-late.jpg)
 
 ### Comps
 | Windows | macOS |
