@@ -291,6 +291,13 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
     let neu = PartienSpeicher(ordner: ordner)
     soll(neu.partien.isEmpty && ((try? FileManager.default.contentsOfDirectory(atPath: ordner.path)) ?? []).contains { $0.hasPrefix("partien-defekt") }, "Kaputte Datei bleibt gesichert")
 
+    let blind = PartienSpeicher(ordner: FileManager.default.temporaryDirectory.appending(path: "tft-blind-\(UUID().uuidString)"))
+    blind.neueRunde(Runde(stage: 2, round: 1), comp: c[0], patch: "19.2", level: nil, hp: nil)
+    blind.neueRunde(Runde(stage: 2, round: 2), comp: c[0], patch: "19.2", level: 5, hp: 90)
+    blind.neueRunde(Runde(stage: 2, round: 3), comp: c[0], patch: "19.2", level: nil, hp: nil)
+    soll(blind.aktive?.level == 5 && blind.aktive?.hp == 90 && blind.aktive?.round == 3, "Runde ohne gelesenes Level läuft weiter")
+    try? FileManager.default.removeItem(at: blind.ordner)
+
     let jpg = PartienSpeicher.jpg(vorschau)!
     for (comp, platz, ende, level, vor, dauer) in [(4, 6, Runde(stage: 5, round: 3), 8, 75, 31), (0, 2, Runde(stage: 6, round: 5), 9, 51, 37), (1, nil, Runde(stage: 5, round: 5), 7, 27, 33), (2, 1, Runde(stage: 6, round: 6), 9, 3, 38)] as [(Int, Int?, Runde, Int, Double, Double)] {
         let t = Date().addingTimeInterval(-vor * 3600), schluss = t.addingTimeInterval(dauer * 60)

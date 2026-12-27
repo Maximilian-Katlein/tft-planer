@@ -147,8 +147,8 @@ enum PlatzLeser {
             beginne(r, comp, patch, jetzt)
         }
         entwurf?.ende = jetzt
-        entwurf?.level = level ?? entwurf?.level
-        entwurf?.hp = hp ?? entwurf?.hp
+        if let level { entwurf?.level = level }
+        if let hp { entwurf?.hp = hp }
         merkeComp(comp)
         uebernehmen()
     }
