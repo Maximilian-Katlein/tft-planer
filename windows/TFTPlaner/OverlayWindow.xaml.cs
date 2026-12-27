@@ -47,6 +47,16 @@ public partial class OverlayWindow : Window
                 _state.SaveOverlayPosition(Left, Top);
         };
 
+        SizeChanged += (_, e) =>
+        {
+            if (_syncingBounds || _resizing || !IsVisible) return;
+            var (bw, bh) = _state.OverlayBaseSize;
+            double dw = Math.Abs(e.NewSize.Width - e.PreviousSize.Width);
+            double dh = Math.Abs(e.NewSize.Height - e.PreviousSize.Height);
+            double raw = dw >= dh ? (e.NewSize.Width / bw) : (e.NewSize.Height / bh);
+            _state.Skala = Math.Clamp(raw, 0.45, 1.6);
+        };
+
         ResizeGrip.MouseLeftButtonDown += ResizeGrip_MouseDown;
         ResizeGrip.MouseMove += ResizeGrip_MouseMove;
         ResizeGrip.MouseLeftButtonUp += ResizeGrip_MouseUp;
@@ -106,7 +116,7 @@ public partial class OverlayWindow : Window
         double sX = (bw * _resizeStartScale + dx) / bw;
         double sY = (bh * _resizeStartScale + dy) / bh;
         double raw = Math.Abs(dx) >= Math.Abs(dy) ? sX : sY;
-        _state.Skala = Math.Clamp(raw, 0.5, 1.4);
+        _state.Skala = Math.Clamp(raw, 0.45, 1.6);
         e.Handled = true;
     }
 
@@ -122,6 +132,7 @@ public partial class OverlayWindow : Window
     {
         var comp = _state.Comp;
         var phase = _state.CurrentPhase;
+        var lang = _state.Language;
         bool narrow = _state.Schmal;
 
         // Card 1: Plan
@@ -132,7 +143,7 @@ public partial class OverlayWindow : Window
 
         PlanRoundText.Text = (_state.VonHand ? null : _state.Runde?.Text) ?? phase.Ab;
         PlanRoundText.FontSize = narrow ? 19 : 26;
-        PlanActionText.Text = phase.Aktion;
+        PlanActionText.Text = Lang.TranslateAction(phase.Aktion, lang);
         PlanActionText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         PlanCarryText.Text = comp.Items.Count > 0 ? comp.Items[0].Unit.Name : "";
         PlanCarryText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
@@ -146,7 +157,7 @@ public partial class OverlayWindow : Window
             PlanGoalText.Text = phase.Ziel;
             PlanNextText.Text = _state.PhaseIndex + 1 < comp.Phasen.Count
                 ? $"→ {comp.Phasen[_state.PhaseIndex + 1].Ab} {comp.Phasen[_state.PhaseIndex + 1].Kurz}"
-                : "→ Endboard";
+                : Lang.T("→ Endboard", "→ Final board", lang);
             PlanPivotText.Text = $"Pivot: {comp.PivotKurz}";
 
             PlanUnitsPanel.Children.Clear();
@@ -174,7 +185,9 @@ public partial class OverlayWindow : Window
             ? rat.Aktion.Color()
             : (hits.Count > 0 ? LiveAktion.Kaufen.Color() : LiveAktion.Halten.Color());
         LiveBadgeBg.Background = new SolidColorBrush(badgeColor);
-        LiveActionText.Text = _state.CoachLaedt ? "✦ Prüfe…" : (rat?.Aktion.Title() ?? (hits.Count > 0 ? "Shop" : "Live"));
+        LiveActionText.Text = _state.CoachLaedt
+            ? Lang.T("✦ Prüfe…", "✦ Check…", lang)
+            : (rat?.Aktion.Title(lang) ?? (hits.Count > 0 ? "Shop" : "Live"));
         LiveActionText.FontSize = narrow ? 11.5 : 13.5;
 
         var s1Parts = new List<string>();
@@ -203,10 +216,10 @@ public partial class OverlayWindow : Window
         string mainText = rat is not null
             ? rat.Empfehlung
             : (_state.CoachFehler ?? (hits.Count > 0
-                ? "Passende Units im Shop — Ctrl+Alt+F für volle Board- & Pivot-Analyse"
+                ? Lang.T("Passende Units im Shop — Ctrl+Alt+F für volle Board- & Pivot-Analyse", "Matching units in shop — Ctrl+Alt+F for full board & pivot analysis", lang)
                 : (_state.AutoBeiRunde
-                    ? $"Coach ({_state.Modell.Title()}) bereit — prüft bei Rundenwechsel & per Ctrl+Alt+F"
-                    : $"Coach ({_state.Modell.Title()}) bereit — Ctrl+Alt+F für sofortige Empfehlung")));
+                    ? Lang.T($"Coach ({_state.Provider.Short()}) bereit — prüft bei Rundenwechsel & per Ctrl+Alt+F", $"Coach ({_state.Provider.Short()}) ready — checks on round change & Ctrl+Alt+F", lang)
+                    : Lang.T($"Coach ({_state.Provider.Short()}) bereit — Ctrl+Alt+F für sofortige Empfehlung", $"Coach ({_state.Provider.Short()}) ready — press Ctrl+Alt+F for instant advice", lang))));
 
         Brush textBrush = (_state.CoachFehler is not null && rat is null)
             ? new SolidColorBrush(Color.FromRgb(184, 31, 41))
@@ -231,7 +244,7 @@ public partial class OverlayWindow : Window
             {
                 LiveBuyRow.Children.Add(new TextBlock
                 {
-                    Text = rat is not null ? "Kaufen:" : "Shop:",
+                    Text = rat is not null ? Lang.T("Kaufen:", "Buy:", lang) : "Shop:",
                     FontSize = 11.5,
                     FontWeight = FontWeights.Bold,
                     Foreground = new SolidColorBrush(Color.FromRgb(26, 122, 66)),
@@ -245,7 +258,7 @@ public partial class OverlayWindow : Window
             {
                 LiveBuyRow.Children.Add(new TextBlock
                 {
-                    Text = rat is not null ? "Live-Empfehlung" : $"Coach · {_state.Modell.Title()}",
+                    Text = rat is not null ? Lang.T("Live-Empfehlung", "Live Advice", lang) : $"Coach · {_state.Provider.Short()}",
                     FontSize = 11.5,
                     FontWeight = FontWeights.Bold,
                     Foreground = new SolidColorBrush(Color.FromRgb(102, 112, 128)),
@@ -264,7 +277,7 @@ public partial class OverlayWindow : Window
                 LivePivotPill.Background = Brushes.Transparent;
                 LivePivotPillText.Foreground = new SolidColorBrush(Color.FromRgb(26, 122, 66));
                 var sec = rat.DauerMs is int ms ? $" · {ms / 1000.0:0.0}s · Ctrl+Alt+F" : " · Ctrl+Alt+F";
-                LivePivotPillText.Text = "Bleiben" + sec;
+                LivePivotPillText.Text = Lang.T("Bleiben", "Stay", lang) + sec;
             }
             else
             {

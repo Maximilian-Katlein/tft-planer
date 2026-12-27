@@ -20,6 +20,7 @@ internal static class NativeWin32
     public const uint VK_UP = 0x26;
     public const uint VK_RIGHT = 0x27;
     public const uint VK_DOWN = 0x28;
+    public const uint VK_B = 0x42;
     public const uint VK_F = 0x46;
     public const uint VK_H = 0x48;
     public const uint VK_L = 0x4C;

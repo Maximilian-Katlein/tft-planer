@@ -1,6 +1,7 @@
 using System.IO;
 using SixLabors.ImageSharp;
 using Xunit;
+using WpfSize = System.Windows.Size;
 
 namespace TFTPlaner.Tests;
 
@@ -9,7 +10,7 @@ public sealed class CoreTests
     private static DataStore LoadStore()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "Resources");
-        return new DataStore(dir);
+        return new DataStore(dir, Path.Combine(Path.GetTempPath(), "tft-planer-test-" + Guid.NewGuid().ToString("N")));
     }
 
     [Theory]
@@ -51,21 +52,40 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void LiveRatParsesMarkdownJsonAndTips()
+    public void PerspectiveBoardTrapezoidMatchesGeometry()
+    {
+        var tr = BoardTrapez.Standard();
+        var sz = new WpfSize(1920, 1080);
+        var fL = tr.HexCenter(0, 0, sz);
+        var fR = tr.HexCenter(0, 6, sz);
+        var bL = tr.HexCenter(3, 0, sz);
+        var bR = tr.HexCenter(3, 6, sz);
+        var r1c0 = tr.HexCenter(1, 0, sz);
+
+        Assert.True((bR.X - bL.X) > (fR.X - fL.X));
+        Assert.True(bL.Y > fL.Y);
+        Assert.True(r1c0.X > fL.X);
+        Assert.Equal(6, tr.HexPolygon(2, 3, sz).Length);
+    }
+
+    [Fact]
+    public void LiveRatParsesMarkdownJsonTipsAndHexLayout()
     {
         var store = LoadStore();
         var raw = """
         ```json
-        {"aktion":"ROLLEN","runde":"3-2","level":6,"gold":54,"hp":78,"kaufen":["Qiyana","Gragas"],"empfehlung":"Über 50g slow-rollen bis Qiyana 3★.","items":"Hand of Justice bauen","board":"K'Sante Mitte","pivot":{"empfohlen":false,"comp":null,"grund":"Items passen."}}
+        {"aktion":"ROLLEN","runde":"3-2","level":6,"gold":54,"hp":78,"kaufen":["Qiyana","Gragas"],"empfehlung":"Über 50g slow-rollen bis Qiyana 3★.","items":"Hand of Justice bauen","board":"K'Sante Mitte","aufstellung":[{"unit":"Qiyana","row":1,"col":0,"rolle":"carry","warnung":true},{"unit":"Gragas","row":0,"col":2,"rolle":"tank","warnung":false}],"pivot":{"empfohlen":false,"comp":null,"grund":"Items passen."}}
         ```
         """;
-        var rat = LiveRat.Parse(raw, store.Plan.Comps, 3100);
+        var rat = LiveRat.Parse(raw, store.Plan.Comps, 3100, store);
         Assert.NotNull(rat);
         Assert.Equal(LiveAktion.Rollen, rat!.Aktion);
         Assert.Equal(54, rat.Gold);
         Assert.Equal(2, rat.KaufUnits(store).Count);
         Assert.Equal("Hand of Justice bauen", rat.ItemsTipp);
         Assert.Equal("K'Sante Mitte", rat.BoardTipp);
+        Assert.Equal(2, rat.Aufstellung.Count);
+        Assert.True(rat.Aufstellung[0].Warnung);
         Assert.False(rat.Pivot.Empfohlen);
     }
 
@@ -75,7 +95,7 @@ public sealed class CoreTests
         var store = LoadStore();
         var stream = "{\"type\":\"result\",\"result\":\"{\\\"aktion\\\":\\\"PIVOT\\\",\\\"runde\\\":\\\"3-5\\\",\\\"level\\\":6,\\\"gold\\\":32,\\\"hp\\\":48,\\\"kaufen\\\":[\\\"Draven\\\",\\\"Braum\\\"],\\\"empfehlung\\\":\\\"Wechsle auf Draven und Kai'Sa.\\\",\\\"pivot\\\":{\\\"empfohlen\\\":true,\\\"comp\\\":\\\"Draven und Kai'Sa\\\",\\\"grund\\\":\\\"Umkämpft\\\"}}\"}";
         var extracted = ClaudeCoach.ExtractStreamAnswer(stream);
-        var rat = LiveRat.Parse(extracted, store.Plan.Comps, 3400);
+        var rat = LiveRat.Parse(extracted, store.Plan.Comps, 3400, store);
         Assert.NotNull(rat);
         Assert.Equal(LiveAktion.Pivot, rat!.Aktion);
         Assert.True(rat.Pivot.Empfohlen);
@@ -95,7 +115,15 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void AllCompsHaveValidCodesAndDecodableWebpAssets()
+    public void LanguageHelpersTranslateActions()
+    {
+        Assert.Equal("Roll", Lang.TranslateAction("Rollen", AppLanguage.En));
+        Assert.Equal("Buy", LiveAktion.Kaufen.Title(AppLanguage.En));
+        Assert.Equal("Kaufen", LiveAktion.Kaufen.Title(AppLanguage.De));
+    }
+
+    [Fact]
+    public void AllCompsHaveValidCodesHexLayoutsAndWebpAssets()
     {
         var store = LoadStore();
         Assert.True(store.Plan.Comps.Count >= 5);
@@ -103,6 +131,8 @@ public sealed class CoreTests
         {
             Assert.Equal(40, c.Code.Length);
             Assert.EndsWith("TFTSet19", c.Code);
+            Assert.NotNull(c.Aufstellung);
+            Assert.True(c.Aufstellung!.Count >= 6);
             foreach (var u in c.Phasen.SelectMany(p => p.Board).Concat(c.Board))
             {
                 var path = store.ImagePath(u.Bild);

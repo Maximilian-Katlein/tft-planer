@@ -55,10 +55,10 @@ struct TextKaufChip: View {
 }
 
 struct Leiste: View {
-    let comp: Comp; let index: Int; let runde: String?; let schmal: Bool
-    var phase: Phase { comp.phasen[index] }
+    let comp: Comp; let index: Int; let runde: String?; let schmal: Bool; var sprache: Sprache = .de
+    var phase: Phase { comp.phasen[min(index, comp.phasen.count - 1)] }
     var danach: String {
-        guard index + 1 < comp.phasen.count else { return "Endboard" }
+        guard index + 1 < comp.phasen.count else { return L("Endboard", "Final board", sprache) }
         let n = comp.phasen[index + 1]
         return "\(n.ab) \(n.kurz)"
     }
@@ -67,8 +67,8 @@ struct Leiste: View {
             VStack(spacing: 1) {
                 Text(runde ?? phase.ab).font(.system(size: schmal ? 19 : 26, weight: .bold).monospacedDigit())
                 if !schmal {
-                    Text(phase.aktion).font(.system(size: 13, weight: .semibold))
-                    Text(comp.items[0].unit.name).font(.system(size: 11)).opacity(0.92).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(uebersetzeAktion(phase.aktion, sprache)).font(.system(size: 13, weight: .semibold))
+                    Text(comp.items.first?.unit.name ?? "").font(.system(size: 11)).opacity(0.92).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             .foregroundStyle(.white).frame(width: schmal ? 64 : 84).frame(maxHeight: .infinity)
@@ -126,6 +126,7 @@ struct LiveFeedbackZeile: View {
     let modell: CoachModell
     let autoBeiRunde: Bool
     let schmal: Bool
+    var sprache: Sprache = .de
 
     private var badgeFarbe: Color {
         if let rat { return rat.aktion.farbe }
@@ -134,8 +135,8 @@ struct LiveFeedbackZeile: View {
     }
 
     private var badgeTitel: String {
-        if laedt { return "Prüfe…" }
-        if let rat { return rat.aktion.titel }
+        if laedt { return L("Prüfe…", "Checking…", sprache) }
+        if let rat { return rat.aktion.titel(fuer: sprache) }
         if !shopTreffer.isEmpty { return "Shop" }
         return "Live"
     }
@@ -168,11 +169,11 @@ struct LiveFeedbackZeile: View {
         if let rat { return rat.empfehlung }
         if let fehler { return fehler }
         if !shopTreffer.isEmpty {
-            return "Passende Units im Shop — ⌃⌥F für volle Board- & Pivot-Analyse"
+            return L("Passende Units im Shop — ⌃⌥F für volle Board- & Pivot-Analyse", "Matching units in shop — press ⌃⌥F for full board & pivot analysis", sprache)
         }
         return autoBeiRunde
-            ? "Coach (\(modell.titel)) bereit — prüft bei Rundenwechsel & per ⌃⌥F"
-            : "Coach (\(modell.titel)) bereit — ⌃⌥F für sofortige Empfehlung"
+            ? L("Coach (\(modell.titel)) bereit — prüft bei Rundenwechsel & per ⌃⌥F", "Coach (\(modell.titel)) ready — checks on round change & via ⌃⌥F", sprache)
+            : L("Coach (\(modell.titel)) bereit — ⌃⌥F für sofortige Empfehlung", "Coach (\(modell.titel)) ready — press ⌃⌥F for instant advice", sprache)
     }
 
     var body: some View {
@@ -227,13 +228,13 @@ struct LiveFeedbackZeile: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 5) {
                         if !gezeigteUnits.isEmpty || !freieKaeufe.isEmpty {
-                            Text(rat != nil ? "Kaufen:" : "Shop:")
+                            Text(rat != nil ? L("Kaufen:", "Buy:", sprache) : "Shop:")
                                 .font(.system(size: 11.5, weight: .bold))
                                 .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.26))
                             ForEach(gezeigteUnits, id: \.self) { KaufChip(unit: $0) }
                             ForEach(freieKaeufe, id: \.self) { TextKaufChip(name: $0) }
                         } else {
-                            Text(rat != nil ? "Live-Empfehlung" : "Coach · \(modell.titel)")
+                            Text(rat != nil ? L("Live-Empfehlung", "Live Advice", sprache) : "Coach · \(modell.titel)")
                                 .font(.system(size: 11.5, weight: .bold))
                                 .foregroundStyle(.secondary)
                         }
@@ -294,7 +295,7 @@ struct LiveFeedbackZeile: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
         } else if let rat {
             HStack(spacing: 5) {
-                Text("Bleiben")
+                Text(L("Bleiben", "Stay", sprache))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.26))
                 if let ms = rat.dauerMs {
@@ -367,12 +368,12 @@ final class GriffNSView: NSView {
         let sX = (Double(basis.width) * startSkala + Double(dx)) / Double(basis.width)
         let sY = (Double(basis.height) * startSkala + Double(dy)) / Double(basis.height)
         let roh = abs(dx) >= abs(dy) ? sX : sY
-        let neu = min(max(roh, 0.5), 1.4)
+        let neu = min(max(roh, 0.45), 1.6)
         MainActor.assumeIsolated { z.skala = neu }
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let alpha: CGFloat = hover ? 0.75 : 0.34
+        let alpha: CGFloat = hover ? 0.78 : 0.36
         NSColor(calibratedRed: 0.09, green: 0.125, blue: 0.17, alpha: alpha).setStroke()
         let pfad = NSBezierPath()
         pfad.lineWidth = 1.6
@@ -392,7 +393,7 @@ struct LeisteLive: View {
         let basis = z.overlayBasisGroesse
         ZStack(alignment: .bottomTrailing) {
             VStack(alignment: .leading, spacing: 5) {
-                Leiste(comp: z.comp, index: z.phase, runde: z.vonHand ? nil : z.runde?.text, schmal: z.schmal)
+                Leiste(comp: z.comp, index: z.phase, runde: z.vonHand ? nil : z.runde?.text, schmal: z.schmal, sprache: z.sprache)
                 if z.liveAktiv {
                     LiveFeedbackZeile(
                         comp: z.comp,
@@ -403,7 +404,8 @@ struct LeisteLive: View {
                         fehler: z.coachFehler,
                         modell: z.modell,
                         autoBeiRunde: z.autoBeiRunde,
-                        schmal: z.schmal
+                        schmal: z.schmal,
+                        sprache: z.sprache
                     )
                 }
             }
@@ -413,7 +415,7 @@ struct LeisteLive: View {
             if !z.gesperrt {
                 GroessenGriffView(z: z)
                     .frame(width: 22, height: 22)
-                    .help("Ziehen zum Vergrößern/Verkleinern")
+                    .help("An jeder Kante oder hier ziehen zum Vergrößern/Verkleinern")
             }
         }
         .frame(width: basis.width * z.skala, height: basis.height * z.skala, alignment: .topLeading)
@@ -434,19 +436,104 @@ struct PhasenZeile: View {
     }
 }
 
+struct KontoUndMetaSheet: View {
+    @ObservedObject var z: Zustand
+    var body: some View {
+        let s = z.sprache
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(L("Konto & KI-Meta-Agent", "Account & AI Meta Agent", s)).font(.system(size: 22, weight: .bold))
+                Spacer()
+                Button(L("Schließen", "Close", s)) { z.zeigeKontoSheet = false }
+            }
+
+            GroupBox(L("KI-Subscription / Anbieter verbinden", "Connect AI Subscription / Provider", s)) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker(L("Anbieter", "Provider", s), selection: $z.anbieter) {
+                        ForEach(AboAnbieter.allCases) { a in Text(a.titel).tag(a) }
+                    }.pickerStyle(.segmented)
+
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(z.anbieterBereit(z.anbieter) ? Color.green : Color.orange)
+                            .frame(width: 10, height: 10)
+                        Text(z.anbieterBereit(z.anbieter)
+                             ? L("\(z.anbieter.titel) ist bereit.", "\(z.anbieter.titel) is ready.", s)
+                             : L("\(z.anbieter.titel) nicht gefunden — CLI installieren & einloggen.", "\(z.anbieter.titel) not found — install CLI & sign in.", s))
+                            .font(.system(size: 13))
+                        Spacer()
+                        if z.anbieter != .api {
+                            Button(L("Abo verbinden (Login)", "Connect Subscription (Login)", s)) { CliSuche.oeffneLoginImTerminal(fuer: z.anbieter) }
+                        }
+                    }
+
+                    if z.anbieter == .claude {
+                        HStack {
+                            Text(L("Claude-Modell:", "Claude model:", s)).font(.system(size: 13))
+                            Picker("", selection: $z.modell) {
+                                ForEach(CoachModell.allCases) { m in Text(m.titel).tag(m) }
+                            }.pickerStyle(.segmented).frame(width: 160)
+                        }
+                    }
+
+                    if z.anbieter == .api {
+                        SecureField(L("Anthropic (sk-ant-…), Gemini (AIza…) oder OpenAI (sk-…) Key", "Anthropic (sk-ant-…), Gemini (AIza…) or OpenAI (sk-…) key", s), text: $z.apiKey)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                }.padding(8)
+            }
+
+            GroupBox(L("KI-Meta-Research-Agent", "AI Meta Research Agent", s)) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne & Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live.",
+                           "The agent fetches current top comps including 4×7 hex layouts from tft.build, builds fresh phase plans & pivot rules with your connected AI subscription, and updates the app live.", s))
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Button(z.metaLaedt ? L("Agent recherchiert…", "Agent researching…", s) : L("Meta jetzt per KI aktualisieren", "Update Meta with AI now", s)) {
+                            z.aktualisiereMetaMitAgent()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(z.metaLaedt || !z.anbieterBereit(z.anbieter))
+                        Button(L("Standard-Meta wiederherstellen", "Restore default meta", s)) { z.stelleStandardMetaWiederHer() }
+                            .disabled(z.metaLaedt)
+                        Spacer()
+                    }
+                    if !z.metaStatus.isEmpty {
+                        Text(z.metaStatus).font(.system(size: 12.5)).foregroundStyle(tinte)
+                    }
+                }.padding(8)
+            }
+
+            Spacer()
+        }
+        .padding(22)
+        .frame(width: 560, height: 390)
+        .foregroundStyle(tinte)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
+    }
+}
+
 struct Hauptfenster: View {
     @ObservedObject var z: Zustand
     var body: some View {
+        let s = z.sprache
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Comps").font(.system(size: 26, weight: .bold)).padding(.bottom, 10)
+                HStack {
+                    Text("Comps").font(.system(size: 26, weight: .bold))
+                    Spacer()
+                    Picker("", selection: $z.sprache) {
+                        ForEach(Sprache.allCases) { sp in Text(sp.kurz).tag(sp) }
+                    }.pickerStyle(.segmented).frame(width: 78)
+                }.padding(.bottom, 10)
                 ForEach(Array(Daten.plan.comps.enumerated()), id: \.offset) { i, c in
                     Button { z.waehle(i) } label: {
                         HStack {
-                            UnitBild(unit: c.items[0].unit, groesse: 40)
+                            if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
                             VStack(alignment: .leading) {
                                 Text(c.name).font(.system(size: 15, weight: .semibold))
-                                Text("\(c.stil), Schnitt \(c.schnitt.replacingOccurrences(of: ".", with: ","))").font(.system(size: 13))
+                                Text("\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt.replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
                             }
                             Spacer()
                         }
@@ -456,16 +543,20 @@ struct Hauptfenster: View {
                     }.buttonStyle(.plain)
                 }
                 Spacer()
-                Text("Patch \(Daten.plan.patch), Stand \(Daten.plan.stand)").font(.system(size: 13))
+                Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 6)
+                Text("Patch \(Daten.plan.patch), \(L("Stand", "Updated", s)) \(Daten.plan.stand)").font(.system(size: 13))
             }
+            .id(z.planRevision)
             .padding(24).frame(width: 300)
             Divider()
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(z.comp.name).font(.system(size: 26, weight: .bold))
                     Spacer()
-                    Button(z.kopiert ? "Kopiert" : "Team-Code kopieren") { z.kopiere() }.controlSize(.large)
-                    Button(z.laeuft ? "Leiste beenden" : "Leiste starten") { z.laeuft ? z.stopp() : z.start() }
+                    Button(z.kopiert ? L("Kopiert", "Copied", s) : L("Team-Code kopieren", "Copy Team Code", s)) { z.kopiere() }.controlSize(.large)
+                    Button(z.laeuft ? L("Leiste beenden", "Stop Overlay", s) : L("Leiste starten", "Start Overlay", s)) { z.laeuft ? z.stopp() : z.start() }
                         .controlSize(.large).buttonStyle(.borderedProminent)
                 }
                 Text(z.comp.start).font(.system(size: 15))
@@ -478,31 +569,31 @@ struct Hauptfenster: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Divider()
-                HStack(spacing: 14) {
-                    Toggle("Live-Feedback", isOn: $z.liveAktiv).toggleStyle(.checkbox)
-                    Toggle("Auto bei Rundenwechsel", isOn: $z.autoBeiRunde).toggleStyle(.checkbox).disabled(!z.liveAktiv)
-                    Picker("", selection: $z.modell) {
-                        ForEach(CoachModell.allCases) { m in Text(m.titel).tag(m) }
-                    }
-                    .pickerStyle(.segmented).frame(width: 145).disabled(!z.liveAktiv)
+                HStack(spacing: 12) {
+                    Toggle(L("Live-Feedback", "Live Feedback", s), isOn: $z.liveAktiv).toggleStyle(.checkbox)
+                    Toggle(L("Auto bei Rundenwechsel", "Auto on round change", s), isOn: $z.autoBeiRunde).toggleStyle(.checkbox).disabled(!z.liveAktiv)
+                    Toggle(L("Board-Hex (⌃⌥B)", "Board Hex (⌃⌥B)", s), isOn: $z.boardAktiv).toggleStyle(.checkbox)
                     Spacer()
-                    Button(z.coachLaedt ? "Prüfe…" : "Jetzt prüfen (⌃⌥F)") { z.liveAnalyse(grund: "Manuell") }
+                    Button(z.coachLaedt ? L("Prüfe…", "Checking…", s) : L("Jetzt prüfen (⌃⌥F)", "Check Now (⌃⌥F)", s)) { z.liveAnalyse(grund: L("Manuell", "Manual", s)) }
                         .disabled(!z.liveAktiv || z.coachLaedt)
                 }
-                HStack(spacing: 14) {
-                    Button(z.einrichten ? "Fertig" : "Runden-Rahmen") { z.einrichtenUmschalten() }
-                    Toggle("Sperren", isOn: $z.gesperrt).toggleStyle(.checkbox)
-                        .help("Overlay klickdurchlässig sperren (⌃⌥L)")
-                    Text("Größe"); Slider(value: $z.skala, in: 0.5...1.4).frame(width: 120)
+                HStack(spacing: 10) {
+                    Button(z.einrichten ? L("Fertig", "Done", s) : L("Runden-Rahmen", "Round Frame", s)) { z.einrichtenUmschalten() }
+                    Button(z.boardKalibrieren ? L("Board fertig", "Board Done", s) : L("Board kalibrieren", "Calibrate Board", s)) { z.boardKalibrierenUmschalten() }
+                    Button(L("Auto-Board", "Auto Board", s)) { z.boardPerVisionErkennen() }
+                    Toggle(L("Sperren", "Lock", s), isOn: $z.gesperrt).toggleStyle(.checkbox)
+                    Text(L("Größe", "Size", s)); Slider(value: $z.skala, in: 0.45...1.6).frame(width: 95)
                     Spacer()
-                    Text(z.status).font(.system(size: 13)).lineLimit(2)
+                    Text(z.status).font(.system(size: 12.5)).lineLimit(2)
                 }
-                Text("Overlay direkt ziehen & rechts unten skalieren · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥↓ schmal · ⌃⌥P Pivot · ⌃⌥H ausblenden")
-                    .font(.system(size: 12))
+                Text(L("Fenster an allen Kanten frei skalierbar & ziehbar · ⌃⌥B Board-Hex · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H ausblenden",
+                       "Overlay freely resizable on all edges & draggable · ⌃⌥B Board Hex · ⌃⌥F Live Check · ⌃⌥L Lock · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H Hide", s))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }.padding(24)
         }
         .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)
-        .frame(width: 1040, height: 780)
+        .frame(width: 1060, height: 800)
+        .sheet(isPresented: $z.zeigeKontoSheet) { KontoUndMetaSheet(z: z) }
     }
 }
 

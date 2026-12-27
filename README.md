@@ -1,13 +1,14 @@
 # TFT-Planer
 
-A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactics**.
-
-It keeps your active meta comp plan, phase targets, carry/tank item kits, and optional live screen-based coaching visible in a compact, freely draggable and resizable HUD — without stealing focus from the game window.
+A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactics** — with live AI coaching, glowing 4×7 hex board positioning, multi-provider subscription support, an AI Meta-Research Agent, and instant **German / English (`DE | EN`)** language switching.
 
 ## Screenshots
 
-### Overlay In-Game (with Live Claude Coach)
+### Overlay In-Game (with Live AI Coach)
 ![TFT-Planer overlay live in-game](docs/overlay-ingame.jpg)
+
+### Glowing 4×7 Hex Board Positioning Overlay (Vision-Assisted)
+![TFT-Planer 4x7 hex positioning overlay](docs/board-overlay.png)
 
 ### Main App Window
 ![TFT-Planer main window](docs/app-window.png)
@@ -19,16 +20,18 @@ It keeps your active meta comp plan, phase targets, carry/tank item kits, and op
 
 ## Features
 
-- **Curated Comp Plans & One-Click Team Planner Code:** Pick from configured meta comps (`data/plan.json` → `app/Resources/comps.json`) and copy the Team Planner import code directly to your clipboard.
-- **Automatic Round Detection:** Captures a configurable screen region (macOS: `ScreenCaptureKit` + Apple `Vision` · Windows: GDI + built-in `Windows.Media.Ocr`) to detect the current stage/round (e.g. `3-2`) and advance your phase plan automatically.
-- **Instant Local Shop & HUD OCR:** Scans the lower HUD strip every ~1.5s to highlight comp units currently appearing in your shop along with detected level & gold.
-- **Optional Claude Vision Live Coach:** On round change (toggleable) or on demand (`Ctrl+Alt+F` / `⌃⌥F`), captures the game screen (excluding the overlay itself) and asks Claude (`sonnet` or `haiku`) via the local `claude` CLI for concise, structured buy / roll / level / hold / item / board / pivot recommendations.
-- **Freely Draggable & Resizable Overlay:** Drag anywhere on the overlay to reposition it and drag the bottom-right corner grip to resize smoothly (`0.5×–1.4×`). Position and scale persist automatically. Toggle click-through lock anytime with `Ctrl+Alt+L` / `⌃⌥L`.
+- **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. Includes automatic **Apple Vision / Windows Vision** board detection plus 4-corner perspective fine-tuning, and stays 100% click-through so you can drag units straight onto the highlighted hexes.
+- **Challenger Positioning Knowledge:** Ships with exact 4×7 meta hex layouts from `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
+- **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps & hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live.
+- **Freely Draggable & Full-Window Resizable Overlay:** Drag anywhere on the overlay to move it and drag **any edge or corner** of the overlay window (or the bottom-right grip) to scale smoothly (`0.45×–1.6×`). Position and scale persist automatically. Toggle click-through lock anytime with `⌃⌥L` / `Ctrl+Alt+L`.
+- **Automatic Round & Shop OCR:** Detects current stage/round + highlights comp units in your shop with level & gold every ~1.5s locally on-device (`ScreenCaptureKit` + Apple `Vision` on macOS · GDI + `Windows.Media.Ocr` on Windows).
+- **German / English (`DE | EN`) Switch:** Instant UI and AI coach output language switch in the main window.
 
 ## Global Hotkeys
 
 | macOS | Windows | Action |
 |---|---|---|
+| `⌃⌥B` | `Ctrl+Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
 | `⌃⌥F` | `Ctrl+Alt+F` | Run live coach analysis now |
 | `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock overlay (click-through mode) |
 | `⌃⌥P` | `Ctrl+Alt+P` | Switch to pivot comp (uses coach recommendation when active) / switch back |
@@ -45,7 +48,7 @@ It keeps your active meta comp plan, phase targets, carry/tank item kits, and op
 - macOS 14.0+ (Apple Silicon `arm64`)
 - Xcode Command Line Tools (`swiftc`)
 - Screen Recording permission for `TFT-Planer.app` (System Settings → Privacy & Security → Screen & System Audio Recording)
-- Optional (for Live Coach): [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and signed in
+- Optional (for Live Coach & Meta Agent): `claude`, `codex`, or `gemini` CLI signed into your subscription — or an API key in **Account & Meta Agent**
 
 ### Build & Run
 ```zsh
@@ -69,7 +72,7 @@ Located in [`windows/`](windows/), sharing the exact same `app/Resources/comps.j
 ### Requirements
 - Windows 10 (build 19041+) or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (only required to build from source; GitHub Actions builds a self-contained `.exe`)
-- Optional (for Live Coach): [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and signed in (`claude.exe` / `claude.cmd` in `~/.local/bin` or `PATH`)
+- Optional (for Live Coach & Meta Agent): `claude`, `codex`, or `gemini` CLI signed into your subscription — or an API key in **Account & Meta Agent**
 
 ### Download Prebuilt Executable
 Download the latest `TFT-Planer-win-x64.zip` from the **Actions** tab (**Build Windows Native App** workflow artifacts), unzip, and run `TFT-Planer.exe`.
@@ -81,13 +84,13 @@ dotnet publish windows/TFTPlaner/TFTPlaner.csproj -c Release -r win-x64 --self-c
 .\dist\TFT-Planer-win-x64\TFT-Planer.exe
 ```
 
-> **Tip:** Run TFT in **Borderless Windowed** mode on Windows so the always-on-top overlay renders cleanly above the game.
+> **Tip:** Run TFT in **Borderless Windowed** mode on Windows so both the floating HUD and the 4×7 hex board overlay render cleanly above the game.
 
 ---
 
 ## Updating Comps for a New Patch
 
-Edit `data/plan.json` (and `PATCH` in `data/build_comps.py`), then regenerate `app/Resources/comps.json` and champion/item icons (shared by both macOS and Windows):
+Either click **Account & Meta Agent → Update Meta with AI now** directly inside the app, or update `data/plan.json` and regenerate the bundled dataset:
 
 ```zsh
 python3 data/build_comps.py
@@ -96,6 +99,6 @@ python3 data/build_comps.py
 
 ## Disclaimer
 
-- Both the macOS and Windows apps only perform passive OS screen capture (`ScreenCaptureKit` / `CopyFromScreen` with capture-exclusion for the overlay). They do **not** read game memory, inject into the client, modify game files, or automate inputs.
+- Both the macOS and Windows apps only perform passive OS screen capture (`ScreenCaptureKit` / `CopyFromScreen` with capture-exclusion for the overlays). They do **not** read game memory, inject into the client, modify game files, or automate inputs.
 - Please review Riot Games' Third-Party Application Policy before enabling live in-game coaching recommendations in live matches.
 - *TFT-Planer isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, Teamfight Tactics, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.*

@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Windows;
-using System.Windows.Forms;
 using Clipboard = System.Windows.Clipboard;
 using Dispatcher = System.Windows.Threading.Dispatcher;
 
@@ -14,6 +13,7 @@ public sealed class AppState : INotifyPropertyChanged
     public ScreenService ScreenService { get; }
     public AppSettings Settings { get; }
     private readonly ClaudeCoach _coach = new();
+    private readonly MetaResearchAgent _metaAgent = new();
     private readonly Dispatcher _dispatcher;
 
     private int _compIndex;
@@ -29,12 +29,21 @@ public sealed class AppState : INotifyPropertyChanged
     private bool _gesperrt;
     private bool _liveAktiv;
     private bool _autoBeiRunde;
+    private AboAnbieter _provider;
     private CoachModell _modell;
+    private AppLanguage _language;
+    private string _apiKey;
     private List<UnitInfo> _shopTreffer = new();
     private HudStand? _ocrStand;
     private LiveRat? _rat;
     private bool _coachLaedt;
     private string? _coachFehler;
+
+    private bool _metaLaedt;
+    private string _metaStatus = "";
+    private bool _boardAktiv;
+    private bool _boardKalibrieren;
+    private BoardTrapez _boardTrapez;
 
     private int? _vorPivot;
     private CancellationTokenSource? _loopCts;
@@ -43,6 +52,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private OverlayWindow? _overlay;
     private RegionWindow? _regionWindow;
+    private BoardOverlayWindow? _boardOverlay;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -54,15 +64,24 @@ public sealed class AppState : INotifyPropertyChanged
         _dispatcher = dispatcher;
 
         _compIndex = Math.Clamp(settings.CompIndex, 0, Math.Max(0, store.Plan.Comps.Count - 1));
-        _skala = Math.Clamp(settings.Skala <= 0 ? 0.9 : settings.Skala, 0.5, 1.4);
+        _skala = Math.Clamp(settings.Skala <= 0 ? 0.9 : settings.Skala, 0.45, 1.6);
         _liveAktiv = settings.LiveAktiv;
         _autoBeiRunde = settings.AutoBeiRunde;
         _gesperrt = settings.Gesperrt;
+        _boardAktiv = settings.BoardAktiv;
+        _provider = AboAnbieterExtensions.Parse(settings.Anbieter);
         _modell = settings.Modell.Equals("haiku", StringComparison.OrdinalIgnoreCase) ? CoachModell.Haiku : CoachModell.Sonnet;
+        _language = settings.Sprache.Equals("en", StringComparison.OrdinalIgnoreCase) ? AppLanguage.En : AppLanguage.De;
+        _apiKey = settings.ApiKey ?? "";
+        _boardTrapez = settings.BoardTrapez ?? BoardTrapez.Standard();
+        _status = Lang.T("Bereit", "Ready", _language);
     }
 
-    public Comp Comp => Store.Plan.Comps[_compIndex];
+    public Comp Comp => Store.Plan.Comps[Math.Clamp(_compIndex, 0, Store.Plan.Comps.Count - 1)];
     public Phase CurrentPhase => Comp.Phasen[Math.Clamp(_phaseIndex, 0, Comp.Phasen.Count - 1)];
+
+    public List<HexPlatz> CurrentBoardLayout =>
+        Rat is not null && Rat.Aufstellung.Count > 0 ? Rat.Aufstellung : Comp.CurrentLayout(PhaseIndex);
 
     public int CompIndex
     {
@@ -73,7 +92,7 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(Comp));
                 OnPropertyChanged(nameof(CurrentPhase));
-                RefreshOverlay();
+                RefreshOverlays();
             }
         }
     }
@@ -86,59 +105,25 @@ public sealed class AppState : INotifyPropertyChanged
             if (Set(ref _phaseIndex, Math.Clamp(value, 0, Comp.Phasen.Count - 1)))
             {
                 OnPropertyChanged(nameof(CurrentPhase));
-                RefreshOverlay();
+                RefreshOverlays();
             }
         }
     }
 
-    public Runde? Runde
-    {
-        get => _runde;
-        private set { if (Set(ref _runde, value)) RefreshOverlay(); }
-    }
-
-    public bool VonHand
-    {
-        get => _vonHand;
-        private set { if (Set(ref _vonHand, value)) RefreshOverlay(); }
-    }
-
-    public bool Schmal
-    {
-        get => _schmal;
-        set { if (Set(ref _schmal, value)) { RefreshOverlay(); _overlay?.SyncBounds(); } }
-    }
-
-    public bool Laeuft
-    {
-        get => _laeuft;
-        private set => Set(ref _laeuft, value);
-    }
-
-    public bool Einrichten
-    {
-        get => _einrichten;
-        private set => Set(ref _einrichten, value);
-    }
-
-    public bool Kopiert
-    {
-        get => _kopiert;
-        private set => Set(ref _kopiert, value);
-    }
-
-    public string Status
-    {
-        get => _status;
-        set => Set(ref _status, value);
-    }
+    public Runde? Runde { get => _runde; private set { if (Set(ref _runde, value)) RefreshOverlays(); } }
+    public bool VonHand { get => _vonHand; private set { if (Set(ref _vonHand, value)) RefreshOverlays(); } }
+    public bool Schmal { get => _schmal; set { if (Set(ref _schmal, value)) { RefreshOverlays(); _overlay?.SyncBounds(); } } }
+    public bool Laeuft { get => _laeuft; private set => Set(ref _laeuft, value); }
+    public bool Einrichten { get => _einrichten; private set => Set(ref _einrichten, value); }
+    public bool Kopiert { get => _kopiert; private set => Set(ref _kopiert, value); }
+    public string Status { get => _status; set => Set(ref _status, value); }
 
     public double Skala
     {
         get => _skala;
         set
         {
-            var clamped = Math.Clamp(value, 0.5, 1.4);
+            var clamped = Math.Clamp(value, 0.45, 1.6);
             if (Math.Abs(_skala - clamped) > 0.001)
             {
                 _skala = clamped;
@@ -160,7 +145,7 @@ public sealed class AppState : INotifyPropertyChanged
                 Settings.Gesperrt = value;
                 Settings.Save();
                 _overlay?.ApplyInteraction();
-                RefreshOverlay();
+                RefreshOverlays();
             }
         }
     }
@@ -174,7 +159,7 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 Settings.LiveAktiv = value;
                 Settings.Save();
-                RefreshOverlay();
+                RefreshOverlays();
                 _overlay?.SyncBounds();
             }
         }
@@ -183,65 +168,92 @@ public sealed class AppState : INotifyPropertyChanged
     public bool AutoBeiRunde
     {
         get => _autoBeiRunde;
-        set
-        {
-            if (Set(ref _autoBeiRunde, value))
-            {
-                Settings.AutoBeiRunde = value;
-                Settings.Save();
-                RefreshOverlay();
-            }
-        }
+        set { if (Set(ref _autoBeiRunde, value)) { Settings.AutoBeiRunde = value; Settings.Save(); RefreshOverlays(); } }
+    }
+
+    public AboAnbieter Provider
+    {
+        get => _provider;
+        set { if (Set(ref _provider, value)) { Settings.Anbieter = value.ToString().ToLowerInvariant(); Settings.Save(); } }
     }
 
     public CoachModell Modell
     {
         get => _modell;
+        set { if (Set(ref _modell, value)) { Settings.Modell = value.CliName(); Settings.Save(); RefreshOverlays(); } }
+    }
+
+    public AppLanguage Language
+    {
+        get => _language;
         set
         {
-            if (Set(ref _modell, value))
+            if (Set(ref _language, value))
             {
-                Settings.Modell = value.CliName();
+                Settings.Sprache = value == AppLanguage.En ? "en" : "de";
                 Settings.Save();
-                RefreshOverlay();
+                if (!Laeuft) Status = Lang.T("Bereit", "Ready", value);
+                RefreshOverlays();
             }
         }
     }
 
-    public List<UnitInfo> ShopTreffer
+    public string ApiKey
     {
-        get => _shopTreffer;
-        private set { if (Set(ref _shopTreffer, value)) RefreshOverlay(); }
+        get => _apiKey;
+        set { if (Set(ref _apiKey, value)) { Settings.ApiKey = value; Settings.Save(); } }
     }
 
-    public HudStand? OcrStand
+    public bool BoardAktiv
     {
-        get => _ocrStand;
-        private set { if (Set(ref _ocrStand, value)) RefreshOverlay(); }
+        get => _boardAktiv;
+        set { if (Set(ref _boardAktiv, value)) { Settings.BoardAktiv = value; Settings.Save(); UpdateBoardVisibility(); } }
     }
 
-    public LiveRat? Rat
+    public bool BoardKalibrieren
     {
-        get => _rat;
-        private set { if (Set(ref _rat, value)) RefreshOverlay(); }
+        get => _boardKalibrieren;
+        private set => Set(ref _boardKalibrieren, value);
     }
 
-    public bool CoachLaedt
+    public BoardTrapez BoardTrapez
     {
-        get => _coachLaedt;
-        private set { if (Set(ref _coachLaedt, value)) RefreshOverlay(); }
+        get => _boardTrapez;
+        set { if (Set(ref _boardTrapez, value)) { SaveBoardTrapez(); _boardOverlay?.RenderBoard(); } }
     }
 
-    public string? CoachFehler
-    {
-        get => _coachFehler;
-        private set { if (Set(ref _coachFehler, value)) RefreshOverlay(); }
-    }
+    public bool MetaLaedt { get => _metaLaedt; private set => Set(ref _metaLaedt, value); }
+    public string MetaStatus { get => _metaStatus; private set => Set(ref _metaStatus, value); }
+
+    public List<UnitInfo> ShopTreffer { get => _shopTreffer; private set { if (Set(ref _shopTreffer, value)) RefreshOverlays(); } }
+    public HudStand? OcrStand { get => _ocrStand; private set { if (Set(ref _ocrStand, value)) RefreshOverlays(); } }
+    public LiveRat? Rat { get => _rat; private set { if (Set(ref _rat, value)) RefreshOverlays(); } }
+    public bool CoachLaedt { get => _coachLaedt; private set { if (Set(ref _coachLaedt, value)) RefreshOverlays(); } }
+    public string? CoachFehler { get => _coachFehler; private set { if (Set(ref _coachFehler, value)) RefreshOverlays(); } }
 
     public (double Width, double Height) OverlayBaseSize =>
         Schmal ? (500, LiveAktiv ? 81 : 40) : (680, LiveAktiv ? 239 : 126);
 
     public Rectangle CurrentRegion => new(Settings.RegionX, Settings.RegionY, Math.Max(40, Settings.RegionW), Math.Max(20, Settings.RegionH));
+
+    public bool IsProviderReady(AboAnbieter a) => a switch
+    {
+        AboAnbieter.Claude => CliHelper.FindCli("claude") is not null,
+        AboAnbieter.Codex => CliHelper.FindCli("codex") is not null,
+        AboAnbieter.Gemini => CliHelper.FindCli("gemini") is not null,
+        _ => !string.IsNullOrWhiteSpace(ApiKey)
+    };
+
+    public void SaveBoardTrapez()
+    {
+        Settings.BoardTrapez = BoardTrapez;
+        Settings.Save();
+    }
+
+    public void ResetBoardTrapez()
+    {
+        BoardTrapez = BoardTrapez.Standard();
+    }
 
     public void SelectComp(int index)
     {
@@ -273,9 +285,7 @@ public sealed class AppState : INotifyPropertyChanged
             int target = Comp.PivotZu;
             if (Rat is not null && Rat.Pivot.Empfohlen && Rat.PivotCompIndex is int idx
                 && idx >= 0 && idx < Store.Plan.Comps.Count && idx != CompIndex)
-            {
                 target = idx;
-            }
             CompIndex = target;
         }
         Kopiert = false;
@@ -286,22 +296,124 @@ public sealed class AppState : INotifyPropertyChanged
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
     }
 
-    public void CopyTeamCode()
-    {
-        Clipboard.SetText(Comp.Code);
-        Kopiert = true;
-    }
+    public void CopyTeamCode() { Clipboard.SetText(Comp.Code); Kopiert = true; }
 
     private void EnsureWindows()
     {
-        if (_overlay is null)
+        _overlay ??= new OverlayWindow(this);
+        _regionWindow ??= new RegionWindow(this);
+        _boardOverlay ??= new BoardOverlayWindow(this);
+    }
+
+    public void UpdateBoardVisibility()
+    {
+        EnsureWindows();
+        _boardOverlay!.FitToActiveScreen();
+        _boardOverlay.ApplyInteraction();
+        _boardOverlay.RenderBoard();
+        if ((Laeuft && BoardAktiv) || BoardKalibrieren)
         {
-            _overlay = new OverlayWindow(this);
+            _boardOverlay.Show();
+            if (Laeuft && _overlay?.IsVisible == true) _overlay.Topmost = true;
         }
-        if (_regionWindow is null)
+        else
         {
-            _regionWindow = new RegionWindow(this);
+            _boardOverlay.Hide();
         }
+    }
+
+    public void ToggleBoardCalibration()
+    {
+        EnsureWindows();
+        BoardKalibrieren = !BoardKalibrieren;
+        if (BoardKalibrieren)
+        {
+            BoardAktiv = true;
+            Status = Lang.T("4 orange Ecken aufs 4×7 Board ziehen oder Auto (Vision) klicken", "Drag 4 orange corners onto your 4×7 board or click Auto (Vision)", Language);
+        }
+        else
+        {
+            SaveBoardTrapez();
+            Status = Lang.T("Board-Position gespeichert (Ctrl+Alt+B)", "Board position saved (Ctrl+Alt+B)", Language);
+        }
+        UpdateBoardVisibility();
+    }
+
+    public void DetectBoardViaVision()
+    {
+        Status = Lang.T("Suche 4×7 TFT-Board per Windows Vision…", "Detecting 4×7 TFT board via Windows Vision…", Language);
+        var region = CurrentRegion;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var screen = ScreenService.ActiveScreen(region);
+                (BoardTrapez trapez, string conf) res;
+                using (var full = ScreenService.CaptureFullScreen(screen))
+                {
+                    res = await ScreenService.DetectBoardAsync(full, Store);
+                }
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    BoardTrapez = res.trapez;
+                    BoardAktiv = true;
+                    UpdateBoardVisibility();
+                    Status = Lang.T($"Board erkannt: {res.conf}", $"Board detected: {res.conf}", Language);
+                });
+            }
+            catch (Exception ex)
+            {
+                await _dispatcher.InvokeAsync(() => Status = ex.Message);
+            }
+        });
+    }
+
+    public void RunMetaResearchAgent()
+    {
+        if (MetaLaedt) return;
+        MetaLaedt = true;
+        MetaStatus = Lang.T($"Starte Meta-Research-Agent ({Provider.Title()})…", $"Starting Meta Research Agent ({Provider.Title()})…", Language);
+        var p = Provider;
+        var m = Modell;
+        var k = ApiKey;
+        var l = Language;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l,
+                    msg => _dispatcher.InvokeAsync(() => MetaStatus = msg), CancellationToken.None);
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    ScreenService.ClearImageCache();
+                    CompIndex = Math.Min(CompIndex, Math.Max(0, newPlan.Comps.Count - 1));
+                    PhaseIndex = 0;
+                    Rat = null;
+                    MetaLaedt = false;
+                    MetaStatus = Lang.T($"Aktualisiert: Patch {newPlan.Patch} ({newPlan.Comps.Count} Comps, Stand {newPlan.Stand})",
+                        $"Updated: Patch {newPlan.Patch} ({newPlan.Comps.Count} comps, {newPlan.Stand})", Language);
+                    Status = $"Meta updated (Patch {newPlan.Patch})";
+                    OnPropertyChanged(nameof(Comp));
+                });
+            }
+            catch (Exception ex)
+            {
+                await _dispatcher.InvokeAsync(() => { MetaLaedt = false; MetaStatus = ex.Message; Status = ex.Message; });
+            }
+        });
+    }
+
+    public void RestoreDefaultMeta()
+    {
+        Store.RestoreDefaultPlan();
+        ScreenService.ClearImageCache();
+        CompIndex = 0;
+        PhaseIndex = 0;
+        Rat = null;
+        MetaStatus = Lang.T($"Standard-Meta wiederhergestellt (Patch {Store.Plan.Patch})", $"Default meta restored (Patch {Store.Plan.Patch})", Language);
+        Status = MetaStatus;
+        OnPropertyChanged(nameof(Comp));
     }
 
     public void Start()
@@ -320,9 +432,12 @@ public sealed class AppState : INotifyPropertyChanged
         _overlay!.SyncBounds();
         _overlay.Show();
         _overlay.ApplyInteraction();
-        RefreshOverlay();
+        UpdateBoardVisibility();
+        RefreshOverlays();
 
-        Status = LiveAktiv ? "Suche Runde & Shop (Live-Coach aktiv)" : "Suche die Rundenanzeige";
+        Status = LiveAktiv
+            ? Lang.T("Suche Runde & Shop (Live-Coach aktiv)", "Scanning round & shop (Live Coach active)", Language)
+            : Lang.T("Suche die Rundenanzeige", "Scanning round indicator", Language);
 
         _loopCts?.Cancel();
         _loopCts = new CancellationTokenSource();
@@ -332,6 +447,7 @@ public sealed class AppState : INotifyPropertyChanged
     public void Stop()
     {
         if (Einrichten) ToggleRegionSetup();
+        if (BoardKalibrieren) ToggleBoardCalibration();
         _loopCts?.Cancel();
         _loopCts = null;
         _coachCts?.Cancel();
@@ -339,8 +455,9 @@ public sealed class AppState : INotifyPropertyChanged
         _coach.CancelRunning();
         CoachLaedt = false;
         _overlay?.Hide();
+        _boardOverlay?.Hide();
         Laeuft = false;
-        Status = "Bereit";
+        Status = Lang.T("Bereit", "Ready", Language);
     }
 
     public void ToggleRegionSetup()
@@ -354,14 +471,14 @@ public sealed class AppState : INotifyPropertyChanged
             _overlay.Show();
             _regionWindow!.LoadFromSettings();
             _regionWindow.Show();
-            Status = "Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig";
+            Status = Lang.T("Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig", "Place orange frame over round indicator, then Done", Language);
         }
         else
         {
             _regionWindow!.SaveToSettings();
             _regionWindow.Hide();
             if (!Laeuft) _overlay?.Hide();
-            Status = Laeuft ? "Suche die Rundenanzeige" : "Lage gespeichert";
+            Status = Laeuft ? Lang.T("Suche die Rundenanzeige", "Scanning round indicator", Language) : Lang.T("Lage gespeichert", "Position saved", Language);
         }
     }
 
@@ -384,9 +501,7 @@ public sealed class AppState : INotifyPropertyChanged
                     var region = CurrentRegion;
                     Runde? readRound;
                     using (var regionBmp = ScreenService.CaptureRegion(region))
-                    {
                         readRound = await ScreenService.RecognizeRoundAsync(regionBmp);
-                    }
                     if (ct.IsCancellationRequested) return;
 
                     var confirmed = debouncer.Next(readRound);
@@ -405,9 +520,7 @@ public sealed class AppState : INotifyPropertyChanged
                         var screen = ScreenService.ActiveScreen(region);
                         HudStand hud;
                         using (var strip = ScreenService.CaptureShopStrip(screen))
-                        {
                             hud = await ScreenService.RecognizeShopAndHudAsync(strip, Store);
-                        }
                         if (ct.IsCancellationRequested) return;
                         await _dispatcher.InvokeAsync(() =>
                         {
@@ -416,12 +529,8 @@ public sealed class AppState : INotifyPropertyChanged
                         });
                     }
                 }
-                catch
-                {
-                    if (ct.IsCancellationRequested) return;
-                }
+                catch { if (ct.IsCancellationRequested) return; }
             }
-
             try { await Task.Delay(1500, ct); } catch (OperationCanceledException) { return; }
         }
     }
@@ -431,7 +540,7 @@ public sealed class AppState : INotifyPropertyChanged
         Runde = r;
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;
-        Status = $"Runde {r.Text} erkannt";
+        Status = Lang.T($"Runde {r.Text} erkannt", $"Round {r.Text} detected", Language);
     }
 
     public void TriggerLiveAnalysis(string reason, double delaySeconds = 0)
@@ -451,73 +560,56 @@ public sealed class AppState : INotifyPropertyChanged
 
         CoachFehler = null;
         CoachLaedt = true;
-        Status = $"Live-Coach ({Modell.Title()}) prüft ({reason})…";
+        Status = Lang.T($"Live-Coach ({Provider.Short()}) prüft ({reason})…", $"Live Coach ({Provider.Short()}) checking ({reason})…", Language);
 
         int targetComp = CompIndex;
         int targetPhase = PhaseIndex;
         var currentRound = Runde;
         var currentHud = OcrStand;
         var histCopy = _history.ToList();
+        var chosenProvider = Provider;
         var chosenModel = Modell;
+        var keyCopy = ApiKey;
+        var langCopy = Language;
         var region = CurrentRegion;
 
         _ = Task.Run(async () =>
         {
             try
             {
-                if (delaySeconds > 0)
-                    await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
-
+                if (delaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
                 var screen = ScreenService.ActiveScreen(region);
                 string jpgB64;
                 using (var fullBmp = ScreenService.CaptureFullScreen(screen))
-                {
                     jpgB64 = ScreenService.EncodeJpegBase64(fullBmp);
-                }
                 ct.ThrowIfCancellationRequested();
 
-                var req = new CoachRequest(jpgB64, targetComp, targetPhase, currentRound, currentHud, histCopy, chosenModel);
-                var result = await _coach.AnalyzeAsync(req, Store.Plan, ct);
+                var req = new CoachRequest(jpgB64, targetComp, targetPhase, currentRound, currentHud, histCopy, chosenProvider, chosenModel, keyCopy, langCopy);
+                var result = await _coach.AnalyzeAsync(req, Store, ct);
                 ct.ThrowIfCancellationRequested();
 
                 await _dispatcher.InvokeAsync(() =>
                 {
-                    if (CompIndex != targetComp)
-                    {
-                        CoachLaedt = false;
-                        return;
-                    }
+                    if (CompIndex != targetComp) { CoachLaedt = false; return; }
                     Rat = result;
                     CoachFehler = null;
                     CoachLaedt = false;
 
-                    if (Runde is null && result.Runde is not null)
-                    {
-                        var parsed = Runde.Parse(result.Runde);
-                        if (parsed is not null) ApplyRound(parsed);
-                    }
+                    if (Runde is null && result.Runde is not null && Runde.Parse(result.Runde) is { } parsed)
+                        ApplyRound(parsed);
 
-                    var entry = $"{result.Runde ?? currentRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title()}";
-                    _history.Add(entry);
+                    _history.Add($"{result.Runde ?? currentRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}");
                     if (_history.Count > 3) _history.RemoveRange(0, _history.Count - 3);
 
                     var sec = result.DauerMs is int ms ? $" in {ms / 1000.0:0.0}s" : "";
-                    Status = $"Live-Coach: {result.Aktion.Title()}{sec}";
+                    Status = $"Live-Coach: {result.Aktion.Title(Language)}{sec}";
                 });
             }
-            catch (OperationCanceledException)
-            {
-                await _dispatcher.InvokeAsync(() => CoachLaedt = false);
-            }
+            catch (OperationCanceledException) { await _dispatcher.InvokeAsync(() => CoachLaedt = false); }
             catch (Exception ex)
             {
                 if (ct.IsCancellationRequested) return;
-                await _dispatcher.InvokeAsync(() =>
-                {
-                    CoachLaedt = false;
-                    CoachFehler = ex.Message;
-                    Status = ex.Message;
-                });
+                await _dispatcher.InvokeAsync(() => { CoachLaedt = false; CoachFehler = ex.Message; Status = ex.Message; });
             }
         }, ct);
     }
@@ -531,16 +623,21 @@ public sealed class AppState : INotifyPropertyChanged
             case 3: VonHand = false; if (Runde is not null) PhaseIndex = Comp.IndexForRound(Runde); break;
             case 4: Schmal = !Schmal; break;
             case 5:
-                if (Laeuft && _overlay is not null)
-                {
-                    if (_overlay.IsVisible) _overlay.Hide(); else _overlay.Show();
-                }
+                if (Laeuft && _overlay is not null) { if (_overlay.IsVisible) _overlay.Hide(); else _overlay.Show(); }
                 break;
             case 6: TogglePivot(); break;
-            case 7: TriggerLiveAnalysis("Manuell"); break;
+            case 7: TriggerLiveAnalysis(Lang.T("Manuell", "Manual", Language)); break;
             case 8:
                 Gesperrt = !Gesperrt;
-                Status = Gesperrt ? "Overlay gesperrt (klickdurchlässig)" : "Overlay frei verschieb- & skalierbar";
+                Status = Gesperrt
+                    ? Lang.T("Overlay gesperrt (klickdurchlässig)", "Overlay locked (click-through)", Language)
+                    : Lang.T("Overlay frei verschieb- & skalierbar", "Overlay unlocked (drag & resize)", Language);
+                break;
+            case 9:
+                BoardAktiv = !BoardAktiv;
+                Status = BoardAktiv
+                    ? Lang.T("4×7 Board-Hex-Overlay aktiv (Ctrl+Alt+B)", "4×7 Board Hex Overlay active (Ctrl+Alt+B)", Language)
+                    : Lang.T("4×7 Board-Hex-Overlay ausgeblendet", "4×7 Board Hex Overlay hidden", Language);
                 break;
         }
     }
@@ -550,9 +647,14 @@ public sealed class AppState : INotifyPropertyChanged
         Stop();
         _overlay?.Close();
         _regionWindow?.Close();
+        _boardOverlay?.Close();
     }
 
-    public void RefreshOverlay() => _overlay?.RenderState();
+    public void RefreshOverlays()
+    {
+        _overlay?.RenderState();
+        _boardOverlay?.RenderBoard();
+    }
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? prop = null)
     {

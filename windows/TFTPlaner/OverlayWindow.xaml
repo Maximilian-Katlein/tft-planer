@@ -7,8 +7,11 @@
         Topmost="True"
         ShowInTaskbar="False"
         ShowActivated="False"
-        ResizeMode="NoResize"
+        ResizeMode="CanResize"
         SizeToContent="Manual">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0" CornerRadius="0"/>
+    </WindowChrome.WindowChrome>
     <Grid x:Name="RootGrid">
         <Grid x:Name="ScaledHost" HorizontalAlignment="Left" VerticalAlignment="Top">
             <Grid.LayoutTransform>

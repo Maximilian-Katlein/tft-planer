@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
 using SixLabors.ImageSharp;
@@ -29,6 +30,8 @@ public sealed class ScreenService
         _ocrEngine = OcrEngine.TryCreateFromLanguage(new Language("en-US"))
                      ?? OcrEngine.TryCreateFromUserProfileLanguages();
     }
+
+    public void ClearImageCache() => _imageCache.Clear();
 
     public BitmapImage? LoadWebpImage(string path)
     {
@@ -104,6 +107,77 @@ public sealed class ScreenService
         return ShopAbgleich.RecognizeHud(lines, store);
     }
 
+    /// <summary>
+    /// Detects the 4x7 TFT board perspective trapezoid using Windows.Media.Ocr HUD anchors (stage bar + shop bar)
+    /// and screen aspect ratio.
+    /// </summary>
+    public async Task<(BoardTrapez Trapez, string Confidence)> DetectBoardAsync(DrawingBitmap bmp, DataStore store)
+    {
+        double? stageBottomY = null;
+        double? shopTopY = null;
+
+        if (_ocrEngine is not null)
+        {
+            try
+            {
+                using var pngStream = new MemoryStream();
+                bmp.Save(pngStream, ImageFormat.Png);
+                pngStream.Position = 0;
+                using var ras = new InMemoryRandomAccessStream();
+                await pngStream.CopyToAsync(ras.AsStreamForWrite());
+                ras.Seek(0);
+                var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras);
+                using var softBmp = await decoder.GetSoftwareBitmapAsync();
+                var ocrRes = await _ocrEngine.RecognizeAsync(softBmp);
+
+                double w = Math.Max(1, bmp.Width);
+                double h = Math.Max(1, bmp.Height);
+                foreach (var line in ocrRes.Lines)
+                {
+                    if (line.Words.Count == 0) continue;
+                    double minY = line.Words.Min(wd => wd.BoundingRect.Top) / h;
+                    double maxY = line.Words.Max(wd => wd.BoundingRect.Bottom) / h;
+                    double midX = line.Words.Average(wd => (wd.BoundingRect.Left + wd.BoundingRect.Right) * 0.5) / w;
+                    var text = line.Text ?? "";
+
+                    if (minY < 0.14 && midX > 0.28 && midX < 0.72 && Runde.Parse(text) is not null)
+                        stageBottomY = Math.Max(stageBottomY ?? 0, maxY);
+
+                    if (minY > 0.74 && (Regex.IsMatch(text, @"(?i)lvl|level|stufe|buy xp|refresh|reroll") || store.FindUnit(text) is not null))
+                        shopTopY = Math.Min(shopTopY ?? 1.0, minY);
+                }
+            }
+            catch { }
+        }
+
+        double aspect = bmp.Width / Math.Max(1.0, (double)bmp.Height);
+        double refAspect = 16.0 / 9.0;
+        double xScale = aspect > refAspect ? (refAspect / aspect) : 1.0;
+        double XNorm(double refX) => 0.5 + (refX - 0.5) * xScale;
+
+        double topAnchor = stageBottomY ?? 0.055;
+        double bottomAnchor = shopTopY ?? 0.805;
+        double span = Math.Max(0.45, bottomAnchor - topAnchor);
+        double yTop = Math.Clamp(topAnchor + span * 0.555, 0.35, 0.62);
+        double yBot = Math.Clamp(topAnchor + span * 0.922, 0.58, 0.84);
+
+        var trapez = new BoardTrapez
+        {
+            TopLeft = new NormPunkt(XNorm(0.258), yTop),
+            TopRight = new NormPunkt(XNorm(0.722), yTop),
+            BottomLeft = new NormPunkt(XNorm(0.205), yBot),
+            BottomRight = new NormPunkt(XNorm(0.775), yBot)
+        };
+
+        string conf = (stageBottomY is not null && shopTopY is not null)
+            ? "Windows Vision (Runde + Shop erkannt)"
+            : (stageBottomY is not null || shopTopY is not null)
+                ? "Windows Vision (HUD-Anker erkannt)"
+                : "Standard-16:9-Perspektive";
+
+        return (trapez, conf);
+    }
+
     private async Task<List<string>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)
     {
         var result = new List<string>();
@@ -136,10 +210,7 @@ public sealed class ScreenService
             using var softwareBitmap = await decoder.GetSoftwareBitmapAsync();
             var ocrResult = await _ocrEngine.RecognizeAsync(softwareBitmap);
             foreach (var line in ocrResult.Lines)
-            {
-                if (!string.IsNullOrWhiteSpace(line.Text))
-                    result.Add(line.Text);
-            }
+                if (!string.IsNullOrWhiteSpace(line.Text)) result.Add(line.Text);
         }
         catch { }
 

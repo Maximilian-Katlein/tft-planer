@@ -3,13 +3,108 @@ import SwiftUI
 struct UnitInfo: Codable, Hashable { let name, bild: String; let kosten: Int }
 struct ItemInfo: Codable, Hashable { let name, bild: String }
 struct Kit: Codable, Hashable { let unit: UnitInfo; let items: [ItemInfo] }
-struct Phase: Codable, Hashable { let ab, aktion, kurz, ziel: String; let board: [UnitInfo] }
+
+struct HexPlatz: Codable, Hashable {
+    let name: String
+    let bild: String
+    let kosten: Int
+    let row: Int
+    let col: Int
+    let rolle: String
+    let sterne: Int?
+    let warnung: Bool?
+
+    init(name: String, bild: String, kosten: Int, row: Int, col: Int, rolle: String, sterne: Int? = 2, warnung: Bool? = false) {
+        self.name = name
+        self.bild = bild
+        self.kosten = kosten
+        self.row = min(max(row, 0), 3)
+        self.col = min(max(col, 0), 6)
+        self.rolle = rolle
+        self.sterne = sterne
+        self.warnung = warnung
+    }
+
+    var rollenFarbe: Color {
+        if warnung == true { return Color(red: 0.86, green: 0.16, blue: 0.24) }
+        switch rolle.lowercased() {
+        case "carry": return Color(red: 0.11, green: 0.50, blue: 0.92)
+        case "tank": return Color(red: 0.88, green: 0.40, blue: 0.04)
+        default: return Color(red: 0.11, green: 0.62, blue: 0.44)
+        }
+    }
+}
+
+struct Phase: Codable, Hashable {
+    let ab, aktion, kurz, ziel: String
+    let board: [UnitInfo]
+    let aufstellung: [HexPlatz]?
+}
+
 struct Comp: Codable, Hashable {
     let name, stil, start, pivot, pivotKurz, schnitt, code: String
     let pivotZu: Int
-    let board: [UnitInfo]; let items: [Kit]; let phasen: [Phase]
+    let board: [UnitInfo]
+    let aufstellung: [HexPlatz]?
+    let items: [Kit]
+    let phasen: [Phase]
 }
+
 struct Plan: Codable { let patch, stand: String; let comps: [Comp] }
+
+struct NormPunkt: Codable, Equatable, Hashable {
+    var x: Double
+    var y: Double
+}
+
+struct BoardTrapez: Codable, Equatable, Hashable {
+    var topLeft: NormPunkt
+    var topRight: NormPunkt
+    var bottomLeft: NormPunkt
+    var bottomRight: NormPunkt
+
+    static let standard = BoardTrapez(
+        topLeft: NormPunkt(x: 0.258, y: 0.475),
+        topRight: NormPunkt(x: 0.722, y: 0.475),
+        bottomLeft: NormPunkt(x: 0.205, y: 0.748),
+        bottomRight: NormPunkt(x: 0.775, y: 0.748)
+    )
+
+    func punkt(u: Double, v: Double, in size: CGSize) -> CGPoint {
+        let tx = topLeft.x + (topRight.x - topLeft.x) * u
+        let ty = topLeft.y + (topRight.y - topLeft.y) * u
+        let bx = bottomLeft.x + (bottomRight.x - bottomLeft.x) * u
+        let by = bottomLeft.y + (bottomRight.y - bottomLeft.y) * u
+        let x = tx + (bx - tx) * v
+        let y = ty + (by - ty) * v
+        return CGPoint(x: x * size.width, y: y * size.height)
+    }
+
+    func hexMitte(row: Int, col: Int, in size: CGSize) -> CGPoint {
+        let shift = (row % 2 == 1) ? 0.5 : 0.0
+        let u = (Double(col) + 0.5 + shift) / 7.5
+        let v = (Double(row) + 0.5) / 4.0
+        return punkt(u: u, v: v, in: size)
+    }
+
+    func hexPolygon(row: Int, col: Int, in size: CGSize, schrumpf: Double = 0.90) -> [CGPoint] {
+        let shift = (row % 2 == 1) ? 0.5 : 0.0
+        let uc = (Double(col) + 0.5 + shift) / 7.5
+        let vc = (Double(row) + 0.5) / 4.0
+        let rx = (0.5 / 7.5) * schrumpf
+        let ry = (0.56 / 4.0) * schrumpf
+        // Pointy-topped hexagon in UV space projected through perspective trapezoid
+        let ecken: [(Double, Double)] = [
+            (0, -ry),
+            (rx, -ry * 0.5),
+            (rx, ry * 0.5),
+            (0, ry),
+            (-rx, ry * 0.5),
+            (-rx, -ry * 0.5)
+        ]
+        return ecken.map { du, dv in punkt(u: uc + du, v: vc + dv, in: size) }
+    }
+}
 
 struct Runde: Comparable, Hashable {
     let stage, round: Int
@@ -37,6 +132,22 @@ extension Comp {
         }
         return erg
     }
+
+    func aktuelleAufstellung(phaseIndex: Int) -> [HexPlatz] {
+        if phasen.indices.contains(phaseIndex), let p = phasen[phaseIndex].aufstellung, !p.isEmpty {
+            return p
+        }
+        if let a = aufstellung, !a.isEmpty {
+            return a
+        }
+        // Fallback if custom comps.json has no hex coords yet
+        return (phasen.indices.contains(phaseIndex) ? phasen[phaseIndex].board : board).enumerated().map { idx, u in
+            let isCarry = items.first?.unit.bild == u.bild
+            let row = isCarry ? 3 : (idx < 5 ? 0 : 3)
+            let col = isCarry ? 0 : (idx % 7)
+            return HexPlatz(name: u.name, bild: u.bild, kosten: u.kosten, row: row, col: col, rolle: isCarry ? "carry" : "tank")
+        }
+    }
 }
 
 struct Bestaetigung {
@@ -48,6 +159,61 @@ struct Bestaetigung {
     }
 }
 
+enum Sprache: String, CaseIterable, Identifiable {
+    case de
+    case en
+    var id: String { rawValue }
+    var kurz: String { self == .de ? "DE" : "EN" }
+    var nameLang: String { self == .de ? "Deutsch" : "English" }
+}
+
+func L(_ de: String, _ en: String, _ s: Sprache) -> String {
+    s == .en ? en : de
+}
+
+func uebersetzeAktion(_ a: String, _ s: Sprache) -> String {
+    guard s == .en else { return a }
+    switch a {
+    case "Rollen": return "Roll"
+    case "Sammeln": return "Collect"
+    case "Leveln": return "Level"
+    default: return a
+    }
+}
+
+enum AboAnbieter: String, CaseIterable, Identifiable {
+    case claude
+    case codex
+    case gemini
+    case api
+
+    var id: String { rawValue }
+    var titel: String {
+        switch self {
+        case .claude: "Claude Abo"
+        case .codex: "ChatGPT Abo"
+        case .gemini: "Gemini Abo"
+        case .api: "API-Key"
+        }
+    }
+    var kurz: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "ChatGPT"
+        case .gemini: "Gemini"
+        case .api: "API"
+        }
+    }
+    var loginBefehl: String {
+        switch self {
+        case .claude: "claude login"
+        case .codex: "codex login"
+        case .gemini: "gemini"
+        case .api: ""
+        }
+    }
+}
+
 enum CoachModell: String, CaseIterable, Identifiable {
     case sonnet
     case haiku
@@ -56,12 +222,6 @@ enum CoachModell: String, CaseIterable, Identifiable {
         switch self {
         case .sonnet: "Sonnet"
         case .haiku: "Haiku"
-        }
-    }
-    var hinweis: String {
-        switch self {
-        case .sonnet: "Sonnet (~4s)"
-        case .haiku: "Haiku (~3s)"
         }
     }
 }
@@ -83,12 +243,14 @@ enum LiveAktion: String, Codable, Hashable {
         }
     }
 
-    var titel: String {
+    var titel: String { titel(fuer: .de) }
+
+    func titel(fuer s: Sprache) -> String {
         switch self {
-        case .kaufen: "Kaufen"
-        case .rollen: "Rollen"
-        case .leveln: "Leveln"
-        case .halten: "Halten"
+        case .kaufen: L("Kaufen", "Buy", s)
+        case .rollen: L("Rollen", "Roll", s)
+        case .leveln: L("Leveln", "Level", s)
+        case .halten: L("Halten", "Hold", s)
         case .pivot: "Pivot!"
         }
     }
@@ -120,6 +282,7 @@ struct LiveRat: Hashable {
     let empfehlung: String
     let itemsTipp: String?
     let boardTipp: String?
+    let aufstellung: [HexPlatz]
     let pivot: PivotHinweis
     let pivotCompIndex: Int?
     let dauerMs: Int?
@@ -170,6 +333,29 @@ struct LiveRat: Hashable {
             return t.isEmpty || t.lowercased() == "null" ? nil : t
         }
 
+        var aufstellung: [HexPlatz] = []
+        if let arr = raw["aufstellung"] as? [[String: Any]] {
+            for item in arr {
+                let uName = ((item["unit"] as? String) ?? (item["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !uName.isEmpty,
+                      let row = ganzzahl(item["row"]),
+                      let col = ganzzahl(item["col"]) else { continue }
+                let uInfo = Daten.unit(fuer: uName)
+                let rolle = (item["rolle"] as? String) ?? "support"
+                let warn = (item["warnung"] as? Bool) ?? false
+                aufstellung.append(HexPlatz(
+                    name: uInfo?.name ?? uName,
+                    bild: uInfo?.bild ?? normalisiere(uName).replacingOccurrences(of: " ", with: ""),
+                    kosten: uInfo?.kosten ?? 1,
+                    row: row,
+                    col: col,
+                    rolle: rolle,
+                    sterne: 2,
+                    warnung: warn
+                ))
+            }
+        }
+
         let pivotRaw = raw["pivot"] as? [String: Any]
         let pivotEmpfohlen = (pivotRaw?["empfohlen"] as? Bool) ?? (aktion == .pivot)
         let pivotCompName = (pivotRaw?["comp"] as? String).flatMap { s -> String? in
@@ -189,6 +375,7 @@ struct LiveRat: Hashable {
             empfehlung: empfehlung,
             itemsTipp: itemsTipp,
             boardTipp: boardTipp,
+            aufstellung: aufstellung,
             pivot: PivotHinweis(empfohlen: pivotEmpfohlen, comp: pivotCompName, grund: pivotGrund),
             pivotCompIndex: pivotIdx,
             dauerMs: dauerMs
@@ -217,7 +404,7 @@ struct LiveRat: Hashable {
         return bester?.idx
     }
 
-    private static func extrahiereJsonObjekt(aus text: String) -> String? {
+    static func extrahiereJsonObjekt(aus text: String) -> String? {
         let bereinigt = text
             .replacingOccurrences(of: "```json", with: "")
             .replacingOccurrences(of: "```", with: "")
@@ -260,7 +447,6 @@ enum ShopAbgleich {
 
             if gold == nil, let m = sauber.firstMatch(of: /^([0-9]{1,3})g?$/),
                let g = Int(m.1), (0...250).contains(g) {
-                // Reine Kosten-Ziffern 1..5 in Shop-Karten nicht als Gold werten, außer 0 oder >=6
                 if g == 0 || g >= 6 {
                     gold = g
                 }
@@ -269,7 +455,6 @@ enum ShopAbgleich {
             if let u = Daten.unit(fuer: sauber), gesehen.insert(u.bild).inserted {
                 shop.append(u.name)
             } else {
-                // Manchmal liest OCR "Qiyana 2" in einer Zeile
                 for u in Daten.alleUnits {
                     let normZeile = normalisiere(sauber)
                     let normUnit = normalisiere(u.name)
@@ -308,8 +493,68 @@ func normalisiere(_ text: String) -> String {
 
 enum Daten {
     static let ordner = Bundle.main.resourceURL!
-    static let plan: Plan = try! JSONDecoder().decode(Plan.self, from: Data(contentsOf: ordner.appending(path: "comps.json")))
-    static let alleUnits: [UnitInfo] = {
+    static let benutzerOrdner: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return base.appending(path: "TFT-Planer", directoryHint: .isDirectory)
+    }()
+
+    static var plan: Plan = ladePlan()
+    static var alleUnits: [UnitInfo] = baueAlleUnits(aus: plan)
+    private static var unitByKey: [String: UnitInfo] = baueIndex(aus: alleUnits)
+    private static var cache: [String: NSImage] = [:]
+
+    static var benutzerCompsPfad: URL { benutzerOrdner.appending(path: "comps.json") }
+    static var benutzerImgOrdner: URL { benutzerOrdner.appending(path: "img", directoryHint: .isDirectory) }
+
+    static func ladePlan() -> Plan {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: benutzerCompsPfad.path),
+           let data = try? Data(contentsOf: benutzerCompsPfad),
+           let p = try? JSONDecoder().decode(Plan.self, from: data),
+           !p.comps.isEmpty {
+            return p
+        }
+        return try! JSONDecoder().decode(Plan.self, from: Data(contentsOf: ordner.appending(path: "comps.json")))
+    }
+
+    static func neuLaden() {
+        plan = ladePlan()
+        alleUnits = baueAlleUnits(aus: plan)
+        unitByKey = baueIndex(aus: alleUnits)
+        cache.removeAll()
+    }
+
+    static func speichereBenutzerPlan(_ neuerPlan: Plan) throws {
+        guard !neuerPlan.comps.isEmpty else { throw CocoaError(.fileWriteUnknown) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: benutzerOrdner, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: benutzerCompsPfad.path) {
+            let backup = benutzerOrdner.appending(path: "comps.backup.json")
+            try? fm.removeItem(at: backup)
+            try? fm.copyItem(at: benutzerCompsPfad, to: backup)
+        }
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try enc.encode(neuerPlan)
+        try data.write(to: benutzerCompsPfad, options: .atomic)
+        neuLaden()
+    }
+
+    static func ladeChampionIds() -> [String: Int] {
+        let url = ordner.appending(path: "champion_ids_set19.json")
+        guard let data = try? Data(contentsOf: url),
+              let raw = try? JSONDecoder().decode([String: Int].self, from: data) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            let clean = k.lowercased()
+                .replacingOccurrences(of: #"^da_(19_)?"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"19(_indie)?$"#, with: "", options: .regularExpression)
+            out[clean] = v
+        }
+        return out
+    }
+
+    private static func baueAlleUnits(aus plan: Plan) -> [UnitInfo] {
         var gesehen = Set<String>()
         var erg: [UnitInfo] = []
         for c in plan.comps {
@@ -318,16 +563,16 @@ enum Daten {
             }
         }
         return erg
-    }()
-    private static let unitByKey: [String: UnitInfo] = {
+    }
+
+    private static func baueIndex(aus units: [UnitInfo]) -> [String: UnitInfo] {
         var m: [String: UnitInfo] = [:]
-        for u in alleUnits {
+        for u in units {
             m[u.bild] = u
             m[normalisiere(u.name)] = u
         }
         return m
-    }()
-    private static var cache: [String: NSImage] = [:]
+    }
 
     static func unit(fuer name: String) -> UnitInfo? {
         let norm = normalisiere(name)
@@ -338,6 +583,11 @@ enum Daten {
 
     static func bild(_ n: String) -> NSImage {
         if let b = cache[n] { return b }
+        let userUrl = benutzerImgOrdner.appending(path: "\(n).webp")
+        if FileManager.default.fileExists(atPath: userUrl.path), let b = NSImage(contentsOf: userUrl) {
+            cache[n] = b
+            return b
+        }
         let b = NSImage(contentsOf: ordner.appending(path: "img/\(n).webp")) ?? NSImage()
         cache[n] = b
         return b

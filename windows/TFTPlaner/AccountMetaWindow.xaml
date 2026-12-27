@@ -1,0 +1,58 @@
+<Window x:Class="TFTPlaner.AccountMetaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Konto &amp; KI-Meta-Agent"
+        Width="560"
+        Height="410"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="White"
+        Foreground="#17202B">
+    <StackPanel Margin="22">
+        <TextBlock x:Name="HeadingText" Text="Konto &amp; KI-Meta-Agent" FontSize="22" FontWeight="Bold" Margin="0,0,0,14"/>
+
+        <GroupBox x:Name="ProviderGroup" Header="KI-Subscription / Anbieter verbinden" Padding="10" Margin="0,0,0,14">
+            <StackPanel>
+                <ComboBox x:Name="ProviderCombo" Margin="0,0,0,10" SelectionChanged="ProviderCombo_SelectionChanged">
+                    <ComboBoxItem Content="Claude Abo (claude CLI)" Tag="claude"/>
+                    <ComboBoxItem Content="ChatGPT Abo (codex CLI)" Tag="codex"/>
+                    <ComboBoxItem Content="Gemini Abo (gemini CLI)" Tag="gemini"/>
+                    <ComboBoxItem Content="Eigener API-Key (Anthropic / Gemini / OpenAI)" Tag="api"/>
+                </ComboBox>
+
+                <DockPanel Margin="0,0,0,8">
+                    <Button x:Name="LoginBtn" DockPanel.Dock="Right" Content="Abo verbinden (Login)" Padding="10,4" Click="LoginBtn_Click"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="Green" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="ProviderStatusText" FontSize="13" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <StackPanel x:Name="ClaudeModelRow" Orientation="Horizontal" Margin="0,2,0,4">
+                    <TextBlock x:Name="ClaudeModelLabel" Text="Claude-Modell:" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="ClaudeModelCombo" Width="120" SelectionChanged="ClaudeModelCombo_SelectionChanged">
+                        <ComboBoxItem Content="Sonnet"/>
+                        <ComboBoxItem Content="Haiku"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel x:Name="ApiKeyRow" Visibility="Collapsed" Margin="0,4,0,0">
+                    <TextBlock x:Name="ApiKeyHint" Text="Anthropic (sk-ant-…), Gemini (AIza…) oder OpenAI (sk-…) Key:" FontSize="12" Foreground="#5A6676" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="ApiKeyBox" PasswordChanged="ApiKeyBox_PasswordChanged"/>
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox x:Name="MetaGroup" Header="KI-Meta-Research-Agent" Padding="10">
+            <StackPanel>
+                <TextBlock x:Name="MetaDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="#5A6676" Margin="0,0,0,10"
+                           Text="Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne &amp; Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live."/>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="UpdateMetaBtn" Content="Meta jetzt per KI aktualisieren" Padding="12,6" Background="#1C5ED1" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,8,0" Click="UpdateMetaBtn_Click"/>
+                    <Button x:Name="RestoreMetaBtn" Content="Standard-Meta wiederherstellen" Padding="10,6" Click="RestoreMetaBtn_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="MetaStatusText" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </GroupBox>
+    </StackPanel>
+</Window>

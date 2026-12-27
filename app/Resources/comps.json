@@ -53,6 +53,80 @@
      "kosten": 5
     }
    ],
+   "aufstellung": [
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1,
+     "row": 0,
+     "col": 1,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Illaoi",
+     "bild": "illaoi",
+     "kosten": 2,
+     "row": 0,
+     "col": 2,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Braum",
+     "bild": "braum",
+     "kosten": 3,
+     "row": 0,
+     "col": 3,
+     "rolle": "tank",
+     "sterne": 3
+    },
+    {
+     "name": "Draven",
+     "bild": "draven",
+     "kosten": 3,
+     "row": 3,
+     "col": 6,
+     "rolle": "carry",
+     "sterne": 3
+    },
+    {
+     "name": "Kai'Sa",
+     "bild": "kaisa",
+     "kosten": 3,
+     "row": 3,
+     "col": 5,
+     "rolle": "support",
+     "sterne": 3
+    },
+    {
+     "name": "Swain",
+     "bild": "swain",
+     "kosten": 3,
+     "row": 0,
+     "col": 4,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Vayne",
+     "bild": "vayne",
+     "kosten": 4,
+     "row": 3,
+     "col": 0,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Twisted Fate",
+     "bild": "twistedfate",
+     "kosten": 5,
+     "row": 3,
+     "col": 1,
+     "rolle": "support",
+     "sterne": 1
+    }
+   ],
    "items": [
     {
      "unit": {
@@ -119,6 +193,35 @@
        "bild": "kaisa",
        "kosten": 3
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3,
+       "row": 3,
+       "col": 5,
+       "rolle": "support",
+       "sterne": 3
+      }
      ]
     },
     {
@@ -141,6 +244,35 @@
        "name": "Olaf",
        "bild": "olaf",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -174,6 +306,53 @@
        "name": "Gnar",
        "bild": "gnar",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -217,6 +396,71 @@
        "name": "Gnar",
        "bild": "gnar",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3,
+       "row": 3,
+       "col": 5,
+       "rolle": "support",
+       "sterne": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -265,6 +509,80 @@
        "name": "Twisted Fate",
        "bild": "twistedfate",
        "kosten": 5
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3,
+       "row": 3,
+       "col": 5,
+       "rolle": "support",
+       "sterne": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Twisted Fate",
+       "bild": "twistedfate",
+       "kosten": 5,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 1
       }
      ]
     }
@@ -319,6 +637,80 @@
      "name": "Graves",
      "bild": "graves",
      "kosten": 4
+    }
+   ],
+   "aufstellung": [
+    {
+     "name": "Kennen",
+     "bild": "kennen",
+     "kosten": 1,
+     "row": 0,
+     "col": 4,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Gragas",
+     "bild": "gragas",
+     "kosten": 2,
+     "row": 0,
+     "col": 1,
+     "rolle": "tank",
+     "sterne": 3
+    },
+    {
+     "name": "Qiyana",
+     "bild": "qiyana",
+     "kosten": 2,
+     "row": 0,
+     "col": 0,
+     "rolle": "carry",
+     "sterne": 3
+    },
+    {
+     "name": "Ekko",
+     "bild": "ekko",
+     "kosten": 3,
+     "row": 0,
+     "col": 5,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Evelynn",
+     "bild": "evelynn",
+     "kosten": 3,
+     "row": 0,
+     "col": 3,
+     "rolle": "carry",
+     "sterne": 3
+    },
+    {
+     "name": "K'Sante",
+     "bild": "ksante",
+     "kosten": 3,
+     "row": 0,
+     "col": 2,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Aurora",
+     "bild": "aurora",
+     "kosten": 4,
+     "row": 3,
+     "col": 1,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Graves",
+     "bild": "graves",
+     "kosten": 4,
+     "row": 1,
+     "col": 0,
+     "rolle": "support",
+     "sterne": 2
     }
    ],
    "items": [
@@ -387,6 +779,35 @@
        "bild": "kennen",
        "kosten": 1
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2,
+       "row": 0,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      }
      ]
     },
     {
@@ -419,6 +840,53 @@
        "name": "Lillia",
        "bild": "lillia",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2,
+       "row": 0,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -458,6 +926,62 @@
        "bild": "ksante",
        "kosten": 3
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2,
+       "row": 0,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      }
      ]
     },
     {
@@ -495,6 +1019,62 @@
        "name": "K'Sante",
        "bild": "ksante",
        "kosten": 3
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2,
+       "row": 0,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -543,6 +1123,80 @@
        "name": "Aurora",
        "bild": "aurora",
        "kosten": 4
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2,
+       "row": 0,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4,
+       "row": 1,
+       "col": 0,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Aurora",
+       "bild": "aurora",
+       "kosten": 4,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
       }
      ]
     }
@@ -602,6 +1256,89 @@
      "name": "Twisted Fate",
      "bild": "twistedfate",
      "kosten": 5
+    }
+   ],
+   "aufstellung": [
+    {
+     "name": "Gnar",
+     "bild": "gnar",
+     "kosten": 1,
+     "row": 3,
+     "col": 6,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1,
+     "row": 1,
+     "col": 3,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Taric",
+     "bild": "taric",
+     "kosten": 1,
+     "row": 1,
+     "col": 2,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Graves",
+     "bild": "graves",
+     "kosten": 4,
+     "row": 2,
+     "col": 4,
+     "rolle": "carry",
+     "sterne": 2
+    },
+    {
+     "name": "Vayne",
+     "bild": "vayne",
+     "kosten": 4,
+     "row": 3,
+     "col": 0,
+     "rolle": "carry",
+     "sterne": 2
+    },
+    {
+     "name": "Yorick",
+     "bild": "yorick",
+     "kosten": 4,
+     "row": 0,
+     "col": 4,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Zac",
+     "bild": "zac",
+     "kosten": 4,
+     "row": 0,
+     "col": 3,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Pyke",
+     "bild": "pyke",
+     "kosten": 5,
+     "row": 2,
+     "col": 3,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Twisted Fate",
+     "bild": "twistedfate",
+     "kosten": 5,
+     "row": 3,
+     "col": 1,
+     "rolle": "support",
+     "sterne": 2
     }
    ],
    "items": [
@@ -670,6 +1407,35 @@
        "bild": "taric",
        "kosten": 1
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      }
      ]
     },
     {
@@ -702,6 +1468,53 @@
        "name": "Gnar",
        "bild": "gnar",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Varus",
+       "bild": "varus",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -740,6 +1553,62 @@
        "name": "Gragas",
        "bild": "gragas",
        "kosten": 2
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Varus",
+       "bild": "varus",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -783,6 +1652,71 @@
        "name": "Gragas",
        "bild": "gragas",
        "kosten": 2
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -831,6 +1765,80 @@
        "name": "Draven",
        "bild": "draven",
        "kosten": 3
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4,
+       "row": 2,
+       "col": 4,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Zac",
+       "bild": "zac",
+       "kosten": 4,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
       }
      ]
     },
@@ -884,6 +1892,89 @@
        "name": "Twisted Fate",
        "bild": "twistedfate",
        "kosten": 5
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4,
+       "row": 2,
+       "col": 4,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Zac",
+       "bild": "zac",
+       "kosten": 4,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 1,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1,
+       "row": 1,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Pyke",
+       "bild": "pyke",
+       "kosten": 5,
+       "row": 2,
+       "col": 3,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Twisted Fate",
+       "bild": "twistedfate",
+       "kosten": 5,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
       }
      ]
     }
@@ -943,6 +2034,89 @@
      "name": "Zeri",
      "bild": "zeri",
      "kosten": 5
+    }
+   ],
+   "aufstellung": [
+    {
+     "name": "Kennen",
+     "bild": "kennen",
+     "kosten": 1,
+     "row": 0,
+     "col": 5,
+     "rolle": "tank",
+     "sterne": 3
+    },
+    {
+     "name": "Lillia",
+     "bild": "lillia",
+     "kosten": 1,
+     "row": 0,
+     "col": 4,
+     "rolle": "tank",
+     "sterne": 3
+    },
+    {
+     "name": "Jax",
+     "bild": "jax",
+     "kosten": 2,
+     "row": 1,
+     "col": 0,
+     "rolle": "carry",
+     "sterne": 3
+    },
+    {
+     "name": "Nasus",
+     "bild": "nasus",
+     "kosten": 2,
+     "row": 0,
+     "col": 1,
+     "rolle": "tank",
+     "sterne": 3
+    },
+    {
+     "name": "Seraphine",
+     "bild": "seraphine",
+     "kosten": 2,
+     "row": 3,
+     "col": 0,
+     "rolle": "carry",
+     "sterne": 3
+    },
+    {
+     "name": "K'Sante",
+     "bild": "ksante",
+     "kosten": 3,
+     "row": 0,
+     "col": 3,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Leona",
+     "bild": "leona",
+     "kosten": 4,
+     "row": 0,
+     "col": 2,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Vi",
+     "bild": "vi",
+     "kosten": 5,
+     "row": 0,
+     "col": 6,
+     "rolle": "support",
+     "sterne": 1
+    },
+    {
+     "name": "Zeri",
+     "bild": "zeri",
+     "kosten": 5,
+     "row": 3,
+     "col": 1,
+     "rolle": "support",
+     "sterne": 1
     }
    ],
    "items": [
@@ -1016,6 +2190,44 @@
        "bild": "kennen",
        "kosten": 1
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2,
+       "row": 1,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 3
+      }
      ]
     },
     {
@@ -1053,6 +2265,62 @@
        "name": "K'Sante",
        "bild": "ksante",
        "kosten": 3
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2,
+       "row": 1,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -1096,6 +2364,71 @@
        "name": "Leona",
        "bild": "leona",
        "kosten": 4
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2,
+       "row": 1,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Leona",
+       "bild": "leona",
+       "kosten": 4,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -1144,6 +2477,80 @@
        "name": "Vi",
        "bild": "vi",
        "kosten": 5
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2,
+       "row": 1,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 3
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1,
+       "row": 0,
+       "col": 5,
+       "rolle": "tank",
+       "sterne": 3
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Leona",
+       "bild": "leona",
+       "kosten": 4,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Vi",
+       "bild": "vi",
+       "kosten": 5,
+       "row": 0,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 1
       }
      ]
     }
@@ -1203,6 +2610,89 @@
      "name": "Smeech",
      "bild": "smeech",
      "kosten": 7
+    }
+   ],
+   "aufstellung": [
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1,
+     "row": 0,
+     "col": 0,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Bard",
+     "bild": "bard",
+     "kosten": 3,
+     "row": 3,
+     "col": 6,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Galio",
+     "bild": "galio",
+     "kosten": 3,
+     "row": 0,
+     "col": 1,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Swain",
+     "bild": "swain",
+     "kosten": 3,
+     "row": 0,
+     "col": 2,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Kayle",
+     "bild": "kayle",
+     "kosten": 4,
+     "row": 3,
+     "col": 0,
+     "rolle": "carry",
+     "sterne": 2
+    },
+    {
+     "name": "Locke",
+     "bild": "locke",
+     "kosten": 4,
+     "row": 0,
+     "col": 4,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Mel",
+     "bild": "mel",
+     "kosten": 4,
+     "row": 3,
+     "col": 1,
+     "rolle": "support",
+     "sterne": 2
+    },
+    {
+     "name": "Yorick",
+     "bild": "yorick",
+     "kosten": 4,
+     "row": 0,
+     "col": 3,
+     "rolle": "tank",
+     "sterne": 2
+    },
+    {
+     "name": "Smeech",
+     "bild": "smeech",
+     "kosten": 7,
+     "row": 3,
+     "col": 5,
+     "rolle": "support",
+     "sterne": 1
     }
    ],
    "items": [
@@ -1276,6 +2766,44 @@
        "bild": "ziggs",
        "kosten": 1
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      }
      ]
     },
     {
@@ -1308,6 +2836,53 @@
        "name": "Yunara",
        "bild": "yunara",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Yunara",
+       "bild": "yunara",
+       "kosten": 1,
+       "row": 3,
+       "col": 5,
+       "rolle": "carry",
+       "sterne": 2
       }
      ]
     },
@@ -1346,6 +2921,62 @@
        "name": "Swain",
        "bild": "swain",
        "kosten": 3
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1,
+       "row": 3,
+       "col": 6,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Yunara",
+       "bild": "yunara",
+       "kosten": 1,
+       "row": 3,
+       "col": 5,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -1390,6 +3021,71 @@
        "bild": "ziggs",
        "kosten": 1
       }
+     ],
+     "aufstellung": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2,
+       "row": 3,
+       "col": 5,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1,
+       "row": 3,
+       "col": 1,
+       "rolle": "carry",
+       "sterne": 2
+      }
      ]
     },
     {
@@ -1432,6 +3128,71 @@
        "name": "Olaf",
        "bild": "olaf",
        "kosten": 1
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Locke",
+       "bild": "locke",
+       "kosten": 4,
+       "row": 0,
+       "col": 4,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
       }
      ]
     },
@@ -1485,6 +3246,89 @@
        "name": "Smeech",
        "bild": "smeech",
        "kosten": 7
+      }
+     ],
+     "aufstellung": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4,
+       "row": 3,
+       "col": 0,
+       "rolle": "carry",
+       "sterne": 2
+      },
+      {
+       "name": "Locke",
+       "bild": "locke",
+       "kosten": 4,
+       "row": 0,
+       "col": 4,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4,
+       "row": 0,
+       "col": 3,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3,
+       "row": 0,
+       "col": 1,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3,
+       "row": 0,
+       "col": 2,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3,
+       "row": 3,
+       "col": 6,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1,
+       "row": 0,
+       "col": 0,
+       "rolle": "tank",
+       "sterne": 2
+      },
+      {
+       "name": "Mel",
+       "bild": "mel",
+       "kosten": 4,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
+      },
+      {
+       "name": "Smeech",
+       "bild": "smeech",
+       "kosten": 7,
+       "row": 3,
+       "col": 5,
+       "rolle": "support",
+       "sterne": 1
       }
      ]
     }
