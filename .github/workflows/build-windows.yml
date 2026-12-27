@@ -8,40 +8,47 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
+  simulated-match:
     runs-on: windows-latest
-
+    timeout-minutes: 12
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore windows/TFTPlaner.sln
-
-      - name: Run unit tests
-        run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity minimal
+      - name: Build the probe
+        run: dotnet build windows/TFTPlaner.Probe/TFTPlaner.Probe.csproj -c Release -v quiet
 
       - name: Run the app against a simulated match
         shell: pwsh
         timeout-minutes: 6
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          dotnet build windows/TFTPlaner.Probe/TFTPlaner.Probe.csproj -c Release -v quiet
           $exe = (Get-ChildItem windows/TFTPlaner.Probe/bin/Release -Recurse -Filter TFTClient-Probe.exe | Select-Object -First 1).FullName
+          & $exe ocr
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe "$PWD/probe"
           exit $LASTEXITCODE
 
-      - name: Upload probe screenshots
+      - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: probe-screenshots
           path: probe
+
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run unit tests
+        run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity minimal
 
       - name: Publish self-contained Windows x64 executable
         run: |
@@ -63,13 +70,8 @@ jobs:
           if ($p.MainWindowHandle -eq 0) { throw "The app has no window" }
           Stop-Process $p
 
-      - name: Package zip archive
-        shell: pwsh
-        run: |
-          Compress-Archive -Path dist/TFT-Planer-win-x64/* -DestinationPath dist/TFT-Planer-win-x64.zip -Force
-
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
           name: TFT-Planer-win-x64
-          path: dist/TFT-Planer-win-x64.zip
+          path: dist/TFT-Planer-win-x64

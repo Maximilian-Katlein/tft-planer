@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null);
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Georgia");
 
 public static class Zeichner
 {
@@ -28,9 +28,9 @@ public static class Zeichner
         g.ScaleTransform(breite / 1920f, hoehe / 1080f);
         using (var grund = new LinearGradientBrush(new Rectangle(0, 0, 1920, 1080), Color.FromArgb(52, 66, 104), Color.FromArgb(30, 33, 62), 90f)) g.FillRectangle(grund, 0, 0, 1920, 1080);
 
-        void Text(string t, float x, float y, float px, Color farbe, bool mitte = false)
+        void Text(string t, float x, float y, float px, Color farbe, bool mitte = false, string schriftart = "Segoe UI")
         {
-            using var schrift = new Font("Segoe UI", px, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var schrift = new Font(schriftart, px, FontStyle.Bold, GraphicsUnit.Pixel);
             using var pinsel = new SolidBrush(farbe);
             using var format = new StringFormat { Alignment = mitte ? StringAlignment.Center : StringAlignment.Near, LineAlignment = StringAlignment.Center };
             g.DrawString(t, schrift, pinsel, x, y, format);
@@ -87,14 +87,31 @@ public static class Zeichner
             Figur(bild, (float)p.X * 1920, (float)p.Y * 1080, 38);
         }
 
-        using (var leiste = new SolidBrush(Color.FromArgb(18, 24, 42)))
+        using (var leiste = new SolidBrush(Color.FromArgb(18, 32, 34)))
         {
-            g.FillRectangle(leiste, 690, 4, 380, 38);
+            g.FillPolygon(leiste, new PointF[] { new(706, 0), new(1214, 0), new(1190, 47), new(728, 47) });
             g.FillRectangle(leiste, 270, 868, 1380, 212);
         }
-        Text(s.Runde, 810, 23, 25, Color.White);
-        Text($"Lvl. {s.Level}", 300, 895, 26, Color.White);
-        Text($"{s.Gold}", 890, 895, 28, Color.FromArgb(255, 214, 96));
+        var creme = Color.FromArgb(226, 216, 184);
+        using (var symbol = new SolidBrush(creme))
+        {
+            g.FillEllipse(symbol, 747, 16, 8, 8);
+            g.FillRectangle(symbol, 746, 25, 10, 9);
+            g.FillRectangle(symbol, 741, 34, 19, 4);
+            g.FillEllipse(symbol, 926, 900, 17, 13);
+        }
+        string[] farben = ["#7E1022", "#F2B21E", "#2A3A3C", "#8FA9AE", "#2A3A3C", "#2A3A3C", "#8FA9AE"];
+        for (int i = 0; i < farben.Length; i++)
+            using (var stift = new Pen(ColorTranslator.FromHtml(farben[i]), 5))
+            {
+                g.DrawLine(stift, 839 + i * 37, 20, 855 + i * 37, 36);
+                g.DrawLine(stift, 855 + i * 37, 20, 839 + i * 37, 36);
+            }
+        Text(s.Runde, 766, 28, 22, creme, schriftart: s.Schrift);
+        Text("27", 1134, 28, 22, creme, schriftart: s.Schrift);
+        Text($"Lvl. {s.Level}", 274, 903, 24, creme, schriftart: s.Schrift);
+        Text("8/36", 404, 903, 18, Color.FromArgb(190, 205, 205));
+        Text($"{s.Gold}", 947, 908, 25, creme, schriftart: s.Schrift);
         for (int i = 0; i < s.Shop.Length; i++)
         {
             float x = 480 + i * 205;

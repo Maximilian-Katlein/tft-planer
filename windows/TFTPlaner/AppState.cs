@@ -644,7 +644,9 @@ public sealed class AppState : INotifyPropertyChanged
         UpdateBoardVisibility();
         RefreshOverlays();
 
-        Status = LiveAktiv
+        Status = !ScreenService.OcrReady
+            ? Lang.T("Windows-Texterkennung fehlt: in den Windows-Einstellungen unter Sprache „Englisch (USA)“ hinzufügen, dann App neu starten.", "Windows text recognition is missing: add English (United States) under Language in Windows Settings, then restart the app.", Language)
+            : LiveAktiv
             ? Lang.T("Suche Runde & Shop (Live-Coach aktiv)", "Scanning round & shop (Live Coach active)", Language)
             : Lang.T("Suche die Rundenanzeige", "Scanning round indicator", Language);
 

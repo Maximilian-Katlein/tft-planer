@@ -2,31 +2,117 @@
 
 A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactics** — with live AI coaching, glowing 4×7 hex board positioning, multi-provider subscription support, an AI Meta-Research Agent, and instant **German / English (`DE | EN`)** language switching.
 
+**New here?** Start with the guide for [Windows](#get-started-on-windows) or [macOS](#get-started-on-macos).
+
 ## Screenshots
 
-### Overlay In-Game (with Live AI Coach)
-![TFT-Planer overlay live in-game](docs/overlay-ingame.jpg)
+### In game
+The bar at the top shows the plan for the current round and the coach's advice. The glowing hexes show where each unit goes, and the red spotlight marks units on your bench you can sell. Rendered by the Windows app over a simulated match.
+![Overlay, board hexes and sell markers over a simulated match on Windows](docs/windows-in-game.jpg)
 
-### Glowing 4×7 Hex Board Positioning Overlay (Vision-Assisted)
-![TFT-Planer 4x7 hex positioning overlay](docs/board-overlay.png)
+The overlay in a real match on macOS (German interface):
+![Overlay in a real match](docs/overlay-ingame.jpg)
 
-### Main App Window
-![TFT-Planer main window](docs/app-window.png)
+### Comps
+| Windows | macOS |
+|---|---|
+| ![Comps on Windows](docs/windows-comps.png) | ![Comps on macOS](docs/app-window.png) |
 
-### Responsive Overlay Layouts (Wide Horizontal, Pivot Alert & Narrow Vertical Sidebar)
-![TFT-Planer responsive overlay layouts](docs/overlay-states.png)
+### Match history (sample data)
+| Windows | macOS |
+|---|---|
+| ![Match history on Windows](docs/windows-history.png) | ![Match history on macOS](docs/mac-history.png) |
+
+### Overlay layouts
+Wide with advice, wide with a pivot alert, and narrow as a sidebar.
+![Overlay layouts](docs/overlay-states.png)
+
+### Board positions
+![Board hexes and sell markers](docs/board-overlay.png)
+
+### Account and Meta Agent
+![Account and Meta Agent window](docs/windows-account.png)
+
+---
+
+## Get started on Windows
+
+You need Windows 10 (build 19041 or newer) or Windows 11, 64-bit, and TFT installed.
+
+1. **Download the app.** Open the [latest successful build](https://github.com/Maximilian-Katlein/tft-planer/actions/workflows/build-windows.yml?query=branch%3Amain+is%3Asuccess), click the top entry and download `TFT-Planer-win-x64` under **Artifacts**. GitHub asks you to sign in for this, a free account is enough. Builds are kept for 90 days. You can also [build it yourself](#build-from-source-on-windows).
+2. **Unzip it completely.** Extract it into a normal folder, for example `Documents\TFT-Planer`. Keep the `Resources` folder next to `TFT-Planer.exe`.
+3. **Start `TFT-Planer.exe`.** The app is not signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+4. **Pick your language and rank.** Switch `DE` / `EN` at the top left, then set your rank below it.
+5. **Connect an AI** (optional, see [below](#connect-an-ai)). Without it you still get the plan for each round, shop highlights and board hexes.
+6. **Set TFT to Borderless.** In the game's video settings choose **Borderless** as window mode. In exclusive full screen the overlay cannot appear above the game.
+7. Continue with [your first match](#your-first-match).
+
+## Get started on macOS
+
+You need macOS 14 or newer on Apple Silicon, and TFT installed. There is no ready-made download for the Mac, you build the app once with four commands.
+
+1. **Install Apple's command line tools** if you do not have them yet:
+   ```zsh
+   xcode-select --install
+   ```
+2. **Download and build the app** in Terminal:
+   ```zsh
+   git clone https://github.com/Maximilian-Katlein/tft-planer.git
+   cd tft-planer
+   ./app/build.sh
+   mkdir -p ~/Applications && cp -R app/build/TFT-Planer.app ~/Applications/
+   open ~/Applications/TFT-Planer.app
+   ```
+3. **Allow screen recording.** Click **Start Overlay** once. macOS asks for permission: open **System Settings → Privacy & Security → Screen & System Audio Recording**, turn on **TFT-Planer**, then quit and reopen the app. After a rebuild macOS may ask again.
+4. **Pick your language and rank** at the top left.
+5. **Connect an AI** (optional, see below), then continue with [your first match](#your-first-match).
+
+## Connect an AI
+
+The live coach and the Meta Agent use your own subscription or API key. Open **Account & Meta Agent** at the bottom left and choose one:
+
+| Provider | What to install first |
+|---|---|
+| Claude (recommended, fastest coach) | [Claude Code](https://code.claude.com/docs/en/setup) |
+| ChatGPT | [Codex CLI](https://github.com/openai/codex) |
+| Gemini | [Gemini CLI](https://github.com/google-gemini/gemini-cli) |
+| API key | Nothing. Paste an Anthropic, Gemini or OpenAI key. You pay per request. |
+
+For a subscription, install the tool, click **Connect Subscription (Login)** and finish the sign-in in the window that opens. While the coach runs, screenshots of the TFT window go to the provider you chose.
+
+## Your first match
+
+1. Open TFT-Planer and pick a comp on the left. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
+2. Click **Start Overlay** and tick **Live Feedback**, **Auto on round change** and **Board Hex**.
+3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
+4. Drag the overlay wherever you like and pull its edges to resize it. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
+5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
+6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The overlay is not visible above the game | Set TFT to **Borderless**, then press `Ctrl+Alt+H` / `⌃⌥H`. |
+| The round is not recognised | Click **Round Frame** and place the orange frame over the round number at the top of the game. You can always change phases with `Ctrl+Alt+→` / `⌃⌥→`. |
+| Windows: nothing is recognised at all | Windows text recognition may be missing. Add **English (United States)** under **Settings → Time & language → Language & region**, then restart the app. |
+| macOS: nothing is recognised at all | Check the screen recording permission, then quit and reopen the app. |
+| The hexes are slightly off | Click **Auto Board** during a match. To adjust by hand, click **Calibrate Board** and drag the four corners. |
+| "TFT window not found, nothing sent" | Bring the game to the front and press `Ctrl+Alt+F` / `⌃⌥F`. |
+| The coach does not answer | Open **Account & Meta Agent** and sign in again. |
+| The comps are out of date | Open **Account & Meta Agent** and click **Update Meta with AI now**. |
 
 ---
 
 ## Features
 
-- **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. On macOS the board follows the game window on its own and matches the perspective of the TFT camera, so no dragging is needed. Windows uses board detection. On both, 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
+- **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 meta hex layouts from `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
-- **Sell Marker on the Bench (macOS):** Each round the coach reads your bench and puts a red spotlight on the units you no longer need. Units that your comp still uses are never marked, the marker disappears as soon as the unit leaves its spot, and nothing is marked when the app is not sure which unit it sees.
-- **Item Plan for Every Phase:** Each comp comes with a build order, carousel components, alternatives and the unit that holds the items until the carry arrives. The coach uses the same plan on macOS and Windows.
-- **Rank Setting (macOS):** Pick your rank, from unranked to Master and above. It changes the order and average place of the comps and which strategy rules the coach follows.
-- **Match History (macOS):** While the overlay runs, every game from round 2-1 on is saved locally with the comps you played, one screenshot per comp and your placement. Placements that could not be read are set with one click. Filter by comp to see average place, top 4 rate and wins.
-- **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps & hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live. With Claude the check runs on **Opus 5.6** (or Sonnet on macOS), separate from the faster live coach model, and it builds on the season-independent rules of the knowledge base.
+- **Sell Marker on the Bench:** Each round the coach reads your bench and puts a red spotlight on the units you no longer need. Units that your comp still uses are never marked, the marker disappears as soon as the unit leaves its spot, and nothing is marked when the app is not sure which unit it sees.
+- **Item Plan for Every Phase:** Each comp comes with a build order, carousel components, alternatives and the unit that holds the items until the carry arrives. The coach uses the same plan.
+- **Rank Setting:** Pick your rank, from unranked to Master and above. It changes the order and average place of the comps and which strategy rules the coach follows.
+- **Match History:** While the overlay runs, every game from round 2-1 on is saved locally with the comps you played, one screenshot per comp and your placement. Placements that could not be read are set with one click. Filter by comp to see average place, top 4 rate and wins.
+- **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps & hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live. With Claude the check runs on **Opus 5.6** (or Sonnet, your choice), separate from the faster live coach model, and it builds on the season-independent rules of the knowledge base.
 - **Freely Movable & Responsive Width/Height Resizable Overlay:** Click and drag **anywhere inside the overlay** to place it wherever you want (no setup mode needed), and drag **any edge or corner** (or the bottom-right grip) to resize width and height independently (`280×95` up to `1200×760`). Narrowing the overlay automatically switches it into a vertical top-to-bottom sidebar; pulling it taller gives unconstrained room for full multi-line coaching, item, and board tips. Text/icon density scales independently (`0.75×–1.35×`), and `⌃⌥L` / `Ctrl+Alt+L` toggles click-through lock anytime.
 - **Live Coach With Its Own Knowledge Base:** `app/Resources/wissen.json` holds short, sourced rules on economy, leveling, items, positioning and pivots. For every request the app picks the rules that match the current round, level, gold, HP and comp. When a rule fits the situation for certain, it is shown right away while the AI is still thinking, and with the Claude CLI the advice itself appears before the full answer has finished. Rules that hold in any season are tagged, and only those are used once a new set is out.
 - **Only the Game Is Sent to the AI:** The coach captures the TFT window, not your whole screen. If no TFT window is found, nothing is sent and the overlay says so.
@@ -49,49 +135,29 @@ A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactic
 
 ---
 
-## macOS (Native SwiftUI + AppKit)
+## Build from source on macOS
 
-### Requirements
-- macOS 14.0+ (Apple Silicon `arm64`)
-- Xcode Command Line Tools (`swiftc`)
-- Screen Recording permission for `TFT-Planer.app` (System Settings → Privacy & Security → Screen & System Audio Recording)
-- Optional (for Live Coach & Meta Agent): `claude`, `codex`, or `gemini` CLI signed into your subscription — or an API key in **Account & Meta Agent**
-
-### Build & Run
 ```zsh
 ./app/build.sh
-cp -R app/build/TFT-Planer.app ~/Applications/TFT-Planer.app
-open ~/Applications/TFT-Planer.app
-```
-
-Run the built-in self-tests:
-```zsh
 mkdir -p app/build/pruefung
 ./app/build/TFT-Planer.app/Contents/MacOS/TFTPlaner --pruefen app/build/pruefung
 ```
 
----
+The second command runs the self-tests and needs the `claude` CLI to be installed.
 
-## Windows (Native C# / WPF on .NET 8)
+## Build from source on Windows
 
-Located in [`windows/`](windows/), sharing the exact same `app/Resources/comps.json` and champion/item assets as the macOS app.
+The code is in [`windows/`](windows/) and shares `app/Resources` with the Mac app. You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
-### Requirements
-- Windows 10 (build 19041+) or Windows 11 (x64)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (only required to build from source; GitHub Actions builds a self-contained `.exe`)
-- Optional (for Live Coach & Meta Agent): `claude`, `codex`, or `gemini` CLI signed into your subscription — or an API key in **Account & Meta Agent**
-
-### Download Prebuilt Executable
-Download the latest `TFT-Planer-win-x64.zip` from the **Actions** tab (**Build Windows Native App** workflow artifacts), unzip, and run `TFT-Planer.exe`.
-
-### Build & Run from Source (PowerShell)
 ```powershell
+git clone https://github.com/Maximilian-Katlein/tft-planer.git
+cd tft-planer
 dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release
 dotnet publish windows/TFTPlaner/TFTPlaner.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/TFT-Planer-win-x64
 .\dist\TFT-Planer-win-x64\TFT-Planer.exe
 ```
 
-> **Tip:** Run TFT in **Borderless Windowed** mode on Windows so both the floating HUD and the 4×7 hex board overlay render cleanly above the game.
+Every push also runs `windows/TFTPlaner.Probe` on GitHub's Windows machines: it opens a simulated TFT window, runs the real app against it with a scripted coach, checks the result and takes the Windows screenshots above. It does not replace a test in the real game.
 
 ---
 

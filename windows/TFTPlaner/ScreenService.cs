@@ -95,6 +95,41 @@ public sealed class ScreenService
         return CaptureRegion(new DrawingRectangle(x, y, w, h));
     }
 
+    public static DrawingBitmap Feldbild(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien)
+    {
+        feld.Intersect(new DrawingRectangle(0, 0, bmp.Width, bmp.Height));
+        if (feld.Width < 2 || feld.Height < 2) return new DrawingBitmap(1, 1);
+        int w = (int)(feld.Width * skala), h = (int)(feld.Height * skala), rand = h / 2;
+        using var gross = new DrawingBitmap(w, h, PixelFormat.Format32bppRgb);
+        using (var g = Graphics.FromImage(gross))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(bmp, new DrawingRectangle(0, 0, w, h), feld, GraphicsUnit.Pixel);
+        }
+        var data = gross.LockBits(new DrawingRectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppRgb);
+        var px = new byte[data.Stride * h];
+        Marshal.Copy(data.Scan0, px, 0, px.Length);
+        for (int i = 0; i + 3 < px.Length; i += 4)
+        {
+            byte grau = (byte)(255 - Math.Clamp((Math.Min(px[i], Math.Min(px[i + 1], px[i + 2])) - 70) * 255 / 90, 0, 255));
+            px[i] = px[i + 1] = px[i + 2] = grau;
+        }
+        Marshal.Copy(px, 0, data.Scan0, px.Length);
+        gross.UnlockBits(data);
+        var ziel = new DrawingBitmap(rand * 2 + kopien * (w + rand), h + rand * 2, PixelFormat.Format32bppArgb);
+        using var z = Graphics.FromImage(ziel);
+        z.Clear(System.Drawing.Color.White);
+        for (int k = 0; k < kopien; k++) z.DrawImage(gross, rand + k * (w + rand), rand, w, h);
+        return ziel;
+    }
+
+    public async Task<string> FeldtextAsync(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien)
+    {
+        using var bild = Feldbild(bmp, feld, skala, kopien);
+        return string.Join(" ", (await RecognizeLinesAsync(bild, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
+    }
+
     public async Task<Runde?> RecognizeRoundAsync(DrawingBitmap bmp)
     {
         var lines = await RecognizeLinesAsync(bmp, upscale: 3);

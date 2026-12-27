@@ -18,6 +18,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.FirstOrDefault() == "spiel") return Spiel(int.Parse(args[1]), int.Parse(args[2]));
+        if (args.FirstOrDefault() == "ocr") { OcrAsync().GetAwaiter().GetResult(); return 0; }
         var ziel = Path.GetFullPath(args.ElementAtOrDefault(0) ?? "bilder");
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Directory.CreateDirectory(ziel);
@@ -73,6 +74,42 @@ public static class Program
         return 0;
     }
 
+    private static async Task OcrAsync()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        var store = Daten();
+        var ocr = new ScreenService();
+        var bilder = new List<(Bitmap Bild, Szene S, double F)>();
+        foreach (var schrift in new[] { "Georgia", "Cambria", "Segoe UI" })
+            foreach (var hoehe in new[] { 900, 1080, 1440 })
+                foreach (var (r, l, gold) in new[] { ("2-1", 4, 8), ("3-2", 6, 54), ("4-7", 8, 31), ("5-1", 9, 0), ("1-3", 3, 17) })
+                {
+                    var s = Mitte(store, r) with { Level = l, Gold = gold, Schrift = schrift };
+                    bilder.Add((Zeichner.Zeichne(store, s, hoehe * 16 / 9, hoehe), s, hoehe / 1080.0));
+                }
+        Rectangle F(double f, int x, int y, int w, int h) => new((int)(x * f), (int)(y * f), (int)(w * f), (int)(h * f));
+        int alt = 0;
+        foreach (var (b, s, f) in bilder)
+            using (var t = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat)) if ((await ocr.RecognizeRoundAsync(t))?.Text == s.Runde) alt++;
+        Console.WriteLine($"OCR bisher Runde {alt}/{bilder.Count}");
+        foreach (var skala in new[] { 2.0, 3.0, 4.0 })
+            foreach (var kopien in new[] { 1, 3, 5 })
+            {
+                int runde = 0, level = 0, gold = 0;
+                var fehl = new List<string>();
+                foreach (var (b, s, f) in bilder)
+                {
+                    var tr = await ocr.FeldtextAsync(b, F(f, 762, 12, 56, 32), skala / f, kopien);
+                    var tl = await ocr.FeldtextAsync(b, F(f, 270, 884, 80, 36), skala / f, kopien);
+                    var tg = await ocr.FeldtextAsync(b, F(f, 945, 890, 50, 34), skala / f, kopien);
+                    if (tr.Replace(" ", "").Contains(s.Runde)) runde++; else fehl.Add($"{s.Runde}:{tr}");
+                    if (tl.Contains($"{s.Level}")) level++; else fehl.Add($"L{s.Level}:{tl}");
+                    if (tg.Split(' ').Contains($"{s.Gold}")) gold++; else fehl.Add($"G{s.Gold}:{tg}");
+                }
+                Console.WriteLine($"OCR x{skala} {kopien} Kopien: Runde {runde}, Level {level}, Gold {gold} von {bilder.Count} | {string.Join(" ; ", fehl.Take(14))}");
+            }
+    }
+
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)
     {
         var uhr = Stopwatch.StartNew();
@@ -93,8 +130,9 @@ public static class Program
     private static RenderTargetBitmap Render(Window w, double skala)
     {
         w.UpdateLayout();
-        var b = new RenderTargetBitmap((int)(w.ActualWidth * skala), (int)(w.ActualHeight * skala), 96 * skala, 96 * skala, PixelFormats.Pbgra32);
-        b.Render(w);
+        var inhalt = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
+        var b = new RenderTargetBitmap((int)(inhalt.ActualWidth * skala), (int)(inhalt.ActualHeight * skala), 96 * skala, 96 * skala, PixelFormats.Pbgra32);
+        b.Render(inhalt);
         return b;
     }
 
