@@ -7,11 +7,14 @@ A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactic
 ## Screenshots
 
 ### In game
-The bar at the top shows the plan for the current round and the coach's advice. The glowing hexes show where each unit goes, and the red spotlight marks units on your bench you can sell. Rendered by the Windows app over a simulated match.
-![Overlay, board hexes and sell markers over a simulated match on Windows](docs/windows-in-game.jpg)
+Real matches on macOS, other players' names blurred. The bar at the top left shows the plan for the current round and the coach's advice, and the glowing hexes show where each unit goes.
+![Overlay with plan, coach advice and one board hex in round 2-7](docs/match-early.jpg)
 
-The overlay in a real match on macOS (German interface):
-![Overlay in a real match](docs/overlay-ingame.jpg)
+Late game with the full board plan:
+![Overlay with the full board plan in round 5-7](docs/match-late.jpg)
+
+The red spotlight marks bench units you can sell (drawn by the app on a screenshot from round 4-7 of the same match):
+![Two bench units marked with a red spotlight](docs/sell-marker.jpg)
 
 ### Comps
 | Windows | macOS |
@@ -26,9 +29,6 @@ The overlay in a real match on macOS (German interface):
 ### Overlay layouts
 Wide with advice, wide with a pivot alert, and narrow as a sidebar.
 ![Overlay layouts](docs/overlay-states.png)
-
-### Board positions
-![Board hexes and sell markers](docs/board-overlay.png)
 
 ### Account and Meta Agent
 ![Account and Meta Agent window](docs/windows-account.png)
@@ -108,7 +108,8 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 - **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 meta hex layouts from `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
-- **Sell Marker on the Bench:** Each round the coach reads your bench and puts a red spotlight on the units you no longer need. Units that your comp still uses are never marked, the marker disappears as soon as the unit leaves its spot, and nothing is marked when the app is not sure which unit it sees.
+- **Pivots That Stick:** When the coach recommends a pivot, the whole plan switches to the new comp (board hexes, items, shop highlights, sell markers) and stays there for the rest of the match. The overlay shows when you switched and from which comp, and one hotkey takes it back. A new match starts with your original comp again.
+- **Sell Marker on the Bench:** Each round the coach compares your bench with the portraits of the units your plan still needs and puts a red spotlight on the units you no longer need. Units that your comp still uses are never marked, the marker disappears as soon as the unit leaves its spot, and nothing is marked when the app is not sure which unit it sees.
 - **Item Plan for Every Phase:** Each comp comes with a build order, carousel components, alternatives and the unit that holds the items until the carry arrives. The coach uses the same plan.
 - **Rank Setting:** Pick your rank, from unranked to Master and above. It changes the order and average place of the comps and which strategy rules the coach follows.
 - **Match History:** While the overlay runs, every game from round 2-1 on is saved locally with the comps you played, one screenshot per comp and your placement. Placements that could not be read are set with one click. Filter by comp to see average place, top 4 rate and wins.
@@ -127,7 +128,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 | `⌃⌥B` | `Ctrl+Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
 | `⌃⌥F` | `Ctrl+Alt+F` | Run live coach analysis now |
 | `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock overlay (click-through mode) |
-| `⌃⌥P` | `Ctrl+Alt+P` | Switch to pivot comp (uses coach recommendation when active) / switch back |
+| `⌃⌥P` | `Ctrl+Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |
 | `⌃⌥→` / `⌃⌥←` | `Ctrl+Alt+→` / `Ctrl+Alt+←` | Next / previous phase manually |
 | `⌃⌥↑` | `Ctrl+Alt+↑` | Return to automatic round tracking |
 | `⌃⌥↓` | `Ctrl+Alt+↓` | Toggle compact narrow mode |

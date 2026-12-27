@@ -183,7 +183,8 @@ public partial class OverlayWindow : Window
                 ? $"→ {comp.Phasen[_state.PhaseIndex + 1].Ab} {comp.Phasen[_state.PhaseIndex + 1].Kurz}"
                 : Lang.T("→ Endboard", "→ Final board", lang);
             PlanNextText.FontSize = 11 * f;
-            PlanPivotText.Text = $"Pivot: {comp.PivotKurz}";
+            PlanPivotText.Text = _state.Wechsel?.Hinweis(_state.Store.Plan.Comps, lang) ?? $"Pivot: {comp.PivotKurz}";
+            PlanPivotText.MaxWidth = _state.Wechsel is null ? double.PositiveInfinity : 220 * f;
             PlanPivotText.FontSize = 11 * f;
 
             PlanUnitsPanel.Children.Clear();
@@ -265,8 +266,13 @@ public partial class OverlayWindow : Window
         LiveNarrowBody.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         LiveFullScroll.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
 
+        string pivotTaste = _state.Wechsel is not null && rat?.PivotCompIndex == _state.CompIndex
+            ? Lang.T("Ctrl+Alt+P zurück", "Ctrl+Alt+P undo", lang)
+            : "Ctrl+Alt+P";
+
         if (narrow)
         {
+            LiveNarrowPivotText.Text = $"Pivot {pivotTaste}";
             LiveNarrowText.Text = mainText;
             LiveNarrowText.FontSize = 11.5 * f;
             LiveNarrowText.Foreground = textBrush;
@@ -311,7 +317,7 @@ public partial class OverlayWindow : Window
                 LivePivotPillText.FontSize = 11 * f;
                 var comps = _state.Store.Plan.Comps;
                 var pivotName = rat.PivotCompIndex is int pi && pi >= 0 && pi < comps.Count ? comps[pi].For(lang).Name : rat.Pivot.Comp;
-                LivePivotPillText.Text = $"Pivot → {pivotName ?? comp.PivotKurz} (Ctrl+Alt+P)";
+                LivePivotPillText.Text = $"Pivot → {pivotName ?? comp.PivotKurz} ({pivotTaste})";
             }
             else if (rat?.DauerMs is not null)
             {
@@ -333,7 +339,7 @@ public partial class OverlayWindow : Window
             LiveAdviceText.FontSize = 13.5 * f;
             LiveAdviceText.Foreground = textBrush;
 
-            var sales = _state.Verkauf.Select(v => $"{v.Unit} ({Lang.T("Platz", "slot", lang)} {v.Platz}){(v.Grund.Length > 0 ? ", " + v.Grund : "")}");
+            var sales = _state.Verkauf.Select(v => v.Zeile(lang));
             SetLabeledBlock(LiveSellBlock, Lang.T("Verkaufen: ", "Sell: ", lang), string.Join(" · ", sales), Color.FromRgb(204, 13, 26), 12 * f);
 
             bool hasExtra = rat is not null && instant is null && (!string.IsNullOrEmpty(rat.ItemsTipp) || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));

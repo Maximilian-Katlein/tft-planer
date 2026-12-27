@@ -391,6 +391,12 @@ struct LiveRat: Hashable {
     var bank: [BankPlatz?] = []
     var verkaufen: [Verkauf] = []
 
+    func ohneVerkauf() -> LiveRat {
+        var r = self
+        r.verkaufen = []
+        return r
+    }
+
     var standKurz: String? {
         var teile: [String] = []
         if let l = level { teile.append("Lv \(l)") }
@@ -467,7 +473,7 @@ struct LiveRat: Hashable {
             return t.isEmpty || t.lowercased() == "null" || t.lowercased() == "keine" ? nil : t
         }
         let pivotGrund = ((pivotRaw?["grund"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let pivotIdx = pivotCompName.flatMap { findeCompIndex($0, in: comps) }
+        let pivotIdx = pivotCompName.flatMap { findeCompIndex($0, in: comps) } ?? (pivotEmpfohlen ? genannteComp(empfehlung, in: comps) : nil)
 
         return LiveRat(
             aktion: pivotEmpfohlen && aktion == .halten ? .pivot : aktion,
@@ -536,6 +542,14 @@ struct LiveRat: Hashable {
         if let d = wert as? Double { return Int(exactly: d.rounded(.towardZero)) }
         if let s = wert as? String { return Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
         return nil
+    }
+
+    static func genannteComp(_ text: String, in comps: [Comp]) -> Int? {
+        let t = normalisiere(text)
+        let treffer = comps.indices.filter { i in
+            [comps[i].name, comps[i].fuer(.en).name].contains { t.contains(normalisiere($0)) }
+        }
+        return treffer.count == 1 ? treffer[0] : nil
     }
 
     static func findeCompIndex(_ name: String, in comps: [Comp]) -> Int? {

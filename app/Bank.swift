@@ -68,6 +68,7 @@ struct Verkauf: Hashable {
 struct BankPlatz: Hashable {
     let unit: String
     let sicher: Int
+    var fremd: Bool { champKey(unit) == "fremd" }
 
     init(_ text: String) {
         if let m = text.firstMatch(of: /^(.*?)[\s:]+([0-9]{1,3})%?$/), let s = Int(m.2) {
@@ -120,8 +121,9 @@ struct BankBild {
 enum Bank {
     static let anzahl = 9
     static let maxAbstand = 0.2
+    static let minFremd = 70
     private static let feld = CGRect(x: 0.18, y: 0.625, width: 0.57, height: 0.14)
-    private static let ausschnitt = CGRect(x: 0.17, y: 0.615, width: 0.59, height: 0.185)
+    private static let ausschnitt = CGRect(x: 0.17, y: 0.615, width: 0.59, height: 0.158)
 
     static func u(_ platz: Int) -> Double { -0.004 + 0.1159 * Double(platz - 1) }
 
@@ -186,19 +188,28 @@ enum Bank {
     }
 
     static func streifen(_ bild: CGImage, inhalt: CGRect) -> CGImage? {
-        guard let teil = schnitt(bild, inhalt, ausschnitt) else { return nil }
-        let b = 1400, h = Int(1400 * Double(teil.height) / Double(max(1, teil.width))), band = 46
-        guard let c = CGContext(data: nil, width: b, height: h + band, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let halb = Double(punkt(2).x - punkt(1).x) / 2, b = 1400, band = 46
+        let breite = halb * 2 * 5
+        let reihen = [Array(1...5), Array(6...anzahl)]
+        let teile = reihen.map { r in
+            schnitt(bild, inhalt, CGRect(x: punkt(r[0]).x - halb, y: ausschnitt.minY, width: halb * 2 * Double(r.count), height: ausschnitt.height))
+        }
+        guard let erste = teile[0], let zweite = teile[1] else { return nil }
+        let h = Int(Double(b) * Double(erste.height) / Double(max(1, erste.width)))
+        guard let c = CGContext(data: nil, width: b, height: 2 * (h + band), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         c.setFillColor(CGColor(gray: 1, alpha: 1))
-        c.fill(CGRect(x: 0, y: 0, width: b, height: h + band))
+        c.fill(CGRect(x: 0, y: 0, width: b, height: 2 * (h + band)))
         c.interpolationQuality = .high
-        c.draw(teil, in: CGRect(x: 0, y: band, width: b, height: h))
-        let schrift = CTFontCreateWithName("Helvetica-Bold" as CFString, 36, nil)
-        for platz in 1...anzahl {
-            let text = NSAttributedString(string: "\(platz)", attributes: [.font: schrift, .foregroundColor: CGColor(red: 0.75, green: 0, blue: 0.1, alpha: 1)])
-            let x = (punkt(platz).x - ausschnitt.minX) / ausschnitt.width * Double(b)
-            c.textPosition = CGPoint(x: x - 10, y: 11)
-            CTLineDraw(CTLineCreateWithAttributedString(text), c)
+        let schrift = CTFontCreateWithName("Helvetica-Bold" as CFString, 40, nil)
+        for (nr, teil) in [erste, zweite].enumerated() {
+            let unten = nr == 0 ? h + band : 0
+            c.draw(teil, in: CGRect(x: 0, y: unten + band, width: b * reihen[nr].count / 5, height: h))
+            for platz in reihen[nr] {
+                let text = NSAttributedString(string: "\(platz)", attributes: [.font: schrift, .foregroundColor: CGColor(red: 0.75, green: 0, blue: 0.1, alpha: 1)])
+                let mitte = Double(punkt(platz).x - punkt(reihen[nr][0]).x) + halb
+                c.textPosition = CGPoint(x: mitte / breite * Double(b) - 11, y: Double(unten) + 9)
+                CTLineDraw(CTLineCreateWithAttributedString(text), c)
+            }
         }
         return c.makeImage()
     }
@@ -206,6 +217,27 @@ enum Bank {
     static func aufnahme(_ bild: CGImage, inhalt: CGRect) -> BankBild? {
         guard let stand = lesen(bild, inhalt: inhalt), let s = streifen(bild, inhalt: inhalt) else { return nil }
         return BankBild(streifen: s, stand: stand)
+    }
+
+    static func bogen(_ streifen: CGImage, behalten: [String]) -> CGImage? {
+        guard !behalten.isEmpty else { return streifen }
+        let b = streifen.width, spalten = 14, zelle = b / spalten, zeile = zelle + 24
+        let h = streifen.height + (behalten.count + spalten - 1) / spalten * zeile
+        guard let c = CGContext(data: nil, width: b, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.setFillColor(CGColor(gray: 1, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: b, height: h))
+        c.interpolationQuality = .high
+        c.draw(streifen, in: CGRect(x: 0, y: h - streifen.height, width: b, height: streifen.height))
+        let schrift = CTFontCreateWithName("Helvetica-Bold" as CFString, 17, nil)
+        for (i, k) in behalten.enumerated() {
+            let x = i % spalten * zelle, y = h - streifen.height - (i / spalten + 1) * zeile
+            if let bild = Daten.bild(k).cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                c.draw(bild, in: CGRect(x: x + 3, y: y + 24, width: zelle - 6, height: zelle - 6))
+            }
+            c.textPosition = CGPoint(x: x + 4, y: y + 7)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: Daten.unit(fuer: k)?.name ?? k, attributes: [.font: schrift])), c)
+        }
+        return c.makeImage()
     }
 
     static func angehaengt(_ streifen: CGImage, an bild: CGImage) -> CGImage? {
@@ -218,22 +250,29 @@ enum Bank {
     }
 
     static func hinweis(_ stand: BankStand?, geschuetzt: [String], gekauft: Set<String> = []) -> String {
-        var z = ["Das Bankbild zeigt deine Bank vergrößert, die Zahlen darunter sind die Plätze 1 bis 9 von links."]
+        var z = ["Das Bankbild zeigt deine Bank vergrößert, oben die Plätze 1 bis 5, darunter 6 bis 9. Die Zahl steht jeweils unter ihrem Platz."]
         if let b = stand?.belegt { z.append("Belegt sind genau die Plätze \(b.map(String.init).joined(separator: ", ")).") }
         if !gekauft.isEmpty { z.append("In dieser Partie gekauft, also am wahrscheinlichsten auf der Bank: \(gekauft.sorted().joined(separator: ", ")).") }
-        z.append("Nie verkaufen, wird noch gebraucht: \(geschuetzt.joined(separator: ", ")).")
+        z.append("Unter der Bank stehen die Portraits der Units, die noch gebraucht werden: \(geschuetzt.joined(separator: ", ")). Nie verkaufen.")
         return z.joined(separator: "\n")
     }
 
     static func pruefe(_ roh: [Verkauf], bank: [BankPlatz?], gekauft: Set<String> = [], geschuetzt: Set<String>, stand: BankStand, bekannt: (String) -> String? = championKey) -> [Verkauf] {
         var gesehen = Set<Int>()
         return Array(roh.filter { v in
-            guard (1...anzahl).contains(v.platz), let k = bekannt(v.unit), !geschuetzt.contains(k) else { return false }
-            guard bank.indices.contains(v.platz - 1), let b = bank[v.platz - 1], bekannt(b.unit) == k else { return false }
-            guard b.sicher >= (gekauft.contains(k) ? 40 : 75) else { return false }
+            guard (1...anzahl).contains(v.platz), bank.indices.contains(v.platz - 1), let b = bank[v.platz - 1] else { return false }
+            let k = bekannt(v.unit)
+            if let k, geschuetzt.contains(k) { return false }
+            if b.fremd {
+                guard b.sicher >= minFremd else { return false }
+            } else {
+                guard let k, bekannt(b.unit) == k, b.sicher >= (gekauft.contains(k) ? 40 : 75) else { return false }
+            }
             if stand.balkenSichtbar, stand.balken.indices.contains(v.platz - 1), !stand.balken[v.platz - 1] { return false }
             return gesehen.insert(v.platz).inserted
-        }.prefix(3))
+        }.prefix(3)).map { v in
+            bekannt(v.unit) == nil || bank[v.platz - 1]?.fremd == true ? Verkauf(platz: v.platz, unit: "", grund: v.grund) : v
+        }
     }
 
     private static let champions = Set(Daten.ladeChampionIds().keys).union(["akali"])

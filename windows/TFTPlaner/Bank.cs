@@ -1,5 +1,9 @@
+using System.IO;
 using System.Text.RegularExpressions;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using PixelRect = SixLabors.ImageSharp.Rectangle;
@@ -40,11 +44,21 @@ public static class SpielFeld
         a.Corners.Zip(b.Corners).Max(p => Math.Max(Math.Abs(p.First.X - p.Second.X), Math.Abs(p.First.Y - p.Second.Y)));
 }
 
-public sealed record Verkauf(int Platz, string Unit, string Grund);
+public sealed record Verkauf(int Platz, string Unit, string Grund)
+{
+    public string Zeile(AppLanguage lang) =>
+        (Unit.Length == 0 ? $"{Lang.T("Bankplatz", "Bench slot", lang)} {Platz}" : $"{Unit} ({Lang.T("Platz", "slot", lang)} {Platz})")
+        + (Grund.Length > 0 ? ", " + Grund : "");
+
+    public string Marke(AppLanguage lang) =>
+        Unit.Length == 0 ? Lang.T("Verkaufen", "Sell", lang) : $"{Lang.T("Verkaufen", "Sell", lang)} {Unit}";
+}
 
 public sealed record BankPlatz(string Unit, int Sicher)
 {
     private static readonly Regex Muster = new(@"^(.*?)[\s:]+([0-9]{1,3})%?$", RegexOptions.Compiled);
+
+    public bool Fremd => TextUtil.Key(Unit) == "fremd";
 
     public static BankPlatz Parse(string text) =>
         Muster.Match(text.Trim()) is { Success: true } m ? new(m.Groups[1].Value, int.Parse(m.Groups[2].Value)) : new(text, 0);
@@ -96,8 +110,11 @@ public static class Bank
     public const int Anzahl = 9;
     public const double Abstand = 0.1159;
     private const double MaxAbstand = 0.2;
+    public const int MinFremd = 70;
+    private const int Spalten = 14;
+    private static readonly DecoderOptions NurWebp = new() { Configuration = new Configuration(new WebpConfigurationModule()), SkipMetadata = true };
     private static readonly NormRect Feld = new(0.18, 0.625, 0.57, 0.14);
-    private static readonly NormRect Ausschnitt = new(0.17, 0.615, 0.59, 0.185);
+    private static readonly NormRect Ausschnitt = new(0.17, 0.615, 0.59, 0.158);
     private static readonly string[][] Ziffern =
     [
         ["  #  ", " ##  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### "],
@@ -182,23 +199,56 @@ public static class Bank
 
     public static Image<Rgba32>? Streifen(Image<Rgba32> bild, NormRect inhalt)
     {
-        const int breite = 1400, band = 46, punkt = 5;
-        using var teil = Schnitt(bild, inhalt, Ausschnitt, breite);
-        if (teil is null) return null;
-        int h = teil.Height;
-        var ganz = new Image<Rgba32>(breite, h + band, new Rgba32(255, 255, 255));
-        ganz.Mutate(c => c.DrawImage(teil, new SixLabors.ImageSharp.Point(0, 0), 1f));
+        const int breite = 1400, band = 46, punkt = 5, jeReihe = 5;
+        double halb = (Punkt(2).X - Punkt(1).X) / 2;
+        NormRect Reihe(int erster, int plaetze) => new(Punkt(erster).X - halb, Ausschnitt.Y, halb * 2 * plaetze, Ausschnitt.H);
+        using var oben = Schnitt(bild, inhalt, Reihe(1, jeReihe), breite);
+        if (oben is null) return null;
+        int h = oben.Height;
+        using var unten = Schnitt(bild, inhalt, Reihe(jeReihe + 1, Anzahl - jeReihe), breite * (Anzahl - jeReihe) / jeReihe, h);
+        if (unten is null) return null;
+        var ganz = new Image<Rgba32>(breite, 2 * (h + band), new Rgba32(255, 255, 255));
+        ganz.Mutate(c => c.DrawImage(oben, new SixLabors.ImageSharp.Point(0, 0), 1f).DrawImage(unten, new SixLabors.ImageSharp.Point(0, h + band), 1f));
         for (int platz = 1; platz <= Anzahl; platz++)
         {
-            int links = (int)((Punkt(platz).X - Ausschnitt.X) / Ausschnitt.W * breite) - 12;
+            int reihe = (platz - 1) / jeReihe;
+            double mitte = Punkt(platz).X - Punkt(reihe * jeReihe + 1).X + halb;
+            int links = (int)(mitte / (halb * 2 * jeReihe) * breite) - 12;
+            int y0 = reihe * (h + band) + h + 6;
             for (int zy = 0; zy < 7 * punkt; zy++)
                 for (int zx = 0; zx < 5 * punkt; zx++)
                 {
                     int x = links + zx;
-                    if (Ziffern[platz - 1][zy / punkt][zx / punkt] == '#' && x >= 0 && x < breite) ganz[x, h + 6 + zy] = new Rgba32(191, 0, 26);
+                    if (Ziffern[platz - 1][zy / punkt][zx / punkt] == '#' && x >= 0 && x < breite) ganz[x, y0 + zy] = new Rgba32(191, 0, 26);
                 }
         }
         return ganz;
+    }
+
+    public static Image<Rgba32> Bogen(Image<Rgba32> streifen, IReadOnlyList<string> portraits)
+    {
+        int zelle = streifen.Width / Spalten;
+        var ganz = new Image<Rgba32>(streifen.Width, streifen.Height + (portraits.Count + Spalten - 1) / Spalten * zelle, new Rgba32(255, 255, 255));
+        ganz.Mutate(c => c.DrawImage(streifen, new SixLabors.ImageSharp.Point(0, 0), 1f));
+        for (int i = 0; i < portraits.Count; i++)
+        {
+            try
+            {
+                using var p = SixLabors.ImageSharp.Image.Load<Rgba32>(NurWebp, portraits[i]);
+                p.Mutate(c => c.Resize(zelle - 6, zelle - 6));
+                var ort = new SixLabors.ImageSharp.Point(i % Spalten * zelle + 3, streifen.Height + i / Spalten * zelle + 3);
+                ganz.Mutate(c => c.DrawImage(p, ort, 1f));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ImageFormatException) { }
+        }
+        return ganz;
+    }
+
+    public static string Jpeg(Image<Rgba32> bild)
+    {
+        using var ms = new MemoryStream();
+        bild.Save(ms, new JpegEncoder { Quality = 78 });
+        return Convert.ToBase64String(ms.ToArray());
     }
 
     public static BankBild? Aufnahme(Image<Rgba32> bild, NormRect inhalt) =>
@@ -217,10 +267,10 @@ public static class Bank
 
     public static string Hinweis(BankStand? stand, IEnumerable<string> geschuetzt, IReadOnlyCollection<string> gekauft)
     {
-        var z = new List<string> { "Das Bankbild zeigt deine Bank vergrößert, die Zahlen darunter sind die Plätze 1 bis 9 von links." };
+        var z = new List<string> { "Das Bankbild zeigt deine Bank vergrößert, oben die Plätze 1 bis 5, darunter 6 bis 9. Die Zahl steht jeweils unter ihrem Platz." };
         if (stand?.Belegt is { } b) z.Add($"Belegt sind genau die Plätze {string.Join(", ", b)}.");
         if (gekauft.Count > 0) z.Add($"In dieser Partie gekauft, also am wahrscheinlichsten auf der Bank: {string.Join(", ", gekauft.Order(StringComparer.Ordinal))}.");
-        z.Add($"Nie verkaufen, wird noch gebraucht: {string.Join(", ", geschuetzt)}.");
+        z.Add($"Unter der Bank stehen die Portraits der Units, die noch gebraucht werden, von links nach rechts und Reihe für Reihe: {string.Join(", ", geschuetzt)}. Nie verkaufen.");
         return string.Join("\n", z);
     }
 
@@ -229,11 +279,16 @@ public static class Bank
         var gesehen = new HashSet<int>();
         return roh.Where(v =>
         {
-            if (v.Platz is < 1 or > Anzahl || bekannt(v.Unit) is not { } k || geschuetzt.Contains(k)) return false;
-            if (v.Platz > bank.Count || bank[v.Platz - 1] is not { } b || bekannt(b.Unit) != k) return false;
-            if (b.Sicher < (gekauft.Contains(k) ? 40 : 75)) return false;
+            if (v.Platz is < 1 or > Anzahl || v.Platz > bank.Count || bank[v.Platz - 1] is not { } b) return false;
+            var k = bekannt(v.Unit);
+            if (k is not null && geschuetzt.Contains(k)) return false;
+            if (b.Fremd)
+            {
+                if (b.Sicher < MinFremd) return false;
+            }
+            else if (k is null || bekannt(b.Unit) != k || b.Sicher < (gekauft.Contains(k) ? 40 : 75)) return false;
             if (stand.BalkenSichtbar && v.Platz <= stand.Balken.Length && !stand.Balken[v.Platz - 1]) return false;
             return gesehen.Add(v.Platz);
-        }).Take(3).ToList();
+        }).Take(3).Select(v => bekannt(v.Unit) is null || bank[v.Platz - 1]!.Fremd ? v with { Unit = "" } : v).ToList();
     }
 }

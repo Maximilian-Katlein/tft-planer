@@ -128,6 +128,15 @@ private func phase(_ ab: String) -> Phase {
     soll(Bank.pruefe(roh, bank: bank, geschuetzt: c.behalten(ab: 0), stand: stand).map(\.platz) == [2], "Verkauf: gebrauchte, leere, falsche und unbekannte Plätze fallen weg")
     let unsicher = [Verkauf(platz: 3, unit: "Ahri", grund: "")]
     soll(Bank.pruefe(unsicher, bank: bank, geschuetzt: [], stand: stand).isEmpty && Bank.pruefe(unsicher, bank: bank, gekauft: ["ahri"], geschuetzt: [], stand: stand).count == 1, "Halb sichere Units nur, wenn sie gekauft wurden")
+    let fremd: [BankPlatz?] = [BankPlatz("FREMD 85"), BankPlatz("FREMD 60"), BankPlatz("FREMD 90"), nil, nil, nil, nil, nil, nil]
+    let fremdRoh = [Verkauf(platz: 1, unit: "Nasus", grund: "a"), Verkauf(platz: 2, unit: "Nasus", grund: ""), Verkauf(platz: 3, unit: "Kennen", grund: "")]
+    soll(Bank.pruefe(fremdRoh, bank: fremd, geschuetzt: ["kennen"], stand: stand) == [Verkauf(platz: 1, unit: "", grund: "a")], "Fremde Unit ab 70 markiert, ohne geratenen Namen, nie eine gebrauchte")
+    let streifen = CGContext(data: nil, width: 1400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    soll(Bank.bogen(streifen, behalten: Array(repeating: "olaf", count: 15))?.height == 300 + 2 * 124 && Bank.bogen(streifen, behalten: [])?.height == 300, "Portraits der gebrauchten Units hängen am Bankbild")
+    soll(Daten.plan.comps.allSatisfy { $0.behalten(ab: 0).allSatisfy { Daten.bild($0).isValid } }, "Jede gebrauchte Unit hat ein Portrait")
+    let pivotRat = LiveRat.parsen(aus: #"{"aktion":"PIVOT","empfehlung":"Pivot auf Juggernaut Vayne: kauf Varus."}"#, comps: Daten.plan.comps)
+    let beide = ClaudeCoach.schutz(comp: c, phase: 0, rat: pivotRat, comps: Daten.plan.comps)
+    soll(beide.isSuperset(of: Daten.plan.comps[2].behalten(ab: 0)) && beide.isSuperset(of: c.behalten(ab: 0)), "Beim Pivot bleiben die Units beider Comps geschützt")
     soll(BankPlatz("Kai'Sa 72").unit == "Kai'Sa" && BankPlatz("Kai'Sa: 72%").sicher == 72 && BankPlatz("Olaf").sicher == 0, "Sicherheit je Bankplatz lesbar")
     var e = Einkauf()
     e.neu(["ahri", "garen", "locke", "varus", "viego"])
@@ -307,4 +316,31 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
         demo.merkeBild(jpg, comp: c[comp])
         if platz != nil { for _ in 0..<2 { demo.gelesen(platz: platz, jpg: { jpg }, jetzt: schluss) } } else { demo.beenden() }
     }
+}
+
+@MainActor func pruefePivot(_ soll: (Bool, String) -> Void, _ d: UserDefaults, _ rat: LiveRat) {
+    let comps = Daten.plan.comps
+    let z = Zustand(d: d, schluesselbund: nil)
+    z.waehle(1)
+    z.uebernehme(Runde(stage: 4, round: 1))
+    z.rat = rat
+    soll(z.uebernimmPivot(rat) && z.compIndex == 0 && z.rat != nil && z.phase == comps[0].index(fuer: Runde(stage: 4, round: 1)), "Empfohlener Pivot stellt den Plan sofort um")
+    z.uebernehme(Runde(stage: 5, round: 6))
+    soll(z.compIndex == 0 && z.wechsel?.von == 1 && z.wechsel?.runde == "4-1", "Pivot bleibt in den nächsten Runden")
+    soll(z.wechsel?.zeile(comps).contains("von \(comps[1].name) auf \(comps[0].name)") == true, "Coach bekommt den Wechsel in jeder Anfrage")
+    let zurueck = LiveRat.parsen(aus: #"{"aktion":"PIVOT","empfehlung":"Pivot to Renegade Qiyana now.","pivot":{"empfohlen":true,"comp":null,"grund":""}}"#, comps: comps, dauerMs: 1)!
+    soll(zurueck.pivotCompIndex == 1, "Pivot-Ziel aus der Empfehlung gelesen")
+    soll(!z.uebernimmPivot(zurueck) && z.compIndex == 0, "Kein Hin und Her zurück zur alten Comp")
+    let neuGestartet = Zustand(d: d, schluesselbund: nil)
+    soll(neuGestartet.compIndex == 0 && neuGestartet.wechsel == z.wechsel, "Pivot übersteht einen Neustart der App")
+    z.rat = nil
+    z.pivotUmschalten()
+    soll(z.compIndex == 1 && z.wechsel == nil, "Pivot rückgängig")
+    z.uebernehme(Runde(stage: 6, round: 1))
+    soll(!z.uebernimmPivot(rat) && z.compIndex == 1, "Rückgängig gemachter Pivot kommt nicht von selbst wieder")
+    z.uebernehme(Runde(stage: 1, round: 1))
+    z.uebernehme(Runde(stage: 3, round: 5))
+    soll(z.uebernimmPivot(rat) && z.compIndex == 0, "Neue Partie darf wieder wechseln")
+    z.uebernehme(Runde(stage: 1, round: 2))
+    soll(z.compIndex == 1 && z.wechsel == nil, "Neue Partie startet mit der gewählten Comp")
 }

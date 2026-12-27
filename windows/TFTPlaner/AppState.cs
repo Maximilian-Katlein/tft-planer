@@ -58,7 +58,7 @@ public sealed class AppState : INotifyPropertyChanged
     private BankStand? _bankVorlage;
     private CancellationTokenSource? _bankCts;
 
-    private int? _vorPivot;
+    private readonly PivotVerlauf _pivot = new();
     private CancellationTokenSource? _loopCts;
     private CancellationTokenSource? _coachCts;
     private readonly List<string> _history = new();
@@ -97,9 +97,15 @@ public sealed class AppState : INotifyPropertyChanged
         _boardTrapez = settings.BoardTrapez ?? BoardTrapez.Standard();
         _rang = RangExtensions.Parse(settings.Rang);
         _metaModell = settings.MetaModell.Equals("sonnet", StringComparison.OrdinalIgnoreCase) ? CoachModell.Sonnet : CoachModell.Opus;
+        if (settings.Wechsel is { } w && w.Gilt(store.Plan.Comps.Count))
+        {
+            _pivot.Lade(w);
+            _compIndex = w.Zu;
+        }
         _status = Lang.T("Bereit", "Ready", _language);
     }
 
+    public Wechsel? Wechsel => _pivot.Aktiv;
     public Comp Comp => Store.Plan.Comps[Math.Clamp(_compIndex, 0, Store.Plan.Comps.Count - 1)];
     public Phase CurrentPhase => Comp.Phasen[Math.Clamp(_phaseIndex, 0, Comp.Phasen.Count - 1)];
 
@@ -447,7 +453,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void SelectComp(int index)
     {
-        _vorPivot = null;
+        _pivot.Vergiss();
         CompIndex = index;
         Settings.CompIndex = CompIndex;
         Settings.Save();
@@ -463,29 +469,68 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void TogglePivot()
     {
-        var ab = Runde.FromPhase(CurrentPhase.Ab) ?? new Runde(2, 1);
-        var stand = VonHand ? ab : (Runde ?? ab);
-        if (_vorPivot is int alt)
+        int count = Store.Plan.Comps.Count;
+        if (Rat is not null && PivotVerlauf.Ziel(Rat, CompIndex, count) is int ziel) Wechsle(ziel);
+        else if (_pivot.Zurueck(CompIndex) is int alt)
         {
-            CompIndex = alt;
-            _vorPivot = null;
+            StelleUm(alt);
+            MerkeWechsel();
         }
-        else
-        {
-            _vorPivot = CompIndex;
-            int target = Comp.PivotZu;
-            if (Rat is not null && Rat.Pivot.Empfohlen && Rat.PivotCompIndex is int idx
-                && idx >= 0 && idx < Store.Plan.Comps.Count && idx != CompIndex)
-                target = idx;
-            CompIndex = target;
-        }
-        Kopiert = false;
-        PhaseIndex = Comp.IndexForRound(stand);
+        else Wechsle(Math.Min(Comp.PivotZu, count - 1));
         Rat = null;
         LoescheVerkauf();
         CoachFehler = null;
         if (OcrStand is not null)
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
+    }
+
+    private void StelleUm(int ziel)
+    {
+        var ab = Runde.FromPhase(CurrentPhase.Ab) ?? new Runde(2, 1);
+        var stand = VonHand ? ab : (Runde ?? ab);
+        CompIndex = ziel;
+        Kopiert = false;
+        PhaseIndex = Comp.IndexForRound(stand);
+        if (OcrStand is not null)
+            ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
+    }
+
+    private void Wechsle(int ziel)
+    {
+        int von = CompIndex;
+        if (ziel == von) return;
+        StelleUm(ziel);
+        _pivot.Gewechselt(von, ziel, Runde?.Text ?? CurrentPhase.Ab, DateTime.UtcNow);
+        MerkeWechsel();
+    }
+
+    private bool UebernimmPivot(LiveRat rat)
+    {
+        if (PivotVerlauf.Ziel(rat, CompIndex, Store.Plan.Comps.Count) is not int ziel || !_pivot.VonSelbst(ziel, Runde)) return false;
+        Wechsle(ziel);
+        return true;
+    }
+
+    private void MerkeWechsel()
+    {
+        if (Settings.Wechsel != Wechsel)
+        {
+            Settings.Wechsel = Wechsel;
+            Settings.Save();
+        }
+        OnPropertyChanged(nameof(Wechsel));
+        RefreshOverlays();
+    }
+
+    private void NeuePartie()
+    {
+        if (Wechsel is { } w && w.Anfang >= 0 && w.Anfang < Store.Plan.Comps.Count) CompIndex = w.Anfang;
+        _pivot.Vergiss();
+        _history.Clear();
+        _lastHp = null;
+        _einkauf = new();
+        Rat = null;
+        MerkeWechsel();
     }
 
     public void CopyTeamCode() { Clipboard.SetText(Comp.Code); Kopiert = true; }
@@ -594,7 +639,8 @@ public sealed class AppState : INotifyPropertyChanged
         bool wasChecking = CoachLaedt;
         AbortCoach();
         ScreenService.ClearImageCache();
-        _vorPivot = null;
+        _pivot.Vergiss();
+        MerkeWechsel();
         int same = Store.Plan.Comps.FindIndex(c => c.Name == previousComp);
         CompIndex = same >= 0 ? same : Math.Min(CompIndex, Store.Plan.Comps.Count - 1);
         Settings.CompIndex = CompIndex;
@@ -623,6 +669,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void Start()
     {
+        if (Wechsel is { } w && !w.Gilt(Store.Plan.Comps.Count)) NeuePartie();
         EnsureWindows();
         Runde = null;
         VonHand = false;
@@ -771,7 +818,7 @@ public sealed class AppState : INotifyPropertyChanged
     public void ApplyRound(Runde r)
     {
         if (r != Runde) LoescheVerkauf();
-        if (Runde is { } alt && r.Stage == 1 && alt.Stage > 1) _einkauf = new();
+        if (PivotVerlauf.NeuePartie(r, Runde, Wechsel)) NeuePartie();
         Runde = r;
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;
@@ -810,30 +857,20 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 if (delaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
                 string jpgB64;
-                BankStand? stand = null;
-                string? streifen = null, ganz = null;
-                using (var bild = await GameWindow.CaptureForCoachAsync(region, ScreenService))
-                using (var img = ScreenService.ToImage(bild.Bild))
-                {
-                    jpgB64 = Convert.ToBase64String(ScreenService.EncodeJpeg(img));
-                    if (Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height)) is { } bank)
-                    {
-                        using var s = bank.Streifen;
-                        using var alles = Bank.Angehaengt(s, img);
-                        stand = bank.Stand;
-                        streifen = Convert.ToBase64String(ScreenService.EncodeJpeg(s));
-                        ganz = Convert.ToBase64String(ScreenService.EncodeJpeg(alles));
-                    }
-                }
+                using var bild = await GameWindow.CaptureForCoachAsync(region, ScreenService);
+                using var img = ScreenService.ToImage(bild.Bild);
+                jpgB64 = Convert.ToBase64String(ScreenService.EncodeJpeg(img));
+                var aufnahme = Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height));
+                using var streifen = aufnahme?.Streifen;
+                var stand = aufnahme?.Stand;
                 ct.ThrowIfCancellationRequested();
 
-                HashSet<string> geschuetzt = [], gekauft = [];
+                HashSet<string> gekauft = [];
                 var req = await _dispatcher.InvokeAsync(() =>
                 {
-                    geschuetzt = Store.Plan.Comps[targetComp].KeepFrom(PhaseIndex);
                     gekauft = [.. _einkauf.Gekauft];
-                    var bank = stand is null ? null : new BankAnfrage(streifen!, ganz!, Bank.Hinweis(stand, geschuetzt.Select(k => Store.FindUnit(k)?.Name ?? k).Order(StringComparer.Ordinal), gekauft));
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank);
+                    var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
@@ -845,7 +882,7 @@ public sealed class AppState : INotifyPropertyChanged
                     CoachFehler = null;
                     if (stand is not null)
                     {
-                        if (result.Pivot.Empfohlen && result.PivotCompIndex is int pi && pi >= 0 && pi < Store.Plan.Comps.Count) geschuetzt.UnionWith(Store.Plan.Comps[pi].KeepFrom(0));
+                        var geschuetzt = ClaudeCoach.Schutz(Comp, req.ActivePhaseIndex, result, Store.Plan.Comps);
                         SetzeVerkauf(Bank.Pruefe(result.Verkaufen, result.Bank, gekauft, geschuetzt, stand, Store.ChampionKey), stand);
                         ZeigeVerkauf(stand);
                     }
@@ -854,7 +891,8 @@ public sealed class AppState : INotifyPropertyChanged
                     if (Runde is null && result.Runde is not null && Runde.Parse(result.Runde) is { } parsed)
                         ApplyRound(parsed);
 
-                    _history.Add($"{result.Runde ?? req.DetectedRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}");
+                    var auf = UebernimmPivot(result) ? $" auf {Comp.Name}" : "";
+                    _history.Add($"{result.Runde ?? req.DetectedRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}{auf}");
                     if (_history.Count > 3) _history.RemoveRange(0, _history.Count - 3);
 
                     var sec = result.DauerMs is int ms ? $" in {ms / 1000.0:0.0}s" : "";

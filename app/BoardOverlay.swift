@@ -147,7 +147,7 @@ struct VerkaufLicht: View {
                 .shadow(color: rot, radius: 9)
                 .frame(width: breite * 0.94, height: breite * 0.36)
                 .position(boden)
-            Text("\(L("Verkaufen", "Sell", sprache)) \(verkauf.unit)")
+            Text(verkauf.unit.isEmpty ? L("Verkaufen", "Sell", sprache) : "\(L("Verkaufen", "Sell", sprache)) \(verkauf.unit)")
                 .font(.system(size: 12, weight: .bold)).foregroundStyle(.white).lineLimit(1).fixedSize()
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Color(red: 0.8, green: 0.05, blue: 0.1)).clipShape(Capsule())

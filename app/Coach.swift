@@ -149,6 +149,7 @@ struct CoachAnfrage {
     var rang: Rang = .ohne
     var bank: BankBild? = nil
     var gekauft: Set<String> = []
+    var wechsel: Wechsel? = nil
 }
 
 enum CliSuche {
@@ -255,8 +256,10 @@ actor ClaudeCoach {
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
         8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative. Kennst du die Komponenten auf der Bank nicht sicher, nenne das nächste Item der Reihenfolge.
-        9. Bank: Lies das vergrößerte Bankbild Platz für Platz in "bank" ein (9 Einträge). Leer ist null, sonst immer dein bester Name mit ehrlicher Sicherheit von 0 bis 100 dahinter. Gleiche Figuren haben denselben Namen. "verkaufen" nennt höchstens 3 Plätze von der Bank mit Units, die nicht auf der Liste der gebrauchten Units stehen, mit demselben Namen wie in "bank". Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht, dann einzelne schwache Units. Behalte Paare, die das Board jetzt stärker machen. Ist jede Unit gebraucht oder die Bank leer, gib [] zurück.
+        9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
+        11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
+        12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -270,8 +273,8 @@ actor ClaudeCoach {
           "items": "Maximal 110 Zeichen auf \(antwortSprache): Item jetzt bauen/slammen oder Komponente halten" oder null,
           "board": "Maximal 110 Zeichen auf \(antwortSprache): welche Unit aufs Board, Positionierung oder Eco-Grenze" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
-          "bank": ["Olaf 85", null, null, null, null, null, null, null, null],
-          "verkaufen": [{"platz": 1, "unit": "Olaf", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
+          "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
+          "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -300,11 +303,12 @@ actor ClaudeCoach {
         return (try? JSONSerialization.data(withJSONObject: ganz)).flatMap { String(data: $0, encoding: .utf8) } ?? kurz
     }
 
-    private func frageSitzung(_ s: CoachSitzung, prompt: String, jpeg: Data, bank: (jpeg: Data, hinweis: String)?, comps: [Comp], start: Date, melde: (@Sendable (String) -> Void)?) async throws -> LiveRat? {
+    private func frageSitzung(_ s: CoachSitzung, prompt: String, jpeg: Data, bank: (LiveRat) -> (jpeg: Data, hinweis: String)?, comps: [Comp], start: Date, melde: (@Sendable (String) -> Void)?) async throws -> LiveRat? {
         let kurz = try await s.frage("LAGE\n\(prompt)", jpeg: jpeg, timeoutSek: 10, melde: melde)
         let dauer = Int(Date().timeIntervalSince(start) * 1000)
         guard let schnell = LiveRat.parsen(aus: kurz, comps: comps, dauerMs: dauer) else { return nil }
         do {
+            let bank = bank(schnell)
             let details = try await s.frage(bank.map { "DETAILS\n\($0.hinweis)" } ?? "DETAILS\nKein Bankbild: bank [] und verkaufen [].", jpeg: bank?.jpeg, timeoutSek: 15)
             return LiveRat.parsen(aus: Self.verbinde(kurz, details), comps: comps, dauerMs: dauer) ?? schnell
         } catch is CancellationError {
@@ -312,6 +316,14 @@ actor ClaudeCoach {
         } catch {
             return schnell
         }
+    }
+
+    static func schutz(comp: Comp, phase: Int, rat: LiveRat?, comps: [Comp]) -> Set<String> {
+        var s = comp.behalten(ab: phase)
+        if let rat, rat.aktion == .pivot || rat.pivot.empfohlen, let i = rat.pivotCompIndex ?? LiveRat.genannteComp(rat.empfehlung, in: comps), comps.indices.contains(i) {
+            s.formUnion(comps[i].behalten(ab: 0))
+        }
+        return s
     }
 
     static func lage(_ anfrage: CoachAnfrage, comp: Comp) -> SpielLage {
@@ -331,6 +343,7 @@ actor ClaudeCoach {
             "Gewählte Comp: [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
             "Aktuelle Plan-Phase: \(phase.ab) [\(phase.aktion)] — \(phase.ziel)"
         ]
+        if let w = anfrage.wechsel, w.zu == anfrage.aktiveCompIndex, w.gilt(comps: plan.comps.count) { kontextZeilen.append(w.zeile(plan.comps)) }
         if let r = anfrage.erkannteRunde { kontextZeilen.append("Erkannte Runde (OCR): \(r.text)") }
         if let h = anfrage.hudHinweis {
             var teile: [String] = []
@@ -349,10 +362,12 @@ actor ClaudeCoach {
         kontextZeilen.append("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.")
         let userPrompt = kontextZeilen.joined(separator: "\n")
 
-        let geschuetzt = comp.behalten(ab: anfrage.aktivePhaseIndex)
-        let namen = geschuetzt.map { Daten.unit(fuer: $0)?.name ?? $0 }.sorted()
-        let bankText = anfrage.bank.map { Bank.hinweis($0.stand, geschuetzt: namen, gekauft: anfrage.gekauft) }
-        let bankTeil = anfrage.bank.flatMap { b in BildKompressor.zuJpegDaten(b.streifen).map { (jpeg: $0, hinweis: bankText ?? "") } }
+        let bankTeil: (LiveRat?) -> (bogen: CGImage, hinweis: String)? = { rat in
+            guard let b = anfrage.bank else { return nil }
+            let behalten = Self.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: rat, comps: plan.comps).sorted()
+            guard let bogen = Bank.bogen(b.streifen, behalten: behalten) else { return nil }
+            return (bogen, Bank.hinweis(b.stand, geschuetzt: behalten.map { Daten.unit(fuer: $0)?.name ?? $0 }, gekauft: anfrage.gekauft))
+        }
 
         let start = Date()
         let vorher = anfrage.letzterRat
@@ -363,7 +378,7 @@ actor ClaudeCoach {
             vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang)
             if let s = sitzung {
                 do {
-                    if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: bankTeil, comps: plan.comps, start: start, melde: melde) { return rat }
+                    if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: { rat in bankTeil(rat).flatMap { t in BildKompressor.zuJpegDaten(t.bogen).map { ($0, t.hinweis) } } }, comps: plan.comps, start: start, melde: melde) { return rat }
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -372,11 +387,12 @@ actor ClaudeCoach {
                 }
             }
         }
+        let bank = bankTeil(nil)
         let antwortText = try await frage(
             anbieter: anfrage.anbieter, modell: anfrage.modell, apiKey: anfrage.apiKey,
             systemPrompt: systemPrompt,
-            userPrompt: bankText.map { "\(userPrompt)\nUnten am Bild angehängt: \($0)" } ?? userPrompt,
-            jpeg: anfrage.bank.flatMap { Bank.angehaengt($0.streifen, an: anfrage.bild) }.flatMap { BildKompressor.zuJpegDaten($0) } ?? jpeg,
+            userPrompt: bank.map { "\(userPrompt)\nUnten am Bild angehängt: \($0.hinweis)" } ?? userPrompt,
+            jpeg: bank.flatMap { Bank.angehaengt($0.bogen, an: anfrage.bild) }.flatMap { BildKompressor.zuJpegDaten($0) } ?? jpeg,
             timeoutSek: anfrage.anbieter == .claude || anfrage.anbieter == .api ? 25 : 30,
             teil: melde
         )
@@ -385,6 +401,7 @@ actor ClaudeCoach {
         guard let rat = LiveRat.parsen(aus: antwortText, comps: plan.comps, dauerMs: dauerMs) else {
             throw CoachFehler.antwortUnlesbar(antwortText)
         }
+        if rat.aktion == .pivot || rat.pivot.empfohlen { return rat.ohneVerkauf() }
         return rat
     }
 

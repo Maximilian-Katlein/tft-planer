@@ -519,7 +519,8 @@ public sealed record LiveRat(
                 pivotGrund = (ReadString(pEl, "grund") ?? "").Trim();
             }
 
-            int? pivotIdx = pivotComp is not null ? FindCompIndex(pivotComp, comps) : null;
+            int? pivotIdx = (pivotComp is not null ? FindCompIndex(pivotComp, comps) : null)
+                ?? (pivotEmpfohlen ? GenannteComp(empfehlung, comps) : null);
             var finalAktion = pivotEmpfohlen && aktion == LiveAktion.Halten ? LiveAktion.Pivot : aktion;
 
             return new LiveRat(
@@ -569,6 +570,15 @@ public sealed record LiveRat(
 
     private static int? DoneInt(string text, string field) =>
         int.TryParse(Capture(text, "\"" + field + "\"\\s*:\\s*(-?[0-9]{1,4})\\s*[,}]"), out int v) ? v : null;
+
+    public static int? GenannteComp(string text, IReadOnlyList<Comp> comps)
+    {
+        var norm = TextUtil.Normalize(text);
+        var treffer = Enumerable.Range(0, comps.Count)
+            .Where(i => new[] { comps[i].Name, comps[i].For(AppLanguage.En).Name }.Any(n => norm.Contains(TextUtil.Normalize(n), StringComparison.Ordinal)))
+            .ToList();
+        return treffer.Count == 1 ? treffer[0] : null;
+    }
 
     public static int? FindCompIndex(string name, IReadOnlyList<Comp> comps)
     {
@@ -905,6 +915,7 @@ public sealed class AppSettings
     public bool? BoardManuell { get; set; }
     public NormRect? BoardBezug { get; set; }
     public bool? RegionManuell { get; set; }
+    public Wechsel? Wechsel { get; set; }
     [JsonIgnore]
     public string ApiKey { get; set; } = "";
     public string? ApiKeyProtected { get; set; }

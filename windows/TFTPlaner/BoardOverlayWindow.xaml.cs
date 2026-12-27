@@ -91,7 +91,7 @@ public partial class BoardOverlayWindow : Window
         var pill = new Border
         {
             Background = new SolidColorBrush(Color.FromRgb(204, 13, 26)), CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 3, 8, 3),
-            Child = new TextBlock { Text = $"{Lang.T("Verkaufen", "Sell", _state.Language)} {v.Unit}", Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold }
+            Child = new TextBlock { Text = v.Marke(_state.Language), Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold }
         };
         pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(pill, floor.X - pill.DesiredSize.Width / 2);

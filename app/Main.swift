@@ -138,7 +138,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         return comp.aktuelleAufstellung(phaseIndex: phase)
     }
 
-    private var vorPivot: Int?
+    @Published private(set) var wechsel: Wechsel? {
+        didSet {
+            guard wechsel != oldValue else { return }
+            if let wechsel, let raw = try? JSONEncoder().encode(wechsel) { d.set(raw, forKey: "wechsel") } else { d.removeObject(forKey: "wechsel") }
+        }
+    }
+    private var verlassen: Set<Int> = []
     private var leiste: Panel?
     private var rahmen: Panel?
     private var boardPanel: Panel?
@@ -186,6 +192,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             boardManuell = false
         }
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
+        if let raw = d.data(forKey: "wechsel"), let w = try? JSONDecoder().decode(Wechsel.self, from: raw), w.gilt(comps: Daten.plan.comps.count) {
+            wechsel = w
+            verlassen = [w.anfang, w.von]
+            compIndex = w.zu
+        }
     }
 
     static func ladeApiKey(_ d: UserDefaults, _ bund: Schluesselbund?) -> String {
@@ -218,7 +229,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func waehle(_ i: Int) {
-        vorPivot = nil
+        wechsel = nil
+        verlassen = []
         compIndex = min(max(0, i), max(0, Daten.plan.comps.count - 1))
         d.set(compIndex, forKey: "comp")
         kopiert = false
@@ -233,30 +245,61 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func pivotUmschalten() {
-        let ab = Runde.ausPhase(comp.phasen[min(phase, comp.phasen.count - 1)].ab) ?? Runde(stage: 2, round: 1)
-        let stand = vonHand ? ab : (runde ?? ab)
-        if let alt = vorPivot {
-            compIndex = min(alt, Daten.plan.comps.count - 1)
-            vorPivot = nil
+        if let ziel = rat.flatMap(pivotZiel) {
+            wechsle(zu: ziel)
+        } else if let w = wechsel {
+            verlassen.insert(compIndex)
+            verlassen.remove(w.von)
+            stelleUm(auf: w.von)
+            wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
         } else {
-            vorPivot = compIndex
-            let ziel: Int
-            if let r = rat, r.pivot.empfohlen, let idx = r.pivotCompIndex,
-               Daten.plan.comps.indices.contains(idx), idx != compIndex {
-                ziel = idx
-            } else {
-                ziel = min(comp.pivotZu, Daten.plan.comps.count - 1)
-            }
-            compIndex = ziel
+            wechsle(zu: min(comp.pivotZu, Daten.plan.comps.count - 1))
         }
-        kopiert = false
-        phase = comp.index(fuer: stand)
         rat = nil
         loescheVerkauf()
         coachFehler = nil
+    }
+
+    private func pivotZiel(_ r: LiveRat) -> Int? {
+        guard r.pivot.empfohlen, let i = r.pivotCompIndex, Daten.plan.comps.indices.contains(i), i != compIndex else { return nil }
+        return i
+    }
+
+    private func stelleUm(auf ziel: Int) {
+        let ab = Runde.ausPhase(comp.phasen[min(phase, comp.phasen.count - 1)].ab) ?? Runde(stage: 2, round: 1)
+        let stand = vonHand ? ab : (runde ?? ab)
+        compIndex = ziel
+        kopiert = false
+        phase = comp.index(fuer: stand)
         if let h = ocrStand {
             shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
         }
+    }
+
+    private func wechsle(zu ziel: Int) {
+        let von = compIndex
+        guard ziel != von else { return }
+        verlassen.insert(von)
+        stelleUm(auf: ziel)
+        let ab = runde?.text ?? comp.phasen[min(phase, comp.phasen.count - 1)].ab
+        wechsel = Wechsel(anfang: wechsel?.anfang ?? von, von: von, zu: ziel, runde: ab, zeit: Date())
+    }
+
+    @discardableResult func uebernimmPivot(_ r: LiveRat) -> Bool {
+        guard let ziel = pivotZiel(r), !verlassen.contains(ziel), let runde else { return false }
+        if let w = wechsel, w.stage == runde.stage { return false }
+        wechsle(zu: ziel)
+        return true
+    }
+
+    private func neuePartie() {
+        if let w = wechsel, Daten.plan.comps.indices.contains(w.anfang) { compIndex = w.anfang }
+        wechsel = nil
+        verlassen = []
+        verlauf = []
+        letzteHp = nil
+        einkauf = Einkauf()
+        rat = nil
     }
 
     func kopiere() {
@@ -573,7 +616,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func planGewechselt(vorher: String) {
         let liefCoach = coachLaedt
         brecheCoachAb()
-        vorPivot = nil
+        wechsel = nil
+        verlassen = []
         compIndex = Daten.plan.comps.firstIndex { $0.name == vorher } ?? min(compIndex, max(0, Daten.plan.comps.count - 1))
         d.set(compIndex, forKey: "comp")
         vonHand = false
@@ -602,6 +646,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func start() {
+        if let w = wechsel, !w.gilt(comps: Daten.plan.comps.count) { neuePartie() }
         fenster()
         runde = nil
         vonHand = false
@@ -736,6 +781,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func uebernehme(_ r: Runde) {
         if r != runde { loescheVerkauf() }
+        let vorher = max(runde?.stage ?? 0, wechsel?.stage ?? 0)
+        if (r.stage == 1 && vorher > 1) || (r.stage == 2 && vorher >= 4) { neuePartie() }
         runde = r
         let neu = comp.index(fuer: r)
         if !vonHand { phase = neu }
@@ -776,7 +823,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 }
             }
             do {
-                let bild = try await spielBild(maxBreite: 2400)
+                let bild = try await spielBild(maxBreite: 3840)
                 let inhalt = bildInhalt(bild)
                 let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
                 guard lauf == coachLauf, compIndex == zielComp else { return }
@@ -795,7 +842,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     letzterRat: rat,
                     rang: rang,
                     bank: bank,
-                    gekauft: einkauf.gekauft
+                    gekauft: einkauf.gekauft,
+                    wechsel: wechsel
                 )
                 let ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -806,8 +854,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 rat = ergebnis
                 coachFehler = nil
                 if let bank {
-                    var schutz = comp.behalten(ab: anfrage.aktivePhaseIndex)
-                    if ergebnis.pivot.empfohlen, let i = ergebnis.pivotCompIndex, Daten.plan.comps.indices.contains(i) { schutz.formUnion(Daten.plan.comps[i].behalten(ab: 0)) }
+                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps)
                     setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: anfrage.gekauft, geschuetzt: schutz, stand: bank.stand), vorlage: bank.stand)
                 }
                 letzteHp = ergebnis.hp ?? letzteHp
@@ -816,7 +863,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     uebernehme(rParsed)
                 }
 
-                let kurz = "\(ergebnis.runde ?? anfrage.erkannteRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)"
+                let gewechselt = uebernimmPivot(ergebnis)
+                let kurz = "\(ergebnis.runde ?? anfrage.erkannteRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)\(gewechselt ? " auf \(comp.name)" : "")"
                 verlauf.append(kurz)
                 if verlauf.count > 3 { verlauf.removeFirst(verlauf.count - 3) }
 
@@ -932,9 +980,9 @@ func tastenRegistrieren() {
     }
 }
 
-@MainActor func speichere<V: View>(_ v: V, _ pfad: String) {
+@MainActor func speichere<V: View>(_ v: V, _ pfad: String, skala: CGFloat = 1) {
     let r = ImageRenderer(content: v)
-    r.scale = 1
+    r.scale = skala
     let png = NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!
     try! png.write(to: URL(filePath: pfad))
 }
@@ -1004,6 +1052,7 @@ func tastenRegistrieren() {
     soll(z.comp.name == "Draven und Kai'Sa", "Coach-Pivot übernimmt Empfehlung")
     z.pivotUmschalten()
     soll(z.comp.name == "Renegade Qiyana", "Coach-Pivot zurück")
+    pruefePivot(soll, probe, rat2!)
 
     soll(ClaudeCoach.findeClaudePfad() != nil, "Claude CLI vorhanden")
 
@@ -1130,17 +1179,26 @@ func metaTest() {
     if let a = auf?.stand, let k = klein, let b = Bank.lesen(k, inhalt: inhalt) {
         print("Abstand 1440 px:", (0..<9).map { String(format: "%.2f", Bank.abstand(a.signatur[$0], b.signatur[$0])) }.joined(separator: " "), b.belegt ?? [])
     }
+    if let i = CommandLine.arguments.firstIndex(of: "--spaeter"), CommandLine.arguments.indices.contains(i + 1), let a = auf?.stand,
+       let c = NSImage(contentsOfFile: CommandLine.arguments[i + 1])?.cgImage(forProposedRect: nil, context: nil, hints: nil), let b = Bank.lesen(c, inhalt: inhalt) {
+        print("später:", (1...9).map { "\(String(format: "%.2f", Bank.abstand(a.signatur[$0 - 1], b.signatur[$0 - 1])))\(Bank.unveraendert($0, vorher: a, jetzt: b) ? "=" : "x")" }.joined(separator: " "))
+    }
     let probe = UserDefaults(suiteName: ziel)!
     let z = Zustand(d: probe, schluesselbund: nil)
     z.boardAktiv = true
-    z.compIndex = 3
-    z.phase = 1
+    func zahlen(_ n: String) -> [Int]? {
+        let a = CommandLine.arguments
+        return a.firstIndex(of: n).flatMap { a.indices.contains($0 + 1) ? a[$0 + 1].split(separator: ",").compactMap { Int($0) } : nil }
+    }
+    z.compIndex = zahlen("--comp")?.first ?? 3
+    z.phase = zahlen("--phase")?.first ?? 1
+    z.sprache = CommandLine.arguments.contains("--en") ? .en : .de
     z.laeuft = true
     z.lege(inhalt, sicher: true)
-    z.setzeVerkauf([Verkauf(platz: 1, unit: "Test", grund: ""), Verkauf(platz: 5, unit: "Test", grund: ""), Verkauf(platz: 9, unit: "Test", grund: "")], vorlage: auf?.stand)
+    z.setzeVerkauf((zahlen("--verkauf") ?? [1, 5, 9]).map { Verkauf(platz: $0, unit: "", grund: "") }, vorlage: auf?.stand)
     if let s = auf?.stand { z.zeigeVerkauf(s) }
     let b = 1440.0, h = 1440 * Double(bild.height) / Double(bild.width)
-    speichere(ZStack { Image(decorative: bild, scale: 1).resizable(); BoardOverlayView(z: z) }.frame(width: b, height: h), ziel + ".png")
+    speichere(ZStack { Image(decorative: bild, scale: 1).resizable(); BoardOverlayView(z: z) }.frame(width: b, height: h), ziel + ".png", skala: 2)
     if let s = auf?.streifen { try? NSBitmapImageRep(cgImage: s).representation(using: .png, properties: [:])?.write(to: URL(filePath: ziel + "-bank.png")) }
     probe.removePersistentDomain(forName: ziel)
     exit(0)
@@ -1187,10 +1245,19 @@ final class ErsterZeitpunkt: @unchecked Sendable {
             let argumente = CommandLine.arguments
             let gekauft = Set(argumente.firstIndex(of: "--gekauft").map { argumente[$0 + 1].split(separator: ",").map(String.init) } ?? [])
             let bank = mitBank ? Bank.aufnahme(cgBild, inhalt: inhalt) : nil
-            for (runde, hud, hp) in lagen {
+            func wert(_ n: String) -> String? { argumente.firstIndex(of: n).flatMap { argumente.indices.contains($0 + 1) ? argumente[$0 + 1] : nil } }
+            let compNr = wert("--comp").flatMap(Int.init) ?? 1
+            let eigene: [(Runde, HudStand, Int)]? = wert("--lage").flatMap { t in
+                let z = t.split(separator: ",").map(String.init)
+                guard z.count == 4, let r = Runde.lesen(z[0]), let hp = Int(z[3]) else { return nil }
+                return [(r, HudStand(level: Int(z[1]), gold: Int(z[2]), shopNamen: []), hp)]
+            }
+            let gewechselt = wert("--von").flatMap(Int.init).map { Wechsel(anfang: $0, von: $0, zu: compNr, runde: "4-1", zeit: Date()) }
+            for (runde, hud, hp) in eigene ?? lagen {
+                let phase = eigene == nil ? 2 : Daten.plan.comps[compNr].index(fuer: runde)
                 let anfrage = CoachAnfrage(
-                    bild: cgBild, aktiveCompIndex: 1, aktivePhaseIndex: 2, erkannteRunde: runde, hudHinweis: hud,
-                    verlauf: ["2-5 (Lv 5 · 34g) -> Leveln"], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft
+                    bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
+                    verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()
@@ -1199,10 +1266,11 @@ final class ErsterZeitpunkt: @unchecked Sendable {
                 print("OK \(runde.text) (\(modell.rawValue)) Empfehlung \(bisRat.map(String.init) ?? "-")ms, mit Details \(Int(Date().timeIntervalSince(start) * 1000))ms")
                 print("  \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
                 if let bank {
-                    let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[1].behalten(ab: 2), stand: bank.stand)
+                    let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[compNr].behalten(ab: phase), stand: bank.stand)
+                    print("  balken: \(bank.stand.balken.map { $0 ? "x" : "." }.joined()) · oben \(inhalt.minY)")
                     print("  bank: \(rat.bank.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" }.joined(separator: ", ")) · roh \(rat.verkaufen.map { "\($0.platz) \($0.unit)" }) · gezeigt \(rein.map { "\($0.platz) \($0.unit): \($0.grund)" })")
                 }
-                print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen): \(rat.pivot.grund)")
+                print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
             }
         } catch {
             print("FEHLER:", error.localizedDescription)

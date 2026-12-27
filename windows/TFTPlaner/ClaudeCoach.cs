@@ -5,6 +5,8 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace TFTPlaner;
 
@@ -22,9 +24,10 @@ public sealed record CoachRequest(
     int? Hp = null,
     LiveRat? LastRat = null,
     Rang Rang = Rang.Ohne,
-    BankAnfrage? Bank = null);
+    BankAnfrage? Bank = null,
+    Wechsel? Wechsel = null);
 
-public sealed record BankAnfrage(string StreifenBase64, string GanzBase64, string Hinweis);
+public sealed record BankAnfrage(Image<Rgba32> Streifen, Image<Rgba32> Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
 public sealed class CoachException(string de, string en) : Exception(de)
 {
@@ -231,14 +234,31 @@ public sealed class ClaudeCoach
         return JsonSerializer.Serialize(all);
     }
 
-    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, BankAnfrage? bank, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
+    public static HashSet<string> Schutz(Comp comp, int phase, LiveRat? rat, IReadOnlyList<Comp> comps)
+    {
+        var s = comp.KeepFrom(phase);
+        if (rat is not null && (rat.Aktion == LiveAktion.Pivot || rat.Pivot.Empfohlen)
+            && (rat.PivotCompIndex ?? LiveRat.GenannteComp(rat.Empfehlung, comps)) is int i && i >= 0 && i < comps.Count)
+            s.UnionWith(comps[i].KeepFrom(0));
+        return s;
+    }
+
+    public static (Image<Rgba32> Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store)
+    {
+        var behalten = Schutz(comp, phase, rat, store.Plan.Comps).Order(StringComparer.Ordinal).ToList();
+        var namen = behalten.Select(k => store.FindUnit(k)?.Name ?? k).ToList();
+        return (TFTPlaner.Bank.Bogen(bank.Streifen, behalten.Select(store.ImagePath).ToList()), TFTPlaner.Bank.Hinweis(bank.Stand, namen, bank.Gekauft));
+    }
+
+    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, Func<LiveRat, (string Jpeg, string Hinweis)?> bankTeil, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
     {
         var quick = await session.AskAsync("LAGE\n" + prompt, jpegB64, 10, ct, onText);
         int ms = (int)sw.ElapsedMilliseconds;
         if (LiveRat.Parse(quick, plan.Comps, ms, store) is not { } first) return null;
         try
         {
-            var details = await session.AskAsync("DETAILS\n" + (bank?.Hinweis ?? "Kein Bankbild: bank [] und verkaufen []."), bank?.StreifenBase64, 15, ct);
+            var bank = bankTeil(first);
+            var details = await session.AskAsync("DETAILS\n" + (bank?.Hinweis ?? "Kein Bankbild: bank [] und verkaufen []."), bank?.Jpeg, 15, ct);
             return LiveRat.Parse(Merge(quick, details), plan.Comps, ms, store) ?? first;
         }
         catch (CoachException) { return first; }
@@ -301,8 +321,10 @@ public sealed class ClaudeCoach
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
         8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative. Kennst du die Komponenten auf der Bank nicht sicher, nenne das nächste Item der Reihenfolge.
-        9. Bank: Lies das vergrößerte Bankbild Platz für Platz in "bank" ein (9 Einträge). Leer ist null, sonst immer dein bester Name mit ehrlicher Sicherheit von 0 bis 100 dahinter. Gleiche Figuren haben denselben Namen. "verkaufen" nennt höchstens 3 Plätze von der Bank mit Units, die nicht auf der Liste der gebrauchten Units stehen, mit demselben Namen wie in "bank". Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht, dann einzelne schwache Units. Behalte Paare, die das Board jetzt stärker machen. Ist jede Unit gebraucht oder die Bank leer, gib [] zurück.
+        9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
+        11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
+        12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -316,8 +338,8 @@ public sealed class ClaudeCoach
           "items": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "board": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
-          "bank": ["Olaf 85", null, null, null, null, null, null, null, null],
-          "verkaufen": [{"platz": 1, "unit": "Olaf", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
+          "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
+          "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -332,14 +354,62 @@ public sealed class ClaudeCoach
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
-        var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
         var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang);
+        var userPrompt = BuildUserPrompt(request, store);
+        (Image<Rgba32> Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
+            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store);
+        (string Jpeg, string Hinweis)? BankJpeg(LiveRat rat)
+        {
+            if (BankTeil(rat) is not { } t) return null;
+            using var bogen = t.Bogen;
+            return (TFTPlaner.Bank.Jpeg(bogen), t.Hinweis);
+        }
+
+        var sw = Stopwatch.StartNew();
+        Action<string>? onText = partial is null ? null : text =>
+        {
+            if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
+        };
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang) is { } session)
+        {
+            try
+            {
+                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, BankJpeg, plan, store, sw, ct, onText) is { } quick) return quick;
+            }
+            catch (CoachException)
+            {
+                lock (_procLock) { if (ReferenceEquals(_session, session)) _session = null; }
+                session.Dispose();
+            }
+        }
+        int timeout = request.Provider is AboAnbieter.Claude or AboAnbieter.Api ? 25 : 30;
+        string jpeg = request.JpegBase64;
+        if (request.Bank is { } bank && BankTeil(null) is { } teilBank)
+        {
+            using var bogen = teilBank.Bogen;
+            using var ganz = TFTPlaner.Bank.Angehaengt(bogen, bank.Bild);
+            jpeg = TFTPlaner.Bank.Jpeg(ganz);
+            userPrompt += "\nUnten am Bild angehängt: " + teilBank.Hinweis;
+        }
+        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, jpeg, timeout, ct, onText);
+
+        var rat = LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
+                  ?? throw CoachException.Unreadable(answer);
+        return rat.Aktion == LiveAktion.Pivot || rat.Pivot.Empfohlen ? rat with { Verkaufen = [] } : rat;
+    }
+
+    public static string BuildUserPrompt(CoachRequest request, DataStore store)
+    {
+        var plan = store.Plan;
+        var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
+        var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
 
         var contextLines = new List<string>
         {
             $"Gewählte Comp: [{request.ActiveCompIndex}] {comp.Name} ({comp.Stil})",
             $"Aktuelle Plan-Phase: {phase.Ab} [{phase.Aktion}] — {phase.Ziel}"
         };
+        if (request.Wechsel is { } w && w.Zu == request.ActiveCompIndex && w.Gilt(plan.Comps.Count)) contextLines.Add(w.Zeile(plan.Comps));
         if (request.DetectedRound is not null) contextLines.Add($"Erkannte Runde (OCR): {request.DetectedRound.Text}");
         if (request.HudHint is not null)
         {
@@ -354,31 +424,7 @@ public sealed class ClaudeCoach
         if (regeln.Count > 0)
             contextLines.Add("Regeln für diese Lage (wichtigste zuerst):\n" + string.Join("\n", regeln.Select(r => $"- [{r.Thema}] {r.De}")));
         contextLines.Add("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.");
-        var userPrompt = string.Join("\n", contextLines);
-
-        var sw = Stopwatch.StartNew();
-        Action<string>? onText = partial is null ? null : text =>
-        {
-            if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
-        };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang) is { } session)
-        {
-            try
-            {
-                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, request.Bank, plan, store, sw, ct, onText) is { } quick) return quick;
-            }
-            catch (CoachException)
-            {
-                lock (_procLock) { if (ReferenceEquals(_session, session)) _session = null; }
-                session.Dispose();
-            }
-        }
-        int timeout = request.Provider is AboAnbieter.Claude or AboAnbieter.Api ? 25 : 30;
-        if (request.Bank is { } bank) userPrompt += "\nUnten am Bild angehängt: " + bank.Hinweis;
-        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, request.Bank?.GanzBase64 ?? request.JpegBase64, timeout, ct, onText);
-
-        return LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
-               ?? throw CoachException.Unreadable(answer);
+        return string.Join("\n", contextLines);
     }
 
     public Task<string> RunTextPromptAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, int timeoutSeconds, CancellationToken ct) =>

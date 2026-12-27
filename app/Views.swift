@@ -121,6 +121,7 @@ struct Leiste: View {
     var sprache: Sprache = .de
     var fontSkala: CGFloat = 1.0
     var verfuegbareBreite: CGFloat = 650
+    var wechselText: String? = nil
 
     var phase: Phase { comp.phasen[min(index, comp.phasen.count - 1)] }
     var danach: String {
@@ -169,7 +170,7 @@ struct Leiste: View {
                             ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
                         }
                         itemHinweis(f)
-                        Text("Pivot: \(comp.pivotKurz)")
+                        Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
                             .font(.system(size: 11 * f)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -217,7 +218,7 @@ struct Leiste: View {
                                     ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
                                 }
                                 Spacer(minLength: 4)
-                                Text("Pivot: \(comp.pivotKurz)")
+                                Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
                                     .font(.system(size: 11 * f)).foregroundStyle(.secondary)
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
@@ -253,7 +254,9 @@ struct LiveFeedbackZeile: View {
     var verfuegbareBreite: CGFloat = 650
     var sofortTipp: String? = nil
     var verkauf: [Verkauf] = []
+    var gewechselt = false
 
+    private var pivotTaste: String { gewechselt ? L("⌃⌥P zurück", "⌃⌥P undo", sprache) : "⌃⌥P" }
     private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
 
     private var badgeFarbe: Color {
@@ -367,7 +370,7 @@ struct LiveFeedbackZeile: View {
                                 .lineLimit(2).minimumScaleFactor(0.8)
                             Spacer(minLength: 2)
                             if let rat, rat.pivot.empfohlen {
-                                Text("Pivot ⌃⌥P")
+                                Text("Pivot \(pivotTaste)")
                                     .font(.system(size: 10.5 * f, weight: .bold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 6).padding(.vertical, 3)
@@ -423,7 +426,7 @@ struct LiveFeedbackZeile: View {
 
             if !verkauf.isEmpty {
                 (Text(L("Verkaufen: ", "Sell: ", sprache)).font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.8, green: 0.05, blue: 0.1))
-                 + Text(verkauf.map { "\($0.unit) (\(L("Platz", "slot", sprache)) \($0.platz))\($0.grund.isEmpty ? "" : ", \($0.grund)")" }.joined(separator: " · ")).font(.system(size: 12 * f)))
+                 + Text(verkauf.map { "\($0.unit.isEmpty ? L("Bankplatz", "Bench slot", sprache) + " \($0.platz)" : "\($0.unit) (\(L("Platz", "slot", sprache)) \($0.platz))")\($0.grund.isEmpty ? "" : ", \($0.grund)")" }.joined(separator: " · ")).font(.system(size: 12 * f)))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -463,7 +466,7 @@ struct LiveFeedbackZeile: View {
             HStack(spacing: 4) {
                 Text("Pivot → \(pivotZiel(rat))")
                     .font(.system(size: 11 * f, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                Text("⌃⌥P")
+                Text(pivotTaste)
                     .font(.system(size: 10 * f, weight: .bold).monospacedDigit())
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(Color.white.opacity(0.22))
@@ -579,7 +582,8 @@ struct LeisteLive: View {
                         schmal: z.schmal,
                         sprache: z.sprache,
                         fontSkala: z.skala,
-                        verfuegbareBreite: geo.size.width
+                        verfuegbareBreite: geo.size.width,
+                        wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache)
                     )
                     if z.liveAktiv {
                         LiveFeedbackZeile(
@@ -596,7 +600,8 @@ struct LeisteLive: View {
                             fontSkala: z.skala,
                             verfuegbareBreite: geo.size.width,
                             sofortTipp: z.teilRat == nil ? z.sofortTipp : nil,
-                            verkauf: z.verkauf
+                            verkauf: z.verkauf,
+                            gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex
                         )
                     }
                 }
