@@ -632,6 +632,21 @@ public sealed record LiveRat(
     }
 }
 
+public static class HudFeld
+{
+    private static readonly Regex LevelRegex = new(@"(?i)l[vyu][l1i|]?[.,]?\s*(1[01]|[1-9])(?![0-9])", RegexOptions.Compiled);
+
+    public static int? Level(string text) => LevelRegex.Match(text) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+
+    public static int? Gold(string text)
+    {
+        var werte = text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t is "O" or "o" or "()" ? "0" : t)
+            .Where(t => t.Length <= 3 && t.All(char.IsAsciiDigit)).ToList();
+        return werte.Count == 0 ? null : int.Parse(werte.GroupBy(t => t).OrderByDescending(g => g.Count()).First().Key);
+    }
+}
+
 public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
     public List<string> ShopAlle { get; init; } = [];

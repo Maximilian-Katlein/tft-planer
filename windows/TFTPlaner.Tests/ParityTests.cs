@@ -274,3 +274,20 @@ public sealed class SettingsMigrationTests
         }
     }
 }
+
+public class HudFeldTests
+{
+    [Theory]
+    [InlineData("Round Lvl. 6 Lvl. 6", 6)]
+    [InlineData("Round LVI. 10", 10)]
+    [InlineData("Round 54 54", null)]
+    [InlineData("", null)]
+    public void Level(string text, int? soll) => Assert.Equal(soll, HudFeld.Level(text));
+
+    [Theory]
+    [InlineData("Round 54 54", 54)]
+    [InlineData("Round O o", 0)]
+    [InlineData("Round 8", 8)]
+    [InlineData("Round", null)]
+    public void Gold(string text, int? soll) => Assert.Equal(soll, HudFeld.Gold(text));
+}

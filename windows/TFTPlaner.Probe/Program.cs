@@ -82,35 +82,26 @@ public static class Program
         var bilder = new List<(Bitmap Bild, Szene S, double F)>();
         foreach (var schrift in new[] { "Cambria", "Times New Roman", "Segoe UI" })
             foreach (var hoehe in new[] { 900, 1080, 1440 })
-                foreach (var (r, l, gold) in new[] { ("2-1", 4, 8), ("3-2", 6, 54), ("4-7", 8, 31), ("5-1", 9, 0), ("1-3", 3, 17) })
+                foreach (var (r, l, muenzen) in new[] { ("2-1", 4, 8), ("3-2", 6, 54), ("4-7", 8, 31), ("5-1", 9, 0), ("1-3", 3, 17) })
                 {
-                    var s = Mitte(store, r) with { Level = l, Gold = gold, Schrift = schrift };
+                    var s = Mitte(store, r) with { Level = l, Gold = muenzen, Schrift = schrift };
                     bilder.Add((Zeichner.Zeichne(store, s, hoehe * 16 / 9, hoehe), s, hoehe / 1080.0));
                 }
         Rectangle F(double f, int x, int y, int w, int h) => new((int)(x * f), (int)(y * f), (int)(w * f), (int)(h * f));
-        int alt = 0;
+        int runde = 0, level = 0, gold = 0;
+        var fehl = new List<string>();
         foreach (var (b, s, f) in bilder)
-            using (var t = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat)) if ((await ocr.RecognizeRoundAsync(t))?.Text == s.Runde) alt++;
-        Console.WriteLine($"OCR bisher Runde {alt}/{bilder.Count}");
-        Directory.CreateDirectory("probe");
-        foreach (var art in new[] { 0, 1, 2 })
-            foreach (var skala in new[] { 2.0, 4.0 })
-                foreach (var (kopien, davor) in new[] { (1, ""), (3, ""), (1, "Round"), (2, "Round") })
-                {
-                    int runde = 0, level = 0, gold = 0;
-                    var fehl = new List<string>();
-                    foreach (var (b, s, f) in bilder)
-                    {
-                        if (s.Runde == "3-2" && f == 1 && s.Schrift == "Georgia") using (var d = ScreenService.Feldbild(b, F(f, 762, 12, 56, 32), skala / f, kopien, art, davor)) d.Save($"probe/feld-{art}-{skala}-{kopien}{davor}.png");
-                        var tr = await ocr.FeldtextAsync(b, F(f, 762, 12, 56, 32), skala / f, kopien, art, davor);
-                        var tl = await ocr.FeldtextAsync(b, F(f, 270, 884, 80, 36), skala / f, kopien, art, davor);
-                        var tg = await ocr.FeldtextAsync(b, F(f, 945, 890, 50, 34), skala / f, kopien, art, davor);
-                        if (tr.Replace(" ", "").Contains(s.Runde)) runde++; else fehl.Add($"{s.Runde}:{tr}");
-                        if (tl.Contains($"{s.Level}")) level++; else fehl.Add($"L{s.Level}:{tl}");
-                        if (tg.Split(' ').Contains($"{s.Gold}")) gold++; else fehl.Add($"G{s.Gold}:{tg}");
-                    }
-                    Console.WriteLine($"OCR Art {art} x{skala} {kopien} {davor}: Runde {runde}, Level {level}, Gold {gold} von {bilder.Count} | {string.Join(" ; ", fehl.Take(12))}");
-                }
+        {
+            using var oben = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat);
+            using var unten = b.Clone(new Rectangle((int)(b.Width * 0.08), b.Height - (int)(b.Height * 0.26), (int)(b.Width * 0.84), (int)(b.Height * 0.26)), b.PixelFormat);
+            var r = (await ocr.RecognizeRoundAsync(oben))?.Text;
+            var hud = await ocr.RecognizeShopAndHudAsync(unten, store);
+            if (r == s.Runde) runde++; else fehl.Add($"{s.Runde}:{r}");
+            if (hud.Level == s.Level) level++; else fehl.Add($"L{s.Level}:{hud.Level}");
+            if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
+        }
+        int n = bilder.Count;
+        Console.WriteLine($"{(runde == n && level == n && gold >= n * 0.95 ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
     }
 
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)

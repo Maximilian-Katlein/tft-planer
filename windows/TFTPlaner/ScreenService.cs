@@ -96,11 +96,11 @@ public sealed class ScreenService
         return CaptureRegion(new DrawingRectangle(x, y, w, h));
     }
 
-    public static DrawingBitmap Feldbild(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien, int art = 1, string davor = "")
+    private static DrawingBitmap Feldbild(DrawingBitmap bmp, DrawingRectangle feld, double skala)
     {
-        feld.Intersect(new DrawingRectangle(0, 0, bmp.Width, bmp.Height));
-        if (feld.Width < 2 || feld.Height < 2) return new DrawingBitmap(1, 1);
-        int w = (int)(feld.Width * skala), h = (int)(feld.Height * skala), rand = h / 2;
+        const string davor = "Round";
+        const int kopien = 2;
+        int w = Math.Max(2, (int)(feld.Width * skala)), h = Math.Max(2, (int)(feld.Height * skala)), rand = h / 2, text = h * davor.Length / 2;
         using var gross = new DrawingBitmap(w, h, PixelFormat.Format32bppRgb);
         using (var g = Graphics.FromImage(gross))
         {
@@ -108,54 +108,40 @@ public sealed class ScreenService
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
             g.DrawImage(bmp, new DrawingRectangle(0, 0, w, h), feld, GraphicsUnit.Pixel);
         }
-        var data = gross.LockBits(new DrawingRectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppRgb);
-        var px = new byte[data.Stride * h];
-        Marshal.Copy(data.Scan0, px, 0, px.Length);
-        for (int i = 0; i + 3 < px.Length; i += 4)
-        {
-            if (art == 0) continue;
-            byte grau = (byte)(255 - Math.Clamp((Math.Min(px[i], Math.Min(px[i + 1], px[i + 2])) - 70) * 255 / 90, 0, 255));
-            if (art == 2) grau = (byte)(255 - grau);
-            px[i] = px[i + 1] = px[i + 2] = grau;
-        }
-        Marshal.Copy(px, 0, data.Scan0, px.Length);
-        gross.UnlockBits(data);
-        int text = davor.Length == 0 ? 0 : h * davor.Length / 2;
-        var grund = art == 1 ? System.Drawing.Color.White : art == 2 ? System.Drawing.Color.Black : gross.GetPixel(1, 1);
-        var ziel = new DrawingBitmap(rand * 2 + text + kopien * (w + rand), h + rand * 2, PixelFormat.Format32bppArgb);
+        var ziel = new DrawingBitmap(rand * 2 + text + kopien * (w + rand), h + rand * 2, PixelFormat.Format32bppRgb);
         using var z = Graphics.FromImage(ziel);
-        z.Clear(grund);
-        if (text > 0)
-        {
-            using var schrift = new Font("Segoe UI", (float)(22 * skala), System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
-            z.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            z.DrawString(davor, schrift, art == 1 ? System.Drawing.Brushes.Black : System.Drawing.Brushes.White, rand, rand);
-        }
+        z.Clear(gross.GetPixel(1, 1));
+        z.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using var schrift = new Font("Segoe UI", 44, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+        z.DrawString(davor, schrift, System.Drawing.Brushes.White, rand, rand);
         for (int k = 0; k < kopien; k++) z.DrawImage(gross, rand + text + k * (w + rand), rand, w, h);
         return ziel;
     }
 
-    public async Task<string> FeldtextAsync(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien, int art = 1, string davor = "")
+    private async Task<string> FeldtextAsync(DrawingBitmap bmp, double refBreite, double refHoehe, double x, double y, double w, double h)
     {
-        using var bild = Feldbild(bmp, feld, skala, kopien, art, davor);
+        double fx = bmp.Width / refBreite, fy = bmp.Height / refHoehe;
+        var feld = DrawingRectangle.Intersect(new((int)(x * fx), (int)(y * fy), (int)(w * fx), (int)(h * fy)), new(0, 0, bmp.Width, bmp.Height));
+        if (feld.Width < 8 || feld.Height < 8) return "";
+        using var bild = Feldbild(bmp, feld, 2 / fy);
         return string.Join(" ", (await RecognizeLinesAsync(bild, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
     }
 
     public async Task<Runde?> RecognizeRoundAsync(DrawingBitmap bmp)
     {
-        var lines = await RecognizeLinesAsync(bmp, upscale: 3);
-        foreach (var line in lines)
-        {
-            var r = Runde.Parse(line.Text);
-            if (r is not null) return r;
-        }
+        if (Math.Abs(bmp.Width / (double)bmp.Height - 6) < 0.6
+            && Runde.Parse(await FeldtextAsync(bmp, 360, 60, 82, 12, 56, 32)) is { } genau) return genau;
+        foreach (var line in await RecognizeLinesAsync(bmp, upscale: 3))
+            if (Runde.Parse(line.Text) is { } r) return r;
         return null;
     }
 
     public async Task<HudStand> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
     {
-        var lines = await RecognizeLinesAsync(bmp, upscale: 1);
-        var hud = ShopAbgleich.RecognizeHud(lines, store);
+        var hud = ShopAbgleich.RecognizeHud(await RecognizeLinesAsync(bmp, upscale: 1), store);
+        var level = HudFeld.Level(await FeldtextAsync(bmp, 1612.8, 280.8, 116, 85, 80, 36));
+        var gold = HudFeld.Gold(await FeldtextAsync(bmp, 1612.8, 280.8, 791, 91, 50, 34));
+        hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
         return hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
     }
