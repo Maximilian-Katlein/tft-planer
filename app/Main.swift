@@ -1,0 +1,615 @@
+import SwiftUI
+import AppKit
+import Carbon.HIToolbox
+import ScreenCaptureKit
+import Vision
+
+func erkenne(_ bild: CGImage) -> Runde? {
+    let r = VNRecognizeTextRequest()
+    r.recognitionLevel = .accurate
+    r.usesLanguageCorrection = false
+    r.recognitionLanguages = ["en-US"]
+    try? VNImageRequestHandler(cgImage: bild).perform([r])
+    for o in r.results ?? [] {
+        for k in o.topCandidates(3) {
+            if CommandLine.arguments.contains("--texte") { print("   ", k.string) }
+            if let runde = Runde.lesen(k.string) { return runde }
+        }
+    }
+    return nil
+}
+
+final class Panel: NSPanel {
+    init(_ rect: NSRect, stil: NSWindow.StyleMask = []) {
+        super.init(contentRect: rect, styleMask: stil.union([.borderless, .nonactivatingPanel]), backing: .buffered, defer: false)
+        level = .screenSaver
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+    }
+}
+
+final class LeisteDelegate: NSObject, NSWindowDelegate {
+    func windowDidMove(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        Task { @MainActor in Zustand.shared.speichereLeisteLage(w.frame) }
+    }
+}
+
+@MainActor final class Zustand: ObservableObject {
+    static let shared = Zustand()
+    private let d = UserDefaults.standard
+    private let coach = ClaudeCoach()
+    private let leisteDelegate = LeisteDelegate()
+
+    @Published var compIndex = 0
+    @Published var phase = 0
+    @Published var runde: Runde?
+    @Published var vonHand = false
+    @Published var schmal = false { didSet { aktualisiereLeisteGroesse() } }
+    @Published var laeuft = false
+    @Published var einrichten = false
+    @Published var kopiert = false
+    @Published var status = "Bereit"
+    @Published var skala: Double { didSet { d.set(skala, forKey: "skala"); aktualisiereLeisteGroesse() } }
+    @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
+
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); aktualisiereLeisteGroesse() } }
+    @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
+    @Published var modell: CoachModell { didSet { d.set(modell.rawValue, forKey: "coachModell") } }
+    @Published var shopTreffer: [UnitInfo] = []
+    @Published var ocrStand: HudStand?
+    @Published var rat: LiveRat?
+    @Published var coachLaedt = false
+    @Published var coachFehler: String?
+
+    var comp: Comp { Daten.plan.comps[compIndex] }
+    var overlayBasisGroesse: NSSize {
+        if schmal {
+            return NSSize(width: 500, height: liveAktiv ? 81 : 40)
+        }
+        return NSSize(width: 680, height: liveAktiv ? 239 : 126)
+    }
+
+    private var vorPivot: Int?
+    private var leiste: Panel?
+    private var rahmen: Panel?
+    private var schleife: Task<Void, Never>?
+    private var coachTask: Task<Void, Never>?
+    private var verlauf: [String] = []
+    private var passeGroesseAn = false
+
+    init() {
+        let s = UserDefaults.standard.double(forKey: "skala")
+        skala = s == 0 ? 0.9 : min(max(s, 0.5), 1.4)
+        gesperrt = UserDefaults.standard.bool(forKey: "gesperrt")
+        compIndex = min(max(0, UserDefaults.standard.integer(forKey: "comp")), Daten.plan.comps.count - 1)
+        liveAktiv = UserDefaults.standard.object(forKey: "liveAktiv") as? Bool ?? true
+        autoBeiRunde = UserDefaults.standard.object(forKey: "autoBeiRunde") as? Bool ?? true
+        modell = CoachModell(rawValue: UserDefaults.standard.string(forKey: "coachModell") ?? "") ?? .sonnet
+    }
+
+    func waehle(_ i: Int) {
+        vorPivot = nil
+        compIndex = i
+        d.set(i, forKey: "comp")
+        kopiert = false
+        phase = runde.map { comp.index(fuer: $0) } ?? 0
+        vonHand = false
+        rat = nil
+        coachFehler = nil
+        if let h = ocrStand {
+            shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
+        }
+    }
+
+    func pivotUmschalten() {
+        let ab = Runde.lesen(comp.phasen[phase].ab)!
+        let stand = vonHand ? ab : (runde ?? ab)
+        if let alt = vorPivot {
+            compIndex = alt
+            vorPivot = nil
+        } else {
+            vorPivot = compIndex
+            let ziel: Int
+            if let r = rat, r.pivot.empfohlen, let idx = r.pivotCompIndex,
+               Daten.plan.comps.indices.contains(idx), idx != compIndex {
+                ziel = idx
+            } else {
+                ziel = comp.pivotZu
+            }
+            compIndex = ziel
+        }
+        kopiert = false
+        phase = comp.index(fuer: stand)
+        rat = nil
+        coachFehler = nil
+        if let h = ocrStand {
+            shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
+        }
+    }
+
+    func kopiere() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(comp.code, forType: .string)
+        kopiert = true
+    }
+
+    private var schirm: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
+
+    private func gespeichert(_ k: String, _ standard: NSRect) -> NSRect {
+        guard let s = d.string(forKey: k) else { return standard }
+        let r = NSRectFromString(s)
+        return NSScreen.screens.contains { $0.frame.intersects(r) } ? r : standard
+    }
+
+    private func fenster() {
+        let f = schirm.frame
+        if rahmen == nil {
+            let p = Panel(gespeichert("rahmen", NSRect(x: f.minX + f.width * 0.36, y: f.maxY - f.height * 0.08, width: f.width * 0.2, height: f.height * 0.08)), stil: .resizable)
+            p.contentView = NSHostingView(rootView: Rahmen())
+            p.isMovableByWindowBackground = true
+            p.minSize = NSSize(width: 60, height: 20)
+            rahmen = p
+        }
+        if leiste == nil {
+            let basis = overlayBasisGroesse
+            let zielW = round(basis.width * skala)
+            let zielH = round(basis.height * skala)
+            let rFrame = rahmen!.frame
+            // Oben links sauber unter der Fenster-Titelleiste, rechts neben dem Emote-Button
+            let xLinks = f.minX + 68
+            let topOben = f.maxY - 62
+            let standard = NSRect(x: xLinks, y: topOben - zielH, width: zielW, height: zielH)
+            var rect = gespeichert("leiste_v3", standard)
+            // Oberkante behalten, Fenster eng an die aktuelle sichtbare Overlay-Größe anpassen
+            let topAlt = rect.maxY
+            rect.size = NSSize(width: zielW, height: zielH)
+            rect.origin.y = topAlt - zielH
+            if rect.intersects(rFrame) {
+                if rFrame.minX - xLinks >= zielW {
+                    rect.origin.x = xLinks
+                } else {
+                    rect.origin.y = max(f.minY + 20, rFrame.minY - 14 - rect.height)
+                }
+                d.set(NSStringFromRect(rect), forKey: "leiste_v3")
+            }
+            let p = Panel(rect)
+            p.delegate = leisteDelegate
+            p.contentView = NSHostingView(rootView: LeisteLive(z: self))
+            leiste = p
+            aktualisiereInteraktion()
+        }
+    }
+
+    func aktualisiereInteraktion() {
+        let frei = einrichten || !gesperrt
+        leiste?.ignoresMouseEvents = !frei
+        leiste?.isMovableByWindowBackground = frei
+    }
+
+    func aktualisiereLeisteGroesse() {
+        guard let p = leiste else { return }
+        let basis = overlayBasisGroesse
+        let zielW = round(basis.width * skala)
+        let zielH = round(basis.height * skala)
+        let alt = p.frame
+        let neu = NSRect(x: alt.minX, y: alt.maxY - zielH, width: zielW, height: zielH)
+        passeGroesseAn = true
+        p.setFrame(neu, display: true)
+        passeGroesseAn = false
+        d.set(NSStringFromRect(neu), forKey: "leiste_v3")
+    }
+
+    func speichereLeisteLage(_ frame: NSRect) {
+        guard !passeGroesseAn else { return }
+        d.set(NSStringFromRect(frame), forKey: "leiste_v3")
+    }
+
+    func start() {
+        fenster()
+        runde = nil
+        vonHand = false
+        phase = 0
+        rat = nil
+        shopTreffer = []
+        ocrStand = nil
+        coachFehler = nil
+        verlauf = []
+        laeuft = true
+        leiste?.orderFrontRegardless()
+        if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() {
+            status = liveAktiv ? "Suche Runde & Shop (Live-Coach aktiv)" : "Suche die Rundenanzeige"
+            schleife = Task { await lesen() }
+        } else {
+            status = "Bildschirmaufnahme in den Systemeinstellungen erlauben, dann App neu starten. Tasten gehen auch so."
+        }
+    }
+
+    func stopp() {
+        if einrichten { einrichtenUmschalten() }
+        schleife?.cancel()
+        schleife = nil
+        coachTask?.cancel()
+        coachTask = nil
+        Task { await coach.abbrechen() }
+        coachLaedt = false
+        leiste?.orderOut(nil)
+        laeuft = false
+        status = "Bereit"
+    }
+
+    func einrichtenUmschalten() {
+        fenster()
+        einrichten.toggle()
+        aktualisiereInteraktion()
+        if einrichten {
+            leiste?.orderFrontRegardless()
+            rahmen?.orderFrontRegardless()
+            status = "Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig"
+        } else {
+            rahmen?.orderOut(nil)
+            if let r = rahmen { d.set(NSStringFromRect(r.frame), forKey: "rahmen") }
+            if let l = leiste { d.set(NSStringFromRect(l.frame), forKey: "leiste_v3") }
+            if !laeuft { leiste?.orderOut(nil) }
+            status = laeuft ? "Suche die Rundenanzeige" : "Lage gespeichert"
+        }
+    }
+
+    private func lesen() async {
+        var b = Bestaetigung()
+        while !Task.isCancelled {
+            if !einrichten {
+                do {
+                    let bild = try await ausschnitt()
+                    let gelesen = await Task.detached { erkenne(bild) }.value
+                    if Task.isCancelled { return }
+                    if let r = b.neu(gelesen), r != runde {
+                        uebernehme(r)
+                        if liveAktiv && autoBeiRunde {
+                            liveAnalyse(grund: "Runde \(r.text)", verzoegerungSek: 0.7)
+                        }
+                    }
+
+                    if liveAktiv {
+                        let shopBild = try await shopStreifen()
+                        let hud = await Task.detached { HudScanner.leseShopUndHud(shopBild) }.value
+                        if Task.isCancelled { return }
+                        ocrStand = hud
+                        shopTreffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                    status = "Kein Zugriff auf den Bildschirm. Weiterschalten geht per Taste."
+                }
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+        }
+    }
+
+    func uebernehme(_ r: Runde) {
+        runde = r
+        let neu = comp.index(fuer: r)
+        if !vonHand { phase = neu }
+        status = "Runde \(r.text) erkannt"
+    }
+
+    func liveAnalyse(grund: String, verzoegerungSek: Double = 0) {
+        guard liveAktiv else { return }
+        if !laeuft {
+            fenster()
+            leiste?.orderFrontRegardless()
+        }
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+            coachFehler = "Bildschirmaufnahme in Systemeinstellungen erlauben."
+            status = coachFehler!
+            return
+        }
+
+        coachTask?.cancel()
+        coachFehler = nil
+        coachLaedt = true
+        status = "Live-Coach (\(modell.titel)) prüft (\(grund))…"
+
+        let zielComp = compIndex
+        let zielPhase = phase
+        let aktRunde = runde
+        let aktHud = ocrStand
+        let aktVerlauf = verlauf
+        let gewaehltesModell = modell
+
+        coachTask = Task {
+            if verzoegerungSek > 0 {
+                try? await Task.sleep(for: .seconds(verzoegerungSek))
+            }
+            if Task.isCancelled { return }
+            do {
+                let voll = try await ganzerSchirm()
+                if Task.isCancelled { return }
+                let anfrage = CoachAnfrage(
+                    bild: voll,
+                    aktiveCompIndex: zielComp,
+                    aktivePhaseIndex: zielPhase,
+                    erkannteRunde: aktRunde,
+                    hudHinweis: aktHud,
+                    verlauf: aktVerlauf,
+                    modell: gewaehltesModell
+                )
+                let ergebnis = try await coach.analysiere(anfrage)
+                if Task.isCancelled { return }
+                // Verwerfen falls der Nutzer währenddessen die Comp gewechselt hat
+                guard compIndex == zielComp else {
+                    coachLaedt = false
+                    return
+                }
+                rat = ergebnis
+                coachFehler = nil
+                coachLaedt = false
+
+                if runde == nil, let rText = ergebnis.runde, let rParsed = Runde.lesen(rText) {
+                    uebernehme(rParsed)
+                }
+
+                let kurz = "\(ergebnis.runde ?? aktRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)"
+                verlauf.append(kurz)
+                if verlauf.count > 3 { verlauf.removeFirst(verlauf.count - 3) }
+
+                let zeit = ergebnis.dauerMs.map { String(format: " in %.1fs", Double($0) / 1000) } ?? ""
+                status = "Live-Coach: \(ergebnis.aktion.titel)\(zeit)"
+            } catch is CancellationError {
+                coachLaedt = false
+            } catch {
+                if Task.isCancelled { return }
+                coachLaedt = false
+                coachFehler = error.localizedDescription
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    private func aktivesDisplay() async throws -> (NSScreen, SCDisplay, SCContentFilter) {
+        let r = rahmen?.frame ?? schirm.frame
+        let s = NSScreen.screens.first { $0.frame.contains(NSPoint(x: r.midX, y: r.midY)) } ?? schirm
+        let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID
+        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let display = inhalt.displays.first(where: { $0.displayID == id }) else { throw CocoaError(.featureUnsupported) }
+        let eigene = inhalt.applications.filter { $0.processID == getpid() }
+        let filter = SCContentFilter(display: display, excludingApplications: eigene, exceptingWindows: [])
+        return (s, display, filter)
+    }
+
+    private func ausschnitt() async throws -> CGImage {
+        let r = rahmen!.frame
+        let (s, _, filter) = try await aktivesDisplay()
+        let k = SCStreamConfiguration()
+        k.sourceRect = CGRect(x: r.minX - s.frame.minX, y: s.frame.maxY - r.maxY, width: r.width, height: r.height)
+            .intersection(CGRect(origin: .zero, size: s.frame.size))
+        k.width = Int(k.sourceRect.width * 3)
+        k.height = Int(k.sourceRect.height * 3)
+        k.showsCursor = false
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
+    }
+
+    private func shopStreifen() async throws -> CGImage {
+        let (s, _, filter) = try await aktivesDisplay()
+        let k = SCStreamConfiguration()
+        // Unteres Viertel des Bildschirms: Level (links), Gold (Mitte oben), 5 Shop-Karten (unten)
+        let h = s.frame.height * 0.26
+        let w = s.frame.width * 0.84
+        let x = s.frame.width * 0.08
+        k.sourceRect = CGRect(x: x, y: s.frame.height - h, width: w, height: h)
+        k.width = Int(min(1800, w * 1.5))
+        k.height = Int(min(600, h * 1.5))
+        k.showsCursor = false
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
+    }
+
+    private func ganzerSchirm() async throws -> CGImage {
+        let (s, _, filter) = try await aktivesDisplay()
+        let k = SCStreamConfiguration()
+        k.sourceRect = CGRect(origin: .zero, size: s.frame.size)
+        let zielBreite = min(1440.0, s.frame.width * 1.5)
+        let faktor = zielBreite / max(1, s.frame.width)
+        k.width = Int(zielBreite)
+        k.height = Int(s.frame.height * faktor)
+        k.showsCursor = false
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
+    }
+
+    func taste(_ id: UInt32) {
+        switch id {
+        case 1: vonHand = true; phase = min(phase + 1, comp.phasen.count - 1)
+        case 2: vonHand = true; phase = max(phase - 1, 0)
+        case 3: vonHand = false; if let r = runde { phase = comp.index(fuer: r) }
+        case 4: schmal.toggle()
+        case 6: pivotUmschalten()
+        case 7: liveAnalyse(grund: "Manuell")
+        case 8: gesperrt.toggle(); status = gesperrt ? "Overlay gesperrt (klickdurchlässig)" : "Overlay frei verschieb- & skalierbar"
+        default:
+            guard laeuft, let l = leiste else { return }
+            l.isVisible ? l.orderOut(nil) : l.orderFrontRegardless()
+        }
+    }
+}
+
+func tastenRegistrieren() {
+    var typ = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    InstallEventHandler(GetApplicationEventTarget(), { _, e, _ in
+        var h = EventHotKeyID()
+        GetEventParameter(e, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &h)
+        let id = h.id
+        Task { @MainActor in Zustand.shared.taste(id) }
+        return noErr
+    }, 1, &typ, nil, nil)
+    let tasten = [kVK_RightArrow, kVK_LeftArrow, kVK_UpArrow, kVK_DownArrow, kVK_ANSI_H, kVK_ANSI_P, kVK_ANSI_F, kVK_ANSI_L]
+    for (i, t) in tasten.enumerated() {
+        var ref: EventHotKeyRef?
+        RegisterEventHotKey(UInt32(t), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x54465450, id: UInt32(i + 1)), GetApplicationEventTarget(), 0, &ref)
+    }
+}
+
+@MainActor func speichere<V: View>(_ v: V, _ pfad: String) {
+    let r = ImageRenderer(content: v)
+    r.scale = 1
+    let png = NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!
+    try! png.write(to: URL(filePath: pfad))
+}
+
+@MainActor func pruefen(_ ordner: String) {
+    var fehler = 0
+    func soll(_ ok: Bool, _ name: String) { if !ok { fehler += 1 }; print(ok ? "ok    " : "FEHLER", name) }
+    for (t, e) in [("3-2", "3-2"), ("Stage 4-1", "4-1"), ("2 - 5", "2-5"), ("13-2", nil), ("3-25", nil), ("0:25", nil), ("4-8", nil)] as [(String, String?)] {
+        soll(Runde.lesen(t)?.text == e, "Text \(t)")
+    }
+    var b = Bestaetigung()
+    let r = Runde(stage: 3, round: 2)
+    soll(b.neu(r) == nil && b.neu(Runde(stage: 8, round: 2)) == nil && b.neu(r) == nil && b.neu(r) == r, "Zweimal gleich gelesen")
+    let q = Daten.plan.comps[1]
+    for (s, n, i) in [(1, 2, 0), (2, 4, 0), (2, 5, 1), (3, 1, 1), (3, 2, 2), (4, 1, 2), (4, 2, 3), (5, 1, 4), (7, 3, 4)] {
+        soll(q.index(fuer: Runde(stage: s, round: n)) == i, "Phase bei \(s)-\(n)")
+    }
+    for t in ["1-3", "2-1", "2-5", "3-2", "4-1", "4-5", "5-1", "6-7"] {
+        let v = HStack(spacing: 14) { Text(t); Circle().frame(width: 14); Rectangle().frame(width: 12, height: 12); Text("24") }
+            .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(white: 0.9))
+            .frame(width: 290, height: 45).background(LinearGradient(colors: [.teal, Color(white: 0.15)], startPoint: .leading, endPoint: .trailing))
+        let i = ImageRenderer(content: v); i.scale = 3
+        soll(erkenne(i.cgImage!)?.text == t, "Bild \(t)")
+    }
+
+    // Live-Coach JSON + Stream-Parsing
+    let jsonRoh = """
+    ```json
+    {"aktion":"ROLLEN","runde":"3-2","level":6,"gold":54,"hp":78,"kaufen":["Qiyana","Gragas"],"empfehlung":"Über 50g slow-rollen bis Qiyana 3★, nicht unter 50g fallen.","items":"Hand of Justice auf Qiyana bauen, Tear halten","board":"K'Sante in Front Mitte, 50g-Grenze halten","pivot":{"empfohlen":false,"comp":null,"grund":"Items und Board passen sauber."}}
+    ```
+    """
+    let rat1 = LiveRat.parsen(aus: jsonRoh, comps: Daten.plan.comps, dauerMs: 3100)
+    soll(rat1?.aktion == .rollen && rat1?.gold == 54 && rat1?.kaufUnits.count == 2 && rat1?.pivot.empfohlen == false, "LiveRat JSON-Parsing")
+
+    let streamZeile = #"{"type":"result","result":"{\"aktion\":\"PIVOT\",\"runde\":\"3-5\",\"level\":6,\"gold\":32,\"hp\":48,\"kaufen\":[\"Draven\",\"Braum\"],\"empfehlung\":\"Qiyana umkämpft, viele AD-Items: auf Draven und Kai'Sa wechseln.\",\"pivot\":{\"empfohlen\":true,\"comp\":\"Draven und Kai'Sa\",\"grund\":\"Zu viele Bögen & Qiyana kaum getroffen\"}}"}"#
+    let extra = ClaudeCoach.extrahiereStreamAntwort(streamZeile)
+    let rat2 = LiveRat.parsen(aus: extra, comps: Daten.plan.comps, dauerMs: 3600)
+    soll(rat2?.aktion == .pivot && rat2?.pivot.empfohlen == true && rat2?.pivotCompIndex == 0, "Stream-JSON & Pivot-Zuordnung")
+
+    // Shop & HUD OCR Abgleich
+    let hud = ShopAbgleich.erkenneHud(aus: ["Lvl. 6", "54", "Qiyana", "2", "Olaf", "1", "Ekko 3", "Ziggs", "1", "Gragas", "2"])
+    let treffer = ShopAbgleich.treffer(im: hud, fuer: q, phaseIndex: 2)
+    soll(hud.level == 6 && hud.gold == 54 && treffer.map(\.name) == ["Qiyana", "Ekko", "Gragas"], "Shop- & HUD-Abgleich")
+
+    // Standard-Pivot & Coach-Pivot
+    let z = Zustand()
+    z.compIndex = 1
+    z.uebernehme(r)
+    z.pivotUmschalten()
+    soll(z.comp.name == "Juggernaut Vayne" && z.phase == 2, "Pivot hin")
+    z.pivotUmschalten()
+    soll(z.comp.name == "Renegade Qiyana" && z.phase == 2, "Pivot zurück")
+    z.rat = rat2
+    z.pivotUmschalten()
+    soll(z.comp.name == "Draven und Kai'Sa", "Coach-Pivot übernimmt Empfehlung")
+    z.pivotUmschalten()
+    soll(z.comp.name == "Renegade Qiyana", "Coach-Pivot zurück")
+
+    soll(ClaudeCoach.findeClaudePfad() != nil, "Claude CLI vorhanden")
+
+    for c in Daten.plan.comps {
+        soll(c.code.count == 40 && c.code.hasSuffix("TFTSet19"), "Code \(c.name)")
+        for u in c.phasen.flatMap(\.board) + c.board { if Daten.bild(u.bild).size.width == 0 { soll(false, "Bild fehlt \(u.name)") } }
+    }
+
+    let alle = VStack(spacing: 16) {
+        VStack(spacing: 6) {
+            Leiste(comp: q, index: 2, runde: "3-2", schmal: false)
+            LiveFeedbackZeile(comp: q, rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false)
+        }
+        VStack(spacing: 6) {
+            Leiste(comp: q, index: 2, runde: "3-5", schmal: false)
+            LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false)
+        }
+        VStack(spacing: 6) {
+            Leiste(comp: q, index: 2, runde: "3-5", schmal: true)
+            LiveFeedbackZeile(comp: q, rat: rat2, shopTreffer: [], ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: true)
+        }
+        LiveFeedbackZeile(comp: q, rat: nil, shopTreffer: treffer, ocrStand: hud, laedt: true, fehler: nil, modell: .haiku, autoBeiRunde: true, schmal: false)
+    }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
+    speichere(alle, ordner + "/leisten.png")
+    print(fehler == 0 ? "ALLES OK" : "\(fehler) FEHLER")
+    exit(fehler == 0 ? 0 : 1)
+}
+
+@MainActor func coachTest(_ bildPfad: String, modellName: String) {
+    guard let nsBild = NSImage(contentsOfFile: bildPfad),
+          let cgBild = nsBild.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        print("FEHLER: Bild nicht ladbar:", bildPfad)
+        exit(1)
+    }
+    let modell = CoachModell(rawValue: modellName) ?? .sonnet
+    let coach = ClaudeCoach()
+    let sem = DispatchSemaphore(value: 0)
+    var code: Int32 = 0
+    Task.detached {
+        do {
+            let anfrage = CoachAnfrage(
+                bild: cgBild,
+                aktiveCompIndex: 1,
+                aktivePhaseIndex: 2,
+                erkannteRunde: Runde(stage: 3, round: 2),
+                hudHinweis: HudStand(level: 6, gold: 54, shopNamen: ["Qiyana", "Gragas"]),
+                verlauf: ["2-5 (Lv 5 · 34g) -> Leveln"],
+                modell: modell
+            )
+            let rat = try await coach.analysiere(anfrage)
+            print("OK (\(modell.rawValue), \(rat.dauerMs ?? 0)ms):")
+            print("  aktion:     \(rat.aktion.rawValue)")
+            print("  stand:      \(rat.standKurz ?? "-") (runde: \(rat.runde ?? "-"))")
+            print("  kaufen:     \(rat.kaufen)")
+            print("  empfehlung: \(rat.empfehlung)")
+            print("  pivot:      \(rat.pivot.empfohlen) -> \(rat.pivot.comp ?? "-") (\(rat.pivot.grund))")
+        } catch {
+            print("FEHLER:", error.localizedDescription)
+            code = 1
+        }
+        sem.signal()
+    }
+    sem.wait()
+    exit(code)
+}
+
+final class Delegate: NSObject, NSApplicationDelegate {
+    var fenster: NSWindow!
+    @MainActor func applicationDidFinishLaunching(_ n: Notification) {
+        let menue = NSMenu(), eintrag = NSMenuItem(), sub = NSMenu()
+        sub.addItem(withTitle: "TFT-Planer beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        eintrag.submenu = sub
+        menue.addItem(eintrag)
+        NSApp.mainMenu = menue
+        fenster = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 780), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        fenster.title = "TFT-Planer"
+        fenster.isReleasedWhenClosed = false
+        fenster.contentView = NSHostingView(rootView: Hauptfenster(z: .shared))
+        fenster.center()
+        fenster.makeKeyAndOrderFront(nil)
+        tastenRegistrieren()
+        NSApp.activate(ignoringOtherApps: true)
+        if CommandLine.arguments.contains("--leiste") { Zustand.shared.start() }
+    }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster.makeKeyAndOrderFront(nil); return true }
+}
+
+@main struct Start {
+    @MainActor static func main() {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
+        if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {
+            let m = (i + 2 < a.count) ? a[i + 2] : "sonnet"
+            coachTest(a[i + 1], modellName: m)
+        }
+        let app = NSApplication.shared
+        let d = Delegate()
+        app.delegate = d
+        app.setActivationPolicy(.regular)
+        withExtendedLifetime(d) { app.run() }
+    }
+}

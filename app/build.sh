@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -e
+cd "$(dirname "$0")"
+A=build/TFT-Planer.app
+rm -rf "$A"
+mkdir -p "$A/Contents/MacOS"
+cp Info.plist "$A/Contents/"
+cp -R Resources "$A/Contents/Resources"
+swiftc -O -swift-version 5 -enable-bare-slash-regex -parse-as-library -target arm64-apple-macosx14.0 Model.swift Coach.swift Views.swift Main.swift -o "$A/Contents/MacOS/TFTPlaner"
+ID=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')
+codesign --force --sign "${ID:--}" "$A"
+echo "gebaut: $PWD/$A"

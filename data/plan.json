@@ -1,0 +1,473 @@
+[
+ {
+  "slug": "illbeats-draven",
+  "name": "Draven und Kai'Sa",
+  "stil": "Reroll auf Level 7",
+  "start": "B.F. Sword, Sparring Gloves oder Recurve Bow. Frühe Draven, Braum oder Kai'Sa.",
+  "board": [
+   "Olaf",
+   "Illaoi",
+   "Braum",
+   "Draven",
+   "Kai'Sa",
+   "Swain",
+   "Vayne",
+   "Twisted Fate"
+  ],
+  "pivot": "Hält ein anderer Spieler Draven oder Kai'Sa, wechsle auf Juggernaut Vayne.",
+  "pivotKurz": "Draven oder Kai'Sa umkämpft: Vayne",
+  "phasen": [
+   {
+    "ab": "2-1",
+    "aktion": "Sammeln",
+    "kurz": "Paare sammeln",
+    "ziel": "Paare von Draven, Braum und Kai'Sa sammeln",
+    "board": [
+     "Draven",
+     "Braum",
+     "Kai'Sa"
+    ]
+   },
+   {
+    "ab": "2-5",
+    "aktion": "Leveln",
+    "kurz": "Level 5",
+    "ziel": "Level 5 mit Gnar, Illaoi und Olaf",
+    "board": [
+     "Gnar",
+     "Illaoi",
+     "Olaf"
+    ]
+   },
+   {
+    "ab": "3-2",
+    "aktion": "Leveln",
+    "kurz": "Level 6",
+    "ziel": "Level 6, Draven und Braum aufs Board",
+    "board": [
+     "Draven",
+     "Braum",
+     "Illaoi",
+     "Olaf",
+     "Gnar"
+    ]
+   },
+   {
+    "ab": "4-1",
+    "aktion": "Rollen",
+    "kurz": "Level 7, rollen",
+    "ziel": "Level 7, über 50 Gold rollen: Draven, Braum, Kai'Sa auf 3 Sterne",
+    "board": [
+     "Draven",
+     "Kai'Sa",
+     "Braum",
+     "Illaoi",
+     "Swain",
+     "Olaf",
+     "Gnar"
+    ]
+   },
+   {
+    "ab": "5-1",
+    "aktion": "Leveln",
+    "kurz": "Level 8",
+    "ziel": "Level 8, Twisted Fate und Vayne dazu, Gnar raus",
+    "board": [
+     "Draven",
+     "Kai'Sa",
+     "Braum",
+     "Illaoi",
+     "Swain",
+     "Olaf",
+     "Vayne",
+     "Twisted Fate"
+    ]
+   }
+  ],
+  "pivotZu": 2
+ },
+ {
+  "slug": "renegade-qiyana",
+  "name": "Renegade Qiyana",
+  "stil": "Reroll auf Level 6",
+  "start": "Sparring Gloves, Tear oder B.F. Sword. Frühe Qiyana, Gragas und Kennen.",
+  "board": [
+   "Kennen",
+   "Gragas",
+   "Qiyana",
+   "Ekko",
+   "Evelynn",
+   "K'Sante",
+   "Aurora",
+   "Graves"
+  ],
+  "pivot": "Ist Qiyana umkämpft oder hast du vor allem Bögen, wechsle auf Juggernaut Vayne.",
+  "pivotKurz": "Qiyana umkämpft oder viele Bögen: Vayne",
+  "phasen": [
+   {
+    "ab": "2-1",
+    "aktion": "Sammeln",
+    "kurz": "Paare sammeln",
+    "ziel": "Qiyana, Gragas und Kennen sammeln",
+    "board": [
+     "Qiyana",
+     "Gragas",
+     "Kennen"
+    ]
+   },
+   {
+    "ab": "2-5",
+    "aktion": "Leveln",
+    "kurz": "Level 5",
+    "ziel": "Level 5, drei K/DA oder Renegade aufs Board, das schaltet Evelynn frei",
+    "board": [
+     "Qiyana",
+     "Gragas",
+     "Kennen",
+     "Ekko",
+     "Lillia"
+    ]
+   },
+   {
+    "ab": "3-2",
+    "aktion": "Rollen",
+    "kurz": "Level 6, rollen",
+    "ziel": "Level 6, über 50 Gold rollen bis Qiyana und Gragas drei Sterne haben",
+    "board": [
+     "Qiyana",
+     "Evelynn",
+     "Gragas",
+     "Ekko",
+     "Kennen",
+     "K'Sante"
+    ]
+   },
+   {
+    "ab": "4-2",
+    "aktion": "Rollen",
+    "kurz": "Level 7, rollen",
+    "ziel": "Level 7, rollen bis Evelynn drei Sterne hat",
+    "board": [
+     "Qiyana",
+     "Evelynn",
+     "Gragas",
+     "Ekko",
+     "Kennen",
+     "K'Sante"
+    ]
+   },
+   {
+    "ab": "5-1",
+    "aktion": "Leveln",
+    "kurz": "Level 8",
+    "ziel": "Level 8, Graves und Aurora dazu",
+    "board": [
+     "Qiyana",
+     "Evelynn",
+     "Gragas",
+     "Ekko",
+     "Kennen",
+     "K'Sante",
+     "Graves",
+     "Aurora"
+    ]
+   }
+  ],
+  "pivotZu": 2
+ },
+ {
+  "slug": "juggernaut-vayne",
+  "name": "Juggernaut Vayne",
+  "stil": "Fast 8",
+  "start": "Recurve Bow, Rod oder B.F. Sword. Frühe Olaf, Gnar und Taric, gesunde HP.",
+  "board": [
+   "Gnar",
+   "Olaf",
+   "Taric",
+   "Graves",
+   "Vayne",
+   "Yorick",
+   "Zac",
+   "Pyke",
+   "Twisted Fate"
+  ],
+  "pivot": "Verlierst du früh und hast kein Gold, wechsle auf eine Reroll-Comp, deren Units du schon hast.",
+  "pivotKurz": "Frühe Niederlagen ohne Gold: Reroll-Comp",
+  "phasen": [
+   {
+    "ab": "2-1",
+    "aktion": "Sammeln",
+    "kurz": "Front aufbauen",
+    "ziel": "Olaf, Gnar und Taric aufwerten, HP schützen",
+    "board": [
+     "Olaf",
+     "Gnar",
+     "Taric"
+    ]
+   },
+   {
+    "ab": "2-5",
+    "aktion": "Leveln",
+    "kurz": "Level 5",
+    "ziel": "Level 5, Varus hält die Items für Vayne",
+    "board": [
+     "Varus",
+     "Olaf",
+     "Taric",
+     "Camille",
+     "Gnar"
+    ]
+   },
+   {
+    "ab": "3-2",
+    "aktion": "Leveln",
+    "kurz": "Level 6",
+    "ziel": "Level 6, weiterer Juggernaut dazu",
+    "board": [
+     "Varus",
+     "Olaf",
+     "Taric",
+     "Camille",
+     "Gnar",
+     "Gragas"
+    ]
+   },
+   {
+    "ab": "4-1",
+    "aktion": "Leveln",
+    "kurz": "Level 7",
+    "ziel": "Level 7, Vayne und Zac freischalten",
+    "board": [
+     "Vayne",
+     "Olaf",
+     "Taric",
+     "Gnar",
+     "Braum",
+     "Ekko",
+     "Gragas"
+    ]
+   },
+   {
+    "ab": "4-2",
+    "aktion": "Rollen",
+    "kurz": "Level 8, rollen",
+    "ziel": "Level 8, rollen: Vayne, Zac, Yorick, Graves auf 2 Sterne",
+    "board": [
+     "Vayne",
+     "Graves",
+     "Zac",
+     "Yorick",
+     "Olaf",
+     "Taric",
+     "Gnar",
+     "Draven"
+    ]
+   },
+   {
+    "ab": "5-2",
+    "aktion": "Leveln",
+    "kurz": "Level 9",
+    "ziel": "Level 9, Pyke und Twisted Fate dazu",
+    "board": [
+     "Vayne",
+     "Graves",
+     "Zac",
+     "Yorick",
+     "Olaf",
+     "Taric",
+     "Gnar",
+     "Pyke",
+     "Twisted Fate"
+    ]
+   }
+  ],
+  "pivotZu": 1
+ },
+ {
+  "slug": "bodyguard-jax",
+  "name": "Bodyguard Jax",
+  "stil": "Reroll auf Level 6",
+  "start": "B.F. Sword, Tear oder Recurve Bow. Frühe Jax, Nasus, Lillia und Kennen.",
+  "board": [
+   "Kennen",
+   "Lillia",
+   "Jax",
+   "Nasus",
+   "Seraphine",
+   "K'Sante",
+   "Leona",
+   "Vi",
+   "Zeri"
+  ],
+  "pivot": "Fehlt Seraphine nach dem Karussell in Stage 2, wechsle auf Renegade Qiyana.",
+  "pivotKurz": "Seraphine nicht freigeschaltet: Qiyana",
+  "phasen": [
+   {
+    "ab": "2-1",
+    "aktion": "Rollen",
+    "kurz": "Level 4, rollen",
+    "ziel": "Level 4, viermal rollen vor dem Karussell, das schaltet Seraphine frei",
+    "board": [
+     "Jax",
+     "Nasus",
+     "Lillia",
+     "Kennen"
+    ]
+   },
+   {
+    "ab": "3-2",
+    "aktion": "Rollen",
+    "kurz": "Level 6, rollen",
+    "ziel": "Level 6, rollen bis Jax, Nasus und Seraphine drei Sterne haben",
+    "board": [
+     "Jax",
+     "Seraphine",
+     "Nasus",
+     "Lillia",
+     "Kennen",
+     "K'Sante"
+    ]
+   },
+   {
+    "ab": "4-5",
+    "aktion": "Leveln",
+    "kurz": "Level 7",
+    "ziel": "Level 7, Leona für sechs Bodyguards",
+    "board": [
+     "Jax",
+     "Seraphine",
+     "Nasus",
+     "Lillia",
+     "Kennen",
+     "K'Sante",
+     "Leona"
+    ]
+   },
+   {
+    "ab": "5-1",
+    "aktion": "Leveln",
+    "kurz": "Level 8",
+    "ziel": "Level 8, Vi dazu, in langen Partien Level 9 mit Zeri",
+    "board": [
+     "Jax",
+     "Seraphine",
+     "Nasus",
+     "Lillia",
+     "Kennen",
+     "K'Sante",
+     "Leona",
+     "Vi"
+    ]
+   }
+  ],
+  "pivotZu": 1
+ },
+ {
+  "slug": "swiftstriker-kayle",
+  "name": "Swiftstriker Kayle",
+  "stil": "Fast 8",
+  "start": "Rod, Sparring Gloves oder Recurve Bow. Starker Start mit Pentakill.",
+  "board": [
+   "Olaf",
+   "Bard",
+   "Galio",
+   "Swain",
+   "Kayle",
+   "Locke",
+   "Mel",
+   "Yorick",
+   "Smeech"
+  ],
+  "pivot": "Bist du auf einer Niederlagenserie oder hast nur AD-Items, wechsle auf Draven und Kai'Sa.",
+  "pivotKurz": "Niederlagenserie oder nur AD-Items: Draven",
+  "phasen": [
+   {
+    "ab": "2-1",
+    "aktion": "Sammeln",
+    "kurz": "Pentakill sammeln",
+    "ziel": "Olaf, Gnar, Karthus und Ziggs sammeln, Siegesserie halten",
+    "board": [
+     "Olaf",
+     "Gnar",
+     "Karthus",
+     "Ziggs"
+    ]
+   },
+   {
+    "ab": "2-5",
+    "aktion": "Leveln",
+    "kurz": "Level 5",
+    "ziel": "Level 5, Pentakill aktiv, Ziggs hält die Items für Kayle",
+    "board": [
+     "Ziggs",
+     "Olaf",
+     "Karthus",
+     "Gnar",
+     "Yunara"
+    ]
+   },
+   {
+    "ab": "3-2",
+    "aktion": "Leveln",
+    "kurz": "Level 6",
+    "ziel": "Level 6, Swain oder Galio dazu",
+    "board": [
+     "Ziggs",
+     "Olaf",
+     "Karthus",
+     "Gnar",
+     "Yunara",
+     "Swain"
+    ]
+   },
+   {
+    "ab": "4-1",
+    "aktion": "Rollen",
+    "kurz": "Level 7, kurz rollen",
+    "ziel": "Level 7, Kayle freischalten und etwas nach ihr rollen",
+    "board": [
+     "Kayle",
+     "Galio",
+     "Swain",
+     "Bard",
+     "Olaf",
+     "Karthus",
+     "Ziggs"
+    ]
+   },
+   {
+    "ab": "4-2",
+    "aktion": "Rollen",
+    "kurz": "Level 8, rollen",
+    "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben",
+    "board": [
+     "Kayle",
+     "Locke",
+     "Yorick",
+     "Galio",
+     "Swain",
+     "Bard",
+     "Olaf"
+    ]
+   },
+   {
+    "ab": "5-2",
+    "aktion": "Leveln",
+    "kurz": "Level 9",
+    "ziel": "Level 9, Mel dazu, Smeech ab neun aktiven Traits",
+    "board": [
+     "Kayle",
+     "Locke",
+     "Yorick",
+     "Galio",
+     "Swain",
+     "Bard",
+     "Olaf",
+     "Mel",
+     "Smeech"
+    ]
+   }
+  ],
+  "pivotZu": 0
+ }
+]

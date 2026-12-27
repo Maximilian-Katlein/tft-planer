@@ -1,0 +1,12 @@
+# Compiled macOS app bundle & local code signatures
+app/build/
+
+# Local design mockups / scratch files
+design/
+
+# macOS & Python artifacts
+.DS_Store
+__pycache__/
+*.pyc
+*.xcuserstate
+*.swp

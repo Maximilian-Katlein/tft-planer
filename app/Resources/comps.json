@@ -1,0 +1,1494 @@
+{
+ "patch": "19.2",
+ "stand": "27.12.2026",
+ "comps": [
+  {
+   "name": "Draven und Kai'Sa",
+   "stil": "Reroll auf Level 7",
+   "start": "B.F. Sword, Sparring Gloves oder Recurve Bow. Frühe Draven, Braum oder Kai'Sa.",
+   "pivot": "Hält ein anderer Spieler Draven oder Kai'Sa, wechsle auf Juggernaut Vayne.",
+   "pivotKurz": "Draven oder Kai'Sa umkämpft: Vayne",
+   "pivotZu": 2,
+   "schnitt": "4.3",
+   "code": "024474053f63fa40a42d437435000000TFTSet19",
+   "board": [
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1
+    },
+    {
+     "name": "Illaoi",
+     "bild": "illaoi",
+     "kosten": 2
+    },
+    {
+     "name": "Braum",
+     "bild": "braum",
+     "kosten": 3
+    },
+    {
+     "name": "Draven",
+     "bild": "draven",
+     "kosten": 3
+    },
+    {
+     "name": "Kai'Sa",
+     "bild": "kaisa",
+     "kosten": 3
+    },
+    {
+     "name": "Swain",
+     "bild": "swain",
+     "kosten": 3
+    },
+    {
+     "name": "Vayne",
+     "bild": "vayne",
+     "kosten": 4
+    },
+    {
+     "name": "Twisted Fate",
+     "bild": "twistedfate",
+     "kosten": 5
+    }
+   ],
+   "items": [
+    {
+     "unit": {
+      "name": "Draven",
+      "bild": "draven",
+      "kosten": 3
+     },
+     "items": [
+      {
+       "name": "Deathblade",
+       "bild": "da_deathblade"
+      },
+      {
+       "name": "Blue Buff",
+       "bild": "da_bluebuff"
+      },
+      {
+       "name": "Giant Slayer",
+       "bild": "da_giantslayer"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Braum",
+      "bild": "braum",
+      "kosten": 3
+     },
+     "items": [
+      {
+       "name": "Crownguard",
+       "bild": "da_crownguard"
+      },
+      {
+       "name": "Protector's Vow",
+       "bild": "da_protectorsvow"
+      },
+      {
+       "name": "Protector's Vow",
+       "bild": "da_protectorsvow"
+      }
+     ]
+    }
+   ],
+   "phasen": [
+    {
+     "ab": "2-1",
+     "aktion": "Sammeln",
+     "kurz": "Paare sammeln",
+     "ziel": "Paare von Draven, Braum und Kai'Sa sammeln",
+     "board": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "2-5",
+     "aktion": "Leveln",
+     "kurz": "Level 5",
+     "ziel": "Level 5 mit Gnar, Illaoi und Olaf",
+     "board": [
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "3-2",
+     "aktion": "Leveln",
+     "kurz": "Level 6",
+     "ziel": "Level 6, Draven und Braum aufs Board",
+     "board": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "4-1",
+     "aktion": "Rollen",
+     "kurz": "Level 7, rollen",
+     "ziel": "Level 7, über 50 Gold rollen: Draven, Braum, Kai'Sa auf 3 Sterne",
+     "board": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "5-1",
+     "aktion": "Leveln",
+     "kurz": "Level 8",
+     "ziel": "Level 8, Twisted Fate und Vayne dazu, Gnar raus",
+     "board": [
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      },
+      {
+       "name": "Kai'Sa",
+       "bild": "kaisa",
+       "kosten": 3
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3
+      },
+      {
+       "name": "Illaoi",
+       "bild": "illaoi",
+       "kosten": 2
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      {
+       "name": "Twisted Fate",
+       "bild": "twistedfate",
+       "kosten": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Renegade Qiyana",
+   "stil": "Reroll auf Level 6",
+   "start": "Sparring Gloves, Tear oder B.F. Sword. Frühe Qiyana, Gragas und Kennen.",
+   "pivot": "Ist Qiyana umkämpft oder hast du vor allem Bögen, wechsle auf Juggernaut Vayne.",
+   "pivotKurz": "Qiyana umkämpft oder viele Bögen: Vayne",
+   "pivotZu": 2,
+   "schnitt": "4.1",
+   "code": "0240f4034213fc3fe4113f3449000000TFTSet19",
+   "board": [
+    {
+     "name": "Kennen",
+     "bild": "kennen",
+     "kosten": 1
+    },
+    {
+     "name": "Gragas",
+     "bild": "gragas",
+     "kosten": 2
+    },
+    {
+     "name": "Qiyana",
+     "bild": "qiyana",
+     "kosten": 2
+    },
+    {
+     "name": "Ekko",
+     "bild": "ekko",
+     "kosten": 3
+    },
+    {
+     "name": "Evelynn",
+     "bild": "evelynn",
+     "kosten": 3
+    },
+    {
+     "name": "K'Sante",
+     "bild": "ksante",
+     "kosten": 3
+    },
+    {
+     "name": "Aurora",
+     "bild": "aurora",
+     "kosten": 4
+    },
+    {
+     "name": "Graves",
+     "bild": "graves",
+     "kosten": 4
+    }
+   ],
+   "items": [
+    {
+     "unit": {
+      "name": "Qiyana",
+      "bild": "qiyana",
+      "kosten": 2
+     },
+     "items": [
+      {
+       "name": "Hand Of Justice",
+       "bild": "da_handofjustice"
+      },
+      {
+       "name": "Striker's Flail",
+       "bild": "da_strikersflail"
+      },
+      {
+       "name": "Sterak's Gage",
+       "bild": "da_steraksgage"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Evelynn",
+      "bild": "evelynn",
+      "kosten": 3
+     },
+     "items": [
+      {
+       "name": "Jeweled Gauntlet",
+       "bild": "da_jeweledgauntlet"
+      },
+      {
+       "name": "Striker's Flail",
+       "bild": "da_strikersflail"
+      },
+      {
+       "name": "Blue Buff",
+       "bild": "da_bluebuff"
+      }
+     ]
+    }
+   ],
+   "phasen": [
+    {
+     "ab": "2-1",
+     "aktion": "Sammeln",
+     "kurz": "Paare sammeln",
+     "ziel": "Qiyana, Gragas und Kennen sammeln",
+     "board": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "2-5",
+     "aktion": "Leveln",
+     "kurz": "Level 5",
+     "ziel": "Level 5, drei K/DA oder Renegade aufs Board, das schaltet Evelynn frei",
+     "board": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "3-2",
+     "aktion": "Rollen",
+     "kurz": "Level 6, rollen",
+     "ziel": "Level 6, über 50 Gold rollen bis Qiyana und Gragas drei Sterne haben",
+     "board": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "4-2",
+     "aktion": "Rollen",
+     "kurz": "Level 7, rollen",
+     "ziel": "Level 7, rollen bis Evelynn drei Sterne hat",
+     "board": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "5-1",
+     "aktion": "Leveln",
+     "kurz": "Level 8",
+     "ziel": "Level 8, Graves und Aurora dazu",
+     "board": [
+      {
+       "name": "Qiyana",
+       "bild": "qiyana",
+       "kosten": 2
+      },
+      {
+       "name": "Evelynn",
+       "bild": "evelynn",
+       "kosten": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4
+      },
+      {
+       "name": "Aurora",
+       "bild": "aurora",
+       "kosten": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Juggernaut Vayne",
+   "stil": "Fast 8",
+   "start": "Recurve Bow, Rod oder B.F. Sword. Frühe Olaf, Gnar und Taric, gesunde HP.",
+   "pivot": "Verlierst du früh und hast kein Gold, wechsle auf eine Reroll-Comp, deren Units du schon hast.",
+   "pivotKurz": "Frühe Niederlagen ohne Gold: Reroll-Comp",
+   "pivotZu": 1,
+   "schnitt": "4.4",
+   "code": "0240244743044943743f442420435000TFTSet19",
+   "board": [
+    {
+     "name": "Gnar",
+     "bild": "gnar",
+     "kosten": 1
+    },
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1
+    },
+    {
+     "name": "Taric",
+     "bild": "taric",
+     "kosten": 1
+    },
+    {
+     "name": "Graves",
+     "bild": "graves",
+     "kosten": 4
+    },
+    {
+     "name": "Vayne",
+     "bild": "vayne",
+     "kosten": 4
+    },
+    {
+     "name": "Yorick",
+     "bild": "yorick",
+     "kosten": 4
+    },
+    {
+     "name": "Zac",
+     "bild": "zac",
+     "kosten": 4
+    },
+    {
+     "name": "Pyke",
+     "bild": "pyke",
+     "kosten": 5
+    },
+    {
+     "name": "Twisted Fate",
+     "bild": "twistedfate",
+     "kosten": 5
+    }
+   ],
+   "items": [
+    {
+     "unit": {
+      "name": "Vayne",
+      "bild": "vayne",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Last Whisper",
+       "bild": "da_lastwhisper"
+      },
+      {
+       "name": "Giant Slayer",
+       "bild": "da_giantslayer"
+      },
+      {
+       "name": "Red Buff",
+       "bild": "da_redbuff"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Graves",
+      "bild": "graves",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Deathblade",
+       "bild": "da_deathblade"
+      },
+      {
+       "name": "Striker's Flail",
+       "bild": "da_strikersflail"
+      },
+      {
+       "name": "Bloodthirster",
+       "bild": "da_bloodthirster"
+      }
+     ]
+    }
+   ],
+   "phasen": [
+    {
+     "ab": "2-1",
+     "aktion": "Sammeln",
+     "kurz": "Front aufbauen",
+     "ziel": "Olaf, Gnar und Taric aufwerten, HP schützen",
+     "board": [
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "2-5",
+     "aktion": "Leveln",
+     "kurz": "Level 5",
+     "ziel": "Level 5, Varus hält die Items für Vayne",
+     "board": [
+      {
+       "name": "Varus",
+       "bild": "varus",
+       "kosten": 1
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      },
+      {
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "3-2",
+     "aktion": "Leveln",
+     "kurz": "Level 6",
+     "ziel": "Level 6, weiterer Juggernaut dazu",
+     "board": [
+      {
+       "name": "Varus",
+       "bild": "varus",
+       "kosten": 1
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      },
+      {
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      }
+     ]
+    },
+    {
+     "ab": "4-1",
+     "aktion": "Leveln",
+     "kurz": "Level 7",
+     "ziel": "Level 7, Vayne und Zac freischalten",
+     "board": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Braum",
+       "bild": "braum",
+       "kosten": 3
+      },
+      {
+       "name": "Ekko",
+       "bild": "ekko",
+       "kosten": 3
+      },
+      {
+       "name": "Gragas",
+       "bild": "gragas",
+       "kosten": 2
+      }
+     ]
+    },
+    {
+     "ab": "4-2",
+     "aktion": "Rollen",
+     "kurz": "Level 8, rollen",
+     "ziel": "Level 8, rollen: Vayne, Zac, Yorick, Graves auf 2 Sterne",
+     "board": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4
+      },
+      {
+       "name": "Zac",
+       "bild": "zac",
+       "kosten": 4
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Draven",
+       "bild": "draven",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "5-2",
+     "aktion": "Leveln",
+     "kurz": "Level 9",
+     "ziel": "Level 9, Pyke und Twisted Fate dazu",
+     "board": [
+      {
+       "name": "Vayne",
+       "bild": "vayne",
+       "kosten": 4
+      },
+      {
+       "name": "Graves",
+       "bild": "graves",
+       "kosten": 4
+      },
+      {
+       "name": "Zac",
+       "bild": "zac",
+       "kosten": 4
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Taric",
+       "bild": "taric",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Pyke",
+       "bild": "pyke",
+       "kosten": 5
+      },
+      {
+       "name": "Twisted Fate",
+       "bild": "twistedfate",
+       "kosten": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bodyguard Jax",
+   "stil": "Reroll auf Level 6",
+   "start": "B.F. Sword, Tear oder Recurve Bow. Frühe Jax, Nasus, Lillia und Kennen.",
+   "pivot": "Fehlt Seraphine nach dem Karussell in Stage 2, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Seraphine nicht freigeschaltet: Qiyana",
+   "pivotZu": 1,
+   "schnitt": "4.1",
+   "code": "0240f41340744a427411412438443000TFTSet19",
+   "board": [
+    {
+     "name": "Kennen",
+     "bild": "kennen",
+     "kosten": 1
+    },
+    {
+     "name": "Lillia",
+     "bild": "lillia",
+     "kosten": 1
+    },
+    {
+     "name": "Jax",
+     "bild": "jax",
+     "kosten": 2
+    },
+    {
+     "name": "Nasus",
+     "bild": "nasus",
+     "kosten": 2
+    },
+    {
+     "name": "Seraphine",
+     "bild": "seraphine",
+     "kosten": 2
+    },
+    {
+     "name": "K'Sante",
+     "bild": "ksante",
+     "kosten": 3
+    },
+    {
+     "name": "Leona",
+     "bild": "leona",
+     "kosten": 4
+    },
+    {
+     "name": "Vi",
+     "bild": "vi",
+     "kosten": 5
+    },
+    {
+     "name": "Zeri",
+     "bild": "zeri",
+     "kosten": 5
+    }
+   ],
+   "items": [
+    {
+     "unit": {
+      "name": "Jax",
+      "bild": "jax",
+      "kosten": 2
+     },
+     "items": [
+      {
+       "name": "Titan's Resolve",
+       "bild": "da_titansresolve"
+      },
+      {
+       "name": "Bloodthirster",
+       "bild": "da_bloodthirster"
+      },
+      {
+       "name": "Nashor's Tooth",
+       "bild": "da_nashorstooth"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Seraphine",
+      "bild": "seraphine",
+      "kosten": 2
+     },
+     "items": [
+      {
+       "name": "Void Staff",
+       "bild": "da_voidstaff"
+      },
+      {
+       "name": "Blue Buff",
+       "bild": "da_bluebuff"
+      },
+      {
+       "name": "Archangel's Staff",
+       "bild": "da_archangelsstaff"
+      }
+     ]
+    }
+   ],
+   "phasen": [
+    {
+     "ab": "2-1",
+     "aktion": "Rollen",
+     "kurz": "Level 4, rollen",
+     "ziel": "Level 4, viermal rollen vor dem Karussell, das schaltet Seraphine frei",
+     "board": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "3-2",
+     "aktion": "Rollen",
+     "kurz": "Level 6, rollen",
+     "ziel": "Level 6, rollen bis Jax, Nasus und Seraphine drei Sterne haben",
+     "board": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "4-5",
+     "aktion": "Leveln",
+     "kurz": "Level 7",
+     "ziel": "Level 7, Leona für sechs Bodyguards",
+     "board": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      },
+      {
+       "name": "Leona",
+       "bild": "leona",
+       "kosten": 4
+      }
+     ]
+    },
+    {
+     "ab": "5-1",
+     "aktion": "Leveln",
+     "kurz": "Level 8",
+     "ziel": "Level 8, Vi dazu, in langen Partien Level 9 mit Zeri",
+     "board": [
+      {
+       "name": "Jax",
+       "bild": "jax",
+       "kosten": 2
+      },
+      {
+       "name": "Seraphine",
+       "bild": "seraphine",
+       "kosten": 2
+      },
+      {
+       "name": "Nasus",
+       "bild": "nasus",
+       "kosten": 2
+      },
+      {
+       "name": "Lillia",
+       "bild": "lillia",
+       "kosten": 1
+      },
+      {
+       "name": "Kennen",
+       "bild": "kennen",
+       "kosten": 1
+      },
+      {
+       "name": "K'Sante",
+       "bild": "ksante",
+       "kosten": 3
+      },
+      {
+       "name": "Leona",
+       "bild": "leona",
+       "kosten": 4
+      },
+      {
+       "name": "Vi",
+       "bild": "vi",
+       "kosten": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Swiftstriker Kayle",
+   "stil": "Fast 8",
+   "start": "Rod, Sparring Gloves oder Recurve Bow. Starker Start mit Pentakill.",
+   "pivot": "Bist du auf einer Niederlagenserie oder hast nur AD-Items, wechsle auf Draven und Kai'Sa.",
+   "pivotKurz": "Niederlagenserie oder nur AD-Items: Draven",
+   "pivotZu": 0,
+   "schnitt": "4.3",
+   "code": "024473f440042d40d41441943f42a000TFTSet19",
+   "board": [
+    {
+     "name": "Olaf",
+     "bild": "olaf",
+     "kosten": 1
+    },
+    {
+     "name": "Bard",
+     "bild": "bard",
+     "kosten": 3
+    },
+    {
+     "name": "Galio",
+     "bild": "galio",
+     "kosten": 3
+    },
+    {
+     "name": "Swain",
+     "bild": "swain",
+     "kosten": 3
+    },
+    {
+     "name": "Kayle",
+     "bild": "kayle",
+     "kosten": 4
+    },
+    {
+     "name": "Locke",
+     "bild": "locke",
+     "kosten": 4
+    },
+    {
+     "name": "Mel",
+     "bild": "mel",
+     "kosten": 4
+    },
+    {
+     "name": "Yorick",
+     "bild": "yorick",
+     "kosten": 4
+    },
+    {
+     "name": "Smeech",
+     "bild": "smeech",
+     "kosten": 7
+    }
+   ],
+   "items": [
+    {
+     "unit": {
+      "name": "Kayle",
+      "bild": "kayle",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Guinsoo's Rageblade",
+       "bild": "da_guinsoosrageblade"
+      },
+      {
+       "name": "Guinsoo's Rageblade",
+       "bild": "da_guinsoosrageblade"
+      },
+      {
+       "name": "Rabadon's Deathcap",
+       "bild": "da_rabadonsdeathcap"
+      }
+     ]
+    },
+    {
+     "unit": {
+      "name": "Yorick",
+      "bild": "yorick",
+      "kosten": 4
+     },
+     "items": [
+      {
+       "name": "Spirit Visage",
+       "bild": "da_spiritvisage"
+      },
+      {
+       "name": "Protector's Vow",
+       "bild": "da_protectorsvow"
+      },
+      {
+       "name": "Bramble Vest",
+       "bild": "da_bramblevest"
+      }
+     ]
+    }
+   ],
+   "phasen": [
+    {
+     "ab": "2-1",
+     "aktion": "Sammeln",
+     "kurz": "Pentakill sammeln",
+     "ziel": "Olaf, Gnar, Karthus und Ziggs sammeln, Siegesserie halten",
+     "board": [
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2
+      },
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "2-5",
+     "aktion": "Leveln",
+     "kurz": "Level 5",
+     "ziel": "Level 5, Pentakill aktiv, Ziggs hält die Items für Kayle",
+     "board": [
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Yunara",
+       "bild": "yunara",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "3-2",
+     "aktion": "Leveln",
+     "kurz": "Level 6",
+     "ziel": "Level 6, Swain oder Galio dazu",
+     "board": [
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2
+      },
+      {
+       "name": "Gnar",
+       "bild": "gnar",
+       "kosten": 1
+      },
+      {
+       "name": "Yunara",
+       "bild": "yunara",
+       "kosten": 1
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      }
+     ]
+    },
+    {
+     "ab": "4-1",
+     "aktion": "Rollen",
+     "kurz": "Level 7, kurz rollen",
+     "ziel": "Level 7, Kayle freischalten und etwas nach ihr rollen",
+     "board": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Karthus",
+       "bild": "karthus",
+       "kosten": 2
+      },
+      {
+       "name": "Ziggs",
+       "bild": "ziggs",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "4-2",
+     "aktion": "Rollen",
+     "kurz": "Level 8, rollen",
+     "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben",
+     "board": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4
+      },
+      {
+       "name": "Locke",
+       "bild": "locke",
+       "kosten": 4
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      }
+     ]
+    },
+    {
+     "ab": "5-2",
+     "aktion": "Leveln",
+     "kurz": "Level 9",
+     "ziel": "Level 9, Mel dazu, Smeech ab neun aktiven Traits",
+     "board": [
+      {
+       "name": "Kayle",
+       "bild": "kayle",
+       "kosten": 4
+      },
+      {
+       "name": "Locke",
+       "bild": "locke",
+       "kosten": 4
+      },
+      {
+       "name": "Yorick",
+       "bild": "yorick",
+       "kosten": 4
+      },
+      {
+       "name": "Galio",
+       "bild": "galio",
+       "kosten": 3
+      },
+      {
+       "name": "Swain",
+       "bild": "swain",
+       "kosten": 3
+      },
+      {
+       "name": "Bard",
+       "bild": "bard",
+       "kosten": 3
+      },
+      {
+       "name": "Olaf",
+       "bild": "olaf",
+       "kosten": 1
+      },
+      {
+       "name": "Mel",
+       "bild": "mel",
+       "kosten": 4
+      },
+      {
+       "name": "Smeech",
+       "bild": "smeech",
+       "kosten": 7
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
