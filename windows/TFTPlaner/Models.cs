@@ -25,9 +25,9 @@ public static class AboAnbieterExtensions
 {
     public static string Title(this AboAnbieter a) => a switch
     {
-        AboAnbieter.Claude => "Claude Abo",
-        AboAnbieter.Codex => "ChatGPT Abo",
-        AboAnbieter.Gemini => "Gemini Abo",
+        AboAnbieter.Claude => "Claude",
+        AboAnbieter.Codex => "ChatGPT",
+        AboAnbieter.Gemini => "Gemini",
         _ => "API-Key"
     };
 

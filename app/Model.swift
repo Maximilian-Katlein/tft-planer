@@ -279,9 +279,9 @@ enum AboAnbieter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var titel: String {
         switch self {
-        case .claude: "Claude Abo"
-        case .codex: "ChatGPT Abo"
-        case .gemini: "Gemini Abo"
+        case .claude: "Claude"
+        case .codex: "ChatGPT"
+        case .gemini: "Gemini"
         case .api: "API-Key"
         }
     }

@@ -14,10 +14,10 @@
         <GroupBox x:Name="ProviderGroup" Header="KI-Subscription / Anbieter verbinden" Padding="10" Margin="0,0,0,14">
             <StackPanel>
                 <ComboBox x:Name="ProviderCombo" Margin="0,0,0,10" SelectionChanged="ProviderCombo_SelectionChanged">
-                    <ComboBoxItem Content="Claude Abo (claude CLI)" Tag="claude"/>
-                    <ComboBoxItem Content="ChatGPT Abo (codex CLI)" Tag="codex"/>
-                    <ComboBoxItem Content="Gemini Abo (gemini CLI)" Tag="gemini"/>
-                    <ComboBoxItem Content="Eigener API-Key (Anthropic / Gemini / OpenAI)" Tag="api"/>
+                    <ComboBoxItem Content="Claude (claude CLI)" Tag="claude"/>
+                    <ComboBoxItem Content="ChatGPT (codex CLI)" Tag="codex"/>
+                    <ComboBoxItem Content="Gemini (gemini CLI)" Tag="gemini"/>
+                    <ComboBoxItem Content="API-Key (Anthropic / Gemini / OpenAI)" Tag="api"/>
                 </ComboBox>
 
                 <DockPanel Margin="0,0,0,8">

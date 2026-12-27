@@ -92,22 +92,25 @@ public static class Program
         foreach (var (b, s, f) in bilder)
             using (var t = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat)) if ((await ocr.RecognizeRoundAsync(t))?.Text == s.Runde) alt++;
         Console.WriteLine($"OCR bisher Runde {alt}/{bilder.Count}");
-        foreach (var skala in new[] { 2.0, 3.0, 4.0 })
-            foreach (var kopien in new[] { 1, 3, 5 })
-            {
-                int runde = 0, level = 0, gold = 0;
-                var fehl = new List<string>();
-                foreach (var (b, s, f) in bilder)
+        Directory.CreateDirectory("probe");
+        foreach (var art in new[] { 0, 1, 2 })
+            foreach (var skala in new[] { 2.0, 4.0 })
+                foreach (var (kopien, davor) in new[] { (1, ""), (3, ""), (1, "Round"), (2, "Round") })
                 {
-                    var tr = await ocr.FeldtextAsync(b, F(f, 762, 12, 56, 32), skala / f, kopien);
-                    var tl = await ocr.FeldtextAsync(b, F(f, 270, 884, 80, 36), skala / f, kopien);
-                    var tg = await ocr.FeldtextAsync(b, F(f, 945, 890, 50, 34), skala / f, kopien);
-                    if (tr.Replace(" ", "").Contains(s.Runde)) runde++; else fehl.Add($"{s.Runde}:{tr}");
-                    if (tl.Contains($"{s.Level}")) level++; else fehl.Add($"L{s.Level}:{tl}");
-                    if (tg.Split(' ').Contains($"{s.Gold}")) gold++; else fehl.Add($"G{s.Gold}:{tg}");
+                    int runde = 0, level = 0, gold = 0;
+                    var fehl = new List<string>();
+                    foreach (var (b, s, f) in bilder)
+                    {
+                        if (s.Runde == "3-2" && f == 1 && s.Schrift == "Georgia") using (var d = ScreenService.Feldbild(b, F(f, 762, 12, 56, 32), skala / f, kopien, art, davor)) d.Save($"probe/feld-{art}-{skala}-{kopien}{davor}.png");
+                        var tr = await ocr.FeldtextAsync(b, F(f, 762, 12, 56, 32), skala / f, kopien, art, davor);
+                        var tl = await ocr.FeldtextAsync(b, F(f, 270, 884, 80, 36), skala / f, kopien, art, davor);
+                        var tg = await ocr.FeldtextAsync(b, F(f, 945, 890, 50, 34), skala / f, kopien, art, davor);
+                        if (tr.Replace(" ", "").Contains(s.Runde)) runde++; else fehl.Add($"{s.Runde}:{tr}");
+                        if (tl.Contains($"{s.Level}")) level++; else fehl.Add($"L{s.Level}:{tl}");
+                        if (tg.Split(' ').Contains($"{s.Gold}")) gold++; else fehl.Add($"G{s.Gold}:{tg}");
+                    }
+                    Console.WriteLine($"OCR Art {art} x{skala} {kopien} {davor}: Runde {runde}, Level {level}, Gold {gold} von {bilder.Count} | {string.Join(" ; ", fehl.Take(12))}");
                 }
-                Console.WriteLine($"OCR x{skala} {kopien} Kopien: Runde {runde}, Level {level}, Gold {gold} von {bilder.Count} | {string.Join(" ; ", fehl.Take(14))}");
-            }
     }
 
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)

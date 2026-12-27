@@ -95,7 +95,7 @@ public sealed class ScreenService
         return CaptureRegion(new DrawingRectangle(x, y, w, h));
     }
 
-    public static DrawingBitmap Feldbild(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien)
+    public static DrawingBitmap Feldbild(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien, int art = 1, string davor = "")
     {
         feld.Intersect(new DrawingRectangle(0, 0, bmp.Width, bmp.Height));
         if (feld.Width < 2 || feld.Height < 2) return new DrawingBitmap(1, 1);
@@ -112,21 +112,31 @@ public sealed class ScreenService
         Marshal.Copy(data.Scan0, px, 0, px.Length);
         for (int i = 0; i + 3 < px.Length; i += 4)
         {
+            if (art == 0) continue;
             byte grau = (byte)(255 - Math.Clamp((Math.Min(px[i], Math.Min(px[i + 1], px[i + 2])) - 70) * 255 / 90, 0, 255));
+            if (art == 2) grau = (byte)(255 - grau);
             px[i] = px[i + 1] = px[i + 2] = grau;
         }
         Marshal.Copy(px, 0, data.Scan0, px.Length);
         gross.UnlockBits(data);
-        var ziel = new DrawingBitmap(rand * 2 + kopien * (w + rand), h + rand * 2, PixelFormat.Format32bppArgb);
+        int text = davor.Length == 0 ? 0 : h * davor.Length / 2;
+        var grund = art == 1 ? System.Drawing.Color.White : art == 2 ? System.Drawing.Color.Black : gross.GetPixel(1, 1);
+        var ziel = new DrawingBitmap(rand * 2 + text + kopien * (w + rand), h + rand * 2, PixelFormat.Format32bppArgb);
         using var z = Graphics.FromImage(ziel);
-        z.Clear(System.Drawing.Color.White);
-        for (int k = 0; k < kopien; k++) z.DrawImage(gross, rand + k * (w + rand), rand, w, h);
+        z.Clear(grund);
+        if (text > 0)
+        {
+            using var schrift = new Font("Segoe UI", (float)(22 * skala), System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+            z.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            z.DrawString(davor, schrift, art == 1 ? System.Drawing.Brushes.Black : System.Drawing.Brushes.White, rand, rand);
+        }
+        for (int k = 0; k < kopien; k++) z.DrawImage(gross, rand + text + k * (w + rand), rand, w, h);
         return ziel;
     }
 
-    public async Task<string> FeldtextAsync(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien)
+    public async Task<string> FeldtextAsync(DrawingBitmap bmp, DrawingRectangle feld, double skala, int kopien, int art = 1, string davor = "")
     {
-        using var bild = Feldbild(bmp, feld, skala, kopien);
+        using var bild = Feldbild(bmp, feld, skala, kopien, art, davor);
         return string.Join(" ", (await RecognizeLinesAsync(bild, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
     }
 
