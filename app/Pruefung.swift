@@ -484,6 +484,8 @@ func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
     }
     let fest = Fensterlage.obenFest(NSRect(x: 50, y: 300, width: 400, height: 200), NSSize(width: 100, height: 60))
     soll(fest == NSRect(x: 50, y: 440, width: 280, height: 60), "Größenänderung hält die Oberkante")
+    let tief = Fensterlage.wachsend(NSRect(x: 17, y: 107, width: 427, height: 472), breite: 427, hoehe: 700, auf: schirm)
+    soll(tief == NSRect(x: 17, y: 0, width: 427, height: 700), "Fenster wächst bis zum Rand und weicht dann nach oben aus")
     soll(OverlayTeil.coach.schluessel != OverlayTeil.plan.schluessel, "Beide Fenster merken sich ihre Lage getrennt")
 }
 

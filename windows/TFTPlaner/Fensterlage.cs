@@ -12,11 +12,11 @@ public readonly record struct Lage(double X, double Y, double B, double H)
 
 public static class Fensterlage
 {
-    public const double BreiteMin = 280, BreiteMax = 1200, HoeheMin = 48, HoeheMax = 900, Abstand = 5;
+    public const double BreiteMin = 280, BreiteMax = 1200, HoeheMin = 24, HoeheMax = 4000, Abstand = 5;
 
     public static double Breite(double b) => Math.Clamp(Math.Round(b), BreiteMin, BreiteMax);
     public static double Hoehe(double h) => Math.Clamp(Math.Round(h), HoeheMin, HoeheMax);
-    public static double SchmaleHoehe(double skala) => Math.Max(56, Math.Round(52 * skala));
+    public static double Oberkante(double anker, double hoehe, double schirmOben, double schirmUnten) => Math.Min(anker, Math.Max(schirmOben, schirmUnten - hoehe));
 
     public static Lage Plan(Lage coach, Lage schirm, double skala)
     {

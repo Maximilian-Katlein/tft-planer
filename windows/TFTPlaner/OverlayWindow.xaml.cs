@@ -14,14 +14,13 @@ public partial class OverlayWindow : Window
 {
     private readonly AppState _state;
     private bool _syncingBounds;
-    private bool _warSchmal;
 
     public OverlayTeil Teil { get; }
 
     private bool _resizing;
     private Point _resizeStartScreen;
     private double _resizeStartW;
-    private double _resizeStartH;
+    private double _gesetztOben = double.NaN;
 
     public OverlayWindow(AppState state, OverlayTeil teil)
     {
@@ -59,9 +58,9 @@ public partial class OverlayWindow : Window
             if (!_syncingBounds && IsVisible) Sichere();
         };
 
-        SizeChanged += (_, _) =>
+        SizeChanged += (_, e) =>
         {
-            if (_syncingBounds || !IsVisible) return;
+            if (_syncingBounds || !IsVisible || !e.WidthChanged) return;
             if (!_resizing) Sichere();
             RenderState();
         };
@@ -86,26 +85,46 @@ public partial class OverlayWindow : Window
         ResizeGrip.Visibility = (_state.Gesperrt && !_state.Einrichten) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void Sichere() => _state.SaveOverlayBounds(Teil, Left, Top, Width, Height);
+    private void Sichere() =>
+        _state.SaveOverlayBounds(Teil, Left, Math.Abs(Top - _gesetztOben) < 1 ? _state.OverlayLage(Teil).Y : Top, Width, Height);
 
     public void SyncBounds()
     {
-        if (_state.Schmal || _warSchmal)
+        _syncingBounds = true;
+        try
         {
-            _syncingBounds = true;
-            try
-            {
-                var normal = _state.OverlayLage(Teil);
-                Width = _state.Schmal ? Math.Min(normal.B, 520 * Math.Max(1, _state.Skala)) : normal.B;
-                Height = _state.Schmal ? Fensterlage.SchmaleHoehe(_state.Skala) : normal.H;
-            }
-            finally
-            {
-                _syncingBounds = false;
-            }
-            _warSchmal = _state.Schmal;
+            double b = _state.OverlayLage(Teil).B;
+            Width = _state.Schmal ? Math.Min(b, 520 * Math.Max(1, _state.Skala)) : b;
+        }
+        finally
+        {
+            _syncingBounds = false;
         }
         RenderState();
+    }
+
+    private (double Oben, double Unten) Schirm()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return (0, SystemParameters.PrimaryScreenHeight);
+        var s = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
+        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        return (s.Top / dpi, s.Bottom / dpi);
+    }
+
+    private void PasseHoeheAn(double inhalt, (double Oben, double Unten) schirm)
+    {
+        _syncingBounds = true;
+        try
+        {
+            Height = Math.Clamp(Math.Ceiling(inhalt), Fensterlage.HoeheMin, Fensterlage.HoeheMax);
+            _gesetztOben = Fensterlage.Oberkante(_state.OverlayLage(Teil).Y, Height, schirm.Oben, schirm.Unten);
+            Top = _gesetztOben;
+        }
+        finally
+        {
+            _syncingBounds = false;
+        }
     }
 
     private void ResizeGrip_MouseDown(object sender, MouseButtonEventArgs e)
@@ -114,7 +133,6 @@ public partial class OverlayWindow : Window
         _resizing = true;
         _resizeStartScreen = PointToScreen(e.GetPosition(this));
         _resizeStartW = Width;
-        _resizeStartH = Height;
         ResizeGrip.CaptureMouse();
         e.Handled = true;
     }
@@ -125,9 +143,7 @@ public partial class OverlayWindow : Window
         var now = PointToScreen(e.GetPosition(this));
         var dpi = VisualTreeHelper.GetDpi(this);
         double dx = (now.X - _resizeStartScreen.X) / dpi.DpiScaleX;
-        double dy = (now.Y - _resizeStartScreen.Y) / dpi.DpiScaleY;
         Width = Fensterlage.Breite(_resizeStartW + dx);
-        Height = Fensterlage.Hoehe(_resizeStartH + dy);
         e.Handled = true;
     }
 
@@ -143,27 +159,31 @@ public partial class OverlayWindow : Window
     public void RenderState()
     {
         var lang = _state.Language;
-        ResizeGrip.ToolTip = Lang.T("Breite & Höhe frei ziehen", "Drag to resize", lang);
+        ResizeGrip.ToolTip = Lang.T("Breite ziehen, die Höhe folgt dem Inhalt", "Drag to set the width, the height follows the content", lang);
         double f = Math.Clamp(_state.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
         var stil = new OverlayStil(_state.Deckkraft);
         bool narrow = _state.Schmal;
-        double platz = Height + 5;
+        var schirm = Schirm();
+        double platz = schirm.Unten - schirm.Oben;
         if (Teil == OverlayTeil.Coach)
         {
             LiveCard.Background = stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true);
+            double h = 0;
             foreach (double kleiner in narrow ? [1.0] : new[] { 1, 0.85, 0.7 })
-                if (ZeigeAnweisung(f * kleiner, stil) <= platz) break;
+                if ((h = ZeigeAnweisung(f * kleiner, stil)) <= platz) break;
+            PasseHoeheAn(Math.Min(h, platz), schirm);
             return;
         }
         PlanCard.Background = stil.Grund();
         RenderPlan(narrow, f, stil);
-        if (narrow || Hoehe(PlanCard) <= platz) return;
-        RenderPlan(false, f * 0.85, stil);
-        if (Hoehe(PlanCard) > platz) RenderPlan(true, f, stil);
+        if (!narrow && Hoehe(PlanCard) > platz) RenderPlan(false, f * 0.85, stil);
+        if (!narrow && Hoehe(PlanCard) > platz) RenderPlan(true, f, stil);
+        PasseHoeheAn(Hoehe(PlanCard), schirm);
     }
 
     private double Hoehe(UIElement e)
     {
+        e.InvalidateMeasure();
         e.Measure(new System.Windows.Size(Width, double.PositiveInfinity));
         return e.DesiredSize.Height;
     }

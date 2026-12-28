@@ -340,9 +340,8 @@ final class GriffNSView: NSView {
         guard let z = zustand, let p = window as? Panel else { return }
         let jetzt = NSEvent.mouseLocation
         let dx = jetzt.x - startMaus.x
-        let dy = startMaus.y - jetzt.y
         MainActor.assumeIsolated {
-            z.setzeGroesse(p, NSSize(width: startGroesse.width + dx, height: startGroesse.height + dy))
+            z.setzeBreite(p, startGroesse.width + dx)
         }
     }
 
@@ -359,6 +358,11 @@ final class GriffNSView: NSView {
         }
         pfad.stroke()
     }
+}
+
+private struct InhaltHoehe: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct OverlayFenster: View {
@@ -424,15 +428,18 @@ struct OverlayFenster: View {
                         }
                     }
                 }
+                .background(GeometryReader { Color.clear.preference(key: InhaltHoehe.self, value: $0.size.height) })
+                .frame(width: b, height: z.hoechstens(teil), alignment: .topLeading)
                 .frame(width: b, height: geo.size.height, alignment: .topLeading)
 
                 if !z.gesperrt {
                     GroessenGriffView(z: z)
                         .frame(width: 22, height: 22)
-                        .help(L("Breite & Höhe an jeder Kante oder hier frei ziehen", "Drag any edge or this corner to resize", z.sprache))
+                        .help(L("Breite hier oder an den Seiten ziehen, die Höhe folgt dem Inhalt", "Drag here or at the sides to set the width, the height follows the content", z.sprache))
                 }
             }
         }
+        .onPreferenceChange(InhaltHoehe.self) { h in MainActor.assumeIsolated { z.passeHoeheAn(teil, h) } }
         .environment(\.overlayStil, OverlayStil(deckkraft: z.deckkraft))
     }
 }
@@ -648,6 +655,7 @@ struct CompsSeite: View {
                 }
                 HStack(spacing: 10) {
                     Text(L("Schriftgröße im Overlay", "Overlay text size", s)); Slider(value: $z.skala, in: schriftBereich).frame(width: 140)
+                    Text("\(Int((z.skala * 100).rounded())) %").font(.system(size: 12.5).monospacedDigit())
                     Text(L("Hintergrund", "Background", s)).padding(.leading, 14); Slider(value: $z.deckkraft, in: 0...1).frame(width: 140).help(L("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", s))
                 }
                 Text(L("Breite & Höhe frei an jeder Kante ziehen · ⌃⌥B Board-Hex · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H ausblenden",

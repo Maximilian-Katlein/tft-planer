@@ -129,6 +129,7 @@ public partial class MainWindow : Window
             LockCheckBox.IsChecked = _state.Gesperrt;
             SizeLabel.Text = Lang.T("Schriftgröße im Overlay", "Overlay text size", lang);
             ScaleSlider.Value = _state.Skala;
+            ScaleText.Text = $"{Math.Round(_state.Skala * 100)} %";
             OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
             OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
             OpacitySlider.Value = _state.Deckkraft;
