@@ -165,7 +165,7 @@ public sealed class RobustnessTests
     [Fact]
     public void CliArgumentsStayShortAndBatchSafe()
     {
-        Assert.Equal(["exec", "--skip-git-repo-check", "-i", "b.jpg", "--", "-"], CliHelper.CodexArgs("b.jpg"));
+        Assert.Equal(["exec", "--skip-git-repo-check", "-i", "b.jpg", "--", "-"], CliHelper.CodexArgs(["b.jpg"]));
         var args = CliHelper.ClaudeArgs(CoachModell.Sonnet, @"C:\Users\Max & Co\system.txt", partial: true);
         var line = CliHelper.BatchArguments(@"C:\npm dir\claude.cmd", args);
         Assert.StartsWith("""/d /s /c ""C:\npm dir\claude.cmd" "-p" """, line);

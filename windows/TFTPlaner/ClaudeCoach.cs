@@ -133,8 +133,8 @@ public static class CliHelper
         return partial ? [.. args, "--include-partial-messages"] : args;
     }
 
-    public static string[] CodexArgs(string? imagePath, bool gruendlich = false) =>
-        ["exec", "--skip-git-repo-check", .. gruendlich ? new[] { "-c", "model_reasoning_effort=high" } : [], .. imagePath is null ? Array.Empty<string>() : ["-i", imagePath], "--", "-"];
+    public static string[] CodexArgs(IEnumerable<string> bilder, bool gruendlich = false) =>
+        ["exec", "--skip-git-repo-check", .. gruendlich ? new[] { "-c", "model_reasoning_effort=high" } : [], .. bilder.SelectMany(b => new[] { "-i", b }), "--", "-"];
 
     public static void OpenLoginInTerminal(AboAnbieter provider)
     {
@@ -403,7 +403,7 @@ public sealed class ClaudeCoach
             jpeg = TFTPlaner.Bank.Jpeg(ganz);
             userPrompt += "\nUnten am Bild angehängt: " + teilBank.Hinweis;
         }
-        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, jpeg, timeout, ct, onText);
+        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, [jpeg], timeout, ct, onText);
 
         var rat = LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
                   ?? throw CoachException.Unreadable(answer);
@@ -445,15 +445,15 @@ public sealed class ClaudeCoach
     }
 
     public Task<string> RunTextPromptAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, int timeoutSeconds, CancellationToken ct) =>
-        AskAsync(provider, model, apiKey, systemPrompt, userPrompt, null, timeoutSeconds, ct, null);
+        AskAsync(provider, model, apiKey, systemPrompt, userPrompt, [], timeoutSeconds, ct, null);
 
-    public Task<string> DenkeNachAsync(AboAnbieter provider, string apiKey, string systemPrompt, string userPrompt, string? jpegB64, int timeoutSeconds = 900, CancellationToken ct = default) =>
-        AskAsync(provider, CoachModell.Opus, apiKey, systemPrompt, userPrompt, jpegB64, timeoutSeconds, ct, null, gruendlich: true);
+    public Task<string> DenkeNachAsync(AboAnbieter provider, string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, int timeoutSeconds = 900, CancellationToken ct = default) =>
+        AskAsync(provider, CoachModell.Opus, apiKey, systemPrompt, userPrompt, jpegs, timeoutSeconds, ct, null, gruendlich: true);
 
-    private async Task<string> AskAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, string? jpegB64, int timeoutSeconds, CancellationToken ct, Action<string>? onText, bool gruendlich = false)
+    private async Task<string> AskAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, int timeoutSeconds, CancellationToken ct, Action<string>? onText, bool gruendlich = false)
     {
         if (provider == AboAnbieter.Api)
-            return await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, jpegB64, model, timeoutSeconds, ct, gruendlich);
+            return await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, jpegs, model, timeoutSeconds, ct, gruendlich);
 
         var (cli, label) = provider switch
         {
@@ -466,24 +466,28 @@ public sealed class ClaudeCoach
         Directory.CreateDirectory(dir);
         try
         {
-            var image = Path.Combine(dir, "board.jpg");
-            if (jpegB64 is not null && provider != AboAnbieter.Claude)
-                await File.WriteAllBytesAsync(image, Convert.FromBase64String(jpegB64), ct);
+            var bilder = new List<string>();
+            if (provider != AboAnbieter.Claude)
+                foreach (var jpeg in jpegs)
+                {
+                    bilder.Add(Path.Combine(dir, $"board{bilder.Count + 1}.jpg"));
+                    await File.WriteAllBytesAsync(bilder[^1], Convert.FromBase64String(jpeg), ct);
+                }
 
             if (provider == AboAnbieter.Codex)
-                return await RunProcessAsync(path, CliHelper.CodexArgs(jpegB64 is null ? null : image, gruendlich), $"{systemPrompt}\n\n{userPrompt}", ["OPENAI_API_KEY"], timeoutSeconds, dir, ct);
+                return await RunProcessAsync(path, CliHelper.CodexArgs(bilder, gruendlich), $"{systemPrompt}\n\n{userPrompt}", ["OPENAI_API_KEY"], timeoutSeconds, dir, ct);
 
             if (provider == AboAnbieter.Gemini)
             {
-                var hint = jpegB64 is null ? "" : "Analysiere das Bild @board.jpg\n";
+                var hint = bilder.Count == 0 ? "" : $"Analysiere {string.Join(" ", bilder.Select(b => "@" + Path.GetFileName(b)))}\n";
                 return await RunProcessAsync(path, ["-p", "Antworte jetzt mit dem geforderten JSON."], $"{systemPrompt}\n\n{hint}{userPrompt}", ["GEMINI_API_KEY"], timeoutSeconds, dir, ct);
             }
 
             var promptFile = Path.Combine(dir, "system.txt");
             await File.WriteAllTextAsync(promptFile, systemPrompt, new UTF8Encoding(false), ct);
             var content = new List<object>();
-            if (jpegB64 is not null)
-                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpeg } });
             content.Add(new { type = "text", text = userPrompt });
             var payload = JsonSerializer.Serialize(new { type = "user", message = new { role = "user", content } }) + "\n";
             var collector = onText is null ? null : new StreamCollector(onText);
@@ -493,8 +497,9 @@ public sealed class ClaudeCoach
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
 
-    public static (HttpRequestMessage Request, Func<JsonElement, string> Read) BuildApiRequest(string key, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model, bool gruendlich = false)
+    public static (HttpRequestMessage Request, Func<JsonElement, string> Read) BuildApiRequest(string key, string systemPrompt, string userPrompt, IReadOnlyList<string>? jpegs, CoachModell model, bool gruendlich = false)
     {
+        jpegs ??= [];
         static HttpRequestMessage Post(string url, object body) => new(HttpMethod.Post, url)
         {
             Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
@@ -503,13 +508,13 @@ public sealed class ClaudeCoach
         if (key.StartsWith("sk-ant-", StringComparison.Ordinal))
         {
             var content = new List<object>();
-            if (jpegB64 is not null)
-                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpeg } });
             content.Add(new { type = "text", text = userPrompt });
             var req = Post("https://api.anthropic.com/v1/messages", new
             {
                 model = model.ApiName(),
-                max_tokens = gruendlich || jpegB64 is null ? 32000 : 4000,
+                max_tokens = gruendlich || jpegs.Count == 0 ? 32000 : 4000,
                 output_config = new { effort = gruendlich ? "high" : model.Effort() },
                 system = new[] { new { type = "text", text = systemPrompt, cache_control = new { type = "ephemeral" } } },
                 messages = new[] { new { role = "user", content } }
@@ -522,8 +527,8 @@ public sealed class ClaudeCoach
         if (key.StartsWith("AIza", StringComparison.Ordinal))
         {
             var parts = new List<object>();
-            if (jpegB64 is not null)
-                parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = jpeg } });
             parts.Add(new { text = $"{systemPrompt}\n\n{userPrompt}" });
             var contents = new[] { new { parts } };
             var req = Post($"https://generativelanguage.googleapis.com/v1beta/models/{(gruendlich ? "gemini-3.1-pro-preview" : "gemini-3.5-flash-lite")}:generateContent",
@@ -533,8 +538,8 @@ public sealed class ClaudeCoach
         }
 
         var parts2 = new List<object>();
-        if (jpegB64 is not null)
-            parts2.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpegB64}" } });
+        foreach (var jpeg in jpegs)
+            parts2.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpeg}" } });
         parts2.Add(new { type = "text", text = userPrompt });
         var openAi = Post("https://api.openai.com/v1/chat/completions", new
         {
@@ -579,13 +584,13 @@ public sealed class ClaudeCoach
         return NotEmpty(Str(message, "content") ?? "", root);
     }
 
-    private static async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model, int timeoutSeconds, CancellationToken ct, bool gruendlich)
+    private static async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, CoachModell model, int timeoutSeconds, CancellationToken ct, bool gruendlich)
     {
         var key = (apiKey ?? "").Trim();
         if (key.Length == 0)
             throw new CoachException("Bitte API-Key im Konto-Dialog eintragen.", "Please enter your API key in the account dialog.");
 
-        var (request, read) = BuildApiRequest(key, systemPrompt, userPrompt, jpegB64, model, gruendlich);
+        var (request, read) = BuildApiRequest(key, systemPrompt, userPrompt, jpegs, model, gruendlich);
         using var req = request;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
