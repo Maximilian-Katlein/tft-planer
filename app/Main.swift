@@ -53,6 +53,8 @@ final class Panel: NSPanel {
 }
 
 final class LeisteDelegate: NSObject, NSWindowDelegate {
+    weak var zustand: Zustand?
+
     func windowDidMove(_ notification: Notification) { sichere(notification) }
 
     func windowDidResize(_ notification: Notification) { sichere(notification) }
@@ -61,7 +63,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     private func sichere(_ notification: Notification) {
         guard let p = notification.object as? Panel else { return }
-        MainActor.assumeIsolated { Zustand.shared.sichereLage(p) }
+        MainActor.assumeIsolated { zustand?.sichereLage(p) }
     }
 }
 
@@ -337,6 +339,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             rahmen = p
         }
         if leisten.isEmpty {
+            leisteDelegate.zustand = self
             let coach = Fensterlage.coach(auf: f)
             let lageCoach = Fensterlage.obenFest(gespeichert(OverlayTeil.coach.schluessel, coach), gespeichert(OverlayTeil.coach.schluessel, coach).size)
             let raum = NSScreen.screens.first { $0.frame.intersects(lageCoach) }?.frame ?? f
@@ -507,6 +510,26 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             p.setFrame(Fensterlage.obenFest(p.frame, neu), display: true)
             passeGroesseAn = false
         }
+    }
+
+    func pruefeFenster(_ soll: (Bool, String) -> Void) {
+        fenster()
+        guard let coach = leisten[.coach], let plan = leisten[.plan] else { return soll(false, "Zwei Overlay-Fenster") }
+        let (c, p) = (coach.frame, plan.frame)
+        plan.setFrameOrigin(NSPoint(x: p.minX + 90, y: p.minY - 30))
+        soll(coach.frame == c && plan.frame.minX == p.minX + 90, "Plan lässt sich allein verschieben")
+        setzeGroesse(coach, NSSize(width: 500, height: 300))
+        soll(coach.frame.size == NSSize(width: 500, height: 300) && coach.frame.maxY == c.maxY && plan.frame.size == p.size, "Coach lässt sich allein vergrößern")
+        let gemerkt = OverlayTeil.allCases.map { gespeichert($0.schluessel, .zero) }
+        soll(gemerkt == [coach.frame, plan.frame], "Beide Lagen gespeichert")
+        schmal = true
+        soll(coach.frame.height < 90 && plan.frame.height < 90, "Schmaler Modus für beide Fenster")
+        schmal = false
+        soll([coach.frame, plan.frame] == gemerkt, "Nach dem schmalen Modus wie vorher")
+        gesperrt = true
+        soll(coach.ignoresMouseEvents && plan.ignoresMouseEvents, "Sperre gilt für beide Fenster")
+        gesperrt = false
+        soll(!leisteSichtbar, "Prüffenster bleiben unsichtbar")
     }
 
     func setzeGroesse(_ p: Panel, _ groesse: NSSize) {
@@ -1169,6 +1192,7 @@ func tastenRegistrieren() {
     demoBoard.deckkraft = 0.95
     demoBoard.gesperrt = false
     demoBoard.rat = nil
+    demoBoard.pruefeFenster(soll)
 
     let boardPreview = ZStack {
         LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.18), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.08, green: 0.12, blue: 0.16)], startPoint: .top, endPoint: .bottom)
