@@ -197,7 +197,7 @@ public sealed class FilmAufnahme
         using var schreiber = Schreiber.Oeffne(Pfad, geraet, leinwand, breite, hoehe, hardware, ton is not null);
         MitTon = ton is not null;
         Hardware = schreiber.Hardware;
-        long null_ = Jetzt(), zuletzt = 0, faellig = Takt, rahmen = 0;
+        long null_ = Jetzt(), zuletzt = 0, geschrieben = 0, faellig = Takt, rahmen = 0;
         Bilder = 1;
         _begonnen.TrySetResult(DateTime.Now);
 
@@ -237,9 +237,10 @@ public sealed class FilmAufnahme
             if (neu || t - zuletzt >= 1_000_000)
             {
                 if (neu) Zeichne();
-                if (schreiber.Stau < 10)
+                if (schreiber.Stau < 45 || t - geschrieben >= 10_000_000)
                 {
                     schreiber.Bild(t);
+                    geschrieben = t;
                     Bilder++;
                 }
                 zuletzt = t;
@@ -249,7 +250,7 @@ public sealed class FilmAufnahme
             weg = geschlossen || !IsWindow(_fenster);
         }
         long ende = Jetzt() - null_;
-        if (ende - zuletzt >= Takt) schreiber.Bild(ende);
+        if (ende - geschrieben >= Takt) schreiber.Bild(ende);
         wartend?.Dispose();
         Klang();
         if (ton is not null) Stille(ende * TonAufnahme.Rate / 10_000_000);
