@@ -86,6 +86,7 @@ internal static class NativeWin32
     public const uint VK_UP = 0x26;
     public const uint VK_RIGHT = 0x27;
     public const uint VK_DOWN = 0x28;
+    public const uint VK_A = 0x41;
     public const uint VK_B = 0x42;
     public const uint VK_F = 0x46;
     public const uint VK_H = 0x48;
@@ -94,6 +95,14 @@ internal static class NativeWin32
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out System.Drawing.Point punkt);
+
+    public static System.Drawing.Point? Klickpunkt() => (GetAsyncKeyState(1) & 0x8000) != 0 && GetCursorPos(out var p) ? p : null;
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);

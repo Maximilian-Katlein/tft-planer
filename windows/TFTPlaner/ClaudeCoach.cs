@@ -29,7 +29,9 @@ public sealed record CoachRequest(
     IReadOnlyList<UnitInfo>? Fehlt = null,
     IReadOnlyList<PersoenlicheAnweisung>? Persoenlich = null,
     StartLage? Start = null,
-    RivalenWarnung? Rivalen = null);
+    RivalenWarnung? Rivalen = null,
+    IReadOnlyList<GewaehltesAugment>? Augments = null,
+    IReadOnlyList<AugmentUrteil>? AugmentWahl = null);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -177,8 +179,8 @@ public sealed class ClaudeCoach
         }
     }
 
-    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null) =>
-        BuildSystemPrompt(plan, lang, wissen, rang, persoenlich) + """
+    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null) =>
+        BuildSystemPrompt(plan, lang, wissen, rang, persoenlich, items) + """
 
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
@@ -188,7 +190,7 @@ public sealed class ClaudeCoach
         - Ab Stage 6 gibt es keinen PIVOT mehr: Dann zählt nur das stärkste Board aus dem, was da ist, mit Upgrades für Units, die schon auf dem Board stehen.
         """;
 
-    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null) => EnsureSession(model, plan, lang, wissen, rang, persoenlich);
+    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null) => EnsureSession(model, plan, lang, wissen, rang, persoenlich, items);
 
     public void CoolDown()
     {
@@ -197,9 +199,9 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
-    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich)
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich, string? items)
     {
-        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, persoenlich);
+        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, persoenlich, items);
         var key = $"{model}\n{prompt}";
         lock (_procLock)
         {
@@ -278,12 +280,13 @@ public sealed class ClaudeCoach
 
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
 
-    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null)
+    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null)
     {
         var wissen = basis?.ForPlan(plan.Patch).ForRank(rang);
         string wissensBlock = wissen is { Grundlagen.Count: > 0 }
             ? $"GRUNDWISSEN (Stand {wissen.Stand}, Patch {wissen.Patch}):\n{string.Join("\n", wissen.Grundlagen.Select(g => $"- {g.De}"))}\n"
             : "";
+        if (!string.IsNullOrEmpty(items)) wissensBlock += $"\nITEMS JE CHAMPION (nur diese, beste zuerst; alles andere ist falsch):\n{items}\n";
         string answerLang = lang == AppLanguage.En ? "English" : "Deutsch";
         string noBoardText = lang == AppLanguage.En ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt.";
 
@@ -332,7 +335,7 @@ public sealed class ClaudeCoach
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "empfehlung" sagt, wie es danach weitergeht. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
+        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
@@ -341,8 +344,10 @@ public sealed class ClaudeCoach
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
         14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null.
         "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
+        Steht ERÖFFNUNG in der Lage, ist das ein ganzes Startboard, das zusammen funktioniert: Kaufe zuerst, was dort fehlt, und halte seine Units. Zwei Sterne gehen vor Traits. Lege Items auf den genannten Träger. Weiche nur ab, wenn das Bild ein stärkeres Board zeigt.
         "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Ist start.comp null und passen zwei Comps etwa gleich gut, nenne Kernunits beider aus dem Shop, die wichtigste zuerst, soweit Gold und Bank reichen. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
         15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
+        16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -376,7 +381,7 @@ public sealed class ClaudeCoach
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang, request.Persoenlich);
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store));
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
             request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start);
@@ -392,7 +397,7 @@ public sealed class ClaudeCoach
         {
             if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang, request.Persoenlich) is { } session)
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store)) is { } session)
         {
             try
             {
@@ -445,6 +450,7 @@ public sealed class ClaudeCoach
         var spielLage = SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp);
         var regeln = Wissen.Select(spielLage, store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
         if (request.Start is { } start) contextLines.AddRange(StartPlaner.Zeilen(start, plan.Comps, store));
+        contextLines.AddRange(AugmentPlaner.Zeilen(request.Augments ?? [], request.AugmentWahl ?? [], comp, plan.Comps, store.Strategie));
         if (request.Rivalen is { } rivalen) contextLines.Add(rivalen.Zeile(comp, plan.Comps, store));
         if (!offen)
         {

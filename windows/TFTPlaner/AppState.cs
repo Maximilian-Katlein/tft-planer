@@ -66,6 +66,8 @@ public sealed class AppState : INotifyPropertyChanged
     private Einkauf _einkauf = new();
     private ItemGedaechtnis _gedaechtnis;
     private string _itemSchluessel = "";
+    private AugmentGedaechtnis _augments = new();
+    private Rectangle? _augmentFeld;
     private List<Verkauf> _verkauf = [];
     private HashSet<int> _verkaufSichtbar = [];
     private BankStand? _bankVorlage;
@@ -749,11 +751,60 @@ public sealed class AppState : INotifyPropertyChanged
         ? Rivalen.Warnung(_sichtungen, Comp, Runde, OcrStand?.Gold, Wechsel is not null)
         : null;
 
+    public IReadOnlyList<GewaehltesAugment> Augments => _augments.Genommen;
+
+    public IReadOnlyList<AugmentUrteil> AugmentWahl => Bewerte(_augments.Angebot);
+
+    private List<AugmentUrteil> Bewerte(IReadOnlyList<AugmentKarte> karten) => karten.Count == 0 ? []
+        : AugmentPlaner.Bewerte(karten, Runde, Store.Plan.Comps, _startLage?.Passung ?? [], CompIndex, _compFest || !CompSuche, Store.Strategie);
+
+    private LiveRat Saeubere(LiveRat r)
+    {
+        var sauber = AugmentPlaner.OhneWiderspruch(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
+        return AugmentPlaner.Schritt(AugmentWahl, Language) is { } schritt ? sauber with { Schritt = schritt } : sauber;
+    }
+
+    public void MerkeAugments(Runde runde, IReadOnlyList<AugmentKarte> karten)
+    {
+        int vorher = _augments.Genommen.Count;
+        if (!_augments.Neu(runde, karten, k => Bewerte(k).FirstOrDefault()?.Karte.Info)) return;
+        AugmentsGeaendert(_augments.Genommen.Count > vorher);
+    }
+
+    public void AugmentWeiter()
+    {
+        if (_augments.Weiter()) AugmentsGeaendert(true);
+    }
+
+    private void AugmentsGeaendert(bool gewaehlt)
+    {
+        PruefeStart();
+        if (gewaehlt && Wechsel is null && _startLage is { Festgelegt: false } l && AugmentPlaner.Folge(_augments.Genommen, Store.Plan.Comps, l.Passung, CompIndex, Store.Strategie) is int ziel)
+        {
+            StelleUm(ziel);
+            Settings.CompIndex = CompIndex;
+            Settings.Save();
+        }
+        OnPropertyChanged(nameof(Augments));
+        RefreshOverlays();
+        if (gewaehlt && LiveAktiv) TriggerLiveAnalysis("Augment");
+    }
+
+    private async Task AchteAufKlickAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            if (_augmentFeld is { } s && NativeWin32.Klickpunkt() is { } p)
+                _augments.Klick((p.X - s.Left) / (double)s.Width, (p.Y - s.Top) / (double)s.Height);
+            try { await Task.Delay(_augmentFeld is null ? 400 : 30, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
     public void PruefeStart()
     {
         bool fest = _compFest || !CompSuche;
         var neu = StartPlaner.Frueh(Runde, fest) && Wechsel is null
-            ? StartPlaner.Lage(Store.Plan.Comps, Store, Store.Wissen.ForPlan(Store.Plan.Patch).Starter ?? [], _einkauf.Gekauft.ToList(), OcrStand?.ShopAlle ?? [], ItemLage, fest ? CompIndex : null)
+            ? StartPlaner.Lage(Store.Plan.Comps, Store, Store.Wissen.ForPlan(Store.Plan.Patch).Starter ?? [], _einkauf.Gekauft.ToList(), OcrStand?.ShopAlle ?? [], ItemLage, fest ? CompIndex : null, _augments.Genommen)
             : null;
         if (neu?.Schluessel == _startLage?.Schluessel) return;
         _startLage = neu;
@@ -764,6 +815,7 @@ public sealed class AppState : INotifyPropertyChanged
     public bool UebernimmStart(LiveRat rat)
     {
         if (_startLage is not { Festgelegt: false } lage || rat.Start?.Comp is not int ziel || ziel < 0 || ziel >= Store.Plan.Comps.Count) return false;
+        if (AugmentPlaner.Gesperrt(Augments, Store.Plan.Comps, CompIndex, Store.Strategie).Contains(ziel)) return false;
         bool sicher = StartPlaner.Traegt(ziel, lage) || _startStimme == ziel;
         _startStimme = ziel;
         if (!sicher || ziel == CompIndex) return false;
@@ -825,6 +877,8 @@ public sealed class AppState : INotifyPropertyChanged
         _startStimme = null;
         _startLage = null;
         _sichtungen = [];
+        _augments = new();
+        _augmentFeld = null;
         _gespaeht = null;
         _partie++;
         _spaeher.CancelRunning();
@@ -1091,6 +1145,7 @@ public sealed class AppState : INotifyPropertyChanged
         _loopCts = new CancellationTokenSource();
         _ = RunScanLoopAsync(_loopCts.Token);
         _ = TrackGameAsync(_loopCts.Token);
+        _ = AchteAufKlickAsync(_loopCts.Token);
         WarmCoach();
     }
 
@@ -1098,7 +1153,7 @@ public sealed class AppState : INotifyPropertyChanged
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
         var (model, plan, lang, wissen, rang, persoenlich) = (Modell, Store.Plan, Language, Store.Wissen, Rang, Persoenlich);
-        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, persoenlich));
+        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, persoenlich, ItemSperre.Block(plan.Comps, Store)));
     }
 
     public void Stop()
@@ -1212,6 +1267,19 @@ public sealed class AppState : INotifyPropertyChanged
                         });
                     }
 
+                    if (LiveAktiv && Runde is { } ar && (AugmentLeser.IstRunde(ar) || _augments.Angebot.Count > 0))
+                    {
+                        var spiel = game ?? ScreenService.ActiveScreen(region).Bounds;
+                        var karten = await ScreenService.RecognizeAugmentsAsync(spiel, Store.Strategie);
+                        if (ct.IsCancellationRequested) return;
+                        await _dispatcher.InvokeAsync(() =>
+                        {
+                            MerkeAugments(ar, karten);
+                            _augmentFeld = _augments.Angebot.Count > 0 ? spiel : null;
+                        });
+                        if (karten.Count > 0) pause = TimeSpan.FromMilliseconds(500);
+                    }
+
                     if (LiveAktiv)
                     {
                         HudStand hud;
@@ -1297,14 +1365,15 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
-                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil with { ShopVorher = _ratShop }; }));
+                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = Saeubere(teil) with { ShopVorher = _ratShop }; }));
 
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current()) return;
+                    result = Saeubere(result);
                     SofortTipp = null;
                     Rat = result with { GekauftVorher = gekauft, ShopVorher = _ratShop };
                     TeilRat = null;
@@ -1384,6 +1453,7 @@ public sealed class AppState : INotifyPropertyChanged
                     ? Lang.T("4×7 Board-Hex-Overlay aktiv (Ctrl+Alt+B)", "4×7 Board Hex Overlay active (Ctrl+Alt+B)", Language)
                     : Lang.T("4×7 Board-Hex-Overlay ausgeblendet", "4×7 Board Hex Overlay hidden", Language);
                 break;
+            case 10: AugmentWeiter(); break;
         }
     }
 

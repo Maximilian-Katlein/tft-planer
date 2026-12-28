@@ -91,6 +91,7 @@ import SwiftUI
 
     pruefeFilm(soll, z, m, vorschau, ordner)
     pruefeStartUndRivalen(soll, d, platz, ordner)
+    pruefeStrategie(soll, d, platz, ordner)
 
     var ruhe = Bestaetigt()
     soll(ruhe.neu(54) == nil && ruhe.neu(5) == nil && ruhe.neu(54) == nil && ruhe.neu(54) == 54, "Ein einzelner Lesefehler beim Gold zählt nicht")

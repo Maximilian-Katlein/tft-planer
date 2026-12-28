@@ -64,6 +64,8 @@ public static class Program
         Bank = new() { [2] = "gnar" }, Shop = ["Kennen", "Draven", "Gnar", "Taric", "Ekko"], Level = 4, Gold = 12, Items = null, Lager = null
     };
 
+    private static readonly string[] Augmentwahl = ["Dummify", "Investment Strategy", "Stats On Stats"];
+
     private static Szene Kampf(DataStore store) => Mitte(store) with { Kampf = true };
 
     private static int Spiel(int breite, int hoehe)
@@ -76,7 +78,7 @@ public static class Program
         {
             while (Console.ReadLine() is { } zeile)
             {
-                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "kampf" => Kampf(store), _ => Mitte(store, zeile) };
+                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "augment" => Anfang(store) with { Augments = Augmentwahl }, "kampf" => Kampf(store), _ => Mitte(store, zeile) };
                 fenster.Invoke(() => bild.Image = Zeichner.Zeichne(store, s, breite, hoehe));
             }
             fenster.Invoke(fenster.Close);
@@ -232,9 +234,16 @@ public static class Program
             if (hud.Level == s.Level) level++; else fehl.Add($"L{s.Level}:{hud.Level}");
             if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
         }
-        int n = bilder.Count;
-        bool gut = new[] { runde, level, gold }.Min() >= n * 0.95;
-        Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
+        int n = bilder.Count, augments = 0;
+        foreach (var hoehe in new[] { 900, 1080, 1440 })
+        {
+            using var b = Zeichner.Zeichne(store, Anfang(store) with { Augments = Augmentwahl }, hoehe * 16 / 9, hoehe);
+            using var feld = b.Clone(ScreenService.AugmentFeld(new Rectangle(0, 0, b.Width, b.Height)), b.PixelFormat);
+            var namen = (await ocr.RecognizeAugmentsAsync(feld, store.Strategie)).Select(k => k.Info.Name).ToList();
+            if (namen.SequenceEqual(Augmentwahl)) augments++; else fehl.Add($"A{hoehe}:{string.Join(",", namen)}");
+        }
+        bool gut = new[] { runde, level, gold }.Min() >= n * 0.95 && augments == 3;
+        Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n}, Augments {augments} von 3 | {string.Join(" ; ", fehl.Take(20))}");
         return gut;
     }
 
@@ -539,6 +548,23 @@ public static class Program
             state.TriggerLiveAnalysis("Probe");
             Soll(await WarteAsync(() => state.CompIndex == qiyana, 30), $"Zweimal dieselbe Comp stellt um: {state.Comp.Name}");
 
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20), "Zweite Prüfung fertig");
+            spiel.StandardInput.WriteLine("augment");
+            Soll(await WarteAsync(() => state.AugmentWahl.Count == 3, 15), $"Augments am Bildschirm gelesen: {string.Join(", ", state.AugmentWahl.Select(a => a.Karte.Info.Name))}");
+            Soll(state.AugmentWahl.LastOrDefault()?.Karte.Info.Name == "Dummify", "Dummify steht hinten");
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-augment.png", "Augment"), (AppLanguage.En, "augment-en.png", "Augment") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Augment-Karte sichtbar: {sprache}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
+            KlickAuf(breite / 2, hoehe / 2);
+            spiel.StandardInput.WriteLine("start");
+            Soll(await WarteAsync(() => state.Augments.Count == 1, 15) && state.Augments[0] is { Sicher: true, Info.Name: "Investment Strategy" }, $"Klick bestimmt das Augment: {state.Augments.FirstOrDefault()?.Info.Name}, sicher {state.Augments.FirstOrDefault()?.Sicher}");
+            Soll(await WarteAsync(() => File.ReadAllText(Path.Combine(arbeit, "claude.log")).Contains("AUGMENT 2-1: Investment Strategy"), 30), "Coach bekommt das genommene Augment");
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20) && state.CompIndex == qiyana, "Reroll-Comp bleibt nach Investment Strategy");
+
             spiel.StandardInput.WriteLine("kampf");
             Soll(await WarteAsync(() => state.RivalenWarnung is not null, 45), $"Rivale erkannt: {state.Runde?.Text}, {state.Sichtungen.Count} Sichtungen, {state.SpaeherFehler ?? "ohne Fehler"}");
             Soll(await WarteAsync(() => !state.CoachLaedt, 20) && state.RivalenWarnung is { Rat: RivalenRat.Wechseln, Gegner: 1 }, $"Rat zum Rivalen: {state.RivalenWarnung?.Rat}");
@@ -560,6 +586,20 @@ public static class Program
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint art, uint x, uint y, uint daten, UIntPtr extra);
+
+    private static void KlickAuf(int x, int y)
+    {
+        SetCursorPos(x, y);
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(150);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
     }
 
     private static HashSet<string> Texte(DependencyObject wurzel)

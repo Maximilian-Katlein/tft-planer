@@ -16,7 +16,7 @@ public partial class MainWindow : Window
     private bool _syncingUi = true;
     private bool _neustart, _sitzungEndet;
     private HwndSource? _hwndSource;
-    private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
     private readonly PartienView _partien;
     private readonly TrainingView _training;
@@ -76,7 +76,8 @@ public partial class MainWindow : Window
             NativeWin32.VK_P,
             NativeWin32.VK_F,
             NativeWin32.VK_L,
-            NativeWin32.VK_B
+            NativeWin32.VK_B,
+            NativeWin32.VK_A
         ];
         for (int i = 0; i < keys.Length; i++)
             NativeWin32.RegisterHotKey(hwnd, _hotkeyIds[i], mods, keys[i]);
@@ -186,8 +187,8 @@ public partial class MainWindow : Window
             OpacitySlider.Value = _state.Deckkraft;
             StatusText.Text = _state.Status;
             HotkeyLegendText.Text = Lang.T(
-                "Fenster ziehen zum Verschieben, Seitenkante für die Breite · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden",
-                "Drag a window to move it, a side edge to set its width · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H Hide",
+                "Fenster ziehen zum Verschieben, Seitenkante für die Breite · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+A Augment ändern · Ctrl+Alt+H ausblenden",
+                "Drag a window to move it, a side edge to set its width · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+A Change augment · Ctrl+Alt+H Hide",
                 lang);
 
             RankLabel.Text = Lang.T("Rang", "Rank", lang);

@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false);
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null);
 
 public static class Zeichner
 {
@@ -106,6 +106,24 @@ public static class Zeichner
                 float x = 780 + i * 190, y = 300;
                 Figur(gegner[i], x, y, 34);
                 g.FillRectangle(rot, x - 32, y - 56, 64, 7);
+            }
+        }
+
+        if (s.Augments is { } augments)
+        {
+            using var decke = new SolidBrush(Color.FromArgb(150, 10, 12, 24));
+            using var karte = new SolidBrush(Color.FromArgb(41, 48, 82));
+            using var gold = new SolidBrush(Color.FromArgb(196, 160, 88));
+            using var mitte = new StringFormat { Alignment = StringAlignment.Center };
+            using var klein = new Font("Segoe UI", 19, FontStyle.Regular, GraphicsUnit.Pixel);
+            g.FillRectangle(decke, 0, 0, 1920, 1080);
+            for (int i = 0; i < augments.Length; i++)
+            {
+                float x = 520 + i * 440;
+                g.FillRectangle(karte, x - 190, 250, 380, 540);
+                g.FillEllipse(gold, x - 65, 290, 130, 130);
+                Text(augments[i], x, 470, 27, Color.White, true);
+                g.DrawString("Gain gold now. Your team gains 15 Attack Damage and Ability Power for the rest of the game.", klein, Brushes.Silver, new RectangleF(x - 165, 520, 330, 160), mitte);
             }
         }
 

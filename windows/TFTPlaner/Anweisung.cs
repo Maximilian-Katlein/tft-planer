@@ -39,7 +39,7 @@ public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738",
-        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA";
+        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -219,6 +219,24 @@ public static class Anweisung
             var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
+        if (state.AugmentWahl is { Count: > 0 } wahl)
+        {
+            var liste = new StackPanel();
+            for (int i = 0; i < wahl.Count; i++)
+            {
+                var u = wahl[i];
+                bool nehmen = i == 0 && u.Punkte >= 1.5, weg = u.Punkte < 1.5;
+                var b = nehmen ? stil.Gruen : weg ? stil.Rot : stil.Zweit;
+                var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4 * f), Foreground = stil.Text };
+                tb.Inlines.Add(new Run(nehmen ? Lang.T("Nehmen: ", "Take: ", lang) : weg ? Lang.T("Neu rollen: ", "Reroll: ", lang) : "") { FontSize = 14.5 * f, FontWeight = FontWeights.Bold, Foreground = stil.Schrift(b) });
+                tb.Inlines.Add(new Run(u.Karte.Info.Name + (u.Rang is { } s ? $" ({s})" : "") + "  ") { FontSize = 14.5 * f, FontWeight = FontWeights.Bold });
+                tb.Inlines.Add(new Run(u.Grund(store.Plan.Comps, lang)) { FontSize = 13 * f, Foreground = stil.Zweit });
+                liste.Children.Add(tb);
+            }
+            Dazu(Punkt(Stern, "Augment", stil.Violett, liste));
+        }
+        else if (state.Augments.LastOrDefault() is { } genommen && state.Runde?.Text == genommen.Runde)
+            Hinweis("Augment", $"{genommen.Info.Name}. {genommen.Info.Text.Fuer(lang)}" + (genommen.Sicher ? "" : Lang.T(" Falsch erkannt? Ctrl+Alt+A", " Wrong one? Ctrl+Alt+A", lang)), stil.Violett);
         if (start is not null && (rat?.Start is not null || start.Passt().Any()))
         {
             var tempo = rat?.Start?.Tempo;
@@ -246,6 +264,19 @@ public static class Anweisung
                 reihe.Children.Add(w);
             }
             Dazu(Punkt(Wagen, einkauf.VomCoach ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
+        }
+        if (start?.Eroeffnung is { Da.Count: >= 2 } er)
+        {
+            var reihe = new WrapPanel();
+            foreach (var b in er.Board.Units)
+                if (store.UnitOderStart(b) is { } u)
+                {
+                    var teil = (FrameworkElement)Unit(u, er.Da.Contains(b) ? Lang.T("Hast du", "You have it", lang)
+                        : er.Board.Halter.TryGetValue(b, out var h) ? store.Items.Namen(h.Take(2)) : $"{u.Kosten} {Lang.T("Gold", "gold", lang)}");
+                    if (er.Da.Contains(b)) teil.Opacity = 0.65;
+                    reihe.Children.Add(teil);
+                }
+            Dazu(Punkt(Blitz, Lang.T("Startboard", "Opening board", lang), stil.Gruen, reihe));
         }
         var optionen = StartPlaner.Optionen(start, rat, kaeufe, store.Plan.Comps);
         if (optionen.Count > 0)

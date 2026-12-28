@@ -405,7 +405,9 @@ struct OverlayFenster: View {
             fehlt: z.startLage == nil ? z.fehlt : [],
             start: z.startLage,
             rivalen: z.rivalenWarnung,
-            liste: z.einkaufsliste
+            liste: z.einkaufsliste,
+            augmentWahl: z.augmentWahl,
+            augment: z.augmentDieserRunde
         )
     }
 
@@ -673,8 +675,8 @@ struct CompsSeite: View {
                     Text("\(Int((z.skala * 100).rounded())) %").font(.system(size: 12.5).monospacedDigit())
                     Text(L("Hintergrund", "Background", s)).padding(.leading, 14); Slider(value: $z.deckkraft, in: 0...1).frame(width: 140).help(L("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", s))
                 }
-                Text(L("Fenster ziehen zum Verschieben, Seitenkante für die Breite · ⌃⌥B Board-Hex · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H ausblenden",
-                       "Drag a window to move it, a side edge to set its width · ⌃⌥B Board Hex · ⌃⌥F Live Check · ⌃⌥L Lock · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H Hide", s))
+                Text(L("Fenster ziehen zum Verschieben, Seitenkante für die Breite · ⌃⌥B Board-Hex · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥A Augment ändern · ⌃⌥H ausblenden",
+                       "Drag a window to move it, a side edge to set its width · ⌃⌥B Board Hex · ⌃⌥F Live Check · ⌃⌥L Lock · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥A Change augment · ⌃⌥H Hide", s))
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }.padding(24)
         }

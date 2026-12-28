@@ -1,0 +1,125 @@
+import SwiftUI
+
+private struct KartenBild: View {
+    let namen: [String]
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.10, green: 0.12, blue: 0.22)
+            ForEach(Array(namen.enumerated()), id: \.offset) { i, n in
+                VStack(spacing: 24) {
+                    Circle().fill(Color(red: 0.75, green: 0.62, blue: 0.35)).frame(width: 130, height: 130)
+                    Text(n).font(.system(size: 27, weight: .bold)).foregroundStyle(.white).multilineTextAlignment(.center)
+                    Text("Gain gold now. Your team gains 15 Attack Damage and Ability Power for the rest of the game.").font(.system(size: 19)).foregroundStyle(.gray).multilineTextAlignment(.center)
+                    Spacer()
+                }
+                .padding(.top, 40).padding(.horizontal, 30).frame(width: 380, height: 540)
+                .background(Color(red: 0.16, green: 0.19, blue: 0.32))
+                .position(x: 520 + Double(i) * 440, y: 520)
+            }
+        }.frame(width: 1920, height: 1080)
+    }
+}
+
+@MainActor func pruefeStrategie(_ soll: (Bool, String) -> Void, _ d: UserDefaults, _ platz: URL, _ ordner: String) {
+    let comps = Daten.plan.comps, b = StrategieBasis.basis, r21 = Runde(stage: 2, round: 1), r32 = Runde(stage: 3, round: 2)
+    func comp(_ n: String) -> Int { comps.firstIndex { $0.name.contains(n) }! }
+    let qiyana = comp("Qiyana"), vayne = comp("Vayne")
+    func augment(_ key: String) -> AugmentInfo { b.augments.first { $0.key == "DA_" + key }! }
+    func karten(_ namen: [String]) -> [AugmentKarte] {
+        AugmentLeser.lies(namen.enumerated().flatMap { i, n in [HudZeile(text: n, x: 0.2 + Double(i) * 0.3, y: 0.45), HudZeile(text: "Gain 6 gold now.", x: 0.2 + Double(i) * 0.3, y: 0.62)] })
+    }
+
+    soll(b.augments.count > 340 && b.openers.count > 25 && b.items.count > 90 && b.patch == Daten.standardPlan.patch, "Strategiedaten geladen und auf dem Stand des Plans")
+    soll(b.augments.allSatisfy { a in a.comps.allSatisfy { b.comps[$0] != nil } && !a.text.de.isEmpty && !a.text.en.isEmpty && a.text.de.count <= 90 }, "Jedes Augment hat Rat und bekannte Comps")
+    soll(b.openers.allSatisfy { $0.units.allSatisfy { Daten.unitOderStart($0) != nil && Daten.bild($0) != nil } }, "Jede Unit der Startboards hat Name und Bild")
+    soll(Daten.standardPlan.comps.allSatisfy { c in c.quelle.map { b.comps[$0] != nil } == true }, "Jede Comp des Plans ist in den Strategiedaten")
+
+    let gelesen = karten(["Investment Strategy II", "Dummify", "Pandora's Items"])
+    soll(gelesen.count == 3 && gelesen[0].info.name.hasPrefix("Investment Strategy") && gelesen[1].info.key == "DA_Dummify", "Augment-Karten erkannt")
+    soll(karten(["lnvestment Strategv", "Dummify", "Pandoras Items"]).first?.info.name.hasPrefix("Investment Strategy") == true, "Lesefehler im Namen stören nicht")
+    soll(karten(["Investment Strategy", "Shop", "Refresh"]).isEmpty, "Ein einzelner Treffer ist keine Augment-Wahl")
+    soll(AugmentLeser.teile("Cloning Il").zahl == 2 && AugmentLeser.teile("Cloning I") == AugmentLeser.teile("Cloning"), "Römische Zahlen gelesen")
+
+    let bild = ImageRenderer(content: KartenBild(namen: ["Investment Strategy", "Dummify", "Stats On Stats"])).cgImage!
+    let f = AugmentLeser.feld
+    let teil = bild.cropping(to: CGRect(x: 1920 * f.minX, y: 1080 * f.minY, width: 1920 * f.width, height: 1080 * f.height))!
+    let ocr = AugmentLeser.lies(HudScanner.zeilen(teil))
+    soll(ocr.map(\.info.name) == ["Investment Strategy", "Dummify", "Stats On Stats"] && abs((ocr.first?.x ?? 0) - 520.0 / 1920) < 0.02, "Texterkennung liest drei Karten aus einem Bild: \(ocr.map(\.info.name))")
+
+    let invest = augment("InvestmentStrategyI"), dummify = augment("Dummify")
+    let dreier = [dummify, invest, augment("StatsOnStats")].enumerated().map { AugmentKarte(info: $1, x: 0.27 + Double($0) * 0.23) }
+    let leer = StartPlaner.passung(comps, gekauft: [], shop: [], komponenten: [])
+    let urteil = AugmentPlaner.bewerte(dreier, runde: r32, comps: comps, passung: leer, aktuell: qiyana, fest: false)
+    soll(urteil.last?.karte.info == dummify && urteil.last!.punkte < 0, "Dummify wird nie empfohlen")
+    let fuerVayne = AugmentPlaner.bewerte(dreier, runde: r32, comps: comps, passung: [], aktuell: vayne, fest: true)
+    soll(fuerVayne[0].karte.info.key == "DA_StatsOnStats" && AugmentPlaner.schritt(fuerVayne, .de) == "Nimm Stats On Stats" && AugmentPlaner.schritt(Array(fuerVayne.suffix(1)), .de) == "Augments neu rollen" && AugmentPlaner.schritt([], .de) == nil, "In Fast 8 steht Investment Strategy nicht oben")
+    let mitReroll = AugmentPlaner.bewerte([dreier[1]], runde: r21, comps: comps, passung: [], aktuell: qiyana, fest: true)[0].punkte
+    let mitFast = AugmentPlaner.bewerte([dreier[1]], runde: r21, comps: comps, passung: [], aktuell: vayne, fest: true)[0].punkte
+    soll(mitReroll > mitFast + 1, "Investment Strategy ist in einer Reroll-Comp besser als in Fast 8")
+
+    let genommen = [GewaehltesAugment(runde: "2-1", info: invest, sicher: true)]
+    let passung = StartPlaner.passung(comps, gekauft: ["olaf", "taric"], shop: [], komponenten: [], augments: genommen)
+    soll(b.stil(comps[passung[0].comp]) == "reroll" && b.stil(comps[passung[1].comp]) == "reroll", "Investment Strategy zieht die Suche zu Reroll-Comps")
+    let ziel = AugmentPlaner.folge(genommen, comps, passung, aktuell: vayne)
+    soll(ziel.map { b.stil(comps[$0]) } == "reroll" && AugmentPlaner.folge(genommen, comps, passung, aktuell: qiyana) == nil, "Investment Strategy stellt Fast 8 auf Reroll um und lässt Reroll stehen")
+    let zeile = AugmentPlaner.zeilen(genommen, [], comp: comps[vayne], comps: comps).joined()
+    soll(zeile.contains("Verlangt Reroll") && zeile.contains("Widerspruch"), "Coach erfährt Richtung und Widerspruch")
+
+    let weg = LiveRat.parsen(aus: #"{"aktion":"PIVOT","schritt":"Wechsle","empfehlung":"x","pivot":{"empfohlen":true,"comp":"\#(comps[vayne].name)","grund":"x"}}"#, comps: comps)!
+    let bleib = AugmentPlaner.ohneWiderspruch(weg, genommen, comps, aktuell: qiyana, runde: r32, .de)
+    soll(weg.pivotCompIndex == vayne && bleib.aktion == .halten && bleib.pivotCompIndex == nil && bleib.empfehlung.hasPrefix("Investment Strategy passt nicht zu"), "Kein Wechsel gegen das genommene Augment")
+    soll(AugmentPlaner.ohneWiderspruch(weg, [], comps, aktuell: qiyana, runde: r32, .de) == weg && AugmentPlaner.ohneWiderspruch(weg, genommen, comps, aktuell: qiyana, runde: Runde(stage: 5, round: 1), .de) == weg, "Ohne Augment und ab Stage 5 bleibt der Wechsel frei")
+    soll(AugmentPlaner.zeilen(genommen, [], comp: comps[qiyana], comps: comps).contains { $0.hasPrefix("Kein PIVOT zu") && $0.contains(comps[vayne].name) }, "Coach kennt die gesperrten Wechsel")
+
+    var g = AugmentGedaechtnis()
+    soll(g.neu(r21, dreier) { _ in nil } && !g.neu(r21, dreier) { _ in nil }, "Angebot gemerkt")
+    g.klick(x: 0.51, y: 0.5)
+    soll(!g.neu(r21, []) { _ in nil } && g.neu(r21, []) { _ in nil } && g.genommen == genommen, "Der Klick bestimmt das genommene Augment")
+    soll(g.weiter() && g.genommen.map(\.info.key) == ["DA_StatsOnStats"], "Falsch erkanntes Augment von Hand geändert")
+    soll(g.neu(r21, dreier) { _ in nil } && g.genommen.isEmpty, "Karten wieder offen: Wahl zurückgenommen")
+    g.klick(x: 0.51, y: 0.9)
+    _ = g.neu(r21, []) { _ in invest }
+    _ = g.neu(r21, []) { _ in invest }
+    soll(g.genommen == [GewaehltesAugment(runde: "2-1", info: invest, sicher: false)], "Ohne Klick auf eine Karte bleibt die Wahl vermutet")
+
+    let er = StartPlaner.lage(comps, starter: [], gekauft: ["qiyana", "kennen"], shop: ["ekko", "seraphine"], items: ItemLage(traeger: [], lager: []), festgelegt: nil)
+    soll(er.eroeffnung.map { Set($0.board.units) } == ["ekko", "evelynn", "kennen", "qiyana"] && er.eroeffnung?.comps == [qiyana] && er.kaeufe.contains { $0.bild == "ekko" }, "Startboard aus Qiyana und Kennen, Ekko wird gekauft")
+    soll(StartPlaner.lage(comps, starter: [], gekauft: [], shop: ["ekko", "kennen"], items: nil, festgelegt: nil).eroeffnung == nil, "Ohne eigene Unit kein Startboard")
+    soll(StartPlaner.zeilen(er, comps: comps).contains { $0.hasPrefix("ERÖFFNUNG") && $0.contains("Es fehlt: Ekko, Evelynn") }, "Coach bekommt das Startboard")
+
+    let v = comps[vayne]
+    soll(ItemSperre.verstoss("Baue Hextech Gunblade auf Vayne.", v)?.unit == "vayne" && ItemSperre.verstoss("Vayne: Hextech Gunblade", v) != nil && ItemSperre.verstoss("Build Hextech Gunblade on Vayne", v) != nil, "Gunblade auf Vayne gesperrt")
+    soll(ItemSperre.verstoss("Guinsoo's Rageblade auf Vayne, Hextech Gunblade auf Ahri", v) == nil && ItemSperre.verstoss("Halte den Bow für Vayne.", v) == nil, "Richtige Items bleiben")
+    soll(Daten.standardPlan.comps.allSatisfy { c in c.items.allSatisfy { k in k.items.allSatisfy { StrategieBasis.basis.items[k.unit.bild]?.contains($0.bild) ?? true } } }, "Der Plan selbst enthält nur passende Items")
+    let falsch = LiveRat.parsen(aus: #"{"aktion":"HALTEN","schritt":"Gunblade auf Vayne","empfehlung":"Level auf 7. Baue Hextech Gunblade auf Vayne.","items":"Hextech Gunblade auf Vayne bauen"}"#, comps: comps)!
+    let sauber = ItemSperre.saeubere(falsch, v, ItemLage(traeger: [], lager: ["da_component_recurvebow", "da_component_needlesslylargerod"]), .de)
+    soll(sauber.empfehlung == "Level auf 7." && sauber.itemsTipp?.hasPrefix("Guinsoo's Rageblade auf Vayne") == true, "Falsches Item wird durch das beste baubare ersetzt: \(sauber.itemsTipp ?? "nil")")
+    soll(ItemSperre.saeubere(falsch, v, nil, .de).itemsTipp == nil, "Ohne passende Komponenten kein Itemrat")
+    let prompt = ClaudeCoach.baueSystemPrompt(plan: Daten.plan)
+    soll(prompt.contains("ITEMS JE CHAMPION") && prompt.contains("- Vayne: Guinsoo's Rageblade") && prompt.contains("16. Augments"), "Prompt kennt Items und Augment-Regel (\(prompt.count) Zeichen)")
+
+    let z = Zustand(d: d, schluesselbund: nil, partien: PartienSpeicher(ordner: platz.appending(path: "strategie")))
+    z.liveAktiv = false
+    z.uebernehme(Runde(stage: 1, round: 2))
+    let start = z.compIndex
+    z.uebernehme(r21)
+    if b.stil(comps[start]) == "reroll" { z.pivotUmschalten() }
+    z.merkeAugments(r21, dreier)
+    soll(z.augmentWahl.count == 3, "Zustand zeigt die Augment-Wahl")
+    z.klickeAugment(x: 0.5, y: 0.5)
+    z.merkeAugments(r21, []); z.merkeAugments(r21, [])
+    soll(z.augmentDieserRunde?.info == invest && z.augmentWahl.isEmpty, "Zustand merkt das Augment")
+    z.uebernehme(Runde(stage: 4, round: 1)); z.uebernehme(Runde(stage: 1, round: 1))
+    soll(z.augments.genommen.isEmpty, "Neue Partie vergisst die Augments")
+
+    func karte(_ s: Sprache, _ wahl: [AugmentUrteil], _ a: GewaehltesAugment?, _ l: StartLage?, _ json: String) -> some View {
+        LiveFeedbackZeile(comp: comps[qiyana].fuer(s), rat: LiveRat.parsen(aus: json, comps: comps), shopTreffer: l?.kaeufe ?? [], ocrStand: HudStand(level: 4, gold: 14, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: s, fontSkala: 1.1, verfuegbareBreite: 427, start: l, augmentWahl: wahl, augment: a)
+            .frame(width: 427).environment(\.overlayStil, OverlayStil(deckkraft: 0.95))
+    }
+    speichere(HStack(alignment: .top, spacing: 18) {
+        karte(.de, urteil, nil, er, #"{"aktion":"HALTEN","schritt":"Nimm Stats On Stats","empfehlung":"Der frühe Carry trägt es bis zum Ende. Spare danach auf 50 Gold."}"#)
+        karte(.en, urteil, nil, er, #"{"aktion":"HALTEN","schritt":"Take Stats On Stats","empfehlung":"Your early carry keeps it to the end. Save to 50 gold after that."}"#)
+        karte(.de, [], genommen[0], er, #"{"aktion":"KAUFEN","kaufen":["Ekko"],"schritt":"Kaufe Ekko","empfehlung":"Ekko macht die Frontline voll. Danach sparst du auf 50 Gold."}"#)
+    }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/strategie.png")
+}

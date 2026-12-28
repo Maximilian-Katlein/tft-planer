@@ -108,6 +108,8 @@ struct LiveFeedbackZeile: View {
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
     var liste: Einkaufsliste? = nil
+    var augmentWahl: [AugmentUrteil] = []
+    var augment: GewaehltesAugment? = nil
     @Environment(\.overlayStil) private var stil
 
     private var itemsTipp: String? {
@@ -219,6 +221,9 @@ struct LiveFeedbackZeile: View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
             if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f) }
+            if !augmentWahl.isEmpty { AugmentPunkt(wahl: augmentWahl, sprache: sprache, f: f) } else if let augment {
+                hinweis("Augment", "\(augment.info.name). \(augment.info.text.fuer(sprache))" + (augment.sicher ? "" : L(" Falsch erkannt? ⌃⌥A", " Wrong one? ⌃⌥A", sprache)), stil.violett, f)
+            }
             if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, gewaehlt: rat?.start?.comp, sprache: sprache, f: f) }
             if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
                 Punkt(symbol: "cart.fill", titel: einkauf.vomCoach ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
@@ -228,6 +233,7 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
+            if let e = start?.eroeffnung, e.da.count >= 2 { EroeffnungsPunkt(rat: e, sprache: sprache, f: f) }
             if !optionen.isEmpty {
                 Punkt(symbol: "cart", titel: L("Hält Comps offen", "Keeps comps open", sprache), farbe: stil.blau, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
