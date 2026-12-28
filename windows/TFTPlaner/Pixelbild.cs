@@ -184,6 +184,17 @@ public sealed class Pixelbild : IDisposable
         return new Farbpunkt(M(o.R, u.R), M(o.G, u.G), M(o.B, u.B), (byte)(ganz * 255 + 0.5f));
     }
 
+    public void Schreibe(string text, float x, float grundlinie, float groesse) => MitZeiger((zeiger, info) =>
+    {
+        using var flaeche = SKSurface.Create(info.WithAlphaType(SKAlphaType.Opaque), zeiger, info.RowBytes);
+        using var schrift = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold);
+        using var font = new SKFont(schrift, groesse);
+        using var farbe = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        flaeche.Canvas.DrawText(text, x, grundlinie, font, farbe);
+        flaeche.Canvas.Flush();
+        return true;
+    });
+
     public byte[] Jpeg(int guete = 78) => Kodiert(SKEncodedImageFormat.Jpeg, guete);
     public byte[] Png() => Kodiert(SKEncodedImageFormat.Png, 100);
 
