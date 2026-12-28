@@ -64,6 +64,8 @@ public sealed record StrategieBasis(
 
 public sealed record AugmentKarte(AugmentInfo Info, double X);
 
+public readonly record struct Wort(string Text, double X, double Y, double Breite, double Hoehe);
+
 public static class AugmentLeser
 {
     public const double Links = 0.1, Oben = 0.18, Breite = 0.8, Hoehe = 0.56;
@@ -109,6 +111,17 @@ public static class AugmentLeser
         if (max == 0) return [];
         var nah = passend.Select(v => (v, d: Abstand(stamm, v.Stamm, max))).Where(x => x.d <= max).OrderBy(x => x.d).ToList();
         return nah.Count == 0 || nah.Any(x => x.d == nah[0].d && x.v.Stamm != nah[0].v.Stamm) ? [] : nah.Where(x => x.d == nah[0].d).Select(x => x.v.Info).ToList();
+    }
+
+    public static List<HudZeile> Bloecke(IReadOnlyList<Wort> worte, double breite, double hoehe)
+    {
+        var bloecke = new List<List<Wort>>();
+        foreach (var w in worte.OrderBy(w => w.X))
+        {
+            if (bloecke.Count > 0 && bloecke[^1][^1] is var v && w.X - (v.X + v.Breite) < Math.Max(v.Hoehe, w.Hoehe) * 1.5) bloecke[^1].Add(w);
+            else bloecke.Add([w]);
+        }
+        return bloecke.Select(b => new HudZeile(string.Join(" ", b.Select(w => w.Text)), (b[0].X + b[^1].X + b[^1].Breite) / 2 / breite, b.Average(w => w.Y + w.Hoehe / 2) / hoehe)).ToList();
     }
 
     public static List<AugmentKarte> Lies(IReadOnlyList<HudZeile> zeilen, StrategieBasis basis)

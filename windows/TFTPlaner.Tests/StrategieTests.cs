@@ -55,6 +55,17 @@ public sealed class StrategieTests
     }
 
     [Fact]
+    public void OneTextLineAcrossAllCardsIsSplitAtTheGaps()
+    {
+        Wort W(string t, double x, double b) => new(t, x, 300, b, 24);
+        var zeilen = AugmentLeser.Bloecke([W("Dummify", 250, 110), W("Investment", 650, 140), W("Strategy", 798, 105), W("Stats", 1130, 65), W("On", 1203, 30), W("Stats", 1241, 65)], 1536, 605);
+        Assert.Equal(["Dummify", "Investment Strategy", "Stats On Stats"], zeilen.Select(z => z.Text));
+        var k = AugmentLeser.Lies(zeilen, Basis);
+        Assert.Equal(["Dummify", "Investment Strategy", "Stats On Stats"], k.Select(x => x.Info.Name));
+        Assert.InRange(k[1].X, 0.48, 0.52);
+    }
+
+    [Fact]
     public void ANameOnTwoLinesIsJoined()
     {
         var k = AugmentLeser.Lies([new("Investment", 0.2, 0.44), new("Strategy", 0.2, 0.49), new("Dummify", 0.5, 0.45)], Basis);
