@@ -318,7 +318,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         Task {
             guard let bild = try? await spielBild(maxBreite: 2880), let jpeg = await Task.detached(priority: .utility, operation: { Rivalen.bogen(bild, c).flatMap { BildKompressor.zuJpegDaten($0, maxBreite: 1920, qualitaet: 0.8) } }).value,
                   let antwort = try? await ki.sieh(anbieter: a, modell: m, apiKey: k, auftrag: Rivalen.auftrag, text: "Runde \(runde.text). Gesucht: \(Rivalen.kern(c).map(\.name).joined(separator: ", ")).", jpeg: jpeg),
-                  let s = Rivalen.lies(antwort, runde: runde, comp: c), c.name == comp.name else { return }
+                  let s = Rivalen.lies(antwort, runde: runde, comp: c), c.name == comp.name, let jetzt = self.runde, runde <= jetzt else { return }
             gesichtet(s)
         }
     }
