@@ -414,18 +414,19 @@
     "ab": "4-2",
     "aktion": "Rollen",
     "kurz": "Level 7, rollen",
-    "ziel": "Level 7, rollen bis Evelynn drei Sterne hat",
+    "ziel": "Level 7, rollen bis Evelynn drei Sterne hat, Samira hält den Platz für Aurora",
     "board": [
      "Qiyana",
      "Evelynn",
      "Gragas",
      "Ekko",
      "Kennen",
-     "K'Sante"
+     "K'Sante",
+     "Samira"
     ],
     "en": {
      "kurz": "Level 7, roll",
-     "ziel": "Level 7, roll until Evelynn is 3 stars"
+     "ziel": "Level 7, roll until Evelynn is 3 stars, Samira holds the spot for Aurora"
     },
     "halter": [
      {
@@ -459,7 +460,7 @@
     "ab": "5-1",
     "aktion": "Leveln",
     "kurz": "Level 8",
-    "ziel": "Level 8, Graves und Aurora dazu",
+    "ziel": "Level 8, Graves und Aurora dazu, Samira raus",
     "board": [
      "Qiyana",
      "Evelynn",
@@ -472,7 +473,7 @@
     ],
     "en": {
      "kurz": "Level 8",
-     "ziel": "Level 8, add Graves and Aurora"
+     "ziel": "Level 8, add Graves and Aurora, Samira out"
     },
     "halter": [
      {
@@ -1355,7 +1356,7 @@
     "ab": "4-2",
     "aktion": "Rollen",
     "kurz": "Level 8, rollen",
-    "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben",
+    "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben, Mel als achte Unit",
     "board": [
      "Kayle",
      "Locke",
@@ -1363,11 +1364,12 @@
      "Galio",
      "Swain",
      "Bard",
-     "Olaf"
+     "Olaf",
+     "Mel"
     ],
     "en": {
      "kurz": "Level 8, roll",
-     "ziel": "Level 8, roll until Kayle, Locke and Yorick are 2 stars"
+     "ziel": "Level 8, roll until Kayle, Locke and Yorick are 2 stars, Mel is the eighth unit"
     },
     "halter": [
      {
@@ -1396,7 +1398,7 @@
     "ab": "5-2",
     "aktion": "Leveln",
     "kurz": "Level 9",
-    "ziel": "Level 9, Mel dazu, Smeech ab neun aktiven Traits",
+    "ziel": "Level 9, Mel spätestens jetzt, Smeech ab neun aktiven Traits",
     "board": [
      "Kayle",
      "Locke",
@@ -1410,7 +1412,7 @@
     ],
     "en": {
      "kurz": "Level 9",
-     "ziel": "Level 9, add Mel, Smeech from nine active traits"
+     "ziel": "Level 9, Mel at the latest now, Smeech from nine active traits"
     },
     "halter": [
      {

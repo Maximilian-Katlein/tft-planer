@@ -153,6 +153,8 @@ enum PlatzLeser {
         uebernehmen()
     }
 
+    var platzErwartet: Bool { kandidat != nil }
+
     func gesehen(jetzt: Date = Date()) {
         entwurf?.ende = jetzt
     }

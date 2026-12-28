@@ -80,6 +80,8 @@ private func phase(_ ab: String) -> Phase {
     pruefeSpielfeld(soll, probe)
     pruefeRangUndItems(soll)
     pruefeItems(soll)
+    pruefeZielboard(soll)
+    pruefeSparsam(soll)
 }
 
 @MainActor private func pruefeSpielfeld(_ soll: (Bool, String) -> Void, _ probe: UserDefaults) {
@@ -413,4 +415,86 @@ private func pruefeItems(_ soll: (Bool, String) -> Void) {
     let l = ItemLage(traeger: [t("vayne", [rage, kraken, lw])])
     soll(ItemPlaner.ueberholt("Build Last Whisper on Vayne now", rat: rat(phase, l), lage: l) && !ItemPlaner.ueberholt("Slam Bramble Vest on Taric", rat: rat(phase, l), lage: l), "Überholter Item-Tipp wird ausgeblendet")
     soll(ItemPlaner.zeilen(l, rat: rat(phase, l)).joined().contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper"), "Coach erfährt die getragenen Items")
+}
+
+private func pruefeZielboard(_ soll: (Bool, String) -> Void) {
+    let comps = Daten.plan.comps
+    for c in comps { for p in c.phasen {
+        guard let m = p.kurz.firstMatch(of: /Level (\d+)/), let level = Int(m.1), level >= 7 else { continue }
+        soll(p.board.count == level, "\(c.name) \(p.ab): Board füllt Level \(level)")
+    } }
+    let kayle = comps.first { $0.name.contains("Kayle") }!
+    let i42 = kayle.phasen.firstIndex { $0.ab == "4-2" }!, i52 = kayle.phasen.firstIndex { $0.ab == "5-2" }!
+    for i in [i42, i52] { soll(kayle.zielBoard(level: 8, phaseIndex: i).count == 8 && kayle.zielBoard(level: 8, phaseIndex: i).contains { $0.bild == "mel" }, "Mel gehört auf Level 8 dazu, Phase \(kayle.phasen[i].ab)") }
+    soll(comps.allSatisfy { c in (3...9).allSatisfy { l in c.phasen.indices.allSatisfy { i in let z = c.zielBoard(level: l, phaseIndex: i); return Set(z.map(\.bild)).count == z.count && z.count <= max(l, c.phasen[i].board.count) } } }, "Zielboard ohne Doppelte und nie zu groß")
+    soll(kayle.fehlend(["Mel", "mel", "Teemo", "Draven"], level: 8, phaseIndex: i52).map(\.name) == ["Mel"], "Fehlende Unit nur aus dem Zielboard, ohne Doppelte")
+    soll(kayle.fehlend(["Mel"], level: 8, phaseIndex: i52, gekauft: ["mel"]).isEmpty, "Gekaufte Unit fehlt nicht mehr")
+    let zeilen = kayle.zielZeilen(level: 8, phaseIndex: i52, fehlt: kayle.fehlend(["Mel"], level: 8, phaseIndex: i52)).joined(separator: "\n")
+    soll(zeilen.contains("Zielboard für Level 8") && zeilen.contains("Mel (4)") && zeilen.contains("Fehlte zuletzt im Zielboard: Mel"), "Coach bekommt Zielboard und fehlende Unit")
+    let rat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","schritt":"Rolle bis 20 Gold.","empfehlung":"Mel fehlt.","fehlt":["Mel",null,3]}"#, comps: comps)
+    soll(rat?.fehlt == ["Mel"] && rat?.schritt == "Rolle bis 20 Gold", "Fehlt und Schritt gelesen")
+    let teil = LiveRat.teilweise(aus: #"{"aktion":"ROLLEN","kaufen":[],"schritt":"Rolle bis 10 Gold","empfehlung":"Weiter.""#, vorher: rat)
+    soll(teil?.fehlt == ["Mel"] && teil?.schritt == "Rolle bis 10 Gold", "Fehlende Unit bleibt während der nächsten Prüfung stehen")
+    soll(LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","schritt":"\#(String(repeating: "x", count: 60))"}"#, comps: comps)?.schritt == nil, "Zu langer Schritt fällt auf die Aktion zurück")
+    let system = ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan)
+    soll(system.contains("traeger, fehlt, items") && system.contains("kaufen, schritt, empfehlung"), "Sitzung fragt nach Schritt und fehlenden Units")
+    soll(ShopAbgleich.erkenneHud(aus: ["Lvl. 8", "34", "Mel"]).shopNamen == ["Mel"] && HudStand(level: 8, gold: 34, shopNamen: []).mitShop(["Mel 4"]).shopAlle == ["mel"], "Mel wird im Shop gelesen")
+}
+
+private func tafel(_ text: String, rund: CGFloat = 0) -> CGImage {
+    let c = CGContext(data: nil, width: 400, height: 100, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.setFillColor(CGColor(red: 0.07, green: 0.13, blue: 0.15, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 400, height: 100))
+    c.setFillColor(CGColor(red: rund, green: 0.4, blue: 0.4, alpha: 1)); c.fill(CGRect(x: 300, y: 0, width: 100, height: 100))
+    c.textPosition = CGPoint(x: 20, y: 40)
+    CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.boldSystemFont(ofSize: 26), .foregroundColor: NSColor.white])), c)
+    return c.makeImage()!
+}
+
+private func pruefeSparsam(_ soll: (Bool, String) -> Void) {
+    let feld = [CGRect(x: 0, y: 0, width: 0.5, height: 1)]
+    func gleich(_ a: CGImage, _ b: CGImage) -> Bool { Abdruck(a, feld).gleicht(Abdruck(b, feld)) }
+    soll(gleich(tafel("39"), tafel("39", rund: 1)), "Änderung neben dem Text löst kein neues Lesen aus")
+    let zahlen = (0...9).map { tafel("3\($0)") }
+    soll(zahlen.indices.allSatisfy { a in zahlen.indices.allSatisfy { a == $0 || !gleich(zahlen[a], zahlen[$0]) } }, "Jede andere Ziffer fällt auf")
+    let fertig = DispatchSemaphore(value: 0), werte = Kasten()
+    Task.detached {
+        let s = Lesespeicher<Int>(), t = Date()
+        var n = 0
+        func lies(_ b: CGImage, _ sek: Double) async -> Int { await s.lies(b, jetzt: t.addingTimeInterval(sek)) { _ in n += 1; return Lesung(wert: n, stellen: feld, sicher: true) } }
+        var w: [Int] = []
+        for (b, sek) in [("39", 0.0), ("39", 1.5), ("38", 3), ("38", 4.5), ("38", 9.1)] { w.append(await lies(tafel(b), sek)) }
+        werte.text = w.map(String.init).joined(separator: ",")
+        fertig.signal()
+    }
+    fertig.wait()
+    soll(werte.text == "1,1,2,2,3", "Gelesen wird bei Änderung und spätestens nach sechs Sekunden: \(werte.text)")
+    var takt = PlatzTakt()
+    soll((0..<8).map { _ in takt.faellig(imSpiel: true, erwartet: false) } == [false, false, false, true, false, false, false, true], "Platzierung im Spiel jede vierte Runde")
+    soll(takt.faellig(imSpiel: false, erwartet: false) && takt.faellig(imSpiel: nil, erwartet: false) && takt.faellig(imSpiel: true, erwartet: true), "Platzierung am Ende sofort")
+    let schwarz = CGContext(data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    schwarz.setFillColor(CGColor(gray: 0, alpha: 1)); schwarz.fill(CGRect(x: 0, y: 0, width: 1920, height: 1080))
+    soll(Bildpruefung.schwarz(schwarz.makeImage()!) && !Bildpruefung.schwarz(tafel("39")), "Schwarzes Bild wird verworfen")
+}
+
+@MainActor func pruefeAnweisung(_ ordner: String) {
+    let comps = Daten.plan.comps, kayle = comps.first { $0.name.contains("Kayle") }!, i = kayle.phasen.count - 1
+    func rat(_ aktion: String, _ schritt: String, _ kaufen: String, _ text: String) -> LiveRat {
+        LiveRat.parsen(aus: #"{"aktion":"\#(aktion)","level":8,"gold":46,"hp":38,"kaufen":\#(kaufen),"schritt":"\#(schritt)","empfehlung":"\#(text)","items":"Shojin aus Tear und B.F. Sword für Mel bauen.","board":"Yorick mittig vor Kayle, Bard daneben.","fehlt":["Mel","Locke"],"pivot":{"empfohlen":false,"comp":null,"grund":"Kayle steht, bleib dabei."}}"#, comps: comps, dauerMs: 2900)!
+    }
+    func karte(_ r: LiveRat, _ breite: CGFloat, _ f: CGFloat, _ deck: Double, _ verkauf: [Verkauf] = []) -> some View {
+        VStack(spacing: 5) {
+            LiveFeedbackZeile(comp: kayle, rat: r, shopTreffer: [], ocrStand: HudStand(level: 8, gold: 46, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, fontSkala: f, verfuegbareBreite: breite, verkauf: verkauf, fehlt: kayle.fehlend(r.fehlt, level: 8, phaseIndex: i))
+            Leiste(comp: kayle, index: i - 1, runde: "5-1", schmal: breite < 470, fontSkala: f, verfuegbareBreite: breite)
+        }.frame(width: breite).environment(\.overlayStil, OverlayStil(deckkraft: deck))
+    }
+    let a = rat("ROLLEN", "Rolle bis 20 Gold", "[]", "Mel ist die achte Unit und fehlt dir. Danach auf 50 Gold zurücksparen und erst dann auf Level 9 gehen.")
+    let b = rat("KAUFEN", "Kaufe Mel", #"["Mel","Kayle"]"#, "Mel für Olaf aufs Board stellen, Locke danach suchen.")
+    let v = [Verkauf(platz: 2, unit: "Karthus", grund: "bringt 50 Gold"), Verkauf(platz: 5, unit: "Ziggs", grund: "wird nicht mehr gebraucht")]
+    let grund = LinearGradient(colors: [Color(red: 0.42, green: 0.27, blue: 0.62), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.70, green: 0.62, blue: 0.66)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    speichere(HStack(alignment: .top, spacing: 20) {
+        karte(a, 427, 1.1, 0.95, v)
+        karte(b, 427, 1.1, 0.45, v)
+        karte(a, 427, 1.1, 0)
+        karte(b, 760, 1.4, 0.75)
+    }.padding(20).background(grund), ordner + "/anweisung.png")
 }

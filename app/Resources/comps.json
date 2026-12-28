@@ -1,6 +1,6 @@
 {
  "patch": "19.2",
- "stand": "27.12.2026",
+ "stand": "28.12.2026",
  "comps": [
   {
    "name": "Draven und Kai'Sa",
@@ -1621,7 +1621,7 @@
      "ab": "4-2",
      "aktion": "Rollen",
      "kurz": "Level 7, rollen",
-     "ziel": "Level 7, rollen bis Evelynn drei Sterne hat",
+     "ziel": "Level 7, rollen bis Evelynn drei Sterne hat, Samira hält den Platz für Aurora",
      "board": [
       {
        "name": "Qiyana",
@@ -1652,11 +1652,16 @@
        "name": "K'Sante",
        "bild": "ksante",
        "kosten": 3
+      },
+      {
+       "name": "Samira",
+       "bild": "samira",
+       "kosten": 2
       }
      ],
      "en": {
       "kurz": "Level 7, roll",
-      "ziel": "Level 7, roll until Evelynn is 3 stars"
+      "ziel": "Level 7, roll until Evelynn is 3 stars, Samira holds the spot for Aurora"
      },
      "halter": [
       {
@@ -1769,6 +1774,15 @@
        "col": 2,
        "rolle": "tank",
        "sterne": 2
+      },
+      {
+       "name": "Samira",
+       "bild": "samira",
+       "kosten": 2,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
       }
      ]
     },
@@ -1776,7 +1790,7 @@
      "ab": "5-1",
      "aktion": "Leveln",
      "kurz": "Level 8",
-     "ziel": "Level 8, Graves und Aurora dazu",
+     "ziel": "Level 8, Graves und Aurora dazu, Samira raus",
      "board": [
       {
        "name": "Qiyana",
@@ -1821,7 +1835,7 @@
      ],
      "en": {
       "kurz": "Level 8",
-      "ziel": "Level 8, add Graves and Aurora"
+      "ziel": "Level 8, add Graves and Aurora, Samira out"
      },
      "halter": [
       {
@@ -4840,7 +4854,7 @@
      "ab": "4-2",
      "aktion": "Rollen",
      "kurz": "Level 8, rollen",
-     "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben",
+     "ziel": "Level 8, rollen bis Kayle, Locke und Yorick zwei Sterne haben, Mel als achte Unit",
      "board": [
       {
        "name": "Kayle",
@@ -4876,11 +4890,16 @@
        "name": "Olaf",
        "bild": "olaf",
        "kosten": 1
+      },
+      {
+       "name": "Mel",
+       "bild": "mel",
+       "kosten": 4
       }
      ],
      "en": {
       "kurz": "Level 8, roll",
-      "ziel": "Level 8, roll until Kayle, Locke and Yorick are 2 stars"
+      "ziel": "Level 8, roll until Kayle, Locke and Yorick are 2 stars, Mel is the eighth unit"
      },
      "halter": [
       {
@@ -4993,6 +5012,15 @@
        "col": 0,
        "rolle": "tank",
        "sterne": 2
+      },
+      {
+       "name": "Mel",
+       "bild": "mel",
+       "kosten": 4,
+       "row": 3,
+       "col": 1,
+       "rolle": "support",
+       "sterne": 2
       }
      ]
     },
@@ -5000,7 +5028,7 @@
      "ab": "5-2",
      "aktion": "Leveln",
      "kurz": "Level 9",
-     "ziel": "Level 9, Mel dazu, Smeech ab neun aktiven Traits",
+     "ziel": "Level 9, Mel spätestens jetzt, Smeech ab neun aktiven Traits",
      "board": [
       {
        "name": "Kayle",
@@ -5050,7 +5078,7 @@
      ],
      "en": {
       "kurz": "Level 9",
-      "ziel": "Level 9, add Mel, Smeech from nine active traits"
+      "ziel": "Level 9, Mel at the latest now, Smeech from nine active traits"
      },
      "halter": [
       {

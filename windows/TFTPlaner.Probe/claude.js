@@ -2,11 +2,12 @@ const fs = require('fs');
 const readline = require('readline');
 const log = process.env.PROBE_LOG;
 const antworten = {
-  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], empfehlung: 'Buy Olaf and Taric, then stop at 50 gold. Level to 7 at 4-1.' },
+  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], schritt: 'Buy Olaf and Taric', empfehlung: 'Then stop at 50 gold and level to 7 at 4-1.' },
   DETAILS: {
     bank: ['Olaf 92', null, 'Kennen 95', null, 'Lillia 90', null, null, null, null],
     verkaufen: [{ platz: 1, unit: 'Olaf', grund: 'x' }, { platz: 3, unit: 'Kennen', grund: 'reaches 50 gold' }, { platz: 5, unit: 'Lillia', grund: 'not in your comp' }],
     traeger: ['Taric 90', 'Varus 90'],
+    fehlt: ['Camille', 'Gragas'],
     items: 'Recurve Bow first, build Guinsoo\'s Rageblade on Varus.', board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   }

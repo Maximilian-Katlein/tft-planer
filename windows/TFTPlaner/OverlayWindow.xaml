@@ -11,7 +11,7 @@
         MinWidth="280"
         MaxWidth="1200"
         MinHeight="95"
-        MaxHeight="760"
+        MaxHeight="900"
         SizeToContent="Manual">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0" CornerRadius="0"/>
@@ -23,7 +23,7 @@
         </Grid.RowDefinitions>
 
         <!-- Card 1: Phase Plan (responsive horizontal or vertical stacked) -->
-        <Border x:Name="PlanCard" Grid.Row="0" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
+        <Border x:Name="PlanCard" Grid.Row="1" VerticalAlignment="Top" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
             <DockPanel x:Name="PlanDock" LastChildFill="True">
                 <!-- Left / Top colored phase badge -->
                 <Border x:Name="PlanBadgeBg" DockPanel.Dock="Left" Width="82" Background="#1C5ED1">
@@ -36,8 +36,8 @@
 
                 <!-- Narrow mode -->
                 <TextBlock x:Name="PlanNarrowGoal" Visibility="Collapsed"
-                           VerticalAlignment="Center" Margin="12,8" FontSize="13" FontWeight="SemiBold"
-                           Foreground="#17202B" TextTrimming="CharacterEllipsis"/>
+                           VerticalAlignment="Center" Margin="12,5" FontSize="13" FontWeight="SemiBold"
+                           Foreground="#17202B" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"/>
 
                 <!-- Full fluid body -->
                 <StackPanel x:Name="PlanFullBody" Margin="12,8">
@@ -56,48 +56,7 @@
             </DockPanel>
         </Border>
 
-        <!-- Card 2: Live Feedback (fills all remaining vertical height) -->
-        <Border x:Name="LiveCard" Grid.Row="1" Margin="0,5,0,0" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
-            <DockPanel x:Name="LiveDock" LastChildFill="True">
-                <Border x:Name="LiveBadgeBg" DockPanel.Dock="Left" Width="82" Background="#455469">
-                    <StackPanel x:Name="LiveBadgeStack" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,4">
-                        <TextBlock x:Name="LiveActionText" Text="Live" Foreground="White" FontSize="13.5" FontWeight="Bold" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="LiveStats1Text" Text="" Foreground="#EBFFFFFF" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="LiveStats2Text" Text="" Foreground="#E0FFFFFF" FontSize="10" FontWeight="Medium" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- Narrow mode -->
-                <DockPanel x:Name="LiveNarrowBody" Visibility="Collapsed" Margin="10,6" VerticalAlignment="Center">
-                    <Border x:Name="LiveNarrowPivotBadge" DockPanel.Dock="Right" Visibility="Collapsed" Background="#C22438" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="LiveNarrowPivotText" Text="Pivot Ctrl+Alt+P" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
-                    </Border>
-                    <WrapPanel x:Name="LiveNarrowChips" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <TextBlock x:Name="LiveNarrowText" VerticalAlignment="Center" FontSize="11.5" FontWeight="Medium" Foreground="#17202B" TextWrapping="Wrap"/>
-                </DockPanel>
-
-                <!-- Full scrollable, unconstrained wrapping body -->
-                <ScrollViewer x:Name="LiveFullScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="12,8">
-                        <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                            <Border x:Name="LivePivotPill" DockPanel.Dock="Right" Background="Transparent" CornerRadius="6" Padding="7,2" VerticalAlignment="Top" Margin="6,0,0,0">
-                                <TextBlock x:Name="LivePivotPillText" Text="Ctrl+Alt+F" FontSize="11" FontWeight="Bold" Foreground="#667080"/>
-                            </Border>
-                            <WrapPanel x:Name="LiveBuyRow" Orientation="Horizontal" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <TextBlock x:Name="LiveAdviceText" Margin="0,0,0,4" FontSize="13.5" FontWeight="SemiBold"
-                                   Foreground="#17202B" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="LiveSellBlock" FontSize="12" Foreground="#17202B" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed"/>
-                        <StackPanel x:Name="LiveExtraRow" Visibility="Collapsed" Orientation="Vertical">
-                            <Border Height="1" Background="#16000000" Margin="0,2,0,5"/>
-                            <TextBlock x:Name="LiveItemsBlock" FontSize="12" Foreground="#17202B" TextWrapping="Wrap" Margin="0,0,0,3" Visibility="Collapsed"/>
-                            <TextBlock x:Name="LiveBoardBlock" FontSize="12" Foreground="#17202B" TextWrapping="Wrap" Margin="0,0,0,3" Visibility="Collapsed"/>
-                            <TextBlock x:Name="LiveNoteBlock" FontSize="11.5" Foreground="#5A6676" TextWrapping="Wrap" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
+        <Border x:Name="LiveCard" Grid.Row="0" Margin="0,0,0,5" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True"/>
 
         <!-- Bottom-right free width & height resize grip -->
         <Canvas x:Name="ResizeGrip" Grid.RowSpan="2" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom"

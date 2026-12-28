@@ -126,6 +126,8 @@ for c in PLAN:
     aufstellung = fallback_positions(c["board"], hex_pos, carry_keys, tank_keys)
     phasen_out = []
     for p in c["phasen"]:
+        lv = re.search(r"Level (\d+)", p["kurz"])
+        assert not lv or int(lv[1]) < 7 or len(p["board"]) == int(lv[1]), f"{c['name']} {p['ab']}: {len(p['board'])} Units auf {lv[0]}"
         p_copy = dict(p)
         p_copy["board"] = [unit(n) for n in p["board"]]
         p_copy["halter"] = [kit(h) for h in p["halter"]]

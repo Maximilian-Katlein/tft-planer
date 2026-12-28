@@ -221,6 +221,7 @@ public sealed class ItemLeser
         var px = Pixel.Aus(teil);
         var gruene = Balken(px);
         bool kampf = RoteBalken(px) >= 2, sichtbar = LagerSichtbar(px);
+        if (!sichtbar || gruene.Count > 24) return new ItemStand([], [], kampf, gruene.Count, false);
         var traeger = new List<ItemTraeger>();
         foreach (var p in kampf ? [] : gruene)
         {
@@ -243,10 +244,10 @@ public sealed class ItemLeser
             traeger.Add(new ItemTraeger(p.X, p.Y, items, unbekannt, bankplatz));
         }
         var lager = new List<string>();
-        for (int spalte = 0; spalte < (sichtbar ? 2 : 0); spalte++)
+        for (int spalte = 0; spalte < 2; spalte++)
             for (int reihe = 0; reihe < 10; reihe++)
                 if (Suche(px, 32.5 + 57.0 * spalte - 18.5, 283.5 + 54.0 * reihe - 18.5, 37, 4) is { Wert: >= MindestLager } f) lager.Add(f.Bild);
-        return new ItemStand(traeger, lager, kampf, gruene.Count, sichtbar && gruene.Count <= 24);
+        return new ItemStand(traeger, lager, kampf, gruene.Count);
     }
 
     public static string Buchstabe(int i) => ((char)('A' + i)).ToString();

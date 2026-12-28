@@ -391,6 +391,9 @@ struct LiveRat: Hashable {
     var bank: [BankPlatz?] = []
     var verkaufen: [Verkauf] = []
     var traeger: [BankPlatz?] = []
+    var fehlt: [String] = []
+    var schritt: String? = nil
+    var gekauftVorher: Set<String> = []
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -495,8 +498,15 @@ struct LiveRat: Hashable {
                 guard let v = e as? [String: Any], let platz = ganzzahl(v["platz"]), let unit = v["unit"] as? String else { return nil }
                 return Verkauf(platz: platz, unit: unit.trimmingCharacters(in: .whitespacesAndNewlines), grund: (v["grund"] as? String) ?? "")
             },
-            traeger: (raw["traeger"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? []
+            traeger: (raw["traeger"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? [],
+            fehlt: ((raw["fehlt"] as? [Any]) ?? []).compactMap { $0 as? String },
+            schritt: (raw["schritt"] as? String).flatMap(kurzerSchritt)
         )
+    }
+
+    private static func kurzerSchritt(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!")))
+        return t.isEmpty || t.count > 48 || t.lowercased() == "null" ? nil : t
     }
 
     static func teilweise(aus text: String, vorher: LiveRat?) -> LiveRat? {
@@ -514,7 +524,10 @@ struct LiveRat: Hashable {
             aufstellung: vorher?.aufstellung ?? [],
             pivot: PivotHinweis(empfohlen: false, comp: nil, grund: ""),
             pivotCompIndex: nil,
-            dauerMs: nil
+            dauerMs: nil,
+            fehlt: vorher?.fehlt ?? [],
+            schritt: fertigesFeld("schritt", in: text).flatMap(kurzerSchritt),
+            gekauftVorher: vorher?.gekauftVorher ?? []
         )
     }
 
