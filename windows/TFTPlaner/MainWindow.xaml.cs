@@ -152,7 +152,7 @@ public partial class MainWindow : Window
             var comp = _state.Comp.For(lang);
             LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
 
-            PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
+            PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
             CompSucheText.Text = Lang.T("Am Start passende Comp suchen", "Find the best comp early", lang);
             CompSucheCheckBox.IsChecked = _state.CompSuche;
             AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
@@ -230,8 +230,19 @@ public partial class MainWindow : Window
             var btn = Kachel.Knopf(row, selected ? Kachel.Gewaehlt : null, 10, () => _state.SelectComp(idx));
             btn.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
             btn.Padding = new Thickness(8);
-            btn.Margin = new Thickness(0, 0, 0, 4);
-            CompListPanel.Children.Add(btn);
+            var zeile = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            if (c.Quelle is not null)
+            {
+                bool fest = _state.IstFest(c);
+                var zeichen = new TextBlock { Text = fest ? "\uE841" : "\uE718", FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = fest ? Kachel.Blau : Kachel.Leise };
+                var pin = Kachel.Knopf(zeichen, null, 8, () => _state.SchalteFest(c));
+                pin.Padding = new Thickness(7);
+                pin.ToolTip = fest ? Lang.T("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", lang) : Lang.T("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", lang);
+                DockPanel.SetDock(pin, Dock.Right);
+                zeile.Children.Add(pin);
+            }
+            zeile.Children.Add(btn);
+            CompListPanel.Children.Add(zeile);
         }
     }
 

@@ -33,8 +33,8 @@ public partial class AccountMetaWindow : Window
             LoginBtn.Content = Lang.T("Abo verbinden (Login)", "Connect Subscription (Login)", lang);
             ClaudeModelLabel.Text = Lang.T("Claude-Modell:", "Claude model:", lang);
             MetaDesc.Text = Lang.T(
-                "Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne & Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live.",
-                "The agent fetches current top comps including 4×7 hex layouts from tft.build, builds fresh phase plans & pivot rules with your connected AI subscription, and updates the app live.",
+                "Der Agent lädt die besten Comps von TFTAcademy, ergänzt Schnitt und Positionen von tft.build und baut daraus mit deinem KI-Abo neue Spielpläne. Angeheftete Comps bleiben immer dabei.",
+                "The agent loads the best comps from TFTAcademy, adds average placement and positions from tft.build, and builds new game plans with your AI subscription. Pinned comps always stay.",
                 lang);
             UpdateMetaBtn.Content = _state.MetaLaedt
                 ? Lang.T("Agent recherchiert…", "Agent researching…", lang)

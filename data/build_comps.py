@@ -4,7 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(H, "..", "app", "Resources")
 BASE = "https://tft.build"
-PATCH = "19.2"
+PATCH = "19.2b"
+AKADEMIE = "https://tftacademy.com/tierlist/comps"
 IDS = json.load(open(H + "/champion_ids_set19.json"))
 PLAN = json.load(open(H + "/plan.json"))
 
@@ -26,11 +27,24 @@ def code(board):
 with ThreadPoolExecutor(6) as pool:
     pages = dict(zip([c["slug"] for c in PLAN], pool.map(lambda c: get(f"{BASE}/comps/{c['slug']}/").decode(), PLAN)))
 
+seite = get(AKADEMIE).decode()
+roh = re.search(r'<script type="application/json"[^>]*data-url="/api/tierlist/comps[^"]*"[^>]*>(.*?)</script>', seite, re.S)
+akademie = {g["compSlug"]: g for g in json.loads(json.loads(roh[1])["body"])["guides"]}
+gelesen = re.search(r"Patch (\d+\.\d+[a-z]?)", seite)
+if not gelesen or gelesen[1] != PATCH: print("ACHTUNG TFTAcademy steht auf Patch", gelesen and gelesen[1])
+
 costs, faces, files = {}, {}, {}
 for t in pages.values():
     for cost, src in re.findall(r'class="[^"]*cost-(\d)[^"]*"\s+src="([^"]*champions/[^"]+\.webp)"', t):
         n = re.sub(r"^da_(19_)?|19(_indie)?$", "", os.path.basename(src)[:-5])
         costs[n], faces[n] = int(cost), src
+
+champions = get(f"{BASE}/champions/").decode()
+ORDNER = os.path.dirname(next(iter(faces.values())))
+for api, cost in re.findall(r'/art/(da_[a-z0-9_]+?)-wide-popart\.webp.*?grade cost-(\d)', champions, re.S):
+    n = re.sub(r"^da_(19_)?|19(_indie)?$", "", api)
+    costs.setdefault(n, int(cost))
+    faces.setdefault(n, f"{ORDNER}/{api}.webp")
 
 def kits(t):
     out = []
@@ -88,10 +102,10 @@ def fallback_positions(board_names, known_pos, carry_keys, tank_keys):
                                "row": p["row"], "col": p["col"], "rolle": p["rolle"], "sterne": p["sterne"]})
                 continue
         # Role heuristic for transitional early units (e.g. Varus item-holder, Ziggs, Lillia)
-        if k in carry_keys or k in {"varus", "ziggs", "karthus", "yunara"}:
+        if k in carry_keys or k in {"varus", "ziggs", "karthus", "yunara", "zoe", "neeko"}:
             role = "carry"
             candidates = [(3, 6), (3, 0), (3, 5), (3, 1), (2, 6), (2, 0)]
-        elif k in tank_keys or k in {"gnar", "olaf", "taric", "camille", "illaoi", "braum", "gragas", "kennen", "lillia", "nasus", "jax", "ksante", "leona", "swain", "galio", "zac", "yorick", "vi"}:
+        elif k in tank_keys or k in {"gnar", "olaf", "taric", "camille", "illaoi", "braum", "gragas", "kennen", "lillia", "nasus", "jax", "ksante", "leona", "swain", "galio", "zac", "yorick", "vi", "annie", "renekton"}:
             role = "tank"
             candidates = [(0, 3), (0, 2), (0, 4), (0, 1), (0, 5), (0, 0), (0, 6), (1, 3), (1, 2)]
         else:
@@ -110,12 +124,19 @@ comps, missing = [], set()
 for c in PLAN:
     t = pages[c["slug"]]
     found = re.search(r"patch (\d+\.\d+)", t)
-    if not found or found[1] != PATCH:
+    if not found or found[1] != PATCH.rstrip("abc"):
         print("ACHTUNG", c["name"], "Guide steht auf Patch", found and found[1])
     stat = re.search(r'([\d.]+) avg place', re.sub(r"<[^>]+>|<!--.*?-->", "", t))
     k = [x for x in kits(t) if x[2]][:2]
     assert len(k) == 2, c["name"]
     hex_pos = parse_hex_positions(t)
+    guide = akademie[c["quelle"]]
+    final = {re.sub(r"^da_(19_)?|19(_indie)?$", "", u["apiName"].lower()): u for u in guide["finalComp"]}
+    fehlt = [n for n in c["board"] if key(n) not in final]
+    if guide["tier"] not in "SA" or fehlt: print("PRÜFEN", c["name"], "Tier", guide["tier"], "nicht im Board von TFTAcademy:", fehlt)
+    for h in c["items"]:
+        soll = sorted(re.sub(r"^da_", "", i.lower()) for i in final.get(key(h["unit"]), {}).get("items", []))
+        if soll != sorted(key(i) for i in h["items"]): print("PRÜFEN", c["name"], h["unit"], "Items laut TFTAcademy:", soll)
     carry_keys = {key(k[0][0])}
     tank_keys = {key(k[1][0])}
     for n in {u for p in c["phasen"] for u in p["board"]} | set(c["board"]) | {x[0] for x in k} | {h["unit"] for h in all_kits(c)}:
@@ -135,7 +156,7 @@ for c in PLAN:
         phasen_out.append(p_copy)
     comps.append({"name": c["name"], "stil": c["stil"], "start": c["start"], "pivot": c["pivot"], "pivotKurz": c["pivotKurz"], "pivotZu": c["pivotZu"],
         "schnitt": stat[1] if stat else "", "code": code(c["board"]), "board": [unit(n) for n in c["board"]],
-        "aufstellung": aufstellung, "en": c.get("en"),
+        "aufstellung": aufstellung, "en": c.get("en"), "quelle": c["quelle"],
         "items": [kit(h) for h in c["items"]], "raenge": c["raenge"],
         "itemplan": {"reihenfolge": [item(i) for i in c["itemplan"]["reihenfolge"]], "komponenten": [item(i) for i in c["itemplan"]["komponenten"]], "alternativen": [kit(h) for h in c["itemplan"]["alternativen"]]},
         "phasen": phasen_out})
@@ -153,7 +174,8 @@ def load(e):
     with open(p + ".tmp", "wb") as f: f.write(data)
     os.replace(p + ".tmp", p)
 with ThreadPoolExecutor(8) as pool: list(pool.map(load, files.items()))
-json.dump({"patch": PATCH, "stand": datetime.date.today().strftime("%d.%m.%Y"), "comps": comps}, open(RES + "/comps.json", "w"), ensure_ascii=False, indent=1)
+heute = datetime.date.today().strftime("%d.%m.%Y")
+json.dump({"patch": PATCH, "stand": heute, "basis": f"{PATCH} {heute}", "quelle": "TFTAcademy", "comps": comps}, open(RES + "/comps.json", "w"), ensure_ascii=False, indent=1)
 for c in comps:
     pts = [(u["name"], f"r{u['row']}c{u['col']}:{u['rolle']}") for u in c["aufstellung"]]
     print(c["name"], c["schnitt"], pts)

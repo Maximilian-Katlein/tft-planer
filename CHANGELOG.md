@@ -2,6 +2,18 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.7.0 (2026-12-29)
+
+### New
+- **Ahri and Yuumi** is a built-in comp, with a plan for every stage, items, positions and team code.
+- The built-in comps now follow [TFTAcademy](https://tftacademy.com/tierlist/comps), patch 19.2b. Draven and Kai'Sa has new items and a stronger board for stage 2. Qiyana, Vayne and Kayle got new items too.
+- The meta check reads TFTAcademy first and uses tft.build for average placement, positions and pictures. If TFTAcademy cannot be read, it uses tft.build and says so.
+- **Pin comps** with the pin next to their name. Pinned comps stay after every meta check. Ahri and Yuumi and Draven and Kai'Sa are pinned at the start.
+
+### Changed
+- When a patch brings newly checked comps, they replace the result of an older meta check. The old plan is kept as `comps.alt.json` in the app's data folder.
+- The meta check builds six comps instead of five and no longer invents an average placement when none is known.
+
 ## Patch 0.6.1 (2026-12-29)
 
 ### Fixed

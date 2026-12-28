@@ -15,7 +15,7 @@ public sealed class StartTests
     private static StartLage Lage(string[] gekauft, string[] shop, ItemLage? items = null, int? fest = null) =>
         StartPlaner.Lage(Comps, Store, Liste, gekauft, shop, items, fest);
 
-    private static StartLage Qiyana() => Lage(["qiyana", "gragas"], ["kennen", "draven"], Lager("da_component_giantsbelt"));
+    private static StartLage Qiyana() => Lage(["qiyana", "gragas"], ["kennen", "draven"], Lager("da_component_sparringgloves"));
 
     [Fact]
     public void EveryStarterIsKnownAndSourced()
@@ -110,7 +110,7 @@ public sealed class StartTests
     public void AnOpenStartIsAPlaceholderInThePrompt()
     {
         string Frage(StartLage? start) => ClaudeCoach.BuildUserPrompt(new CoachRequest("", Nr("Vayne"), 0, new Runde(2, 1), null, [], AboAnbieter.Claude,
-            CoachModell.Sonnet, "", AppLanguage.De, ItemLage: Lager("da_component_giantsbelt"), Start: start), Store);
+            CoachModell.Sonnet, "", AppLanguage.De, ItemLage: Lager("da_component_sparringgloves"), Start: start), Store);
         var offen = Frage(Qiyana());
         Assert.Contains("Gewählte Comp (Platzhalter): [", offen);
         Assert.Contains("FRÜHPHASE: Die gewählte Comp ist nur ein Platzhalter. Finde die passende.", offen);

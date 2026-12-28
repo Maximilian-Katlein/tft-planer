@@ -48,7 +48,7 @@
         <GroupBox x:Name="MetaGroup" Header="KI-Meta-Research-Agent">
             <StackPanel>
                 <TextBlock x:Name="MetaDesc" TextWrapping="Wrap" FontSize="12.5" Foreground="#5A6676" Margin="0,0,0,10"
-                           Text="Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne &amp; Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live."/>
+                           Text="Der Agent lädt die besten Comps von TFTAcademy, ergänzt Schnitt und Positionen von tft.build und baut daraus mit deinem KI-Abo neue Spielpläne. Angeheftete Comps bleiben immer dabei."/>
                 <StackPanel x:Name="MetaModelRow" Orientation="Horizontal" Margin="0,0,0,10">
                     <TextBlock x:Name="MetaModelLabel" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <ComboBox x:Name="MetaModelCombo" Width="120" SelectionChanged="MetaModelCombo_SelectionChanged">
