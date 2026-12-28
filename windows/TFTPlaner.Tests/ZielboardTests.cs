@@ -59,7 +59,7 @@ public sealed class ZielboardTests
     public void SessionAsksForStepAndMissingUnits()
     {
         var system = ClaudeCoach.BuildSessionPrompt(Store.Plan, AppLanguage.De, Store.Wissen);
-        Assert.Contains("kaufen, schritt, empfehlung", system);
+        Assert.Contains("aktion, schritt, kaufen, empfehlung", system);
         Assert.Contains("traeger, fehlt, items", system);
         Assert.Contains("13. Zielboard", system);
     }
