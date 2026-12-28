@@ -38,7 +38,8 @@ public sealed class OverlayStil(double deckkraft)
 public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-    private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738";
+    private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738",
+        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -70,13 +71,15 @@ public static class Anweisung
         var rat = state.TeilRat ?? state.Rat;
         bool laedt = state.CoachLaedt;
         string? tipp = laedt && state.TeilRat is null ? state.SofortTipp : null;
-        var treffer = state.ShopTreffer;
+        var start = state.StartLage;
+        var rivalen = state.RivalenWarnung;
+        IReadOnlyList<UnitInfo> treffer = start?.Kaeufe ?? state.ShopTreffer;
         var hud = state.OcrStand;
         bool pivot = rat?.Pivot.Empfohlen == true;
 
         var kaeufe = (rat?.KaufUnits(store) ?? []).Concat(treffer).DistinctBy(u => u.Bild).Take(5).ToList();
         var frei = rat?.UnmappedBuys(store).Take(3).ToList() ?? [];
-        var offen = state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList();
+        var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList() : [];
 
         var farbe = new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
         string zeichen = laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
@@ -115,6 +118,16 @@ public static class Anweisung
             var links = new Border { Background = farbe, CornerRadius = new CornerRadius(11, 0, 0, 11), Padding = new Thickness(9 * f, 0, 9 * f, 0), Child = kopf };
             DockPanel.SetDock(links, Dock.Left);
             zeile.Children.Add(links);
+            if (rivalen is not null)
+            {
+                var warnzeichen = Zeichen(Achtung, 17 * f, stil.Schrift(stil.Rot));
+                warnzeichen.Margin = new Thickness(6 * f, 0, 0, 0);
+                warnzeichen.VerticalAlignment = VerticalAlignment.Center;
+                warnzeichen.ToolTip = rivalen.Titel(lang);
+                System.Windows.Automation.AutomationProperties.SetName(warnzeichen, rivalen.Titel(lang));
+                DockPanel.SetDock(warnzeichen, Dock.Left);
+                zeile.Children.Add(warnzeichen);
+            }
             if (pivot)
             {
                 var p = (FrameworkElement)PivotTafel(true);
@@ -200,6 +213,24 @@ public static class Anweisung
         }
 
         if (pivot) Dazu((FrameworkElement)PivotTafel(false));
+        if (rivalen is not null)
+        {
+            var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
+            Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
+        }
+        if (start is not null && (rat?.Start is not null || start.Passt.Any()))
+        {
+            var tempo = rat?.Start?.Tempo;
+            var reihe = new WrapPanel();
+            if (!start.Festgelegt)
+                foreach (var p in start.Passt)
+                {
+                    var comp = store.Plan.Comps[p.Comp].For(lang);
+                    if (comp.Items.Count > 0) reihe.Children.Add(Unit(comp.Items[0].Unit with { Name = comp.Name }, p.Kurz(lang)));
+                }
+            Dazu(Punkt(tempo == StartTempo.Stark ? Blitz : tempo == StartTempo.Sparen ? Geld : Blick, tempo?.Titel(lang) ?? Lang.T("Passt bisher", "Fits so far", lang),
+                tempo == StartTempo.Stark ? stil.Gruen : tempo == StartTempo.Sparen ? stil.Orange : stil.Blau, reihe));
+        }
         if (kaeufe.Count > 0 || frei.Count > 0)
         {
             var reihe = new WrapPanel();

@@ -48,12 +48,15 @@ public sealed record WissensBasis(
     [property: JsonPropertyName("grundlagen")] List<GrundlagenText> Grundlagen,
     [property: JsonPropertyName("regeln")] List<Regel> Regeln)
 {
+    [JsonPropertyName("starter")] public List<Starter>? Starter { get; init; }
+
     public static readonly WissensBasis Leer = new("", "", new(), new());
 
     public WissensBasis OnlyTimeless() => this with
     {
         Grundlagen = Grundlagen.Where(g => g.Zeitlos == true).ToList(),
-        Regeln = Regeln.Where(r => r.Zeitlos == true).ToList()
+        Regeln = Regeln.Where(r => r.Zeitlos == true).ToList(),
+        Starter = null
     };
 
     public WissensBasis ForPlan(string planPatch)

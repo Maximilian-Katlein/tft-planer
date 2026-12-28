@@ -12,6 +12,8 @@ const antworten = {
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   }
 };
+const spaeher = { gegner: 'Test A', units: [
+  { unit: 'Qiyana', seite: 'gegner', sterne: 2, sicher: 92 }, { unit: 'Gragas', seite: 'gegner', sterne: 2, sicher: 90 }, { unit: 'Qiyana', seite: 'spieler', sterne: 1, sicher: 95 }] };
 const analyse = String.raw`{"fazit":{"de":"Du hattest ab 4-1 über 60 Gold auf der Bank, während deine HP von 49 auf 18 fielen.","en":"From 4-1 you sat on more than 60 gold while your health fell from 49 to 18."},
  "fokus":{"de":"Unter 50 HP rollst du auf 4-2 bis 20 Gold.","en":"Below 50 HP, roll down to 20 gold on 4-2."},
  "staerken":[{"runde":"2-1","text":{"de":"Level 4 pünktlich auf 2-1.","en":"Level 4 on time at 2-1."}}],
@@ -33,12 +35,14 @@ readline.createInterface({ input: process.stdin }).on('line', zeile => {
   if (n.type !== 'user') return;
   const text = n.message.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
   const bilder = n.message.content.filter(c => c.type === 'image').map(c => Buffer.from(c.source.data, 'base64'));
-  const art = text.startsWith('Ergebnis') ? 'ANALYSE' : /^(BISHERIGE|P1)/.test(text) ? 'TRAINING' : text.split('\n')[0];
+  const art = text.startsWith('Ergebnis') ? 'ANALYSE' : /^(BISHERIGE|P1)/.test(text) ? 'TRAINING' : text.startsWith('Runde ') ? 'SPAEHER' : text.split('\n')[0];
   if (log) {
     fs.appendFileSync(log, JSON.stringify({ art, text, bilder: bilder.map(b => b.length) }) + '\n');
     bilder.forEach(b => fs.writeFileSync(`${log}-${art}.jpg`, b));
   }
-  const antwort = art === 'ANALYSE' ? analyse : art === 'TRAINING' ? training : JSON.stringify(antworten[art] || {});
+  const frueh = art === 'LAGE' && text.includes('FRÜHPHASE:');
+  const antwort = art === 'ANALYSE' ? analyse : art === 'TRAINING' ? training : art === 'SPAEHER' ? JSON.stringify(spaeher)
+    : JSON.stringify(frueh ? { ...antworten.LAGE, runde: '2-1', level: 4, gold: 12, hp: 100, kaufen: ['Kennen'], schritt: 'Buy Kennen', empfehlung: 'Kennen completes your pair. Then field everything.', start: { tempo: 'STARK', comp: process.env.PROBE_COMP } } : antworten[art] || {});
   setTimeout(() => {
   for (let i = 0; i < antwort.length; i += 40)
     console.log(JSON.stringify({ type: 'stream_event', event: { delta: { type: 'text_delta', text: antwort.slice(i, i + 40) } } }));
