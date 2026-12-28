@@ -725,9 +725,16 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 using var bild = await GameWindow.CaptureAsync(region, ScreenService);
                 if (bild is null || ScreenService.IsBlack(bild.Bild)) return null;
-                using var img = ScreenService.ToImage(bild.Bild);
-                using var bogen = Rivalen.Bogen(img, SpielFeld.Inhalt(img.Width, img.Height), comp, Store);
-                return Convert.ToBase64String(ScreenService.EncodeJpeg(bogen, 1920, 80));
+                var faden = System.Threading.Thread.CurrentThread;
+                var rang = faden.Priority;
+                faden.Priority = System.Threading.ThreadPriority.BelowNormal;
+                try
+                {
+                    using var img = ScreenService.ToImage(bild.Bild);
+                    using var bogen = Rivalen.Bogen(img, SpielFeld.Inhalt(img.Width, img.Height), comp, Store);
+                    return Convert.ToBase64String(ScreenService.EncodeJpeg(bogen, 1920, 80));
+                }
+                finally { faden.Priority = rang; }
             }, ct);
             if (jpeg is null) return;
             var frage = $"Runde {runde.Text}. Gesucht: {string.Join(", ", Rivalen.Kern(comp).Select(u => u.Name))}.";
