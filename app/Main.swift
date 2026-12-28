@@ -139,7 +139,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var compFest = false
     private var startStimme: Int?
     @Published private(set) var augments = AugmentGedaechtnis()
-    private var augmentFlaeche: CGRect?
+    private var augmentFlaeche: CGRect? { didSet { if augmentFlaeche != oldValue { achteAufKlick() } } }
     private var klickSchleife: Task<Void, Never>?
     private var spaeher = ClaudeCoach()
     private var gespaeht: (runde: Runde, zahl: Int, zeit: Date)?
@@ -335,9 +335,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func saeubere(_ r: LiveRat) -> LiveRat {
-        var sauber = AugmentPlaner.ohneWiderspruch(ItemSperre.saeubere(r, comp, itemLage, sprache), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
-        if let s = AugmentPlaner.schritt(augmentWahl, sprache) { sauber.schritt = s }
-        return sauber
+        AugmentPlaner.ohneWiderspruch(ItemSperre.saeubere(r, comp, itemLage, sprache), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
     }
 
     func klickeAugment(x: Double, y: Double) { augments.klick(x: x, y: y) }
@@ -356,12 +354,17 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if laeuft, liveAktiv { liveAnalyse(grund: "Augment") }
     }
 
-    private func achteAufKlick() async {
-        while !Task.isCancelled {
-            if let f = augmentFlaeche, NSEvent.pressedMouseButtons & 1 == 1, let p = CGEvent(source: nil)?.location {
-                klickeAugment(x: (p.x - f.minX) / f.width, y: (p.y - f.minY) / f.height)
+    private func achteAufKlick() {
+        klickSchleife?.cancel()
+        klickSchleife = nil
+        guard let f = augmentFlaeche else { return }
+        klickSchleife = Task.detached(priority: .userInitiated) { [weak self] in
+            while !Task.isCancelled {
+                if CGEventSource.buttonState(.combinedSessionState, button: .left), let p = CGEvent(source: nil)?.location {
+                    await self?.klickeAugment(x: (p.x - f.minX) / f.width, y: (p.y - f.minY) / f.height)
+                }
+                try? await Task.sleep(for: .milliseconds(30))
             }
-            try? await Task.sleep(for: .milliseconds(augmentFlaeche == nil ? 400 : 30))
         }
     }
 
@@ -989,8 +992,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             waermeCoachVor()
             schleife?.cancel()
             schleife = Task { await lesen() }
-            klickSchleife?.cancel()
-            klickSchleife = Task { await achteAufKlick() }
             partienSchleife?.cancel()
             partienSchleife = Task { await verfolgePartie() }
         } else {
@@ -1003,8 +1004,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if boardKalibrieren { boardKalibrierenUmschalten() }
         schleife?.cancel()
         schleife = nil
-        klickSchleife?.cancel()
-        klickSchleife = nil
+        augmentFlaeche = nil
         partienSchleife?.cancel()
         partienSchleife = nil
         beendePartie()

@@ -762,8 +762,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private LiveRat Saeubere(LiveRat r)
     {
-        var sauber = AugmentPlaner.OhneWiderspruch(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
-        return AugmentPlaner.Schritt(AugmentWahl, Language) is { } schritt ? sauber with { Schritt = schritt } : sauber;
+        return AugmentPlaner.OhneWiderspruch(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
     }
 
     public void MerkeAugments(Runde runde, IReadOnlyList<AugmentKarte> karten)
@@ -797,7 +796,7 @@ public sealed class AppState : INotifyPropertyChanged
         while (!ct.IsCancellationRequested)
         {
             if (_augmentFeld is { } s && NativeWin32.Klickpunkt() is { } p)
-                _augments.Klick((p.X - s.Left) / (double)s.Width, (p.Y - s.Top) / (double)s.Height);
+                _ = _dispatcher.BeginInvoke(() => _augments.Klick((p.X - s.Left) / (double)s.Width, (p.Y - s.Top) / (double)s.Height));
             try { await Task.Delay(_augmentFeld is null ? 400 : 30, ct); } catch (OperationCanceledException) { return; }
         }
     }
@@ -1147,7 +1146,8 @@ public sealed class AppState : INotifyPropertyChanged
         _loopCts = new CancellationTokenSource();
         _ = RunScanLoopAsync(_loopCts.Token);
         _ = TrackGameAsync(_loopCts.Token);
-        _ = AchteAufKlickAsync(_loopCts.Token);
+        var klickCt = _loopCts.Token;
+        _ = Task.Run(() => AchteAufKlickAsync(klickCt));
         WarmCoach();
     }
 

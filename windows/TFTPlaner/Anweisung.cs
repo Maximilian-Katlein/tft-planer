@@ -82,10 +82,11 @@ public static class Anweisung
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
         var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList() : [];
 
-        var farbe = new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
-        string zeichen = laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
+        var augmentSchritt = AugmentPlaner.Schritt(state.AugmentWahl, lang);
+        Brush farbe = augmentSchritt is not null ? stil.Violett : new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
+        string zeichen = augmentSchritt is not null ? Stern : laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
         string pruefe = Lang.T("Prüfe…", "Checking…", lang);
-        string titel = laedt && (rat is null || tipp is not null) ? pruefe
+        string titel = augmentSchritt is not null ? augmentSchritt : laedt && (rat is null || tipp is not null) ? pruefe
             : rat is not null ? rat.Schritt ?? rat.Aktion.Title(lang)
             : treffer.Count > 0 ? Lang.T("Im Shop", "In shop", lang) : "Live-Coach";
         string name = state.Provider.Short();
@@ -114,7 +115,7 @@ public static class Anweisung
         if (state.Schmal)
         {
             var zeile = new DockPanel { Height = 46 * f, LastChildFill = true };
-            var kopf = Reihe(Zeichen(zeichen, 13 * f, Brushes.White), Wort(laedt && rat is null ? pruefe : rat?.Aktion.Title(lang) ?? titel, 13.5 * f, FontWeights.Bold, Brushes.White));
+            var kopf = Reihe(Zeichen(zeichen, 13 * f, Brushes.White), Wort(augmentSchritt is not null ? "Augment" : laedt && rat is null ? pruefe : rat?.Aktion.Title(lang) ?? titel, 13.5 * f, FontWeights.Bold, Brushes.White));
             ((TextBlock)kopf.Children[1]).Margin = new Thickness(5 * f, 0, 0, 0);
             var links = new Border { Background = farbe, CornerRadius = new CornerRadius(11, 0, 0, 11), Padding = new Thickness(9 * f, 0, 9 * f, 0), Child = kopf };
             DockPanel.SetDock(links, Dock.Left);
@@ -143,7 +144,7 @@ public static class Anweisung
                 DockPanel.SetDock(p, Dock.Left);
                 zeile.Children.Add(p);
             }
-            var satz = Wort(tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
+            var satz = Wort(augmentSchritt ?? tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
             satz.Margin = new Thickness(8 * f, 0, 6, 0);
             satz.TextTrimming = TextTrimming.CharacterEllipsis;
             satz.MaxHeight = 40 * f;

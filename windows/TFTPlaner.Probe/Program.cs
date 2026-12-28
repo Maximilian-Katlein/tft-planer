@@ -552,7 +552,7 @@ public static class Program
             spiel.StandardInput.WriteLine("augment");
             Soll(await WarteAsync(() => state.AugmentWahl.Count == 3, 15), $"Augments am Bildschirm gelesen: {string.Join(", ", state.AugmentWahl.Select(a => a.Karte.Info.Name))}");
             Soll(state.AugmentWahl.LastOrDefault()?.Karte.Info.Name == "Dummify", "Dummify steht hinten");
-            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-augment.png", "Augment"), (AppLanguage.En, "augment-en.png", "Augment") })
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-augment.png", "Nimm Investment Strategy"), (AppLanguage.En, "augment-en.png", "Take Investment Strategy") })
             {
                 state.Language = sprache;
                 await RuheAsync();

@@ -120,17 +120,22 @@ struct LiveFeedbackZeile: View {
 
     private var pivotTaste: String { gewechselt ? L("⌃⌥P zurück", "⌃⌥P undo", sprache) : "⌃⌥P" }
 
+    private var augmentSchritt: String? { AugmentPlaner.schritt(augmentWahl, sprache) }
+
     private var kopfFarbe: Color {
+        if augmentSchritt != nil { return stil.violett }
         if let rat { return rat.aktion.farbe }
         return shopTreffer.isEmpty ? LiveAktion.halten.farbe : LiveAktion.kaufen.farbe
     }
 
     private var symbol: String {
+        if augmentSchritt != nil { return "star.fill" }
         if laedt { return "sparkle" }
         return rat?.aktion.symbol ?? (shopTreffer.isEmpty ? "eye.fill" : LiveAktion.kaufen.symbol)
     }
 
     private var titel: String {
+        if let augmentSchritt { return augmentSchritt }
         if laedt, rat == nil || sofortTipp != nil { return L("Prüfe…", "Checking…", sprache) }
         if let rat { return rat.schritt ?? rat.aktion.titel(fuer: sprache) }
         return shopTreffer.isEmpty ? "Live-Coach" : L("Im Shop", "In shop", sprache)
@@ -203,11 +208,11 @@ struct LiveFeedbackZeile: View {
         HStack(spacing: 8 * f) {
             HStack(spacing: 5 * f) {
                 Image(systemName: symbol).font(.system(size: 13 * f, weight: .bold))
-                Text(laedt && rat == nil ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
+                Text(augmentSchritt != nil ? "Augment" : laedt && rat == nil ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
             }
             .foregroundStyle(.white).padding(.horizontal, 9 * f).frame(maxHeight: .infinity).background(kopfFarbe)
             ForEach(kaeufe.prefix(2), id: \.self) { UnitBild(unit: $0, groesse: 28 * f) }
-            Text(rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
+            Text(augmentSchritt ?? rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
                 .font(.system(size: 13.5 * f, weight: .semibold))
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
