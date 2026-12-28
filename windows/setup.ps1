@@ -46,7 +46,7 @@ Write-Host "Using $dotnet"
 Push-Location $repo
 try {
     Invoke-Dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity minimal
-    Invoke-Dotnet publish windows/TFTPlaner/TFTPlaner.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $ziel
+    Invoke-Dotnet publish windows/TFTPlaner/TFTPlaner.csproj -c Release -r win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' -o $ziel
 }
 finally {
     Pop-Location

@@ -707,7 +707,7 @@ public sealed class AppState : INotifyPropertyChanged
             try { await Task.Delay(TimeSpan.FromSeconds(_updateGesucht is null ? 10 : 60), _ende.Token); } catch (OperationCanceledException) { return; }
             if (!AutoUpdate || Laeuft || Partien.Laeuft || _updateGesucht is { } z && DateTime.Now - z < TimeSpan.FromHours(6)) continue;
             _updateGesucht = DateTime.Now;
-            await Update.SucheAsync();
+            await Update.SucheAsync(vonHand: false);
         }
     }
 
@@ -715,8 +715,7 @@ public sealed class AppState : INotifyPropertyChanged
     {
         Update.Unterbrich();
         if (!Update.Bereit || !neustart && !AutoUpdate) return;
-        try { Update.Einspielen(neustart); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.IO.IOException) { }
+        Update.Einspielen(neustart);
     }
 
     public bool CompSuche

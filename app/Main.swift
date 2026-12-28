@@ -806,7 +806,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             try? await Task.sleep(for: .seconds(updateGesucht == nil ? 10 : 60))
             guard autoUpdate, !laeuft, !partien.laeuft, !analysen.beschaeftigt, updateGesucht.map({ Date().timeIntervalSince($0) > 6 * 3600 }) ?? true else { continue }
             updateGesucht = Date()
-            update.suche()
+            update.suche(vonHand: false)
         }
     }
 
@@ -1296,7 +1296,7 @@ func tastenRegistrieren() {
     try! png.write(to: URL(filePath: pfad))
 }
 
-private func updatePruefen(_ soll: (Bool, String) -> Void) {
+@MainActor private func updatePruefen(_ soll: (Bool, String) -> Void) {
     let fm = FileManager.default, platz = fm.temporaryDirectory.appending(path: "tft-tausch-\(UUID().uuidString)")
     defer { try? fm.removeItem(at: platz) }
     func app(_ ort: String, _ v: String) -> URL {
@@ -1310,6 +1310,11 @@ private func updatePruefen(_ soll: (Bool, String) -> Void) {
     try? fm.createDirectory(at: leer, withIntermediateDirectories: true)
     soll((try? Updater.tausche(leer, alt)) == nil && Updater.fassung(alt)?.text == "0.6.0", "Update: unvollständige App ersetzt nichts")
     soll((try? Updater.tausche(neu, alt)) != nil && Updater.fassung(alt)?.text == "0.6.1" && (try? fm.contentsOfDirectory(atPath: alt.deletingLastPathComponent().path)) == ["TFT-Planer.app"], "Update: App getauscht, keine Reste")
+    let cache = platz.appending(path: "cache/update"), notiz = platz.appending(path: "cache/update-fehler.txt")
+    try? fm.createDirectory(at: cache, withIntermediateDirectories: true)
+    try? "0.6.1".write(to: notiz, atomically: true, encoding: .utf8)
+    soll(Updater(eigene: Fassung("0.6.0"), ziel: alt, ablage: cache).stand == .gescheitert("0.6.1"), "Update: gescheiterter Patch wird beim nächsten Start gemeldet")
+    soll(Updater(eigene: Fassung("0.6.1"), ziel: alt, ablage: cache).stand == .ruhe && !fm.fileExists(atPath: notiz.path), "Update: Meldung verschwindet mit dem Patch")
 }
 
 @MainActor func pruefen(_ ordner: String) {

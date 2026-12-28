@@ -113,6 +113,10 @@ jobs:
           path: dist/TFT-Planer-win-x64
 
   setup-script:
+    strategy:
+      fail-fast: false
+      matrix:
+        ps: [ powershell, pwsh ]
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -126,7 +130,7 @@ jobs:
           if (Get-Command dotnet -ErrorAction SilentlyContinue) { throw 'dotnet is still on the PATH' }
           New-Item -ItemType Directory -Force "$env:APPDATA\NuGet" | Out-Null
           Set-Content "$env:APPDATA\NuGet\NuGet.Config" '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>'
-          powershell -NoProfile -ExecutionPolicy Bypass -File windows/setup.ps1 -Yes
+          ${{ matrix.ps }} -NoProfile -ExecutionPolicy Bypass -File windows/setup.ps1 -Yes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'TFT-Planer.lnk'
           $ziel = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath

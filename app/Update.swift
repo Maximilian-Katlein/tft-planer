@@ -30,7 +30,7 @@ enum UpdateFehler: LocalizedError {
 }
 
 enum UpdateStand: Equatable {
-    case ruhe, sucht, aktuell, baut(String), bereit(String), fehler(String)
+    case ruhe, sucht, aktuell, baut(String), bereit(String), fehler(String), gescheitert(String)
 }
 
 @MainActor final class Updater: ObservableObject {
@@ -40,12 +40,18 @@ enum UpdateStand: Equatable {
     let ziel: URL
     private let ablage: URL
     private var neu: URL?
+    private var gescheitert: String?
+    private var notiz: URL { ablage.deletingLastPathComponent().appending(path: "update-fehler.txt") }
     private var arbeit: Task<Void, Never>?
 
     init(eigene: Fassung?, ziel: URL, ablage: URL) {
         self.eigene = eigene
         self.ziel = ziel
         self.ablage = ablage
+        guard let patch = (try? String(contentsOf: notiz, encoding: .utf8)).flatMap(Fassung.init) else { return }
+        guard let eigene, patch > eigene else { try? FileManager.default.removeItem(at: notiz); return }
+        gescheitert = patch.text
+        stand = .gescheitert(patch.text)
     }
 
     convenience init() {
@@ -69,7 +75,7 @@ enum UpdateStand: Equatable {
         return f
     }
 
-    func suche() {
+    func suche(vonHand: Bool = true) {
         guard !beschaeftigt, !bereit, let eigene, ziel.pathExtension == "app" else { return }
         stand = .sucht
         arbeit = Task {
@@ -79,6 +85,7 @@ enum UpdateStand: Equatable {
                     stand = .aktuell
                     return
                 }
+                if f.text == gescheitert, !vonHand { stand = .gescheitert(f.text); return }
                 stand = .baut(f.text)
                 let app = try await Self.baue(f, ablage: ablage)
                 try Task.checkCancellation()
@@ -94,8 +101,17 @@ enum UpdateStand: Equatable {
 
     func einspielen(neustart: Bool) throws {
         guard let neu else { return }
-        try Self.tausche(neu, ziel)
+        do { try Self.tausche(neu, ziel) } catch {
+            self.neu = nil
+            if let f = Self.fassung(neu) {
+                try? f.text.write(to: notiz, atomically: true, encoding: .utf8)
+                gescheitert = f.text
+                stand = .gescheitert(f.text)
+            }
+            throw error
+        }
         self.neu = nil
+        try? FileManager.default.removeItem(at: notiz)
         try? FileManager.default.removeItem(at: ablage)
         if neustart { try Self.oeffneDanach(ziel) }
     }
@@ -196,6 +212,9 @@ struct UpdateZeile: View {
             case .sucht: Text(L("Suche nach Updates", "Checking for updates", s))
             case .fehler(let f):
                 Text(f).foregroundStyle(.red).lineLimit(3).help(f)
+                Button(L("Erneut versuchen", "Try again", s)) { update.suche() }.buttonStyle(.link)
+            case .gescheitert(let v):
+                Text(L("Patch \(v) ließ sich nicht installieren, der App-Ordner ließ sich nicht ändern. Die bisherige Version läuft weiter.", "Patch \(v) could not be installed because the app folder could not be changed. The previous version still works.", s)).foregroundStyle(.red)
                 Button(L("Erneut versuchen", "Try again", s)) { update.suche() }.buttonStyle(.link)
             case .aktuell: Text(L("Die App ist aktuell", "The app is up to date", s)).foregroundStyle(.secondary)
             case .ruhe: Button(L("Nach Updates suchen", "Check for updates", s)) { update.suche() }.buttonStyle(.link)
