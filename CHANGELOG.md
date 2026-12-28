@@ -2,7 +2,7 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
-## Patch 0.5.0 (in progress)
+## Patch 0.5.0 (2026-12-28)
 
 ### New
 - **Match recording:** records the game window with the game's sound, only on your computer. Keeps the newest 5 videos, adjustable from 1 to 20.
