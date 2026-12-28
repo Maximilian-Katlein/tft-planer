@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>TFT-Planer</string>
 <key>CFBundleExecutable</key><string>TFTPlaner</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIdentifier</key><string>dev.katlein.tftplaner</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.3.0</string>

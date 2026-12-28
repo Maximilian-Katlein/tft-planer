@@ -1,8 +1,24 @@
+![TFT-Planer: Know your next move.](docs/brand/banner.jpg)
+
 # TFT-Planer
 
-A lightweight native **macOS & Windows** floating overlay for **Teamfight Tactics** — with live AI coaching, glowing 4×7 hex board positioning, multi-provider subscription support, an AI Meta-Research Agent, and instant **German / English (`DE | EN`)** language switching.
+A free overlay for **Teamfight Tactics** on **Windows and macOS**. It shows you what to buy, build, sell and place each round, and a live AI coach reads the board with you. In English and German.
 
 **New here?** Start with the guide for [Windows](#get-started-on-windows) or [macOS](#get-started-on-macos).
+
+## What it does
+
+![One clear call: the coach card says what to buy, sell, build and place](docs/brand/one-clear-call.jpg)
+
+One card per round says what to buy, what to sell, which item to build and where your units stand.
+
+![Guinsoo's done, Kraken's next: Vayne with her item plan](docs/brand/items.jpg)
+
+The app reads which items your champions already carry and shows the next one to build.
+
+![Draven contested? Go Vayne.](docs/brand/pivot.jpg)
+
+If your comp is contested, the coach suggests a pivot, and plan, items and board hexes switch with it.
 
 ## Screenshots
 
@@ -178,4 +194,5 @@ python3 data/build_comps.py
 
 - Both the macOS and Windows apps only perform passive OS screen capture (`ScreenCaptureKit` / `CopyFromScreen` with capture-exclusion for the overlays). They do **not** read game memory, inject into the client, modify game files, or automate inputs.
 - Please review Riot Games' Third-Party Application Policy before enabling live in-game coaching recommendations in live matches.
+- TFT-Planer is a free fan project. The champion art in the banner and the pictures under *What it does* is © Riot Games, recolored for this project.
 - *TFT-Planer isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, Teamfight Tactics, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.*
