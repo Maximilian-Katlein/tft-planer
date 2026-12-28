@@ -73,7 +73,8 @@ public sealed class AppState : INotifyPropertyChanged
     private LiveRat? _teilRat;
     private string? _sofortTipp;
 
-    private OverlayWindow? _overlay;
+    private readonly List<OverlayWindow> _leisten = new();
+    private bool LeisteSichtbar => _leisten.Any(w => w.IsVisible);
     private RegionWindow? _regionWindow;
     private BoardOverlayWindow? _boardOverlay;
 
@@ -92,7 +93,7 @@ public sealed class AppState : INotifyPropertyChanged
         _dispatcher = dispatcher;
 
         _compIndex = Math.Clamp(settings.CompIndex, 0, Math.Max(0, store.Plan.Comps.Count - 1));
-        if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.OverlayHeight = Math.Max(420, settings.OverlayHeight); settings.SchriftNeu = true; }
+        if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.OverlayHeight = Math.Max(385, settings.OverlayHeight); settings.SchriftNeu = true; }
         _skala = Math.Clamp(settings.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
         _deckkraft = Math.Clamp(settings.Deckkraft, 0, 1);
         _liveAktiv = settings.LiveAktiv;
@@ -150,7 +151,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     public Runde? Runde { get => _runde; private set { if (Set(ref _runde, value)) RefreshOverlays(); } }
     public bool VonHand { get => _vonHand; private set { if (Set(ref _vonHand, value)) RefreshOverlays(); } }
-    public bool Schmal { get => _schmal; set { if (Set(ref _schmal, value)) { RefreshOverlays(); _overlay?.SyncBounds(); } } }
+    public bool Schmal { get => _schmal; set { if (Set(ref _schmal, value)) { SyncLeisten(); } } }
     public bool Laeuft { get => _laeuft; private set => Set(ref _laeuft, value); }
     public bool Einrichten { get => _einrichten; private set => Set(ref _einrichten, value); }
     public bool Kopiert { get => _kopiert; private set => Set(ref _kopiert, value); }
@@ -169,7 +170,7 @@ public sealed class AppState : INotifyPropertyChanged
                 Settings.Save();
                 OnPropertyChanged();
                 RefreshOverlays();
-                if (Schmal) _overlay?.SyncBounds();
+                if (Schmal) SyncLeisten();
             }
         }
     }
@@ -199,7 +200,7 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 Settings.Gesperrt = value;
                 Settings.Save();
-                _overlay?.ApplyInteraction();
+                foreach (var w in _leisten) w.ApplyInteraction();
                 RefreshOverlays();
             }
         }
@@ -217,7 +218,7 @@ public sealed class AppState : INotifyPropertyChanged
                 if (value) WarmCoach();
                 else _ = Task.Run(_coach.CoolDown);
                 RefreshOverlays();
-                _overlay?.SyncBounds();
+                if (LeisteSichtbar) ZeigeLeisten();
             }
         }
     }
@@ -590,7 +591,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private void EnsureWindows()
     {
-        _overlay ??= new OverlayWindow(this);
+        if (_leisten.Count == 0) _leisten.AddRange([new(this, OverlayTeil.Coach), new(this, OverlayTeil.Plan)]);
         _regionWindow ??= new RegionWindow(this);
         _boardOverlay ??= new BoardOverlayWindow(this);
     }
@@ -604,7 +605,7 @@ public sealed class AppState : INotifyPropertyChanged
         if ((Laeuft && (BoardAktiv || _verkaufSichtbar.Count > 0)) || BoardKalibrieren)
         {
             _boardOverlay.Show();
-            if (Laeuft && _overlay?.IsVisible == true) _overlay.Topmost = true;
+            if (Laeuft) foreach (var w in _leisten.Where(w => w.IsVisible)) w.Topmost = true;
         }
         else
         {
@@ -739,9 +740,7 @@ public sealed class AppState : INotifyPropertyChanged
         LoescheVerkauf();
         Laeuft = true;
 
-        _overlay!.SyncBounds();
-        _overlay.Show();
-        _overlay.ApplyInteraction();
+        ZeigeLeisten();
         UpdateBoardVisibility();
         RefreshOverlays();
 
@@ -776,7 +775,7 @@ public sealed class AppState : INotifyPropertyChanged
         _coach.CoolDown();
         LoescheVerkauf();
         Partien.Beenden();
-        _overlay?.Hide();
+        VersteckeLeisten();
         _boardOverlay?.Hide();
         Laeuft = false;
         Status = Lang.T("Bereit", "Ready", Language);
@@ -786,11 +785,10 @@ public sealed class AppState : INotifyPropertyChanged
     {
         EnsureWindows();
         Einrichten = !Einrichten;
-        _overlay?.ApplyInteraction();
+        foreach (var w in _leisten) w.ApplyInteraction();
         if (Einrichten)
         {
-            _overlay!.SyncBounds();
-            _overlay.Show();
+            ZeigeLeisten();
             _regionWindow!.LoadFromSettings();
             _regionWindow.Show();
             Status = Lang.T("Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig", "Place orange frame over round indicator, then Done", Language);
@@ -800,24 +798,48 @@ public sealed class AppState : INotifyPropertyChanged
             Settings.RegionManuell = true;
             _regionWindow!.SaveToSettings();
             _regionWindow.Hide();
-            if (!Laeuft) _overlay?.Hide();
+            if (!Laeuft) VersteckeLeisten();
             Status = Laeuft ? Lang.T("Suche die Rundenanzeige", "Scanning round indicator", Language) : Lang.T("Lage gespeichert", "Position saved", Language);
         }
     }
 
-    public void SaveOverlayBounds(double left, double top, double width, double height)
+    private void SyncLeisten() { foreach (var w in _leisten) w.SyncBounds(); }
+
+    private void VersteckeLeisten() { foreach (var w in _leisten) w.Hide(); }
+
+    private void ZeigeLeisten()
     {
-        Settings.OverlayLeft = left;
-        Settings.OverlayTop = top;
-        Settings.OverlayWidth = Math.Clamp(width, 280, 1200);
-        Settings.OverlayHeight = Math.Clamp(height, 95, 900);
-        Settings.Save();
+        foreach (var w in _leisten)
+        {
+            if (w.Teil == OverlayTeil.Coach && !LiveAktiv) { w.Hide(); continue; }
+            w.SyncBounds();
+            w.Show();
+            w.ApplyInteraction();
+        }
     }
 
-    public void SaveOverlayPosition(double left, double top)
+    public Lage OverlayLage(OverlayTeil teil)
     {
-        Settings.OverlayLeft = left;
-        Settings.OverlayTop = top;
+        var s = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
+        var coach = new Lage(Settings.OverlayLeft ?? s.Left + 68, Settings.OverlayTop ?? s.Top + 42, Fensterlage.Breite(Settings.OverlayWidth <= 0 ? 650 : Settings.OverlayWidth), Fensterlage.Hoehe(Settings.OverlayHeight <= 0 ? 385 : Settings.OverlayHeight));
+        if (teil == OverlayTeil.Coach) return coach;
+        if (Settings is not { PlanLeft: { } x, PlanTop: { } y, PlanWidth: > 0, PlanHeight: > 0 })
+        {
+            var l = Fensterlage.Plan(coach, new Lage(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight), Skala);
+            (Settings.PlanLeft, Settings.PlanTop, Settings.PlanWidth, Settings.PlanHeight) = (l.X, l.Y, l.B, l.H);
+            Settings.Save();
+            return l;
+        }
+        return new Lage(x, y, Fensterlage.Breite(Settings.PlanWidth), Fensterlage.Hoehe(Settings.PlanHeight));
+    }
+
+    public void SaveOverlayBounds(OverlayTeil teil, double left, double top, double width, double height)
+    {
+        if (Schmal) (_, _, width, height) = OverlayLage(teil);
+        if (teil == OverlayTeil.Coach)
+            (Settings.OverlayLeft, Settings.OverlayTop, Settings.OverlayWidth, Settings.OverlayHeight) = (left, top, Fensterlage.Breite(width), Fensterlage.Hoehe(height));
+        else
+            (Settings.PlanLeft, Settings.PlanTop, Settings.PlanWidth, Settings.PlanHeight) = (left, top, Fensterlage.Breite(width), Fensterlage.Hoehe(height));
         Settings.Save();
     }
 
@@ -886,9 +908,7 @@ public sealed class AppState : INotifyPropertyChanged
         EnsureWindows();
         if (!Laeuft)
         {
-            _overlay!.SyncBounds();
-            _overlay.Show();
-            _overlay.ApplyInteraction();
+            ZeigeLeisten();
         }
 
         AbortCoach();
@@ -998,7 +1018,7 @@ public sealed class AppState : INotifyPropertyChanged
             case 3: VonHand = false; if (Runde is not null) PhaseIndex = Comp.IndexForRound(Runde); break;
             case 4: Schmal = !Schmal; break;
             case 5:
-                if (Laeuft && _overlay is not null) { if (_overlay.IsVisible) _overlay.Hide(); else _overlay.Show(); }
+                if (Laeuft) { if (LeisteSichtbar) VersteckeLeisten(); else ZeigeLeisten(); }
                 break;
             case 6: TogglePivot(); break;
             case 7: TriggerLiveAnalysis(Lang.T("Manuell", "Manual", Language)); break;
@@ -1020,14 +1040,14 @@ public sealed class AppState : INotifyPropertyChanged
     public void Shutdown()
     {
         Stop();
-        _overlay?.Close();
+        foreach (var w in _leisten) w.Close();
         _regionWindow?.Close();
         _boardOverlay?.Close();
     }
 
     public void RefreshOverlays()
     {
-        _overlay?.RenderState();
+        foreach (var w in _leisten) w.RenderState();
         _boardOverlay?.RenderBoard();
     }
 

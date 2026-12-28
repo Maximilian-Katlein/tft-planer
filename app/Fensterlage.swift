@@ -1,0 +1,40 @@
+import AppKit
+
+enum OverlayTeil: CaseIterable {
+    case coach, plan
+
+    var schluessel: String { self == .coach ? "leiste_v4" : "plan_v1" }
+
+    func schmaleHoehe(_ skala: Double) -> CGFloat { max(56, round(52 * skala)) }
+}
+
+enum Fensterlage {
+    static let breiten: ClosedRange<CGFloat> = 280...1200
+    static let hoehen: ClosedRange<CGFloat> = 48...900
+    static let abstand: CGFloat = 5
+
+    static func groesse(_ s: NSSize) -> NSSize {
+        NSSize(width: min(max(round(s.width), breiten.lowerBound), breiten.upperBound), height: min(max(round(s.height), hoehen.lowerBound), hoehen.upperBound))
+    }
+
+    static func obenFest(_ alt: NSRect, _ neu: NSSize) -> NSRect {
+        let g = groesse(neu)
+        return NSRect(x: alt.minX, y: alt.maxY - g.height, width: g.width, height: g.height)
+    }
+
+    static func coach(auf schirm: NSRect) -> NSRect {
+        NSRect(x: schirm.minX + 68, y: schirm.maxY - 62 - 385, width: 650, height: 385)
+    }
+
+    static func plan(neben coach: NSRect, auf schirm: NSRect, skala: Double) -> NSRect {
+        let hoch = round((coach.width < 470 * max(1, skala) ? 215 : 165) * max(1, skala))
+        let g = groesse(NSSize(width: coach.width, height: hoch))
+        let orte = [
+            NSPoint(x: coach.minX, y: coach.minY - abstand - g.height),
+            NSPoint(x: coach.minX, y: coach.maxY + abstand),
+            NSPoint(x: coach.maxX + abstand, y: coach.maxY - g.height),
+            NSPoint(x: coach.minX - abstand - g.width, y: coach.maxY - g.height)
+        ].map { NSRect(origin: $0, size: g) }
+        return orte.first { schirm.contains($0) } ?? NSRect(x: min(max(coach.minX, schirm.minX), schirm.maxX - g.width), y: schirm.minY, width: g.width, height: g.height)
+    }
+}

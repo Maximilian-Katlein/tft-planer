@@ -7,7 +7,6 @@ using Color = System.Windows.Media.Color;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
 using Point = System.Windows.Point;
-using Screen = System.Windows.Forms.Screen;
 
 namespace TFTPlaner;
 
@@ -15,15 +14,22 @@ public partial class OverlayWindow : Window
 {
     private readonly AppState _state;
     private bool _syncingBounds;
+    private bool _warSchmal;
+
+    public OverlayTeil Teil { get; }
+
     private bool _resizing;
     private Point _resizeStartScreen;
     private double _resizeStartW;
     private double _resizeStartH;
 
-    public OverlayWindow(AppState state)
+    public OverlayWindow(AppState state, OverlayTeil teil)
     {
         _state = state;
+        Teil = teil;
         InitializeComponent();
+        LiveCard.Visibility = teil == OverlayTeil.Coach ? Visibility.Visible : Visibility.Collapsed;
+        PlanCard.Visibility = teil == OverlayTeil.Plan ? Visibility.Visible : Visibility.Collapsed;
 
         SourceInitialized += (_, _) =>
         {
@@ -50,14 +56,13 @@ public partial class OverlayWindow : Window
 
         LocationChanged += (_, _) =>
         {
-            if (!_syncingBounds && IsVisible)
-                _state.SaveOverlayBounds(Left, Top, Width, Height);
+            if (!_syncingBounds && IsVisible) Sichere();
         };
 
         SizeChanged += (_, _) =>
         {
             if (_syncingBounds || !IsVisible) return;
-            if (!_resizing) _state.SaveOverlayBounds(Left, Top, Width, Height);
+            if (!_resizing) Sichere();
             RenderState();
         };
 
@@ -65,11 +70,8 @@ public partial class OverlayWindow : Window
         ResizeGrip.MouseMove += ResizeGrip_MouseMove;
         ResizeGrip.MouseLeftButtonUp += ResizeGrip_MouseUp;
 
-        var screen = Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
-        Left = _state.Settings.OverlayLeft ?? (screen.Left + 68);
-        Top = _state.Settings.OverlayTop ?? (screen.Top + 42);
-        Width = Math.Clamp(_state.Settings.OverlayWidth <= 0 ? 650 : _state.Settings.OverlayWidth, 280, 1200);
-        Height = Math.Clamp(_state.Settings.OverlayHeight <= 0 ? 420 : _state.Settings.OverlayHeight, 95, 900);
+        var l = _state.OverlayLage(teil);
+        (Left, Top, Width, Height) = (l.X, l.Y, l.B, l.H);
         RenderState();
     }
 
@@ -84,25 +86,24 @@ public partial class OverlayWindow : Window
         ResizeGrip.Visibility = (_state.Gesperrt && !_state.Einrichten) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void Sichere() => _state.SaveOverlayBounds(Teil, Left, Top, Width, Height);
+
     public void SyncBounds()
     {
-        _syncingBounds = true;
-        try
+        if (_state.Schmal || _warSchmal)
         {
-            if (_state.Schmal)
+            _syncingBounds = true;
+            try
             {
-                double f = Math.Max(1, _state.Skala);
-                Width = Math.Min(Width, 520 * f);
-                Height = Math.Max(104, 95 * f + 5);
+                var normal = _state.OverlayLage(Teil);
+                Width = _state.Schmal ? Math.Min(normal.B, 520 * Math.Max(1, _state.Skala)) : normal.B;
+                Height = _state.Schmal ? Fensterlage.SchmaleHoehe(_state.Skala) : normal.H;
             }
-            else if (Height < 260)
+            finally
             {
-                Height = Math.Max(_state.Settings.OverlayHeight, 420);
+                _syncingBounds = false;
             }
-        }
-        finally
-        {
-            _syncingBounds = false;
+            _warSchmal = _state.Schmal;
         }
         RenderState();
     }
@@ -125,8 +126,8 @@ public partial class OverlayWindow : Window
         var dpi = VisualTreeHelper.GetDpi(this);
         double dx = (now.X - _resizeStartScreen.X) / dpi.DpiScaleX;
         double dy = (now.Y - _resizeStartScreen.Y) / dpi.DpiScaleY;
-        Width = Math.Clamp(Math.Round(_resizeStartW + dx), 280, 1200);
-        Height = Math.Clamp(Math.Round(_resizeStartH + dy), 95, 900);
+        Width = Fensterlage.Breite(_resizeStartW + dx);
+        Height = Fensterlage.Hoehe(_resizeStartH + dy);
         e.Handled = true;
     }
 
@@ -135,7 +136,7 @@ public partial class OverlayWindow : Window
         if (!_resizing) return;
         _resizing = false;
         ResizeGrip.ReleaseMouseCapture();
-        _state.SaveOverlayBounds(Left, Top, Width, Height);
+        Sichere();
         e.Handled = true;
     }
 
@@ -145,27 +146,21 @@ public partial class OverlayWindow : Window
         ResizeGrip.ToolTip = Lang.T("Breite & Höhe frei ziehen", "Drag to resize", lang);
         double f = Math.Clamp(_state.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
         var stil = new OverlayStil(_state.Deckkraft);
-        bool live = _state.LiveAktiv, planSichtbar = true, narrow = _state.Schmal;
-        LiveCard.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
-        LiveCard.Background = stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true);
-        PlanCard.Background = stil.Grund();
-        double frei = Height;
-        if (live)
+        bool narrow = _state.Schmal;
+        double platz = Height + 5;
+        if (Teil == OverlayTeil.Coach)
         {
-            frei -= ZeigeAnweisung(f, stil);
-            if (!narrow)
-            {
-                foreach (double kleiner in new[] { 0.85, 0.7 })
-                    if (frei < -Rand) frei = Height - ZeigeAnweisung(f * kleiner, stil);
-                planSichtbar = frei >= 40 * f;
-            }
+            LiveCard.Background = stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true);
+            foreach (double kleiner in narrow ? [1.0] : new[] { 1, 0.85, 0.7 })
+                if (ZeigeAnweisung(f * kleiner, stil) <= platz) break;
+            return;
         }
+        PlanCard.Background = stil.Grund();
         RenderPlan(narrow, f, stil);
-        PlanCard.Visibility = planSichtbar ? Visibility.Visible : Visibility.Collapsed;
-        if (live && planSichtbar && !narrow && Hoehe(PlanCard) > frei) RenderPlan(true, f, stil);
+        if (narrow || Hoehe(PlanCard) <= platz) return;
+        RenderPlan(false, f * 0.85, stil);
+        if (Hoehe(PlanCard) > platz) RenderPlan(true, f, stil);
     }
-
-    private const double Rand = 5;
 
     private double Hoehe(UIElement e)
     {

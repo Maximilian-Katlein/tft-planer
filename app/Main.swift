@@ -23,6 +23,7 @@ func leseRunde(_ bild: CGImage) -> Lesung<Runde?> {
 
 final class Panel: NSPanel {
     var direktZiehbar = false
+    var teil: OverlayTeil?
 
     init(_ rect: NSRect, stil: NSWindow.StyleMask = []) {
         super.init(contentRect: rect, styleMask: stil.union([.borderless, .nonactivatingPanel]), backing: .buffered, defer: false)
@@ -52,21 +53,17 @@ final class Panel: NSPanel {
 }
 
 final class LeisteDelegate: NSObject, NSWindowDelegate {
-    func windowDidMove(_ notification: Notification) {
-        guard let w = notification.object as? NSWindow else { return }
-        MainActor.assumeIsolated { Zustand.shared.speichereLeisteLage(w.frame) }
-    }
+    weak var zustand: Zustand?
 
-    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        NSSize(
-            width: min(max(round(frameSize.width), 280), 1200),
-            height: min(max(round(frameSize.height), 95), 900)
-        )
-    }
+    func windowDidMove(_ notification: Notification) { sichere(notification) }
 
-    func windowDidResize(_ notification: Notification) {
-        guard let w = notification.object as? NSWindow else { return }
-        MainActor.assumeIsolated { Zustand.shared.uebernehmeFensterGroesse(w.frame) }
+    func windowDidResize(_ notification: Notification) { sichere(notification) }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { Fensterlage.groesse(frameSize) }
+
+    private func sichere(_ notification: Notification) {
+        guard let p = notification.object as? Panel else { return }
+        MainActor.assumeIsolated { zustand?.sichereLage(p) }
     }
 }
 
@@ -84,7 +81,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var phase = 0
     @Published var runde: Runde?
     @Published var vonHand = false
-    @Published var schmal = false { didSet { aktualisiereLeisteGroesse() } }
+    @Published var schmal = false { didSet { if schmal != oldValue { aktualisiereLeisteGroesse() } } }
     @Published var laeuft = false
     @Published var einrichten = false
     @Published var kopiert = false
@@ -93,7 +90,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var deckkraft: Double { didSet { d.set(deckkraft, forKey: "deckkraft") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
-    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if liveAktiv { waermeCoachVor() } else { Task { await coach.kaltstellen() } } } }
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if leisteSichtbar { zeigeLeisten() }; if liveAktiv { waermeCoachVor() } else { Task { await coach.kaltstellen() } } } }
     @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
     static func menueSprache(_ s: Sprache) {
         NSApplication.shared.mainMenu?.items.first?.submenu?.items.first?.title = L("TFT-Planer beenden", "Quit TFT-Planer", s)
@@ -138,13 +135,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard let r = teilRat ?? rat else { return [] }
         return comp.fehlend(r.fehlt, level: ocrStand?.level ?? r.level, phaseIndex: phase, gekauft: einkauf.gekauft.subtracting(r.gekauftVorher))
     }
-    var overlayBasisGroesse: NSSize {
-        if schmal {
-            return NSSize(width: 500, height: liveAktiv ? 81 : 40)
-        }
-        return NSSize(width: 680, height: liveAktiv ? 239 : 126)
-    }
-
     var aktuelleBoardPlaetze: [HexPlatz] {
         if let r = rat, !r.aufstellung.isEmpty { return r.aufstellung }
         return comp.aktuelleAufstellung(phaseIndex: phase)
@@ -157,7 +147,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
     private var verlassen: Set<Int> = []
-    private var leiste: Panel?
+    private var leisten: [OverlayTeil: Panel] = [:]
+    private var leisteSichtbar: Bool { leisten.values.contains { $0.isVisible } }
     private var rahmen: Panel?
     private var boardPanel: Panel?
     private var schleife: Task<Void, Never>?
@@ -347,19 +338,23 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             p.minSize = NSSize(width: 60, height: 20)
             rahmen = p
         }
-        if leiste == nil {
-            let xLinks = f.minX + 68
-            let topOben = f.maxY - 62
-            let standard = NSRect(x: xLinks, y: topOben - 420, width: 650, height: 420)
-            var rect = gespeichert("leiste_v4", standard)
-            rect.size.width = min(max(rect.size.width, 280), 1200)
-            rect.size.height = min(max(rect.size.height, 95), 900)
-            let p = Panel(rect, stil: .resizable)
-            p.delegate = leisteDelegate
-            p.minSize = NSSize(width: 280, height: 95)
-            p.maxSize = NSSize(width: 1200, height: 900)
-            p.contentView = NSHostingView(rootView: LeisteLive(z: self))
-            leiste = p
+        if leisten.isEmpty {
+            leisteDelegate.zustand = self
+            let coach = Fensterlage.coach(auf: f)
+            let lageCoach = Fensterlage.obenFest(gespeichert(OverlayTeil.coach.schluessel, coach), gespeichert(OverlayTeil.coach.schluessel, coach).size)
+            let raum = NSScreen.screens.first { $0.frame.intersects(lageCoach) }?.frame ?? f
+            let plan = gespeichert(OverlayTeil.plan.schluessel, Fensterlage.plan(neben: lageCoach, auf: raum, skala: skala))
+            for (teil, lage) in [(OverlayTeil.coach, lageCoach), (.plan, Fensterlage.obenFest(plan, plan.size))] {
+                let p = Panel(lage, stil: .resizable)
+                p.teil = teil
+                p.minSize = NSSize(width: Fensterlage.breiten.lowerBound, height: Fensterlage.hoehen.lowerBound)
+                p.maxSize = NSSize(width: Fensterlage.breiten.upperBound, height: Fensterlage.hoehen.upperBound)
+                p.contentView = NSHostingView(rootView: OverlayFenster(z: self, teil: teil))
+                p.delegate = leisteDelegate
+                leisten[teil] = p
+                d.set(NSStringFromRect(lage), forKey: teil.schluessel)
+            }
+            if schmal { aktualisiereLeisteGroesse() }
             aktualisiereInteraktion()
         }
         if boardPanel == nil {
@@ -492,51 +487,59 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func aktualisiereInteraktion() {
         let frei = einrichten || !gesperrt
-        leiste?.ignoresMouseEvents = !frei
-        leiste?.isMovableByWindowBackground = frei
-        leiste?.direktZiehbar = frei
-    }
-
-    func aktualisiereLeisteGroesse() {
-        guard let p = leiste, !passeGroesseAn else { return }
-        if schmal {
-            let alt = p.frame
-            let hoch = max(104, 95 * skala + 5)
-            let neu = NSRect(x: alt.minX, y: alt.maxY - hoch, width: min(alt.width, 520 * max(1, skala)), height: hoch)
-            passeGroesseAn = true
-            p.setFrame(neu, display: true)
-            passeGroesseAn = false
-        } else {
-            let alt = p.frame
-            if alt.height < 260 {
-                let neu = NSRect(x: alt.minX, y: alt.maxY - 420, width: max(alt.width, 560), height: 420)
-                passeGroesseAn = true
-                p.setFrame(neu, display: true)
-                passeGroesseAn = false
-            }
+        for p in leisten.values {
+            p.ignoresMouseEvents = !frei
+            p.isMovableByWindowBackground = frei
+            p.direktZiehbar = frei
         }
     }
 
-    func setzeLeisteGroesse(breite: CGFloat, hoehe: CGFloat) {
-        guard let p = leiste else { return }
-        let w = min(max(round(breite), 280), 1200)
-        let h = min(max(round(hoehe), 95), 900)
-        let alt = p.frame
-        let neu = NSRect(x: alt.minX, y: alt.maxY - h, width: w, height: h)
-        passeGroesseAn = true
-        p.setFrame(neu, display: true)
-        passeGroesseAn = false
-        d.set(NSStringFromRect(neu), forKey: "leiste_v4")
+    private func zeigeLeisten() {
+        for (teil, p) in leisten {
+            if teil == .plan || liveAktiv { p.orderFrontRegardless() } else { p.orderOut(nil) }
+        }
     }
 
-    func uebernehmeFensterGroesse(_ frame: NSRect) {
-        guard !passeGroesseAn else { return }
-        d.set(NSStringFromRect(frame), forKey: "leiste_v4")
+    private func versteckeLeisten() { leisten.values.forEach { $0.orderOut(nil) } }
+
+    func aktualisiereLeisteGroesse() {
+        for (teil, p) in leisten {
+            let normal = gespeichert(teil.schluessel, p.frame).size
+            let neu = schmal ? NSSize(width: min(normal.width, 520 * max(1, skala)), height: teil.schmaleHoehe(skala)) : normal
+            passeGroesseAn = true
+            p.setFrame(Fensterlage.obenFest(p.frame, neu), display: true)
+            passeGroesseAn = false
+        }
     }
 
-    func speichereLeisteLage(_ frame: NSRect) {
-        guard !passeGroesseAn else { return }
-        d.set(NSStringFromRect(frame), forKey: "leiste_v4")
+    func pruefeFenster(_ soll: (Bool, String) -> Void) {
+        fenster()
+        guard let coach = leisten[.coach], let plan = leisten[.plan] else { return soll(false, "Zwei Overlay-Fenster") }
+        let (c, p) = (coach.frame, plan.frame)
+        plan.setFrameOrigin(NSPoint(x: p.minX + 90, y: p.minY - 30))
+        soll(coach.frame == c && plan.frame.minX == p.minX + 90, "Plan lässt sich allein verschieben")
+        setzeGroesse(coach, NSSize(width: 500, height: 300))
+        soll(coach.frame.size == NSSize(width: 500, height: 300) && coach.frame.maxY == c.maxY && plan.frame.size == p.size, "Coach lässt sich allein vergrößern")
+        let gemerkt = OverlayTeil.allCases.map { gespeichert($0.schluessel, .zero) }
+        soll(gemerkt == [coach.frame, plan.frame], "Beide Lagen gespeichert")
+        schmal = true
+        soll(coach.frame.height < 90 && plan.frame.height < 90, "Schmaler Modus für beide Fenster")
+        schmal = false
+        soll([coach.frame, plan.frame] == gemerkt, "Nach dem schmalen Modus wie vorher")
+        gesperrt = true
+        soll(coach.ignoresMouseEvents && plan.ignoresMouseEvents, "Sperre gilt für beide Fenster")
+        gesperrt = false
+        soll(!leisteSichtbar, "Prüffenster bleiben unsichtbar")
+    }
+
+    func setzeGroesse(_ p: Panel, _ groesse: NSSize) {
+        p.setFrame(Fensterlage.obenFest(p.frame, groesse), display: true)
+    }
+
+    func sichereLage(_ p: Panel) {
+        guard let teil = p.teil, !passeGroesseAn else { return }
+        let lage = schmal ? Fensterlage.obenFest(p.frame, gespeichert(teil.schluessel, p.frame).size) : p.frame
+        d.set(NSStringFromRect(lage), forKey: teil.schluessel)
     }
 
     private func speichereBoardTrapez() {
@@ -552,7 +555,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
         if (laeuft && (boardAktiv || !verkaufSichtbar.isEmpty)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
-            leiste?.orderFrontRegardless()
+            if leisteSichtbar { zeigeLeisten() }
         } else {
             boardPanel?.orderOut(nil)
         }
@@ -684,7 +687,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         gedaechtnis = ItemGedaechtnis()
         loescheVerkauf()
         laeuft = true
-        leiste?.orderFrontRegardless()
+        zeigeLeisten()
         aktualisiereBoardSichtbarkeit()
         if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() {
             status = liveAktiv
@@ -714,7 +717,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             await coach.abbrechen()
             await coach.kaltstellen()
         }
-        leiste?.orderOut(nil)
+        versteckeLeisten()
         boardPanel?.orderOut(nil)
         laeuft = false
         status = L("Bereit", "Ready", sprache)
@@ -725,14 +728,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         einrichten.toggle()
         aktualisiereInteraktion()
         if einrichten {
-            leiste?.orderFrontRegardless()
+            zeigeLeisten()
             rahmen?.orderFrontRegardless()
             status = L("Orangen Rahmen um die Rundenanzeige ziehen, dann Fertig", "Drag the orange frame around the round display, then Done", sprache)
         } else {
             rahmen?.orderOut(nil)
             if let r = rahmen { d.set(NSStringFromRect(r.frame), forKey: "rahmen") }
-            if let l = leiste { d.set(NSStringFromRect(l.frame), forKey: "leiste_v4") }
-            if !laeuft { leiste?.orderOut(nil) }
+            if !laeuft { versteckeLeisten() }
             status = laeuft ? L("Suche die Rundenanzeige", "Looking for the round display", sprache) : L("Lage gespeichert", "Position saved", sprache)
         }
     }
@@ -832,7 +834,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard liveAktiv else { return }
         if !laeuft {
             fenster()
-            leiste?.orderFrontRegardless()
+            zeigeLeisten()
         }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             coachFehler = L("Bildschirmaufnahme in Systemeinstellungen erlauben.", "Allow screen recording in System Settings.", sprache)
@@ -1007,8 +1009,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             boardAktiv.toggle()
             status = boardAktiv ? L("4×7 Board-Hex-Overlay aktiv (⌃⌥B)", "4×7 board hex overlay on (⌃⌥B)", sprache) : L("4×7 Board-Hex-Overlay ausgeblendet", "4×7 board hex overlay hidden", sprache)
         default:
-            guard laeuft, let l = leiste else { return }
-            l.isVisible ? l.orderOut(nil) : l.orderFrontRegardless()
+            guard laeuft else { return }
+            leisteSichtbar ? versteckeLeisten() : zeigeLeisten()
         }
     }
 }
@@ -1152,6 +1154,7 @@ func tastenRegistrieren() {
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
     pruefeAnweisung(ordner)
+    pruefeFensterlage(soll)
     let vayne = Daten.plan.comps[2]
     func mitItems(_ traeger: [(String, [String])], _ lager: [String], _ breite: CGFloat) -> some View {
         let lage = ItemLage(traeger: traeger.enumerated().map { Traeger(unit: $1.0, sicher: true, items: $1.1, unbekannt: 0, balken: CGPoint(x: 100 * $0, y: 400), bankplatz: nil) }, lager: lager)
@@ -1180,15 +1183,16 @@ func tastenRegistrieren() {
     demoBoard.liveAktiv = true
     demoBoard.ocrStand = HudStand(level: 8, gold: 46, shopNamen: [])
     demoBoard.rat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","level":8,"gold":46,"hp":38,"kaufen":["Zac"],"schritt":"Roll down to 20 gold","empfehlung":"Yorick is the unit you lack. Then save back to 50 gold and go to level 9.","items":"Give Zac the Gargoyle Stoneplate.","board":"Zac in front of Vayne.","fehlt":["Yorick"],"pivot":{"empfohlen":false,"comp":null,"grund":"Vayne is ready."}}"#, comps: Daten.plan.comps, dauerMs: 2900)
-    for (name, b, h, skala, deck) in [("mk", 427.0, 472.0, 1.1, 0.95), ("standard", 650, 420, 1.1, 0.5), ("klein", 427, 260, 1.1, 0.95), ("gross", 760, 800, 1.8, 0.95)] {
+    for (name, teil, b, h, skala, deck) in [("mk", OverlayTeil.coach, 427.0, 472.0, 1.1, 0.95), ("standard", .coach, 650, 385, 1.1, 0.5), ("klein", .coach, 427, 260, 1.1, 0.95), ("gross", .coach, 760, 800, 1.8, 0.95), ("plan-mk", .plan, 427, 237, 1.1, 0.95), ("plan-standard", .plan, 650, 182, 1.1, 0.5), ("plan-klein", .plan, 427, 90, 1.1, 0.95)] {
         demoBoard.skala = skala
         demoBoard.deckkraft = deck
-        speichere(LeisteLive(z: demoBoard).frame(width: b, height: h).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/fenster-leiste-\(name).png")
+        speichere(OverlayFenster(z: demoBoard, teil: teil).frame(width: b, height: h).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/fenster-leiste-\(name).png")
     }
     demoBoard.skala = 1.1
     demoBoard.deckkraft = 0.95
     demoBoard.gesperrt = false
     demoBoard.rat = nil
+    demoBoard.pruefeFenster(soll)
 
     let boardPreview = ZStack {
         LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.18), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.08, green: 0.12, blue: 0.16)], startPoint: .top, endPoint: .bottom)

@@ -337,12 +337,12 @@ final class GriffNSView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let z = zustand else { return }
+        guard let z = zustand, let p = window as? Panel else { return }
         let jetzt = NSEvent.mouseLocation
         let dx = jetzt.x - startMaus.x
         let dy = startMaus.y - jetzt.y
         MainActor.assumeIsolated {
-            z.setzeLeisteGroesse(breite: startGroesse.width + dx, hoehe: startGroesse.height + dy)
+            z.setzeGroesse(p, NSSize(width: startGroesse.width + dx, height: startGroesse.height + dy))
         }
     }
 
@@ -361,17 +361,18 @@ final class GriffNSView: NSView {
     }
 }
 
-struct LeisteLive: View {
+struct OverlayFenster: View {
     @ObservedObject var z: Zustand
+    let teil: OverlayTeil
 
-    private func plan(_ breite: CGFloat, schmal: Bool) -> some View {
+    private func plan(_ breite: CGFloat, schmal: Bool, skala: CGFloat = 1) -> some View {
         Leiste(
             comp: z.comp.fuer(z.sprache),
             index: z.phase,
             runde: z.vonHand ? nil : z.runde?.text,
             schmal: schmal,
             sprache: z.sprache,
-            fontSkala: z.skala,
+            fontSkala: z.skala * skala,
             verfuegbareBreite: breite,
             wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache),
             itemRat: z.itemRat
@@ -406,17 +407,20 @@ struct LeisteLive: View {
             let b = geo.size.width
             ZStack(alignment: .bottomTrailing) {
                 Group {
-                    if !z.liveAktiv {
-                        plan(b, schmal: z.schmal)
-                    } else if z.schmal {
-                        VStack(spacing: 5) { anweisung(b); plan(b, schmal: true) }
-                    } else {
+                    switch teil {
+                    case .coach where z.schmal: anweisung(b)
+                    case .coach:
                         ViewThatFits(in: .vertical) {
-                            VStack(spacing: 5) { anweisung(b); plan(b, schmal: false) }
-                            VStack(spacing: 5) { anweisung(b); plan(b, schmal: true) }
                             anweisung(b)
                             anweisung(b, skala: 0.85)
                             anweisung(b, skala: 0.7)
+                        }
+                    case .plan where z.schmal: plan(b, schmal: true)
+                    case .plan:
+                        ViewThatFits(in: .vertical) {
+                            plan(b, schmal: false)
+                            plan(b, schmal: false, skala: 0.85)
+                            plan(b, schmal: true)
                         }
                     }
                 }

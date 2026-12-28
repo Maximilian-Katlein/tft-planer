@@ -269,14 +269,29 @@ public static class Program
             await RuheAsync();
             Zusammen(ziel, store, breite, hoehe);
             SchreibeBildschirm(Path.Combine(ziel, "pruef-aufnahme.png"));
-            var leiste = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Single();
-            foreach (var (name, b, h, schrift, deck, schmal) in new[]
-                { ("standard", 650, 420, 1.1, 0.95, false), ("hoch", 427, 760, 1.1, 0.95, false), ("durchsichtig", 427, 760, 1.1, 0.3, false), ("gross", 760, 800, 1.6, 0.75, false), ("schmal", 520, 110, 1.1, 0.95, true) })
+            var leisten = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().ToDictionary(w => w.Teil);
+            var (coach, plan) = (leisten[OverlayTeil.Coach], leisten[OverlayTeil.Plan]);
+            Soll(coach.IsVisible && plan.IsVisible && !new Lage(coach.Left, coach.Top, coach.Width, coach.Height).Schneidet(new Lage(plan.Left, plan.Top, plan.Width, plan.Height)), "Coach und Plan stehen in zwei getrennten Fenstern");
+            var (planLinks, coachLinks) = (plan.Left, coach.Left);
+            plan.Left += 90;
+            await RuheAsync();
+            Soll(coach.Left == coachLinks && state.OverlayLage(OverlayTeil.Plan).X == planLinks + 90 && state.OverlayLage(OverlayTeil.Coach).X == coachLinks, "Plan l\u00e4sst sich allein verschieben, Lage gespeichert");
+            state.LiveAktiv = false;
+            await RuheAsync();
+            Soll(!coach.IsVisible && plan.IsVisible, "Ohne Live-Feedback bleibt nur der Plan");
+            state.LiveAktiv = true;
+            await RuheAsync();
+            Soll(coach.IsVisible && plan.IsVisible, "Mit Live-Feedback kommt der Coach zur\u00fcck");
+            foreach (var (name, fenster, b, h, schrift, deck, schmal) in new[]
+            {
+                ("standard", coach, 650, 385, 1.1, 0.95, false), ("hoch", coach, 427, 472, 1.1, 0.95, false), ("durchsichtig", coach, 427, 472, 1.1, 0.3, false), ("gross", coach, 760, 800, 1.6, 0.75, false), ("schmal", coach, 520, 57, 1.1, 0.95, true),
+                ("plan-standard", plan, 650, 182, 1.1, 0.95, false), ("plan-hoch", plan, 427, 237, 1.1, 0.3, false), ("plan-klein", plan, 427, 90, 1.1, 0.95, false), ("plan-schmal", plan, 520, 57, 1.1, 0.95, true)
+            })
             {
                 (state.Schmal, state.Skala, state.Deckkraft) = (schmal, schrift, deck);
-                (leiste.Width, leiste.Height) = (b, h);
+                (fenster.Width, fenster.Height) = (b, h);
                 await RuheAsync();
-                Schreibe(AufSpiel(Render(leiste, 2)), Path.Combine(ziel, $"pruef-leiste-{name}.png"));
+                Schreibe(AufSpiel(Render(fenster, 2)), Path.Combine(ziel, $"pruef-leiste-{name}.png"));
             }
             (state.Schmal, state.Skala, state.Deckkraft) = (false, 1.1, 0.95);
             using (var hell = ScreenService.CaptureRegion(new Rectangle(0, 0, breite, hoehe)))
