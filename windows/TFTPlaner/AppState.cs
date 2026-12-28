@@ -134,7 +134,7 @@ public sealed class AppState : INotifyPropertyChanged
             _pivot.Lade(w);
             _compIndex = w.Zu;
         }
-        _status = Lang.T("Bereit", "Ready", _language);
+        _status = store.PlanErneuert ? Lang.T("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", _language) : Lang.T("Bereit", "Ready", _language);
     }
 
     public Wechsel? Wechsel => _pivot.Aktiv;
@@ -700,6 +700,16 @@ public sealed class AppState : INotifyPropertyChanged
         }
     }
 
+    public bool IstFest(Comp c) => c.Quelle is not null && Settings.FesteComps.Contains(c.Quelle);
+
+    public void SchalteFest(Comp c)
+    {
+        if (c.Quelle is null) return;
+        if (!Settings.FesteComps.Remove(c.Quelle)) Settings.FesteComps.Add(c.Quelle);
+        Settings.Save();
+        OnPropertyChanged(nameof(Comp));
+    }
+
     public async Task BewacheUpdatesAsync()
     {
         while (!_ende.IsCancellationRequested)
@@ -975,12 +985,13 @@ public sealed class AppState : INotifyPropertyChanged
         var rang = Rang;
         var k = ApiKey;
         var l = Language;
+        var fest = Settings.FesteComps.ToArray();
 
         _ = Task.Run(async () =>
         {
             try
             {
-                var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l, rang,
+                var newPlan = await _metaAgent.UpdateMetaAsync(Store, p, m, k, l, rang, fest,
                     msg => _dispatcher.InvokeAsync(() => { if (MetaLaedt) MetaStatus = msg; }), CancellationToken.None);
                 await _dispatcher.InvokeAsync(() =>
                 {
@@ -988,8 +999,8 @@ public sealed class AppState : INotifyPropertyChanged
                     Store.SaveUserPlan(newPlan);
                     PlanChanged(before);
                     MetaLaedt = false;
-                    MetaStatus = Lang.T($"Aktualisiert: Patch {newPlan.Patch} ({newPlan.Comps.Count} Comps, Stand {newPlan.Stand})",
-                        $"Updated: Patch {newPlan.Patch} ({newPlan.Comps.Count} comps, {newPlan.Stand})", Language);
+                    MetaStatus = Lang.T($"Aktualisiert von {newPlan.Quelle}: Patch {newPlan.Patch} ({newPlan.Comps.Count} Comps, Stand {newPlan.Stand})",
+                        $"Updated from {newPlan.Quelle}: Patch {newPlan.Patch} ({newPlan.Comps.Count} comps, {newPlan.Stand})", Language);
                     Status = Lang.T($"Meta aktualisiert (Patch {newPlan.Patch})", $"Meta updated (patch {newPlan.Patch})", Language);
                 });
             }

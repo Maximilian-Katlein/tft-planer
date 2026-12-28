@@ -1345,6 +1345,51 @@
    "ab": "3-5",
    "bis": "7-7",
    "zeitlos": true
+  },
+  {
+   "id": "ahri-yuumi",
+   "thema": "comp",
+   "ab": "3-5",
+   "bis": "4-5",
+   "units": [
+    "ahri"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Ahri mit Yuumi spielst du, wenn Yuumi kommt und nicht Mel. Je einen Illaoi und Lucian behalten.",
+   "en": "Play Ahri with Yuumi when you hit Yuumi and not Mel. Keep one Illaoi and one Lucian.",
+   "quelle": "https://tftacademy.com/tierlist/comps/set-19-ahri-yuumi",
+   "patch": "19.2b"
+  },
+  {
+   "id": "ahri-ziel",
+   "thema": "comp",
+   "ab": "4-2",
+   "bis": "5-1",
+   "units": [
+    "ahri"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Auf Level 8 rollen, bis Ahri, Yuumi und ein Tank zwei Sterne haben.",
+   "en": "Roll on level 8 until Ahri, Yuumi and one tank are two-star.",
+   "quelle": "https://tftacademy.com/tierlist/comps/set-19-ahri-yuumi",
+   "patch": "19.2b"
+  },
+  {
+   "id": "ahri-level9",
+   "thema": "comp",
+   "ab": "4-5",
+   "bis": "5-7",
+   "units": [
+    "ahri"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Board stabil: auf Level 9 gehen, neun aktive Traits schalten Smeech frei.",
+   "en": "Board stable: go level 9, nine active traits unlock Smeech.",
+   "quelle": "https://tftacademy.com/tierlist/comps/set-19-ahri-yuumi",
+   "patch": "19.2b"
   }
  ],
  "starter": [

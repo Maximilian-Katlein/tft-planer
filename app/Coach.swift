@@ -787,40 +787,101 @@ actor MetaResearchAgent {
         let kits: [Kit]
         let bildUrls: [String: String]
         let kosten: [String: Int]
+        var quelle: String? = nil
+        var zusatz = ""
     }
 
-    func aktualisiereMeta(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, sprache: Sprache, rang: Rang = .ohne, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
-        fortschritt(L("Lade aktuelle Meta-Übersicht von tft.build…", "Fetching current meta overview from tft.build…", sprache))
-        let indexHtml = try await ladeHtml("https://tft.build/comps/")
-        let slugs = Self.extrahiereTopSlugs(aus: indexHtml, maxAnzahl: 6)
-        guard !slugs.isEmpty else { throw CoachFehler.metaQuelleFehlgeschlagen(L("Keine Comps auf tft.build gefunden.", "No comps found on tft.build.", sprache)) }
+    static let anzahl = 6
 
-        fortschritt(L("Analysiere \(slugs.count) Top-Comps & 4×7-Aufstellungen…", "Analyzing \(slugs.count) top comps & 4×7 layouts…", sprache))
-        var rohComps: [RohComp] = []
-        var alleBilder: [String: String] = [:]
-        var alleKosten: [String: Int] = [:]
-        for slug in slugs {
-            if let html = try? await ladeHtml("https://tft.build/comps/\(slug)/"),
-               let rc = Self.parseCompSeite(slug: slug, html: html) {
-                rohComps.append(rc)
-                for (k, v) in rc.bildUrls { alleBilder[k] = v }
-                for (k, v) in rc.kosten { alleKosten[k] = v }
+    func aktualisiereMeta(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, sprache: Sprache, rang: Rang = .ohne, fest: [String] = Akademie.standard, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
+        fortschritt(L("Lade aktuelle Comps von TFTAcademy…", "Fetching current comps from TFTAcademy…", sprache))
+        async let seiteA = ladeOderLeer(Akademie.seite)
+        async let seiteB = ladeOderLeer("https://tft.build/comps/")
+        async let seiteC = ladeOderLeer("https://tft.build/champions/")
+        let (akademieHtml, indexHtml, championHtml) = await (seiteA, seiteB, seiteC)
+        try Task.checkCancellation()
+        var slugs = Self.extrahiereTopSlugs(aus: indexHtml, maxAnzahl: 100)
+        let ordner = indexHtml.firstMatch(of: /src="([^"]*\/champions)\/da_[^"]+\.webp/).map { String($0.1) } ?? ""
+        var champions = Akademie.liesChampions(championHtml, bildOrdner: ordner)
+        for u in Daten.standardPlan.comps.flatMap({ $0.board + $0.phasen.flatMap(\.board) }) + Daten.alleUnits where champions[u.bild] == nil {
+            champions[u.bild] = Champion(name: u.name, kosten: u.kosten, bildpfad: "")
+        }
+        let (stand, gelesen) = Akademie.lies(akademieHtml, champions: Set(champions.keys))
+        let guides = Akademie.waehle(gelesen, fest: fest, anzahl: Self.anzahl)
+        let akademie = guides.count >= 3
+        let quelle = akademie ? "TFTAcademy" : "tft.build"
+        guard akademie || !slugs.isEmpty else {
+            throw CoachFehler.metaQuelleFehlgeschlagen(L("Weder TFTAcademy noch tft.build erreichbar. Der bisherige Plan bleibt.", "Neither TFTAcademy nor tft.build can be reached. Your current plan stays.", sprache))
+        }
+
+        var gesucht = guides.map { g in (slug: g.slug, traeger: g.traeger.map(\.key), board: Set(g.final.map(\.key))) }
+        if !akademie {
+            gesucht = fest.compactMap { f in
+                (Daten.plan.comps + Daten.standardPlan.comps).first { $0.quelle == f }.map { (slug: f, traeger: $0.items.map(\.unit.bild), board: Set($0.board.map(\.bild))) }
             }
         }
+        let passend = slugs.filter { s in gesucht.contains { $0.traeger.contains(String(s.split(separator: "-").last ?? "")) } }
+        var gesehen = Set<String>()
+        slugs = Array(((akademie ? [] : Array(slugs.prefix(Self.anzahl))) + passend).filter { gesehen.insert($0).inserted }.prefix(16))
+
+        fortschritt(akademie
+            ? L("Lese \(guides.count) Comps von TFTAcademy, Patch \(stand)…", "Reading \(guides.count) comps from TFTAcademy, patch \(stand)…", sprache)
+            : L("TFTAcademy ist nicht lesbar, nehme tft.build…", "TFTAcademy cannot be read, using tft.build…", sprache))
+        var alleBilder: [String: String] = [:]
+        var alleKosten: [String: Int] = [:]
+        for (k, c) in champions {
+            alleKosten[k] = c.kosten
+            if !c.bildpfad.isEmpty, !ordner.isEmpty { alleBilder["\(k).webp"] = c.bildpfad }
+        }
+        let ladend = slugs.map { s in Task { await self.ladeOderLeer("https://tft.build/comps/\(s)/") } }
+        var gebaut: [RohComp] = []
+        for (s, l) in zip(slugs, ladend) {
+            if let rc = Self.parseCompSeite(slug: s, html: await l.value) { gebaut.append(rc) }
+        }
+        for rc in gebaut {
+            for (k, v) in rc.bildUrls { alleBilder[k] = v }
+            for (k, v) in rc.kosten { alleKosten[k] = v }
+        }
+        func partner(_ board: Set<String>) -> RohComp? {
+            let w = gebaut.map { r -> (RohComp, Double) in
+                let b = Set(r.board.map(Self.key))
+                return (r, Double(board.intersection(b).count) / Double(max(1, board.union(b).count)))
+            }
+            return w.filter { $0.1 >= 0.6 }.max { $0.1 < $1.1 }?.0
+        }
+        var rohComps: [RohComp]
+        if akademie {
+            rohComps = guides.map { g in Self.ausAkademie(g, champions, partner(Set(g.final.map(\.key)))) }
+        } else {
+            var feste: [String: String] = [:]
+            for g in gesucht { if let p = partner(g.board), feste[p.slug] == nil { feste[p.slug] = g.slug } }
+            rohComps = gebaut.enumerated().filter { $0.offset < Self.anzahl || feste[$0.element.slug] != nil }.map { e in
+                var r = e.element
+                r.quelle = feste[r.slug]
+                return r
+            }
+        }
+        var gebraucht = Set<String>()
+        for r in rohComps {
+            gebraucht.formUnion(r.hex.map { "\($0.bild).webp" })
+            gebraucht.formUnion(r.bildUrls.keys)
+        }
+        for g in guides { gebraucht.formUnion((g.frueh.map(\.key) + g.spaet).map { "\($0).webp" }) }
+        alleBilder = alleBilder.filter { gebraucht.contains($0.key) }
         guard rohComps.count >= 3 else {
             throw CoachFehler.metaQuelleFehlgeschlagen(L("Zu wenige gültige Comp-Seiten geladen.", "Too few valid comp pages loaded.", sprache))
         }
 
-        let patch = rohComps.first(where: { !$0.patch.isEmpty })?.patch ?? Daten.plan.patch
+        let patch = akademie && !stand.isEmpty ? stand : rohComps.first(where: { !$0.patch.isEmpty })?.patch ?? Daten.plan.patch
         fortschritt(L("KI-Agent (\(anbieter.kurz)) erstellt Spielpläne & Pivot-Regeln für Patch \(patch)…", "AI agent (\(anbieter.kurz)) is building game plans & pivot rules for patch \(patch)…", sprache))
 
         let uebersicht = rohComps.enumerated().map { idx, r in
             let hexStr = r.hex.map { "\($0.name)(r\($0.row)c\($0.col),\($0.rolle),\($0.kosten) Kosten,\($0.sterne ?? 2) Sterne)" }.joined(separator: ", ")
             let kitStr = r.kits.map { "\($0.unit.name): \($0.items.map(\.name).joined(separator: "+"))" }.joined(separator: " | ")
-            return "[\(idx)] slug=\(r.slug) | \(r.titel) | avg=\(r.avgPlace) | Board: \(r.board.joined(separator: ", ")) | Hex: \(hexStr) | Items: \(kitStr)"
+            return "[\(idx)] slug=\(r.slug) | \(r.titel) | avg=\(r.avgPlace.isEmpty ? "unbekannt" : r.avgPlace)\(r.zusatz) | Board: \(r.board.joined(separator: ", ")) | Hex: \(hexStr) | Items: \(kitStr)"
         }.joined(separator: "\n")
 
-        let sysPrompt = Self.baueMetaPrompt(patch: patch, rang: rang, kuerzel: Self.bekannteItems(rohComps.flatMap(\.kits)).values.map(\.name).sorted())
+        let sysPrompt = Self.baueMetaPrompt(patch: patch, rang: rang, kuerzel: Self.bekannteItems(rohComps.flatMap(\.kits)).values.map(\.name).sorted(), quelle: quelle, pflicht: rohComps.filter { $0.quelle.map(fest.contains) ?? false }.map(\.slug))
         let antwort = try await coach.fuehreTextPromptAus(
             anbieter: anbieter,
             modell: modell,
@@ -829,7 +890,31 @@ actor MetaResearchAgent {
             userPrompt: "Aktuelle Top-Comps Patch \(patch):\n\(uebersicht)",
             timeoutSek: 600
         )
-        return try await uebernimm(antwort, rohComps: rohComps, patch: patch, alleBilder: alleBilder, alleKosten: alleKosten, sprache: sprache, fortschritt: fortschritt)
+        return try await uebernimm(antwort, rohComps: rohComps, patch: patch, alleBilder: alleBilder, alleKosten: alleKosten, quelle: quelle, fest: fest, sprache: sprache, fortschritt: fortschritt)
+    }
+
+    private func ladeOderLeer(_ url: String) async -> String { (try? await ladeHtml(url)) ?? "" }
+
+    private static func ausAkademie(_ g: AkademieComp, _ champions: [String: Champion], _ partner: RohComp?) -> RohComp {
+        func name(_ k: String) -> String { champions[k]?.name ?? k }
+        func items(_ bilder: [String]) -> [ItemInfo] { bilder.compactMap { ItemBuch.nach[$0]?.info } }
+        func unit(_ u: AkademieUnit) -> String { name(u.key) + (items(u.items).isEmpty ? "" : "(\(items(u.items).map(\.name).joined(separator: "+")))") }
+        let traeger = Set(g.traeger.map(\.key))
+        let plaetze = Dictionary((partner?.hex ?? []).map { ($0.bild, $0) }, uniquingKeysWith: { a, _ in a })
+        let hex = g.final.map { u in
+            let p = plaetze[u.key]
+            let rolle = p?.rolle ?? (u.key == g.haupt ? "carry" : u.reihe <= 1 ? "tank" : traeger.contains(u.key) ? "carry" : "support")
+            return HexPlatz(name: name(u.key), bild: u.key, kosten: champions[u.key]?.kosten ?? 1, row: p?.row ?? u.reihe, col: p?.col ?? u.spalte, rolle: rolle, sterne: max(u.sterne, p?.sterne ?? 1))
+        }
+        let kits = g.traeger.map { Kit(unit: UnitInfo(name: name($0.key), bild: $0.key, kosten: champions[$0.key]?.kosten ?? 1), items: items($0.items)) }.filter { !$0.items.isEmpty }
+        let zusatz = " | Stufe \(g.stufe) | Stil \(g.stil) | Early: \(g.frueh.map(unit).joined(separator: ", ")) | Karussell: \(items(g.karussell).map(\.name).joined(separator: ", ")) | Später: \(g.spaet.map(name).joined(separator: ", ")) | Hinweise: \(g.tipps)"
+        return RohComp(slug: g.slug, titel: g.titel, avgPlace: partner?.avgPlace ?? "", patch: "", board: hex.map(\.name), hex: hex, kits: kits, bildUrls: [:], kosten: [:], quelle: g.slug, zusatz: zusatz)
+    }
+
+    static func baueAkademie(_ rawList: [[String: Any]], html: String, fest: [String]) -> [Comp] {
+        let champions = Dictionary(Daten.alleUnits.map { ($0.bild, Champion(name: $0.name, kosten: $0.kosten, bildpfad: "")) }, uniquingKeysWith: { a, _ in a })
+        let roh = Akademie.waehle(Akademie.lies(html, champions: Set(champions.keys)).comps, fest: fest, anzahl: anzahl).map { ausAkademie($0, champions, nil) }
+        return Akademie.mitFesten(baueComps(rawList, rohComps: roh, kosten: champions.mapValues(\.kosten), ids: Daten.ladeChampionIds(), fest: fest), fest: fest, quellen: [Daten.plan, Daten.standardPlan])
     }
 
     static func bekannteItems(_ kits: [Kit]) -> [String: ItemInfo] {
@@ -842,7 +927,7 @@ actor MetaResearchAgent {
         return Dictionary(alle.map { (champKey($0.name), $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    static func baueMetaPrompt(patch: String, rang: Rang, kuerzel: [String], wissen: WissensBasis = Wissen.basis) -> String {
+    static func baueMetaPrompt(patch: String, rang: Rang, kuerzel: [String], quelle: String = "TFTAcademy", pflicht: [String] = [], wissen: WissensBasis = Wissen.basis) -> String {
         let z = wissen.zeitlos
         let regeln = z.grundlagen(fuer: rang).map { "- \($0.de)" } + z.regeln.filter { $0.rang?.contains(rang.rawValue) ?? true }.map { r in
             let wann = [r.ab, r.bis].compactMap { $0 }.joined(separator: " bis ")
@@ -850,13 +935,14 @@ actor MetaResearchAgent {
             return "- [\(r.thema)\(wann.isEmpty ? "" : ", \(wann)")\(stil.isEmpty ? "" : ", \(stil)")] \(r.de)"
         }
         return """
-        Du bist ein TFT-Meta-Research-Agent. Aus den frisch geladenen Live-Daten von tft.build (Patch \(patch)) wählst du die 5 besten Comps zum Climben und erzeugst für jede Comp einen präzisen Spielplan. Der Spieler ist: \(rang.titel(.de)).
+        Du bist ein TFT-Meta-Research-Agent. Erzeuge aus den Live-Daten von \(quelle) (Patch \(patch)) für die \(anzahl) besten Comps je einen präzisen Spielplan, in der Reihenfolge der Liste. Der Spieler ist: \(rang.titel(.de)).\(pflicht.isEmpty ? "" : "\nDiese Comps sind Pflicht und müssen dabei sein: \(pflicht.joined(separator: ", ")).")
 
         GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
         \(regeln.joined(separator: "\n"))
 
         Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
         Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
+        Steht "Early" in den Daten, ist das das Board für Stage 2 samt Item-Haltern. "Später" sind Units für Level 9 und 10. "Hinweise" sind nur Information: Formuliere eigene, kurze Texte und übernimm keine Sätze.
         Alle Texte schreibst du auf Deutsch und zusätzlich im Feld "en" auf natürlichem Englisch, nie gemischt. "aktion" bleibt immer Sammeln, Leveln oder Rollen.
         Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
         {
@@ -887,7 +973,7 @@ actor MetaResearchAgent {
         """
     }
 
-    private func uebernimm(_ antwort: String, rohComps: [RohComp], patch: String, alleBilder: [String: String], alleKosten: [String: Int], sprache: Sprache, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
+    private func uebernimm(_ antwort: String, rohComps: [RohComp], patch: String, alleBilder: [String: String], alleKosten: [String: Int], quelle: String, fest: [String], sprache: Sprache, fortschritt: @Sendable (String) -> Void) async throws -> Plan {
         guard let jsonStr = LiveRat.extrahiereJsonObjekt(aus: antwort),
               let data = jsonStr.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -908,14 +994,14 @@ actor MetaResearchAgent {
             }
         }
 
-        let bereinigt = Self.baueComps(rawList, rohComps: rohComps, kosten: alleKosten, ids: Daten.ladeChampionIds())
+        let bereinigt = Self.baueComps(rawList, rohComps: rohComps, kosten: alleKosten, ids: Daten.ladeChampionIds(), fest: fest)
         guard !bereinigt.isEmpty else {
             throw CoachFehler.metaQuelleFehlgeschlagen(L("Antwort passt zu keiner geladenen Comp, alter Plan bleibt.", "The answer matches none of the loaded comps, keeping the old plan.", sprache))
         }
 
         let fmt = DateFormatter()
         fmt.dateFormat = "dd.MM.yyyy"
-        return Plan(patch: patch, stand: fmt.string(from: Date()), comps: bereinigt)
+        return Plan(patch: patch, stand: fmt.string(from: Date()), comps: Akademie.mitFesten(bereinigt, fest: fest, quellen: [Daten.plan, Daten.standardPlan]), quelle: quelle)
     }
 
     static func bildUrl(_ pfad: String) -> String? {
@@ -933,7 +1019,9 @@ actor MetaResearchAgent {
         return t
     }
 
-    private static func baueComps(_ rawList: [[String: Any]], rohComps: [RohComp], kosten: [String: Int], ids: [String: Int]) -> [Comp] {
+    private static func baueComps(_ rawList: [[String: Any]], rohComps: [RohComp], kosten: [String: Int], ids: [String: Int], fest: [String] = []) -> [Comp] {
+        func istFest(_ r: RohComp) -> Bool { r.quelle.map(fest.contains) ?? false }
+        var frei = max(0, anzahl - rohComps.filter(istFest).count)
         let rohBySlug = Dictionary(rohComps.map { ($0.slug.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
         var neu: [(quelle: Int, comp: Comp)] = []
         var gesehen = Set<String>()
@@ -942,7 +1030,9 @@ actor MetaResearchAgent {
             return UnitInfo(name: n, bild: k, kosten: kosten[k] ?? 1)
         }
         let itemListe = bekannteItems(rohComps.flatMap(\.kits))
-        let championNamen = Set(rohComps.flatMap { $0.board + $0.kits.map(\.unit.name) }.map(champKey) + Daten.alleUnits.map(\.bild))
+        var championNamen = Set(rohComps.flatMap { $0.board + $0.kits.map(\.unit.name) }.map(champKey))
+        championNamen.formUnion(Daten.alleUnits.map(\.bild))
+        championNamen.formUnion(kosten.keys)
         func items(_ roh: Any?) -> [ItemInfo] {
             ((roh as? [Any]) ?? []).compactMap { ($0 as? String).flatMap { itemListe[champKey($0)] } }
         }
@@ -961,7 +1051,11 @@ actor MetaResearchAgent {
 
         for (quelle, item) in rawList.enumerated() {
             let slug = text(item, "slug", "").lowercased()
-            guard neu.count < 5, let roh = rohBySlug[slug], gesehen.insert(slug).inserted else { continue }
+            guard let roh = rohBySlug[slug], gesehen.insert(slug).inserted else { continue }
+            if !istFest(roh) {
+                guard frei > 0 else { continue }
+                frei -= 1
+            }
             let start = text(item, "start", "Starker Early-Board-Start.")
             let boardUnits = roh.board.map(unit)
             let hexByKey = Dictionary(roh.hex.map { ($0.bild, $0) }, uniquingKeysWith: { a, _ in a })
@@ -990,7 +1084,7 @@ actor MetaResearchAgent {
                 start: start,
                 pivot: text(item, "pivot", "Bei schlechtem Start auf eine offene Comp wechseln."),
                 pivotKurz: text(item, "pivotKurz", "Umkämpft: Ausweich-Comp"),
-                schnitt: roh.avgPlace.isEmpty ? "4.3" : roh.avgPlace,
+                schnitt: roh.avgPlace.isEmpty ? "–" : roh.avgPlace,
                 code: "02" + codeHex.padding(toLength: 30, withPad: "0", startingAt: 0) + "TFTSet19",
                 pivotZu: LiveRat.ganzzahl(item["pivotZu"]) ?? -1,
                 board: boardUnits,
@@ -998,7 +1092,8 @@ actor MetaResearchAgent {
                 items: roh.kits,
                 phasen: plan,
                 en: CompText(name: englisch(item, "name"), stil: englisch(item, "stil"), start: englisch(item, "start"), pivot: englisch(item, "pivot"), pivotKurz: englisch(item, "pivotKurz")),
-                itemplan: items(item["reihenfolge"]).isEmpty ? nil : ItemPlan(reihenfolge: Array(items(item["reihenfolge"]).prefix(5)), komponenten: [], alternativen: [])
+                itemplan: items(item["reihenfolge"]).isEmpty ? nil : ItemPlan(reihenfolge: Array(items(item["reihenfolge"]).prefix(5)), komponenten: [], alternativen: []),
+                quelle: roh.quelle
             )))
         }
 

@@ -36,6 +36,7 @@ public static class RangExtensions
     {
         var key = rang.Statistik();
         var all = Enumerable.Range(0, plan.Comps.Count).ToList();
-        return plan.Comps.All(c => c.Raenge?.ContainsKey(key) == true) ? all.OrderBy(i => plan.Comps[i].Raenge![key]).ToList() : all;
+        double Wert(Comp c) => c.Raenge?.TryGetValue(key, out var v) == true ? v : double.TryParse(c.Schnitt, NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 9;
+        return plan.Comps.Any(c => c.Raenge?.ContainsKey(key) == true) ? all.OrderBy(i => Wert(plan.Comps[i])).ToList() : all;
     }
 }

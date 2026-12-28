@@ -175,7 +175,8 @@ public sealed record Comp(
     [property: JsonPropertyName("aufstellung")] List<HexPlatz>? Aufstellung = null,
     [property: JsonPropertyName("en")] CompText? En = null,
     [property: JsonPropertyName("raenge")] Dictionary<string, double>? Raenge = null,
-    [property: JsonPropertyName("itemplan")] ItemPlan? ItemPlan = null)
+    [property: JsonPropertyName("itemplan")] ItemPlan? ItemPlan = null,
+    [property: JsonPropertyName("quelle")] string? Quelle = null)
 {
     public IEnumerable<string> ItemLines(int phaseIndex)
     {
@@ -244,7 +245,9 @@ public sealed record Comp(
 public sealed record Plan(
     [property: JsonPropertyName("patch")] string Patch,
     [property: JsonPropertyName("stand")] string Stand,
-    [property: JsonPropertyName("comps")] List<Comp> Comps)
+    [property: JsonPropertyName("comps")] List<Comp> Comps,
+    [property: JsonPropertyName("basis")] string? Basis = null,
+    [property: JsonPropertyName("quelle")] string? Quelle = null)
 {
     [JsonIgnore]
     public bool Usable => Comps is { Count: > 0 } && Comps.All(c =>
@@ -824,6 +827,9 @@ public sealed class DataStore
     public string? ChampionKey(string name) => TextUtil.Key(name) is { Length: > 1 } k && _champions.Value.Contains(k) ? k : null;
 
     public Plan Plan => _snapshot.Plan;
+    public Plan Standard { get; }
+    public bool PlanErneuert { get; private set; }
+    public string AlterPlanPath => Path.Combine(UserDataDir, "comps.alt.json");
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
     public ItemBuch Items { get; }
@@ -841,6 +847,8 @@ public sealed class DataStore
         Items = ItemBuch.Load(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
+        var bundlePath = Path.Combine(ResourcesDir, "comps.json");
+        Standard = JsonSerializer.Deserialize<Plan>(File.ReadAllText(bundlePath)) ?? throw new InvalidOperationException($"Failed to parse {bundlePath}");
         Reload();
     }
 
@@ -854,12 +862,14 @@ public sealed class DataStore
         }
         catch { }
 
-        if (loaded is null || !loaded.Usable)
+        if (loaded is { Usable: true } && loaded.Basis != Standard.Basis)
         {
-            var bundlePath = Path.Combine(ResourcesDir, "comps.json");
-            loaded = JsonSerializer.Deserialize<Plan>(File.ReadAllText(bundlePath))
-                     ?? throw new InvalidOperationException($"Failed to parse {bundlePath}");
+            loaded = null;
+            PlanErneuert = true;
+            try { File.Move(UserCompsPath, AlterPlanPath, overwrite: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+        if (loaded is null || !loaded.Usable) loaded = Standard;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var units = new List<UnitInfo>();
@@ -882,7 +892,7 @@ public sealed class DataStore
         if (File.Exists(UserCompsPath))
             File.Copy(UserCompsPath, Path.Combine(UserDataDir, "comps.backup.json"), overwrite: true);
         var temp = UserCompsPath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(newPlan, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(temp, JsonSerializer.Serialize(newPlan with { Basis = Standard.Basis }, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temp, UserCompsPath, overwrite: true);
         Reload();
     }
@@ -974,6 +984,7 @@ public sealed class AppSettings
     public DateTime? AnalyseAb { get; set; }
     public bool CompSuche { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
+    public List<string> FesteComps { get; set; } = [.. Akademie.Standard];
     public bool AnweisungenAktiv { get; set; } = true;
     public bool VideoAktiv { get; set; } = true;
     public int VideosFuer { get; set; } = 5;

@@ -65,7 +65,7 @@ public sealed class ItemTests
         var fehlt = Rat(Lage([], Bow));
         Assert.Empty(fehlt.Schritte);
         Assert.Equal([Rod], fehlt.Naechstes!.Status.Teile!);
-        Assert.Contains("da_spiritvisage>olaf", Schritte(Rat(Lage([T("olaf", "da_component_giantsbelt", Gargoyle)], "da_component_tearofthegoddess"), 4)));
+        Assert.Contains("da_sunfirecape>olaf", Schritte(Rat(Lage([T("olaf", "da_component_giantsbelt", Gargoyle)], "da_component_chainvest"), 4)));
         Assert.Equal(["da_giantslayer>vayne"], Schritte(Rat(Lage([T("vayne", Rage)], "da_giantslayer"))));
     }
 

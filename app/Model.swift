@@ -99,6 +99,7 @@ struct Comp: Codable, Hashable {
     var en: CompText? = nil
     var raenge: [String: Double]? = nil
     var itemplan: ItemPlan? = nil
+    var quelle: String? = nil
 
     func fuer(_ s: Sprache) -> Comp {
         guard s == .en else { return self }
@@ -116,6 +117,8 @@ struct Comp: Codable, Hashable {
 struct Plan: Codable {
     let patch, stand: String
     let comps: [Comp]
+    var basis: String? = nil
+    var quelle: String? = nil
 
     var brauchbar: Bool { !comps.isEmpty && comps.allSatisfy { !$0.phasen.isEmpty } }
 }
@@ -776,10 +779,15 @@ enum Daten {
            let data = try? Data(contentsOf: benutzerCompsPfad),
            let p = try? JSONDecoder().decode(Plan.self, from: data),
            p.brauchbar {
-            return p
+            if p.basis == standardPlan.basis { return p }
+            planErneuert = true
+            _ = try? fm.replaceItemAt(benutzerOrdner.appending(path: "comps.alt.json"), withItemAt: benutzerCompsPfad)
         }
-        return try! JSONDecoder().decode(Plan.self, from: Data(contentsOf: ordner.appending(path: "comps.json")))
+        return standardPlan
     }
+
+    static let standardPlan = try! JSONDecoder().decode(Plan.self, from: Data(contentsOf: ordner.appending(path: "comps.json")))
+    private(set) static var planErneuert = false
 
     static func neuLaden() {
         let neu = Stand(ladePlan())
@@ -800,7 +808,9 @@ enum Daten {
         }
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try enc.encode(neuerPlan)
+        var plan = neuerPlan
+        plan.basis = standardPlan.basis
+        let data = try enc.encode(plan)
         try data.write(to: benutzerCompsPfad, options: .atomic)
         neuLaden()
     }

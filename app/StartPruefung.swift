@@ -7,7 +7,7 @@ import SwiftUI
     func lager(_ i: [String]) -> ItemLage { ItemLage(traeger: [], lager: i) }
 
     soll(starter.count >= 20 && starter.allSatisfy { Bank.championKey($0.name) == $0.unit && $0.quelle.hasPrefix("https://") } && starter.filter { $0.wert >= 3 }.allSatisfy { Daten.unit(fuer: $0.unit) != nil }, "Jede Start-Unit ist bekannt und hat eine Quelle")
-    let q = StartPlaner.lage(comps, starter: starter, gekauft: ["qiyana", "gragas"], shop: ["kennen", "draven"], items: lager(["da_component_giantsbelt"]), festgelegt: nil)
+    let q = StartPlaner.lage(comps, starter: starter, gekauft: ["qiyana", "gragas"], shop: ["kennen", "draven"], items: lager(["da_component_sparringgloves"]), festgelegt: nil)
     soll(q.passung[0].comp == qiyana && q.passung[0].zeichen == 3 && StartPlaner.traegt(qiyana, q), "Start: Qiyana und Gragas führen zu Qiyana")
     soll(q.kaeufe.contains { $0.bild == "kennen" }, "Start: passende Unit im Shop wird empfohlen")
     let leer = StartPlaner.lage(comps, starter: starter, gekauft: [], shop: ["seraphine"], items: nil, festgelegt: nil)

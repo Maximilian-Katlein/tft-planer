@@ -131,6 +131,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     let film: FilmRekorder
     let update = Updater()
     private var updateGesucht: Date?
+    @Published var festeComps: [String] { didSet { d.set(festeComps, forKey: "festeComps") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart() } }
     @Published private(set) var startLage: StartLage?
@@ -225,6 +226,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         film = FilmRekorder(ordner: speicher.ordner)
         compSuche = d.object(forKey: "compSuche") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
+        festeComps = d.stringArray(forKey: "festeComps") ?? Akademie.standard
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
         analyseAktiv = d.object(forKey: "analyseAktiv") as? Bool ?? true
@@ -257,6 +259,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
         rekorder.beiSchluss = { [film] in film.beende() }
+        status = Daten.plan.comps.isEmpty || !Daten.planErneuert ? L("Bereit", "Ready", sprache) : L("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", sprache)
         persoenlich = anweisungenAktiv ? analysen.anweisungen.filter(\.aktiv) : []
         if let raw = d.data(forKey: "wechsel"), let w = try? JSONDecoder().decode(Wechsel.self, from: raw), w.gilt(comps: Daten.plan.comps.count) {
             wechsel = w
@@ -765,23 +768,29 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let aktRang = rang
         let aktKey = apiKey
         let aktSprache = sprache
+        let aktFest = festeComps
 
         Task {
             defer { metaLaedt = false }
             do {
-                let neuerPlan = try await metaAgent.aktualisiereMeta(anbieter: aktAnbieter, modell: aktModell, apiKey: aktKey, sprache: aktSprache, rang: aktRang) { msg in
+                let neuerPlan = try await metaAgent.aktualisiereMeta(anbieter: aktAnbieter, modell: aktModell, apiKey: aktKey, sprache: aktSprache, rang: aktRang, fest: aktFest) { msg in
                     Task { @MainActor in if self.metaLaedt { self.metaStatus = msg } }
                 }
                 let vorher = comp.name
                 try Daten.speichereBenutzerPlan(neuerPlan)
                 planGewechselt(vorher: vorher)
-                metaStatus = L("Aktualisiert: Patch \(neuerPlan.patch) (\(neuerPlan.comps.count) Comps, Stand \(neuerPlan.stand))", "Updated: patch \(neuerPlan.patch) (\(neuerPlan.comps.count) comps, as of \(neuerPlan.stand))", sprache)
+                metaStatus = L("Aktualisiert von \(neuerPlan.quelle ?? ""): Patch \(neuerPlan.patch) (\(neuerPlan.comps.count) Comps, Stand \(neuerPlan.stand))", "Updated from \(neuerPlan.quelle ?? ""): patch \(neuerPlan.patch) (\(neuerPlan.comps.count) comps, as of \(neuerPlan.stand))", sprache)
                 status = L("Meta aktualisiert (Patch \(neuerPlan.patch))", "Meta updated (patch \(neuerPlan.patch))", sprache)
             } catch {
                 metaStatus = fehlerText(error, sprache)
                 status = metaStatus
             }
         }
+    }
+
+    func schalteFest(_ c: Comp) {
+        guard let q = c.quelle else { return }
+        if let i = festeComps.firstIndex(of: q) { festeComps.remove(at: i) } else { festeComps.append(q) }
     }
 
     func beendePartie() {

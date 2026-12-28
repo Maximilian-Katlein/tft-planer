@@ -777,53 +777,80 @@ public sealed class MetaResearchAgent
         Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0");
     }
 
-    private sealed record RohComp(string Slug, string Title, string Avg, string Patch, List<string> Board, List<HexPlatz> Hex, List<Kit> Kits, Dictionary<string, string> ImgUrls, Dictionary<string, int> Costs);
+    private sealed record RohComp(string Slug, string Title, string Avg, string Patch, List<string> Board, List<HexPlatz> Hex, List<Kit> Kits, Dictionary<string, string> ImgUrls, Dictionary<string, int> Costs, string? Quelle = null, string Zusatz = "");
+    public const int Anzahl = 6;
 
-    public async Task<Plan> UpdateMetaAsync(DataStore store, AboAnbieter provider, CoachModell model, string apiKey, AppLanguage lang, Rang rang, Action<string> reportProgress, CancellationToken ct)
+    public async Task<Plan> UpdateMetaAsync(DataStore store, AboAnbieter provider, CoachModell model, string apiKey, AppLanguage lang, Rang rang, IReadOnlyCollection<string> fest, Action<string> reportProgress, CancellationToken ct)
     {
-        reportProgress(Lang.T("Lade aktuelle Meta-Übersicht von tft.build…", "Fetching current meta from tft.build…", lang));
-        var indexHtml = await Http.GetStringAsync("https://tft.build/comps/", ct);
-        var slugs = Regex.Matches(indexHtml, @"/comps/([a-z0-9-]+)/")
-            .Select(m => m.Groups[1].Value).Where(s => s.Length >= 4).Distinct().Take(6).ToList();
-        if (slugs.Count == 0) throw new CoachException("Keine Comps auf tft.build gefunden.", "No comps found on tft.build.");
+        reportProgress(Lang.T("Lade aktuelle Comps von TFTAcademy…", "Fetching current comps from TFTAcademy…", lang));
+        var seiten = await Task.WhenAll(LadeAsync(Akademie.Seite, ct), LadeAsync("https://tft.build/comps/", ct), LadeAsync("https://tft.build/champions/", ct));
+        ct.ThrowIfCancellationRequested();
+        var slugs = Regex.Matches(seiten[1], @"/comps/([a-z0-9-]+)/")
+            .Select(m => m.Groups[1].Value).Where(s => s.Length >= 4).Distinct().ToList();
+        var ordner = Regex.Match(seiten[1], @"src=""([^""]*/champions)/da_[^""]+\.webp").Groups[1].Value;
+        var champions = Akademie.LiesChampions(seiten[2], ordner);
+        foreach (var u in store.Standard.Comps.SelectMany(c => c.Board.Concat(c.Phasen.SelectMany(p => p.Board))).Concat(store.AllUnits))
+            champions.TryAdd(u.Bild, new Champion(u.Name, u.Kosten, ""));
+        var (stand, gelesen) = Akademie.Lies(seiten[0], champions.Keys.ToHashSet());
+        var guides = Akademie.Waehle(gelesen, fest, Anzahl);
+        bool akademie = guides.Count >= 3;
+        var quelle = akademie ? "TFTAcademy" : "tft.build";
+        if (!akademie && slugs.Count == 0) throw new CoachException("Weder TFTAcademy noch tft.build erreichbar. Der bisherige Plan bleibt.", "Neither TFTAcademy nor tft.build can be reached. Your current plan stays.");
 
-        reportProgress(Lang.T($"Analysiere {slugs.Count} Top-Comps & 4×7-Aufstellungen…", $"Analyzing {slugs.Count} top comps & 4×7 hex layouts…", lang));
+        var gesucht = akademie
+            ? guides.Select(g => (g.Slug, Traeger: g.Traeger.Select(u => u.Key).ToList(), Board: g.Final.Select(u => u.Key).ToHashSet())).ToList()
+            : store.Plan.Comps.Concat(store.Standard.Comps).Where(c => c.Quelle is not null && fest.Contains(c.Quelle)).DistinctBy(c => c.Quelle)
+                .Select(c => (Slug: c.Quelle!, Traeger: c.Items.Select(k => k.Unit.Bild).ToList(), Board: c.Board.Select(u => u.Bild).ToHashSet())).ToList();
+        var passend = slugs.Where(s => gesucht.Any(g => g.Traeger.Contains(s.Split('-')[^1])));
+        slugs = (akademie ? passend : slugs.Take(Anzahl).Concat(passend)).Distinct().Take(16).ToList();
+
+        reportProgress(akademie
+            ? Lang.T($"Lese {guides.Count} Comps von TFTAcademy, Patch {stand}…", $"Reading {guides.Count} comps from TFTAcademy, patch {stand}…", lang)
+            : Lang.T("TFTAcademy ist nicht lesbar, nehme tft.build…", "TFTAcademy cannot be read, using tft.build…", lang));
         var rawComps = new List<RohComp>();
         var allImgs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var allCosts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var slug in slugs)
+        foreach (var (k, c) in champions)
         {
-            try
-            {
-                var html = await Http.GetStringAsync($"https://tft.build/comps/{slug}/", ct);
-                var rc = ParseCompPage(slug, html);
-                if (rc is not null)
-                {
-                    rawComps.Add(rc);
-                    foreach (var kv in rc.ImgUrls) allImgs[kv.Key] = kv.Value;
-                    foreach (var kv in rc.Costs) allCosts[kv.Key] = kv.Value;
-                }
-            }
-            catch { }
+            allCosts[k] = c.Kosten;
+            if (c.Bildpfad.Length > 0 && ordner.Length > 0) allImgs[k + ".webp"] = c.Bildpfad;
         }
+        var html = await Task.WhenAll(slugs.Select(s => LadeAsync($"https://tft.build/comps/{s}/", ct)));
+        var gebaut = slugs.Zip(html, ParseCompPage).OfType<RohComp>().ToList();
+        foreach (var rc in gebaut)
+        {
+            foreach (var kv in rc.ImgUrls) allImgs[kv.Key] = kv.Value;
+            foreach (var kv in rc.Costs) allCosts[kv.Key] = kv.Value;
+        }
+        RohComp? Partner(HashSet<string> board) => gebaut.Select(r => (Comp: r, Wert: Aehnlich(board, r.Board.Select(Key).ToHashSet()))).Where(x => x.Wert >= 0.6).OrderByDescending(x => x.Wert).FirstOrDefault().Comp;
+        if (akademie)
+        {
+            rawComps = guides.Select(g => AusAkademie(g, champions, store.Items, Partner(g.Final.Select(u => u.Key).ToHashSet()))).ToList();
+        }
+        else
+        {
+            var feste = gesucht.Select(g => (g.Slug, Comp: Partner(g.Board))).Where(x => x.Comp is not null).DistinctBy(x => x.Comp!.Slug).ToDictionary(x => x.Comp!.Slug, x => x.Slug);
+            rawComps = gebaut.Where((r, i) => i < Anzahl || feste.ContainsKey(r.Slug)).Select(r => r with { Quelle = feste.GetValueOrDefault(r.Slug) }).ToList();
+        }
+        var bilder = rawComps.SelectMany(r => r.Hex.Select(h => h.Bild)).Concat(guides.SelectMany(g => g.Frueh.Select(u => u.Key).Concat(g.Spaet))).Select(k => k + ".webp").Concat(rawComps.SelectMany(r => r.ImgUrls.Keys)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (rawComps.Count < 3) throw new CoachException("Zu wenige Comp-Seiten geladen.", "Too few comp pages loaded.");
 
-        var patch = rawComps.FirstOrDefault(r => !string.IsNullOrEmpty(r.Patch))?.Patch ?? store.Plan.Patch;
+        var patch = akademie && stand.Length > 0 ? stand : rawComps.FirstOrDefault(r => !string.IsNullOrEmpty(r.Patch))?.Patch ?? store.Plan.Patch;
         reportProgress(Lang.T($"KI-Agent ({provider.Short()}) erstellt Spielpläne für Patch {patch}…", $"AI Agent ({provider.Short()}) building plans for Patch {patch}…", lang));
 
         var overview = string.Join("\n", rawComps.Select((r, idx) =>
-            $"[{idx}] slug={r.Slug} | {r.Title} | avg={r.Avg} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
+            $"[{idx}] slug={r.Slug} | {r.Title} | avg={(r.Avg.Length > 0 ? r.Avg : "unbekannt")}{r.Zusatz} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
 
         var items = KnownItems(rawComps.SelectMany(r => r.Kits), store.Plan);
-        var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal));
+        var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal), quelle, rawComps.Where(r => r.Quelle is not null && fest.Contains(r.Quelle)).Select(r => r.Slug).ToList());
 
         var answer = await _coach.RunTextPromptAsync(provider, model, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
         var json = LiveRat.ExtractJsonObject(answer) ?? throw CoachException.Unreadable(answer);
 
         reportProgress(Lang.T("Lade fehlende Champion-/Item-Icons & baue Team-Codes…", "Downloading missing icons & building team codes…", lang));
         Directory.CreateDirectory(store.UserImgDir);
-        foreach (var (fileName, relUrl) in allImgs)
+        foreach (var (fileName, relUrl) in allImgs.Where(b => bilder.Contains(b.Key)))
         {
             var target = Path.Combine(store.UserImgDir, fileName);
             var bundled = Path.Combine(store.ResourcesDir, "img", fileName);
@@ -843,12 +870,46 @@ public sealed class MetaResearchAgent
         try
         {
             using var doc = JsonDocument.Parse(json);
-            comps = BuildComps(doc.RootElement, rawComps, allCosts, store.LoadChampionIds(), items);
+            comps = BuildComps(doc.RootElement, rawComps, allCosts, store.LoadChampionIds(), items, fest);
         }
         catch (JsonException) { throw CoachException.Unreadable(answer); }
         if (comps.Count == 0)
             throw new CoachException("Antwort passt zu keiner geladenen Comp, alter Plan bleibt.", "The answer matches none of the loaded comps, keeping the old plan.");
-        return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), comps);
+        return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), Akademie.MitFesten(comps, fest, store.Plan, store.Standard), Quelle: quelle);
+    }
+
+    private static async Task<string> LadeAsync(string url, CancellationToken ct)
+    {
+        try { return await Http.GetStringAsync(url, ct); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { return ""; }
+    }
+
+    private static double Aehnlich(HashSet<string> a, HashSet<string> b) => a.Count + b.Count == 0 ? 0 : (double)a.Count(b.Contains) / a.Union(b).Count();
+
+    private static RohComp AusAkademie(AkademieComp g, Dictionary<string, Champion> champions, ItemBuch buch, RohComp? partner)
+    {
+        string Name(string key) => champions.TryGetValue(key, out var c) ? c.Name : key;
+        List<ItemInfo> Items(IEnumerable<string> bilder) => bilder.Where(b => buch.Name(b) != b).Select(b => new ItemInfo(buch.Name(b), b)).ToList();
+        var traeger = g.Traeger.Select(u => u.Key).ToHashSet();
+        var plaetze = partner?.Hex.DistinctBy(h => h.Bild).ToDictionary(h => h.Bild) ?? [];
+        var hex = g.Final.Select(u =>
+        {
+            var p = plaetze.GetValueOrDefault(u.Key);
+            var rolle = p?.Rolle ?? (u.Key == g.Haupt ? "carry" : u.Reihe <= 1 ? "tank" : traeger.Contains(u.Key) ? "carry" : "support");
+            return new HexPlatz(Name(u.Key), u.Key, champions[u.Key].Kosten, p?.Row ?? u.Reihe!.Value, p?.Col ?? u.Spalte!.Value, rolle, Math.Max(u.Sterne, p?.Sterne ?? 1));
+        }).ToList();
+        var kits = g.Traeger.Select(u => new Kit(new UnitInfo(Name(u.Key), u.Key, champions[u.Key].Kosten), Items(u.Items))).Where(k => k.Items.Count > 0).ToList();
+        string Unit(AkademieUnit u) => Name(u.Key) + (Items(u.Items) is { Count: > 0 } i ? $"({string.Join("+", i.Select(x => x.Name))})" : "");
+        var zusatz = $" | Stufe {g.Stufe} | Stil {g.Stil} | Early: {string.Join(", ", g.Frueh.Select(Unit))} | Karussell: {string.Join(", ", Items(g.Karussell).Select(i => i.Name))} | Später: {string.Join(", ", g.Spaet.Select(Name))} | Hinweise: {g.Tipps}";
+        return new RohComp(g.Slug, g.Titel, partner?.Avg ?? "", "", hex.Select(h => h.Name).ToList(), hex, kits, [], [], g.Slug, zusatz);
+    }
+
+    public static List<Comp> BaueAkademie(string json, string html, DataStore store, IReadOnlyCollection<string> fest)
+    {
+        var champions = store.AllUnits.ToDictionary(u => u.Bild, u => new Champion(u.Name, u.Kosten, ""));
+        var roh = Akademie.Waehle(Akademie.Lies(html, champions.Keys.ToHashSet()).Comps, fest, Anzahl).Select(g => AusAkademie(g, champions, store.Items, null)).ToList();
+        using var doc = JsonDocument.Parse(json);
+        return Akademie.MitFesten(BuildComps(doc.RootElement, roh, champions.ToDictionary(c => c.Key, c => c.Value.Kosten), store.LoadChampionIds(), KnownItems(roh.SelectMany(r => r.Kits), store.Plan), fest), fest, store.Plan, store.Standard);
     }
 
     private static Dictionary<string, ItemInfo> KnownItems(IEnumerable<Kit> kits, Plan? plan)
@@ -861,7 +922,7 @@ public sealed class MetaResearchAgent
         return all.DistinctBy(i => Key(i.Name)).ToDictionary(i => Key(i.Name));
     }
 
-    public static string BuildMetaPrompt(string patch, WissensBasis wissen, Rang rang, IEnumerable<string> itemNames)
+    public static string BuildMetaPrompt(string patch, WissensBasis wissen, Rang rang, IEnumerable<string> itemNames, string quelle = "TFTAcademy", IReadOnlyCollection<string>? pflicht = null)
     {
         var timeless = wissen.OnlyTimeless().ForRank(rang);
         var regeln = string.Join("\n", timeless.Grundlagen.Select(g => $"- {g.De}").Concat(timeless.Regeln.Select(r =>
@@ -870,13 +931,14 @@ public sealed class MetaResearchAgent
             return $"- [{r.Thema}{(wann.Length > 0 ? ", " + wann : "")}{(r.Stil is { Count: > 0 } ? ", " + string.Join(", ", r.Stil) : "")}] {r.De}";
         })));
         return $$"""
-        Du bist ein TFT-Meta-Research-Agent. Wähle aus den Live-Daten von tft.build (Patch {{patch}}) die 5 besten Comps und erzeuge je Comp einen präzisen Spielplan. Der Spieler ist: {{rang.Title(AppLanguage.De)}}.
+        Du bist ein TFT-Meta-Research-Agent. Erzeuge aus den Live-Daten von {{quelle}} (Patch {{patch}}) für die {{Anzahl}} besten Comps je einen präzisen Spielplan, in der Reihenfolge der Liste. Der Spieler ist: {{rang.Title(AppLanguage.De)}}.{{(pflicht is { Count: > 0 } ? $"\nDiese Comps sind Pflicht und müssen dabei sein: {string.Join(", ", pflicht)}." : "")}}
 
         GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
         {{regeln}}
 
         Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
         Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
+        Steht "Early" in den Daten, ist das das Board für Stage 2 samt Item-Haltern. "Später" sind Units für Level 9 und 10. "Hinweise" sind nur Information: Formuliere eigene, kurze Texte und übernimm keine Sätze.
         Alle Texte schreibst du auf Deutsch und zusätzlich im Feld "en" auf natürlichem Englisch, nie gemischt. "aktion" bleibt immer Sammeln, Leveln oder Rollen.
         Antworte AUSSCHLIESSLICH mit validem JSON ohne Markdown:
         {
@@ -909,7 +971,7 @@ public sealed class MetaResearchAgent
 
     public static Uri ImageUrl(string path) => new(new Uri("https://tft.build/"), path);
 
-    private static List<Comp> BuildComps(JsonElement root, List<RohComp> rawComps, Dictionary<string, int> costs, Dictionary<string, int> ids, Dictionary<string, ItemInfo> itemList)
+    private static List<Comp> BuildComps(JsonElement root, List<RohComp> rawComps, Dictionary<string, int> costs, Dictionary<string, int> ids, Dictionary<string, ItemInfo> itemList, IReadOnlyCollection<string> fest)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("comps", out var list) || list.ValueKind != JsonValueKind.Array) return [];
         var bySlug = rawComps.DistinctBy(r => r.Slug, StringComparer.OrdinalIgnoreCase).ToDictionary(r => r.Slug, StringComparer.OrdinalIgnoreCase);
@@ -924,7 +986,8 @@ public sealed class MetaResearchAgent
 
         static IEnumerable<JsonElement> List(JsonElement el, string prop) =>
             el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
-        var champions = rawComps.SelectMany(r => r.Board.Concat(r.Kits.Select(k => k.Unit.Name))).Select(Key).ToHashSet();
+        var champions = rawComps.SelectMany(r => r.Board.Concat(r.Kits.Select(k => k.Unit.Name))).Select(Key).Concat(costs.Keys).ToHashSet();
+        int frei = Math.Max(0, Anzahl - rawComps.Count(r => r.Quelle is not null && fest.Contains(r.Quelle)));
         List<ItemInfo> ItemsOf(JsonElement el, string prop) => List(el, prop)
             .Where(x => x.ValueKind == JsonValueKind.String).Select(x => itemList.GetValueOrDefault(Key(x.GetString()!))).OfType<ItemInfo>().ToList();
         List<Kit>? Holders(JsonElement phase)
@@ -941,9 +1004,10 @@ public sealed class MetaResearchAgent
         foreach (var item in list.EnumerateArray())
         {
             source++;
-            if (built.Count >= 5 || item.ValueKind != JsonValueKind.Object) continue;
+            if (item.ValueKind != JsonValueKind.Object) continue;
             var slug = Text(item, "slug", "");
             if (!bySlug.TryGetValue(slug, out var roh) || !seen.Add(slug)) continue;
+            if (!(roh.Quelle is not null && fest.Contains(roh.Quelle)) && frei-- <= 0) continue;
 
             var hexByKey = roh.Hex.DistinctBy(h => h.Bild, StringComparer.OrdinalIgnoreCase).ToDictionary(h => h.Bild, StringComparer.OrdinalIgnoreCase);
             var boardUnits = roh.Board.Select(Unit).ToList();
@@ -973,9 +1037,9 @@ public sealed class MetaResearchAgent
             var order = ItemsOf(item, "reihenfolge").Take(5).ToList();
             var codeHex = string.Concat(roh.Board.Take(10).Where(n => ids.ContainsKey(Key(n))).Select(n => ids[Key(n)].ToString("x3")));
             built.Add((source, new Comp(Text(item, "name", roh.Title), Text(item, "stil", "Fast 8"), start, Text(item, "pivot", ""), Text(item, "pivotKurz", ""),
-                string.IsNullOrEmpty(roh.Avg) ? "4.3" : roh.Avg, "02" + codeHex.PadRight(30, '0') + "TFTSet19",
+                string.IsNullOrEmpty(roh.Avg) ? "–" : roh.Avg, "02" + codeHex.PadRight(30, '0') + "TFTSet19",
                 LiveRat.ReadInt(item, "pivotZu") ?? -1, boardUnits, roh.Kits, plan, HexOrdnung.Entzerren(roh.Hex),
-                new CompText(English(item, "name"), English(item, "stil"), English(item, "start"), English(item, "pivot"), English(item, "pivotKurz")), ItemPlan: order.Count > 0 ? new ItemPlan(order, [], []) : null)));
+                new CompText(English(item, "name"), English(item, "stil"), English(item, "start"), English(item, "pivot"), English(item, "pivotKurz")), ItemPlan: order.Count > 0 ? new ItemPlan(order, [], []) : null, Quelle: roh.Quelle)));
         }
 
         return built.Select((b, idx) =>
@@ -991,7 +1055,7 @@ public sealed class MetaResearchAgent
         var raw = slugs.Select(s => new RohComp(s, s, "4.1", "19.2", units.ToList(),
             units.Select(u => new HexPlatz(u, Key(u), 1, 0, 2, "tank")).ToList(), [new Kit(new UnitInfo("Vayne", "vayne", 4), [new ItemInfo("Guinsoo's Rageblade", "guinsoo")])], new(), new())).ToList();
         using var doc = JsonDocument.Parse(json);
-        return BuildComps(doc.RootElement, raw, new(), new(), KnownItems(raw.SelectMany(r => r.Kits), null));
+        return BuildComps(doc.RootElement, raw, new(), new(), KnownItems(raw.SelectMany(r => r.Kits), null), []);
     }
 
     private static string Key(string name) => TextUtil.Key(name);

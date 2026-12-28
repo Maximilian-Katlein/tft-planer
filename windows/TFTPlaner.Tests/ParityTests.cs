@@ -106,9 +106,9 @@ public sealed class ParityTests
         e.Neu(["draven", "gwen", "olaf", "sona", "zac"]);
         Assert.Equal(["varus"], e.Gekauft);
 
-        var hud = new HudStand(null, null, ["Vayne"]).WithShop(["Garen 4", "Kai'Sa", "Vayne", "Synthwave", "• 4"], LoadStore());
+        var hud = new HudStand(null, null, ["Vayne"]).WithShop(["Jhin 4", "Kai'Sa", "Vayne", "Synthwave", "• 4"], LoadStore());
         Assert.Equal(["Vayne", "Kai'Sa"], hud.ShopNamen);
-        Assert.Equal(["garen", "kaisa", "vayne"], hud.ShopAlle);
+        Assert.Equal(["jhin", "kaisa", "vayne"], hud.ShopAlle);
     }
 
     private static Pixelbild Bench(int width, int height, params int[] slots)

@@ -513,8 +513,8 @@ struct KontoUndMetaSheet: View {
 
             GroupBox(L("KI-Meta-Research-Agent", "AI Meta Research Agent", s)) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(L("Der Agent lädt die aktuellen Top-Comps inkl. 4×7-Hex-Positionen von tft.build, baut frische Spielpläne & Pivot-Regeln mit deinem verbundenen KI-Abo und aktualisiert die App sofort live.",
-                           "The agent fetches current top comps including 4×7 hex layouts from tft.build, builds fresh phase plans & pivot rules with your connected AI subscription, and updates the app live.", s))
+                    Text(L("Der Agent lädt die besten Comps von TFTAcademy, ergänzt Schnitt und Positionen von tft.build und baut daraus mit deinem KI-Abo neue Spielpläne. Angeheftete Comps bleiben immer dabei.",
+                           "The agent loads the best comps from TFTAcademy, adds average placement and positions from tft.build, and builds new game plans with your AI subscription. Pinned comps always stay.", s))
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                     if z.anbieter == .claude || (z.anbieter == .api && z.apiKey.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-")) {
                         HStack {
@@ -589,6 +589,7 @@ struct CompsSeite: View {
                 }.padding(.bottom, 8)
                 ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in
                     let c = Daten.plan.comps[i].fuer(s)
+                    HStack(spacing: 2) {
                     Button { z.waehle(i) } label: {
                         HStack {
                             if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
@@ -602,6 +603,14 @@ struct CompsSeite: View {
                         .background(z.compIndex == i ? Color(red: 0.87, green: 0.92, blue: 1) : .clear)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }.buttonStyle(.plain)
+                    if let q = c.quelle {
+                        let fest = z.festeComps.contains(q)
+                        Button { z.schalteFest(c) } label: {
+                            Image(systemName: fest ? "pin.fill" : "pin").font(.system(size: 13)).foregroundStyle(fest ? Color.accentColor : .secondary).padding(7).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .help(fest ? L("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", s) : L("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", s))
+                    }
+                    }
                 }
                 Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 10)
                 Spacer()
@@ -609,7 +618,7 @@ struct CompsSeite: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)
                 UpdateZeile(z: z, update: z.update).padding(.bottom, 8)
-                Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13))
+                Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\(Daten.plan.quelle.map { " · \($0)" } ?? "")\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13))
             }
             .id(z.planRevision)
             .padding(24).frame(width: 300)

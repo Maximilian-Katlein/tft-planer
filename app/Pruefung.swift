@@ -41,6 +41,19 @@ private func phase(_ ab: String) -> Phase {
     soll(gebaut.first?.phasen.map(\.ab) == ["2-1", "4-1"] && gebaut.allSatisfy { !$0.phasen.isEmpty && felder($0.aufstellung ?? []) == 4 }, "Meta-Agent: Phasen und Felder")
     soll(MetaResearchAgent.pruefeAufbau([["slug": "x"]], slugs: ["eins"]).isEmpty, "Meta-Agent: nichts Passendes")
 
+    let std = Daten.standardPlan
+    soll(Set(Akademie.standard).isSubset(of: std.comps.compactMap(\.quelle)) && std.basis != nil && std.quelle == "TFTAcademy", "Ahri und Draven sind mitgeliefert")
+    if let h = try? String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "windows/TFTPlaner.Tests/tftacademy.html"), encoding: .utf8) {
+        let (stand, comps) = Akademie.lies(h, champions: Set(Daten.alleUnits.map(\.bild)))
+        soll(stand == "19.2b" && comps.map(\.slug) == ["set-19-draven-kaisa", "set-19-ahri-yuumi", "set-19-zweite"], "TFTAcademy: Reihenfolge, private, unvollständige und schwache Comps fehlen")
+        soll(comps.first?.final.count == 8 && comps.first?.traeger.map(\.key) == ["draven", "kaisa", "braum"] && comps.first?.final.first { $0.key == "draven" }?.platz == 26, "TFTAcademy: Units, Träger und Felder")
+        soll(Akademie.waehle(comps, fest: ["set-19-zweite"], anzahl: 1).map(\.slug) == ["set-19-zweite"], "TFTAcademy: angeheftete Comp zuerst")
+        let neu = MetaResearchAgent.baueAkademie([["slug": "set-19-zweite", "phasen": [["ab": "2-1", "board": ["Olaf"]]]]], html: h, fest: Akademie.standard)
+        soll(neu.compactMap(\.quelle) == ["set-19-zweite"] + Akademie.standard && neu.first?.schnitt == "–" && neu.enumerated().allSatisfy { neu.indices.contains($1.pivotZu) && $1.pivotZu != $0 }, "Angeheftete Comps bleiben, auch wenn die KI sie weglässt")
+        soll(!neu[1].pivot.contains("Vayne") && neu[1].pivot.contains(neu[neu[1].pivotZu].name), "Pivot zeigt nur auf eine vorhandene Comp")
+    } else { soll(false, "Beispielseite von TFTAcademy fehlt") }
+    soll(Akademie.lies("<html>Patch 19.3</html>", champions: ["ahri"]).comps.isEmpty && Akademie.lies(#"<script type="application/json" data-url="/api/tierlist/comps?set=19">kaputt</script>"#, champions: ["ahri"]).comps.isEmpty, "TFTAcademy: unlesbare Seite ergibt keine Comps")
+
     let gold = ShopAbgleich.erkenneHud(aus: [HudZeile(text: "Lvl. 6", x: 0.1, y: 0.3), HudZeile(text: "12", x: 0.2, y: 0.3), HudZeile(text: "4", x: 0.46, y: 0.3)])
     soll(gold.gold == 4 && gold.level == 6, "Kleines Gold über die Position")
     soll(ShopAbgleich.erkenneHud(aus: ["Lvl. 6", "4", "12"]).gold == 12, "Gold ohne Position wie bisher")
@@ -155,7 +168,7 @@ private func phase(_ ab: String) -> Phase {
     soll(e.gekauft == ["varus"], "Kurz übersehener Name ist kein Kauf")
     e.neu(["draven", "gwen", "olaf", "sona", "zac"])
     soll(e.gekauft == ["varus"], "Neuer Shop ist kein Kauf")
-    soll(HudStand(level: nil, gold: nil, shopNamen: ["Vayne"]).mitShop(["Garen 4", "Kai'Sa", "Vayne", "Synthwave", "• 4"]) == HudStand(level: nil, gold: nil, shopNamen: ["Vayne", "Kai'Sa"], shopAlle: ["garen", "kaisa", "vayne"]), "Shop kennt alle Champions")
+    soll(HudStand(level: nil, gold: nil, shopNamen: ["Vayne"]).mitShop(["Jhin 4", "Kai'Sa", "Vayne", "Synthwave", "• 4"]) == HudStand(level: nil, gold: nil, shopNamen: ["Vayne", "Kai'Sa"], shopAlle: ["jhin", "kaisa", "vayne"]), "Shop kennt alle Champions")
     let vayne = Daten.plan.comps[2]
     soll(vayne.behalten(ab: 1).contains("varus") && !vayne.behalten(ab: 4).contains("varus"), "Halter bleibt, bis der Carry da ist")
     let rat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","bank":["Olaf 85",null,3],"verkaufen":[{"platz":"1","unit":"Olaf","grund":"Zins"},7,{"unit":"Olaf"}]}"#, comps: Daten.plan.comps)
@@ -164,7 +177,7 @@ private func phase(_ ab: String) -> Phase {
 
 private func pruefeRangUndItems(_ soll: (Bool, String) -> Void) {
     let plan = Daten.plan
-    soll(plan.reihenfolge(fuer: .ohne) == [0, 3, 1, 4, 2] && plan.reihenfolge(fuer: .diamant).first == 1, "Reihenfolge der Comps je Rang")
+    soll(plan.reihenfolge(fuer: .ohne) == [0, 3, 1, 4, 2, 5] && plan.reihenfolge(fuer: .diamant).first == 1, "Reihenfolge der Comps je Rang")
     soll(plan.comps[0].schnitt(fuer: .ohne) == "3.94" && plan.comps[1].schnitt(fuer: .meister) == "3.91", "Schnitt je Rang")
     var items = Set<String>()
     for c in plan.comps {
@@ -388,8 +401,8 @@ private func pruefeItems(_ soll: (Bool, String) -> Void) {
     let qiyana = ItemPlaner.rat(comp: Daten.plan.comps[1], phaseIndex: 2, lage: ItemLage(traeger: [t("qiyana", ["da_handofjustice"])]))
     soll(qiyana.status[0].filter { $0 == .da }.count == 1, "Doppelt geplantes Item zählt einzeln")
 
-    let r11 = rat(4, ItemLage(traeger: [t("olaf", ["da_component_giantsbelt", garg])], lager: ["da_component_tearofthegoddess"]))
-    soll(r11.schritte.contains { $0.item.bild == "da_spiritvisage" && $0.unit.bild == "olaf" }, "Zwischenträger wird weitergebaut")
+    let r11 = rat(4, ItemLage(traeger: [t("olaf", ["da_component_giantsbelt", garg])], lager: ["da_component_chainvest"]))
+    soll(r11.schritte.contains { $0.item.bild == "da_sunfirecape" && $0.unit.bild == "olaf" }, "Zwischenträger wird weitergebaut")
     let r12 = rat(phase, ItemLage(traeger: [t("vayne", [rage])], lager: ["da_giantslayer"]))
     soll(r12.schritte.map(\.item.bild) == ["da_giantslayer"] && r12.schritte.first?.unit.bild == "vayne", "Fertige Alternative wird angelegt")
 

@@ -69,8 +69,8 @@ extension Comp {
 
 extension Plan {
     func reihenfolge(fuer rang: Rang) -> [Int] {
-        let werte = comps.map { $0.raenge?[rang.statistik] }
-        guard werte.allSatisfy({ $0 != nil }) else { return Array(comps.indices) }
-        return comps.indices.sorted { (werte[$0]!, $0) < (werte[$1]!, $1) }
+        guard comps.contains(where: { $0.raenge?[rang.statistik] != nil }) else { return Array(comps.indices) }
+        let werte = comps.map { $0.raenge?[rang.statistik] ?? Double($0.schnitt) ?? 9 }
+        return comps.indices.sorted { (werte[$0], $0) < (werte[$1], $1) }
     }
 }
