@@ -37,6 +37,9 @@ public sealed class FilmAufnahme
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int SetzeSchalter(IntPtr selbst, byte wert);
 
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int LiesStand(IntPtr selbst, int spur, ref SinkWriterStatistics stand);
+
     private readonly ManualResetEvent _stopp = new(false);
     private readonly AutoResetEvent _neu = new(false);
     private readonly TaskCompletionSource<DateTime> _begonnen = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -44,7 +47,7 @@ public sealed class FilmAufnahme
     private readonly Thread _faden;
     private readonly IntPtr _fenster;
     private readonly int _prozess;
-    private readonly Action? _abgebrochen;
+    private readonly Action<Exception?>? _abgebrochen;
 
     public string Pfad { get; }
     public int Bilder { get; private set; }
@@ -57,14 +60,14 @@ public sealed class FilmAufnahme
         return ((int)(b / 2) * 2, (int)(h / 2) * 2);
     }
 
-    private FilmAufnahme(IntPtr fenster, int prozess, string pfad, Action? abgebrochen)
+    private FilmAufnahme(IntPtr fenster, int prozess, string pfad, Action<Exception?>? abgebrochen)
     {
         (_fenster, _prozess, Pfad, _abgebrochen) = (fenster, prozess, pfad, abgebrochen);
         _faden = new Thread(Laufe) { IsBackground = true, Name = "Film", Priority = ThreadPriority.BelowNormal };
         _faden.SetApartmentState(ApartmentState.MTA);
     }
 
-    public static async Task<(FilmAufnahme Aufnahme, DateTime Beginn)> StarteAsync(IntPtr fenster, int prozess, string pfad, Action? abgebrochen = null)
+    public static async Task<(FilmAufnahme Aufnahme, DateTime Beginn)> StarteAsync(IntPtr fenster, int prozess, string pfad, Action<Exception?>? abgebrochen = null)
     {
         var a = new FilmAufnahme(fenster, prozess, pfad, abgebrochen);
         a._faden.Start();
@@ -99,17 +102,19 @@ public sealed class FilmAufnahme
     private void Laufe()
     {
         bool abgerissen = false;
+        Exception? grund = null;
         try { abgerissen = Aufnehmen(); }
         catch (Exception e)
         {
             abgerissen = _begonnen.Task.IsCompletedSuccessfully;
+            grund = e;
             _begonnen.TrySetException(e);
         }
         finally
         {
             _begonnen.TrySetException(new OperationCanceledException());
             _fertig.TrySetResult();
-            if (abgerissen && !_stopp.WaitOne(0)) _abgebrochen?.Invoke();
+            if (abgerissen && !_stopp.WaitOne(0)) _abgebrochen?.Invoke(grund);
         }
     }
 
@@ -228,33 +233,36 @@ public sealed class FilmAufnahme
         }
 
         bool weg = false;
-        while (!weg)
+        try
         {
-            if (WaitHandle.WaitAny([_stopp, _neu], 10) == 0) break;
-            Sammle();
-            long t = Jetzt() - null_;
-            bool neu = wartend is not null && t >= faellig;
-            if (neu || t - zuletzt >= 1_000_000)
+            while (!weg)
             {
-                if (neu) Zeichne();
-                if (schreiber.Stau < 45 || t - geschrieben >= 10_000_000)
+                if (WaitHandle.WaitAny([_stopp, _neu], 10) == 0) break;
+                Sammle();
+                long t = Jetzt() - null_;
+                bool neu = wartend is not null && t >= faellig;
+                if (neu || t - zuletzt >= 1_000_000)
                 {
-                    schreiber.Bild(t);
-                    geschrieben = t;
-                    Bilder++;
+                    if (neu) Zeichne();
+                    if (schreiber.Stau < 45 || t - geschrieben >= 10_000_000)
+                    {
+                        schreiber.Bild(t);
+                        geschrieben = t;
+                        Bilder++;
+                    }
+                    zuletzt = t;
+                    faellig = Math.Max(faellig + Takt, t + Takt / 2);
                 }
-                zuletzt = t;
-                faellig = Math.Max(faellig + Takt, t + Takt / 2);
+                Klang();
+                weg = geschlossen || !IsWindow(_fenster);
             }
+            long ende = Jetzt() - null_;
+            if (ende - geschrieben >= Takt) schreiber.Bild(ende);
+            wartend?.Dispose();
             Klang();
-            weg = geschlossen || !IsWindow(_fenster);
+            if (ton is not null) Stille(ende * TonAufnahme.Rate / 10_000_000);
         }
-        long ende = Jetzt() - null_;
-        if (ende - geschrieben >= Takt) schreiber.Bild(ende);
-        wartend?.Dispose();
-        Klang();
-        if (ton is not null) Stille(ende * TonAufnahme.Rate / 10_000_000);
-        schreiber.Schliesse();
+        finally { schreiber.Schliesse(); }
         return weg;
     }
 
@@ -307,8 +315,10 @@ public sealed class FilmAufnahme
         {
             get
             {
-                var s = _ziel!.GetStatistics(_bildSpur);
-                return (long)s.NumSamplesReceived - (long)s.NumSamplesEncoded;
+                var stand = new SinkWriterStatistics { Cb = Marshal.SizeOf<SinkWriterStatistics>() };
+                var zeiger = _ziel!.NativePointer;
+                var lies = Marshal.GetDelegateForFunctionPointer<LiesStand>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(zeiger), 13 * IntPtr.Size));
+                return lies(zeiger, _bildSpur, ref stand) < 0 ? 0 : (long)stand.NumSamplesReceived - (long)stand.NumSamplesEncoded;
             }
         }
 

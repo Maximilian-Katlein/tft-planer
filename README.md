@@ -26,7 +26,7 @@ In the first rounds it finds the comp your start fits and tells you when to buy 
 
 ![Match review with timeline, mistakes and the round they happened in](docs/match-review.png)
 
-After the match an AI reviews the recording and names your mistakes. Every 5 matches the live coach gets instructions made for you.
+After the match an AI reviews the recording and names your mistakes (Windows, sample data from a simulated match). Every 5 matches the live coach gets instructions made for you.
 
 What is new in each version is in the [changelog](CHANGELOG.md).
 

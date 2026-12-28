@@ -1648,7 +1648,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if a.contains("--meta-test") { metaTest() }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }
-        if a.contains("--analyse-test") { analyseTest() }
+        if a.contains("--analyse-test") { analyseTest(a.filter { $0.hasSuffix(".jpg") }) }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--spaeher-test"), i + 2 < a.count { spaeherTest(a[i + 1], Int(a[i + 2]) ?? 0) }

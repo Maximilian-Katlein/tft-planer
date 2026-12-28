@@ -468,7 +468,7 @@ public static class Program
             var dauer = uhr.Elapsed.TotalSeconds;
             await state.Film.Fertigstellung;
             var videos = state.Rekorder.Videos(partien.Partien[0].Id);
-            Soll(!state.Film.Laeuft && videos.Count >= 1, $"Video gehört zur Partie: {videos.Count}");
+            Soll(!state.Film.Laeuft && videos.Count == 1 && state.Film.Fehler is null, $"Ein durchgehendes Video gehört zur Partie: {videos.Count}, {state.Film.Fehler ?? "ohne Fehler"}");
             if (videos.Count >= 1)
             {
                 video = videos[0];
