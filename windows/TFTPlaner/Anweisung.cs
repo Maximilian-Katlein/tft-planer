@@ -18,12 +18,13 @@ public sealed class OverlayStil(double deckkraft)
     public double Deckkraft { get; } = Math.Clamp(deckkraft, 0, 1);
     public bool Hell => Deckkraft < 0.6;
     public Brush Text => Hell ? Brushes.White : Kachel.Tinte;
-    public Brush Zweit => Hell ? Kachel.Fest(224, 224, 224) : Kachel.Fest(92, 105, 122);
-    public Brush Gruen => Hell ? Kachel.Fest(125, 240, 158) : Kachel.Fest(26, 122, 66);
-    public Brush Rot => Hell ? Kachel.Fest(255, 153, 158) : Kachel.Fest(204, 13, 26);
-    public Brush Blau => Hell ? Kachel.Fest(153, 204, 255) : Kachel.Fest(28, 94, 209);
-    public Brush Orange => Hell ? Kachel.Fest(255, 189, 107) : Kachel.Fest(184, 74, 0);
-    public Brush Violett => Hell ? Kachel.Fest(204, 184, 255) : Kachel.Fest(74, 23, 196);
+    public Brush Zweit => Hell ? Brushes.White : Kachel.Fest(92, 105, 122);
+    public Brush Gruen { get; } = Kachel.Fest(26, 122, 66);
+    public Brush Rot { get; } = Kachel.Fest(204, 13, 26);
+    public Brush Blau { get; } = Kachel.Fest(28, 94, 209);
+    public Brush Orange { get; } = Kachel.Fest(184, 74, 0);
+    public Brush Violett { get; } = Kachel.Fest(74, 23, 196);
+    public Brush Schrift(Brush farbe) => Hell ? Brushes.White : farbe;
     public Effect? Schatten => Hell ? new DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 0, Opacity = 1 } : null;
 
     public Brush Grund(bool pivot = false)
@@ -62,7 +63,7 @@ public static class Anweisung
         return r;
     }
 
-    public static UIElement Karte(AppState state, double f, OverlayStil stil)
+    public static UIElement Karte(AppState state, double breite, double f, OverlayStil stil)
     {
         var lang = state.Language;
         var store = state.Store;
@@ -89,7 +90,7 @@ public static class Anweisung
             : state.AutoBeiRunde
                 ? Lang.T($"Coach ({name}) bereit. Er prüft bei jedem Rundenwechsel und mit Ctrl+Alt+F.", $"Coach ({name}) ready. It checks on every round change and with Ctrl+Alt+F.", lang)
                 : Lang.T($"Coach ({name}) bereit. Ctrl+Alt+F holt eine Empfehlung.", $"Coach ({name}) ready. Press Ctrl+Alt+F for advice.", lang));
-        var textFarbe = state.CoachFehler is not null && rat is null ? stil.Rot : stil.Text;
+        var textFarbe = state.CoachFehler is not null && rat is null ? stil.Schrift(stil.Rot) : stil.Text;
 
         UIElement PivotTafel(bool kurz)
         {
@@ -164,15 +165,19 @@ public static class Anweisung
             e.Margin = new Thickness(0, 0, 0, abstand * f);
             inhalt.Children.Add(e);
         }
-        void Punkt(string z, string kopf, Brush b, UIElement was)
+        FrameworkElement Punkt(string z, string kopf, Brush b, UIElement was)
         {
-            var k = Reihe(Zeichen(z, 12 * f, b), Wort(kopf, 13 * f, FontWeights.Bold, b));
+            var k = Reihe(Zeichen(z, 12 * f, stil.Schrift(b)), Wort(kopf, 13 * f, FontWeights.Bold, stil.Schrift(b)));
             ((TextBlock)k.Children[1]).Margin = new Thickness(5 * f, 0, 0, 0);
-            k.Margin = new Thickness(0, 0, 0, 4 * f);
+            var tafel = new Border
+            {
+                Background = stil.Hell ? b : Brushes.Transparent, CornerRadius = new CornerRadius(5), HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = stil.Hell ? new Thickness(7 * f, 1 * f, 7 * f, 2 * f) : new Thickness(0), Margin = new Thickness(0, 0, 0, 4 * f), Child = k
+            };
             var p = new StackPanel();
-            p.Children.Add(k);
+            p.Children.Add(tafel);
             p.Children.Add(was);
-            Dazu(p);
+            return p;
         }
         UIElement Unit(UnitInfo u, string? zusatz)
         {
@@ -189,7 +194,7 @@ public static class Anweisung
         {
             if (string.IsNullOrWhiteSpace(was)) return;
             var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13.5 * f, Foreground = stil.Text };
-            tb.Inlines.Add(new Run(kopf + ": ") { FontWeight = FontWeights.Bold, Foreground = b });
+            tb.Inlines.Add(new Run(kopf + ": ") { FontWeight = FontWeights.Bold, Foreground = stil.Schrift(b) });
             tb.Inlines.Add(new Run(was));
             Dazu(tb, 5);
         }
@@ -205,14 +210,15 @@ public static class Anweisung
                 w.Margin = new Thickness(0, 0, 12 * f, 4 * f);
                 reihe.Children.Add(w);
             }
-            Punkt(Wagen, rat is not null ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe);
+            Dazu(Punkt(Wagen, rat is not null ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
         }
         Dazu(Wort(text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
+        FrameworkElement? fehlt = null, verkauf = null;
         if (offen.Count > 0)
         {
             var reihe = new WrapPanel();
             foreach (var u in offen) reihe.Children.Add(Unit(u, $"{u.Kosten} {Lang.T("Gold", "gold", lang)}"));
-            Punkt(Lupe, Lang.T("Fehlt noch", "Still missing", lang), stil.Violett, reihe);
+            fehlt = Punkt(Lupe, Lang.T("Fehlt noch", "Still missing", lang), stil.Violett, reihe);
         }
         if (state.Verkauf.Count > 0)
         {
@@ -231,7 +237,22 @@ public static class Anweisung
                 reihe.Children.Add(tb);
                 liste.Children.Add(reihe);
             }
-            Punkt(Minus, Lang.T("Verkaufen", "Sell", lang), stil.Rot, liste);
+            verkauf = Punkt(Minus, Lang.T("Verkaufen", "Sell", lang), stil.Rot, liste);
+        }
+        if (fehlt is not null && verkauf is not null && breite >= 560 * f)
+        {
+            var paar = new Grid();
+            paar.ColumnDefinitions.Add(new ColumnDefinition());
+            paar.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(verkauf, 1);
+            paar.Children.Add(fehlt);
+            paar.Children.Add(verkauf);
+            Dazu(paar);
+        }
+        else
+        {
+            if (fehlt is not null) Dazu(fehlt);
+            if (verkauf is not null) Dazu(verkauf);
         }
         if (rat is not null && tipp is null)
         {

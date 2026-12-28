@@ -94,7 +94,7 @@ struct BauZeile: View {
     }
 
     private func wort(_ t: String, _ farbe: Color? = nil) -> some View {
-        Text(t).font(.system(size: 11.5 * skala, weight: .bold)).foregroundStyle(farbe ?? stil.text).fixedSize()
+        Text(t).font(.system(size: 11.5 * skala, weight: .bold)).foregroundStyle(farbe.map(stil.schrift) ?? stil.text).fixedSize()
     }
 
     private func ziel(_ s: ItemSchritt) -> some View {
@@ -239,8 +239,8 @@ struct Leiste: View {
 
                     if schmal {
                         Text(phase.ziel)
-                            .font(.system(size: 13 * f, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .font(.system(size: 13 * f, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                            .padding(.horizontal, 12).padding(.vertical, 5)
                             .frame(maxWidth: .infinity, alignment: .leading).modifier(Lesbar(stil: stil))
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
@@ -639,10 +639,12 @@ struct CompsSeite: View {
                     Button(z.boardKalibrieren ? L("Board fertig", "Board Done", s) : L("Board kalibrieren", "Calibrate Board", s)) { z.boardKalibrierenUmschalten() }
                     Button(L("Auto-Board", "Auto Board", s)) { z.boardPerVisionErkennen() }
                     Toggle(L("Sperren", "Lock", s), isOn: $z.gesperrt).toggleStyle(.checkbox)
-                    Text(L("Schrift", "Text", s)); Slider(value: $z.skala, in: schriftBereich).frame(width: 90)
-                    Text(L("Hintergrund", "Background", s)); Slider(value: $z.deckkraft, in: 0...1).frame(width: 90).help(L("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", s))
                     Spacer()
                     Text(z.status).font(.system(size: 12.5)).lineLimit(2)
+                }
+                HStack(spacing: 10) {
+                    Text(L("Schriftgröße im Overlay", "Overlay text size", s)); Slider(value: $z.skala, in: schriftBereich).frame(width: 140)
+                    Text(L("Hintergrund", "Background", s)).padding(.leading, 14); Slider(value: $z.deckkraft, in: 0...1).frame(width: 140).help(L("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", s))
                 }
                 Text(L("Breite & Höhe frei an jeder Kante ziehen · ⌃⌥B Board-Hex · ⌃⌥F Live-Check · ⌃⌥L Sperren · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H ausblenden",
                        "Freely resize width & height from any edge · ⌃⌥B Board Hex · ⌃⌥F Live Check · ⌃⌥L Lock · ⌃⌥→/← Phase · ⌃⌥P Pivot · ⌃⌥H Hide", s))

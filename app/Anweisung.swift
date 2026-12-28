@@ -6,12 +6,13 @@ struct OverlayStil {
     var deckkraft = 0.95
     var hell: Bool { deckkraft < 0.6 }
     var text: Color { hell ? .white : tinte }
-    var zweit: Color { hell ? Color(white: 0.88) : Color(red: 0.36, green: 0.41, blue: 0.48) }
-    var gruen: Color { hell ? Color(red: 0.49, green: 0.94, blue: 0.62) : Color(red: 0.10, green: 0.48, blue: 0.26) }
-    var rot: Color { hell ? Color(red: 1.0, green: 0.60, blue: 0.62) : Color(red: 0.80, green: 0.05, blue: 0.10) }
-    var blau: Color { hell ? Color(red: 0.60, green: 0.80, blue: 1.0) : Color(red: 0.11, green: 0.37, blue: 0.82) }
-    var orange: Color { hell ? Color(red: 1.0, green: 0.74, blue: 0.42) : Color(red: 0.72, green: 0.29, blue: 0) }
-    var violett: Color { hell ? Color(red: 0.80, green: 0.72, blue: 1.0) : Color(red: 0.29, green: 0.09, blue: 0.77) }
+    var zweit: Color { hell ? .white : Color(red: 0.36, green: 0.41, blue: 0.48) }
+    let gruen = Color(red: 0.10, green: 0.48, blue: 0.26)
+    let rot = Color(red: 0.80, green: 0.05, blue: 0.10)
+    let blau = Color(red: 0.11, green: 0.37, blue: 0.82)
+    let orange = Color(red: 0.72, green: 0.29, blue: 0)
+    let violett = Color(red: 0.29, green: 0.09, blue: 0.77)
+    func schrift(_ farbe: Color) -> Color { hell ? .white : farbe }
 }
 
 private struct OverlayStilKey: EnvironmentKey { static let defaultValue = OverlayStil() }
@@ -57,7 +58,10 @@ struct Punkt<Inhalt: View>: View {
             HStack(spacing: 5 * f) {
                 Image(systemName: symbol).font(.system(size: 12 * f, weight: .bold))
                 Text(titel).font(.system(size: 13 * f, weight: .bold))
-            }.foregroundStyle(farbe).modifier(Lesbar(stil: stil))
+            }
+            .foregroundStyle(stil.schrift(farbe))
+            .padding(.horizontal, stil.hell ? 7 * f : 0).padding(.vertical, stil.hell ? 2 * f : 0)
+            .background(stil.hell ? farbe : .clear).clipShape(RoundedRectangle(cornerRadius: 5))
             inhalt
         }
     }
@@ -202,7 +206,7 @@ struct LiveFeedbackZeile: View {
             ForEach(kaeufe.prefix(2), id: \.self) { UnitBild(unit: $0, groesse: 28 * f) }
             Text(rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
                 .font(.system(size: 13.5 * f, weight: .semibold))
-                .foregroundStyle(istFehler ? stil.rot : stil.text)
+                .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
             Spacer(minLength: 2)
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: true).padding(.trailing, 6) }
@@ -222,28 +226,16 @@ struct LiveFeedbackZeile: View {
             }
             Text(haupttext)
                 .font(.system(size: 16 * f, weight: .semibold)).lineSpacing(2 * f)
-                .foregroundStyle(istFehler ? stil.rot : stil.text)
+                .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
-            if !offen.isEmpty {
-                Punkt(symbol: "magnifyingglass", titel: L("Fehlt noch", "Still missing", sprache), farbe: stil.violett, f: f) {
-                    FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
-                        ForEach(offen, id: \.self) { UnitMarke(unit: $0, zusatz: "\($0.kosten) \(L("Gold", "gold", sprache))", f: f) }
-                    }
+            if verfuegbareBreite >= 560 * f, !offen.isEmpty, !verkauf.isEmpty {
+                HStack(alignment: .top, spacing: 16 * f) {
+                    fehltPunkt(f).frame(maxWidth: .infinity, alignment: .leading)
+                    verkaufPunkt(f).frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }
-            if !verkauf.isEmpty {
-                Punkt(symbol: "minus.circle.fill", titel: L("Verkaufen", "Sell", sprache), farbe: stil.rot, f: f) {
-                    VStack(alignment: .leading, spacing: 5 * f) {
-                        ForEach(verkauf, id: \.self) { v in
-                            HStack(spacing: 7 * f) {
-                                Text("\(v.platz)").font(.system(size: 14 * f, weight: .bold).monospacedDigit()).foregroundStyle(.white)
-                                    .frame(width: 24 * f, height: 24 * f).background(Color(red: 0.80, green: 0.05, blue: 0.10)).clipShape(Circle())
-                                Text(v.unit.isEmpty ? L("Bankplatz", "Bench slot", sprache) + " \(v.platz)" : v.unit).font(.system(size: 14.5 * f, weight: .bold)).fixedSize()
-                                Text(v.grund).font(.system(size: 13 * f)).foregroundStyle(stil.zweit).fixedSize(horizontal: false, vertical: true)
-                            }.modifier(Lesbar(stil: stil))
-                        }
-                    }
-                }
+            } else {
+                fehltPunkt(f)
+                verkaufPunkt(f)
             }
             if let rat, !(laedt && sofortTipp != nil) {
                 VStack(alignment: .leading, spacing: 5 * f) {
@@ -259,8 +251,35 @@ struct LiveFeedbackZeile: View {
         }
     }
 
+    @ViewBuilder private func fehltPunkt(_ f: CGFloat) -> some View {
+        if !offen.isEmpty {
+            Punkt(symbol: "magnifyingglass", titel: L("Fehlt noch", "Still missing", sprache), farbe: stil.violett, f: f) {
+                FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
+                    ForEach(offen, id: \.self) { UnitMarke(unit: $0, zusatz: "\($0.kosten) \(L("Gold", "gold", sprache))", f: f) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func verkaufPunkt(_ f: CGFloat) -> some View {
+        if !verkauf.isEmpty {
+            Punkt(symbol: "minus.circle.fill", titel: L("Verkaufen", "Sell", sprache), farbe: stil.rot, f: f) {
+                VStack(alignment: .leading, spacing: 5 * f) {
+                    ForEach(verkauf, id: \.self) { v in
+                        HStack(spacing: 7 * f) {
+                            Text("\(v.platz)").font(.system(size: 14 * f, weight: .bold).monospacedDigit()).foregroundStyle(.white)
+                                .frame(width: 24 * f, height: 24 * f).background(Color(red: 0.80, green: 0.05, blue: 0.10)).clipShape(Circle())
+                            Text(v.unit.isEmpty ? L("Bankplatz", "Bench slot", sprache) + " \(v.platz)" : v.unit).font(.system(size: 14.5 * f, weight: .bold)).fixedSize()
+                            Text(v.grund).font(.system(size: 13 * f)).foregroundStyle(stil.zweit).fixedSize(horizontal: false, vertical: true)
+                        }.modifier(Lesbar(stil: stil))
+                    }
+                }
+            }
+        }
+    }
+
     private func hinweis(_ titel: String, _ text: String, _ farbe: Color, _ f: CGFloat) -> some View {
-        (Text("\(titel): ").font(.system(size: 13.5 * f, weight: .bold)).foregroundStyle(farbe) + Text(text).font(.system(size: 13.5 * f)))
+        (Text("\(titel): ").font(.system(size: 13.5 * f, weight: .bold)).foregroundStyle(stil.schrift(farbe)) + Text(text).font(.system(size: 13.5 * f)))
             .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
     }
 

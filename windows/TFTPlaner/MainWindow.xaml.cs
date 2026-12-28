@@ -127,7 +127,7 @@ public partial class MainWindow : Window
             BoardHexCheckBox.IsChecked = _state.BoardAktiv;
             LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
             LockCheckBox.IsChecked = _state.Gesperrt;
-            SizeLabel.Text = Lang.T("Schrift", "Text", lang);
+            SizeLabel.Text = Lang.T("Schriftgröße im Overlay", "Overlay text size", lang);
             ScaleSlider.Value = _state.Skala;
             OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
             OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);

@@ -271,7 +271,7 @@ public static class Program
             SchreibeBildschirm(Path.Combine(ziel, "pruef-aufnahme.png"));
             var leiste = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Single();
             foreach (var (name, b, h, schrift, deck, schmal) in new[]
-                { ("standard", 650, 280, 1.1, 0.95, false), ("hoch", 427, 760, 1.1, 0.95, false), ("durchsichtig", 427, 760, 1.1, 0.3, false), ("gross", 760, 800, 1.6, 0.75, false), ("schmal", 520, 110, 1.1, 0.95, true) })
+                { ("standard", 650, 420, 1.1, 0.95, false), ("hoch", 427, 760, 1.1, 0.95, false), ("durchsichtig", 427, 760, 1.1, 0.3, false), ("gross", 760, 800, 1.6, 0.75, false), ("schmal", 520, 110, 1.1, 0.95, true) })
             {
                 (state.Schmal, state.Skala, state.Deckkraft) = (schmal, schrift, deck);
                 (leiste.Width, leiste.Height) = (b, h);

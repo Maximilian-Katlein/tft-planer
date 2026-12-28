@@ -36,8 +36,8 @@
 
                 <!-- Narrow mode -->
                 <TextBlock x:Name="PlanNarrowGoal" Visibility="Collapsed"
-                           VerticalAlignment="Center" Margin="12,8" FontSize="13" FontWeight="SemiBold"
-                           Foreground="#17202B" TextTrimming="CharacterEllipsis"/>
+                           VerticalAlignment="Center" Margin="12,5" FontSize="13" FontWeight="SemiBold"
+                           Foreground="#17202B" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"/>
 
                 <!-- Full fluid body -->
                 <StackPanel x:Name="PlanFullBody" Margin="12,8">

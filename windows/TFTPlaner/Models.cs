@@ -949,7 +949,7 @@ public sealed class AppSettings
     public double? OverlayLeft { get; set; }
     public double? OverlayTop { get; set; }
     public double OverlayWidth { get; set; } = 650;
-    public double OverlayHeight { get; set; } = 280;
+    public double OverlayHeight { get; set; } = 420;
     public int RegionX { get; set; } = 680;
     public int RegionY { get; set; } = 0;
     public int RegionW { get; set; } = 360;

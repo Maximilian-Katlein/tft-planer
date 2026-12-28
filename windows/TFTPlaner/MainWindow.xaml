@@ -63,6 +63,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Header -->
@@ -107,16 +108,19 @@
                     <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Margin="0,0,8,0" Click="BoardCalibBtn_Click"/>
                     <Button x:Name="AutoBoardBtn" Content="Auto-Board" Margin="0,0,18,0" Click="AutoBoardBtn_Click"/>
                     <CheckBox x:Name="LockCheckBox" Content="Sperren" ToolTip="Ctrl+Alt+L" Margin="0,0,18,0" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
-                    <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="2" Width="95" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
-                    <TextBlock x:Name="OpacityLabel" Text="Hintergrund" FontSize="13" VerticalAlignment="Center" Margin="14,0,10,0"/>
-                    <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Width="95" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
                 </StackPanel>
                 <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
 
+            <StackPanel Grid.Row="7" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="2" Width="140" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
+                <TextBlock x:Name="OpacityLabel" Text="Hintergrund" FontSize="13" VerticalAlignment="Center" Margin="24,0,10,0"/>
+                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Width="140" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
+            </StackPanel>
+
             <!-- Hotkey legend -->
-            <TextBlock x:Name="HotkeyLegendText" Grid.Row="7" TextWrapping="Wrap" FontSize="11.5" Foreground="#5A6676"
+            <TextBlock x:Name="HotkeyLegendText" Grid.Row="8" TextWrapping="Wrap" FontSize="11.5" Foreground="#5A6676"
                        Text="Fenster an allen Kanten frei skalierbar &amp; ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden"/>
         </Grid>
         </Grid>

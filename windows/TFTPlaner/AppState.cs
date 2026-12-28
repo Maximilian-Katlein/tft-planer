@@ -92,7 +92,7 @@ public sealed class AppState : INotifyPropertyChanged
         _dispatcher = dispatcher;
 
         _compIndex = Math.Clamp(settings.CompIndex, 0, Math.Max(0, store.Plan.Comps.Count - 1));
-        if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.SchriftNeu = true; }
+        if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.OverlayHeight = Math.Max(420, settings.OverlayHeight); settings.SchriftNeu = true; }
         _skala = Math.Clamp(settings.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
         _deckkraft = Math.Clamp(settings.Deckkraft, 0, 1);
         _liveAktiv = settings.LiveAktiv;

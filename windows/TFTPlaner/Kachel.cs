@@ -102,9 +102,9 @@ public static class Kachel
 
         if (rat.Schritte.Count > 0)
             return rat.Schritte.Take(3).Select(s => s.Status is { Zustand: ItemZustand.Bauen, Teile: { Count: 2 } t }
-                ? Reihe([Wort(Lang.T("Bauen", "Build", lang), stil.Orange), Bildchen(t[0], 18), Wort("+", stil.Text), Bildchen(t[1], 18), Wort("=", stil.Text), .. Ziel(s)])
-                : Reihe([Wort(Lang.T("Anlegen", "Equip", lang), stil.Orange), .. Ziel(s)]));
-        if (rat.Naechstes is not { } n) return [Reihe(Wort(Lang.T("Alle Items dieser Phase sitzen.", "All items for this phase are done.", lang), stil.Gruen))];
+                ? Reihe([Wort(Lang.T("Bauen", "Build", lang), stil.Schrift(stil.Orange)), Bildchen(t[0], 18), Wort("+", stil.Text), Bildchen(t[1], 18), Wort("=", stil.Text), .. Ziel(s)])
+                : Reihe([Wort(Lang.T("Anlegen", "Equip", lang), stil.Schrift(stil.Orange)), .. Ziel(s)]));
+        if (rat.Naechstes is not { } n) return [Reihe(Wort(Lang.T("Alle Items dieser Phase sitzen.", "All items for this phase are done.", lang), stil.Schrift(stil.Gruen)))];
         var fehlt = Wort(Lang.T("fehlt", "needs", lang), stil.Text);
         fehlt.Margin = new Thickness(10 * f, 0, 4 * f, 0);
         return [Reihe([Wort(Lang.T("Als Nächstes", "Next", lang), stil.Text), .. Ziel(n), fehlt, .. (n.Status.Teile ?? []).Select(t => Bildchen(t, 18))])];

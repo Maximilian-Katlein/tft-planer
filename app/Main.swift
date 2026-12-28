@@ -350,7 +350,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if leiste == nil {
             let xLinks = f.minX + 68
             let topOben = f.maxY - 62
-            let standard = NSRect(x: xLinks, y: topOben - 260, width: 650, height: 260)
+            let standard = NSRect(x: xLinks, y: topOben - 420, width: 650, height: 420)
             var rect = gespeichert("leiste_v4", standard)
             rect.size.width = min(max(rect.size.width, 280), 1200)
             rect.size.height = min(max(rect.size.height, 95), 900)
@@ -508,8 +508,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             passeGroesseAn = false
         } else {
             let alt = p.frame
-            if alt.height < 220 {
-                let neu = NSRect(x: alt.minX, y: alt.maxY - 260, width: max(alt.width, 560), height: 260)
+            if alt.height < 260 {
+                let neu = NSRect(x: alt.minX, y: alt.maxY - 420, width: max(alt.width, 560), height: 420)
                 passeGroesseAn = true
                 p.setFrame(neu, display: true)
                 passeGroesseAn = false

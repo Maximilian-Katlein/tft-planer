@@ -69,7 +69,7 @@ public partial class OverlayWindow : Window
         Left = _state.Settings.OverlayLeft ?? (screen.Left + 68);
         Top = _state.Settings.OverlayTop ?? (screen.Top + 42);
         Width = Math.Clamp(_state.Settings.OverlayWidth <= 0 ? 650 : _state.Settings.OverlayWidth, 280, 1200);
-        Height = Math.Clamp(_state.Settings.OverlayHeight <= 0 ? 280 : _state.Settings.OverlayHeight, 95, 900);
+        Height = Math.Clamp(_state.Settings.OverlayHeight <= 0 ? 420 : _state.Settings.OverlayHeight, 95, 900);
         RenderState();
     }
 
@@ -95,9 +95,9 @@ public partial class OverlayWindow : Window
                 Width = Math.Min(Width, 520 * f);
                 Height = Math.Max(104, 95 * f + 5);
             }
-            else if (Height < 200)
+            else if (Height < 260)
             {
-                Height = Math.Max(_state.Settings.OverlayHeight, 280);
+                Height = Math.Max(_state.Settings.OverlayHeight, 420);
             }
         }
         finally
@@ -175,7 +175,7 @@ public partial class OverlayWindow : Window
 
     private double ZeigeAnweisung(double f, OverlayStil stil)
     {
-        LiveCard.Child = Anweisung.Karte(_state, f, stil);
+        LiveCard.Child = Anweisung.Karte(_state, Width, f, stil);
         return Hoehe(LiveCard);
     }
 
@@ -210,6 +210,7 @@ public partial class OverlayWindow : Window
 
         PlanNarrowGoal.Text = phase.Ziel;
         PlanNarrowGoal.FontSize = 13 * f;
+        PlanNarrowGoal.MaxHeight = 36 * f;
         PlanNarrowGoal.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         PlanFullBody.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
 
