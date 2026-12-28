@@ -44,7 +44,8 @@ public sealed record StartPassung(int Comp, double Punkte, IReadOnlyList<string>
 
 public sealed record StartLage(IReadOnlyList<StartPassung> Passung, IReadOnlyList<string> Starter, IReadOnlyList<UnitInfo> Kaeufe, IReadOnlyList<string> Komponenten, bool Festgelegt)
 {
-    public IEnumerable<StartPassung> Passt => Passung.Take(2).Where(p => p.Zeichen > 0);
+    public IEnumerable<StartPassung> Passt(int? gewaehlt = null) =>
+        gewaehlt is int g ? Passung.Where(p => p.Comp == g) : Passung.Take(2).Where(p => p.Zeichen > 0);
 
     public string Schluessel => string.Join("|", Passung.Select(p => $"{p.Comp}:{p.Punkte}:{string.Join(",", p.Units)}:{string.Join(",", p.Komponenten)}"))
         + $"#{string.Join(",", Starter)}#{string.Join(",", Kaeufe.Select(u => u.Bild))}#{string.Join(",", Komponenten)}#{Festgelegt}";
@@ -90,7 +91,7 @@ public static class StartPlaner
 
     public static HashSet<string> Schutz(StartLage l, IReadOnlyList<Comp> comps) => l.Festgelegt
         ? new(StringComparer.OrdinalIgnoreCase)
-        : l.Passt.SelectMany(p => comps[p.Comp].KeepFrom(0)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        : l.Passt().SelectMany(p => comps[p.Comp].KeepFrom(0)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public static bool Traegt(int ziel, StartLage l) => l.Passung.Take(2).Any(p => p.Comp == ziel && p.Zeichen >= 2);
 

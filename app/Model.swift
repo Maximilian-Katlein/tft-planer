@@ -395,6 +395,7 @@ struct LiveRat: Hashable {
     var schritt: String? = nil
     var gekauftVorher: Set<String> = []
     var start: StartUrteil? = nil
+    var shopVorher: Set<String>? = nil
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -690,6 +691,26 @@ enum ShopAbgleich {
             erg.append(treffer)
         }
         return erg.sorted { (prioritaet.contains($0.bild) ? 0 : 1) < (prioritaet.contains($1.bild) ? 0 : 1) }
+    }
+}
+
+struct Einkaufsliste: Hashable {
+    let units: [UnitInfo]
+    let vomCoach: Bool
+
+    static func bilde(_ rat: LiveRat?, shop: [String], treffer: [UnitInfo], comp: Comp? = nil) -> Einkaufsliste {
+        guard let rat else { return Einkaufsliste(units: Array(treffer.prefix(5)), vomCoach: false) }
+        let coach = rat.kaufUnits
+        guard !shop.isEmpty, let vorher = rat.shopVorher else { return Einkaufsliste(units: Array(coach.prefix(5)), vomCoach: true) }
+        let jetzt = Set(shop)
+        guard jetzt.subtracting(vorher).count >= 2 else {
+            return Einkaufsliste(units: Array(coach.filter { jetzt.contains($0.bild) || !vorher.contains($0.bild) }.prefix(5)), vomCoach: true)
+        }
+        let eigene = comp.map { Set($0.alleUnits(ab: 0).map(\.bild)) }
+        let andereComp = !coach.isEmpty && eigene.map { e in !coach.contains { e.contains($0.bild) } } == true
+        var gesehen = Set<String>()
+        let units = (coach.filter { jetzt.contains($0.bild) } + (andereComp ? [] : treffer)).filter { gesehen.insert($0.bild).inserted }
+        return Einkaufsliste(units: Array(units.prefix(5)), vomCoach: false)
     }
 }
 

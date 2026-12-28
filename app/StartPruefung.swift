@@ -65,6 +65,19 @@ import SwiftUI
     let zr = rat([hinten])!.zeile(c, comps)
     soll(zr.contains("RIVALEN") && zr.contains("Qiyana ★★") && zr.contains("du 1") && zr.contains("Gegner 6") && !zr.contains("Test"), "Coach bekommt den Rivalen ohne Spielernamen")
 
+    func rein(_ kaufen: [String], _ vorher: Set<String>?, _ shop: [String], _ treffer: [String]) -> Einkaufsliste {
+        var r = LiveRat.parsen(aus: #"{"aktion":"KAUFEN","kaufen":[\#(kaufen.map { "\"\($0)\"" }.joined(separator: ","))],"empfehlung":"x"}"#, comps: comps)!
+        r.shopVorher = vorher
+        return Einkaufsliste.bilde(r, shop: shop, treffer: treffer.compactMap { Daten.unit(fuer: $0) }, comp: c)
+    }
+    let alt: Set = ["draven", "braum", "qiyana", "olaf"]
+    soll(rein(["Draven"], alt, ["draven", "braum", "qiyana", "olaf"], ["Qiyana"]).units.map(\.bild) == ["draven"], "Kaufen zeigt nur die Units des Coachs")
+    soll(rein(["Draven"], alt, ["braum", "qiyana", "olaf"], ["Qiyana"]).units.isEmpty, "Gekaufte Unit verschwindet aus Kaufen")
+    soll(rein([], alt, ["qiyana", "olaf"], ["Qiyana"]) == Einkaufsliste(units: [], vomCoach: true), "Rät der Coach zu nichts, bleibt Kaufen leer")
+    let gerollt = rein(["Qiyana"], alt, ["qiyana", "gragas", "kennen"], ["Gragas"])
+    soll(gerollt.units.map(\.bild) == ["qiyana", "gragas"] && !gerollt.vomCoach, "Nach einem Roll stehen die Treffer im neuen Shop")
+    soll(rein(["Kai'Sa"], alt, ["gragas", "kennen"], ["Gragas"]).units.isEmpty, "Spielt der Coach eine andere Comp, zeigt der Shop keine Plan-Units")
+
     let starkRat = antwort(#"{"tempo":"STARK","comp":"\#(name)"}"#)
     let sparRat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","runde":"2-2","level":4,"gold":17,"hp":94,"kaufen":[],"schritt":"Warte auf 20 Gold","empfehlung":"Im Shop ist nichts, was ein Paar macht. Halte Ziggs und stelle alles auf.","start":{"tempo":"SPAREN","comp":null}}"#, comps: comps)!
     let rollRat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","runde":"3-2","level":5,"gold":42,"hp":71,"kaufen":["Qiyana"],"schritt":"Rolle bis 30 Gold","empfehlung":"Ein Gegner sammelt auch Qiyana. Rolle jetzt, bevor die Kopien weg sind."}"#, comps: comps)!

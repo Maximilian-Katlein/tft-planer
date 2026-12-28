@@ -55,6 +55,21 @@ public sealed class StartTests
         Assert.Equal(["da_component_tearofthegoddess"], StartPlaner.Komponenten(Lager("da_component_tearofthegoddess"), Store.Items));
     }
 
+    [Theory]
+    [InlineData("Draven", "draven,braum,qiyana,olaf", "Qiyana", "draven", true)]
+    [InlineData("Draven", "braum,qiyana,olaf", "Qiyana", "", true)]
+    [InlineData("", "qiyana,olaf", "Qiyana", "", true)]
+    [InlineData("Qiyana", "qiyana,gragas,kennen", "Gragas", "qiyana,gragas", false)]
+    [InlineData("Kai'Sa", "gragas,kennen", "Gragas", "", false)]
+    public void TheBuyListFollowsTheCoach(string kaufen, string shop, string treffer, string soll, bool vomCoach)
+    {
+        var liste = kaufen.Length == 0 ? "" : $"\"{kaufen}\"";
+        var rat = LiveRat.Parse($$"""{"aktion":"KAUFEN","kaufen":[{{liste}}],"empfehlung":"x"}""", Comps, store: Store)! with { ShopVorher = ["draven", "braum", "qiyana", "olaf"] };
+        var e = Einkaufsliste.Bilde(rat, shop.Split(','), [Store.FindUnit(treffer)!], Comps[Nr("Qiyana")], Store);
+        Assert.Equal(soll, string.Join(",", e.Units.Select(u => u.Bild)));
+        Assert.Equal(vomCoach, e.VomCoach);
+    }
+
     [Fact]
     public void TheStartPhaseEndsAfterStageTwo()
     {

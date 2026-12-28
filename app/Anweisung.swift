@@ -107,6 +107,7 @@ struct LiveFeedbackZeile: View {
     var fehlt: [UnitInfo] = []
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
+    var liste: Einkaufsliste? = nil
     @Environment(\.overlayStil) private var stil
 
     private var itemsTipp: String? {
@@ -141,12 +142,9 @@ struct LiveFeedbackZeile: View {
         return t.isEmpty ? nil : t.joined(separator: " · ")
     }
 
-    private var kaeufe: [UnitInfo] {
-        var gesehen = Set<String>()
-        return Array(((rat?.kaufUnits ?? []) + shopTreffer).filter { gesehen.insert($0.bild).inserted }.prefix(5))
-    }
-
-    private var freieKaeufe: [String] { Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) }
+    private var einkauf: Einkaufsliste { liste ?? Einkaufsliste.bilde(rat, shop: [], treffer: shopTreffer) }
+    private var kaeufe: [UnitInfo] { einkauf.units }
+    private var freieKaeufe: [String] { einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
     private var offen: [UnitInfo] { fehlt.filter { u in !kaeufe.contains { $0.bild == u.bild } } }
     private var istFehler: Bool { fehler != nil && rat == nil }
 
@@ -220,9 +218,9 @@ struct LiveFeedbackZeile: View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
             if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f) }
-            if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, sprache: sprache, f: f) }
+            if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, gewaehlt: rat?.start?.comp, sprache: sprache, f: f) }
             if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
-                Punkt(symbol: "cart.fill", titel: rat != nil ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
+                Punkt(symbol: "cart.fill", titel: einkauf.vomCoach ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
                         ForEach(kaeufe, id: \.self) { UnitMarke(unit: $0, f: f) }
                         ForEach(freieKaeufe, id: \.self) { Text($0).font(.system(size: 14.5 * f, weight: .bold)).modifier(Lesbar(stil: stil)) }

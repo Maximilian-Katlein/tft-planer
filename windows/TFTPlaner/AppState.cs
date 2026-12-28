@@ -208,7 +208,36 @@ public sealed class AppState : INotifyPropertyChanged
         }
     }
 
-    public List<UnitInfo> Fehlt => (TeilRat ?? Rat) is { } r
+    public Einkaufsliste Einkaufsliste
+    {
+        get
+        {
+            var r = TeilRat ?? Rat;
+            int? nr = r is null ? null : StartLage is null ? OffenerPivot(r) : r.Start?.Comp;
+            var ziel = nr is int n && n >= 0 && n < Store.Plan.Comps.Count ? Store.Plan.Comps[n] : null;
+            IReadOnlyList<UnitInfo> treffer = ziel is not null && OcrStand is { } h
+                ? ShopAbgleich.Matches(h, ziel, Runde is null ? 0 : ziel.IndexForRound(Runde), Store)
+                : StartLage?.Kaeufe ?? ShopTreffer;
+            return Einkaufsliste.Bilde(r, OcrStand?.ShopAlle ?? [], treffer, ziel ?? (StartLage is null ? Comp : null), Store);
+        }
+    }
+
+    private int? OffenerPivot(LiveRat r) =>
+        r.Pivot.Empfohlen && r.PivotCompIndex is int i && i >= 0 && i < Store.Plan.Comps.Count && i != CompIndex ? i : null;
+
+    private HashSet<string> _ratShop = [];
+    private bool _ratShopOffen;
+
+    private void MerkeRatShop(IReadOnlyCollection<string> shop)
+    {
+        if (!_ratShopOffen || shop.Count == 0) return;
+        _ratShopOffen = false;
+        _ratShop = [.. _ratShop, .. shop];
+        if (CoachLaedt) { if (TeilRat is { } t) TeilRat = t with { ShopVorher = _ratShop }; }
+        else if (Rat is { } r) Rat = r with { ShopVorher = _ratShop };
+    }
+
+    public List<UnitInfo> Fehlt => (TeilRat ?? Rat) is { } r && OffenerPivot(r) is null
         ? Comp.Fehlend(r.Fehlt, OcrStand?.Level ?? r.Level, PhaseIndex, Store, _einkauf.Gekauft.Except(r.GekauftVorher).ToHashSet())
         : [];
 
@@ -1144,6 +1173,7 @@ public sealed class AppState : INotifyPropertyChanged
                         {
                             _einkauf.Neu(hud.ShopAlle);
                             Rekorder.Hud(hud);
+                            MerkeRatShop(hud.ShopAlle);
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                             if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
@@ -1213,19 +1243,21 @@ public sealed class AppState : INotifyPropertyChanged
                 var req = await _dispatcher.InvokeAsync(() =>
                 {
                     gekauft = [.. _einkauf.Gekauft];
+                    _ratShop = [.. OcrStand?.ShopAlle ?? []];
+                    _ratShopOffen = true;
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
                     return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
-                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
+                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil with { ShopVorher = _ratShop }; }));
 
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current()) return;
                     SofortTipp = null;
-                    Rat = result with { GekauftVorher = gekauft };
+                    Rat = result with { GekauftVorher = gekauft, ShopVorher = _ratShop };
                     TeilRat = null;
                     if (result.Traeger.Count > 0)
                     {

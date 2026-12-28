@@ -427,6 +427,7 @@ public sealed record LiveRat(
     public IReadOnlyList<string> Fehlt { get; init; } = [];
     public string? Schritt { get; init; }
     public IReadOnlyCollection<string> GekauftVorher { get; init; } = [];
+    public IReadOnlyCollection<string>? ShopVorher { get; init; }
     public StartUrteil? Start { get; init; }
 
     public string? StandKurz
@@ -778,6 +779,22 @@ public static class ShopAbgleich
             if (u is not null && byKey.TryGetValue(u.Bild, out var target) && seen.Add(target.Bild)) hits.Add(target);
         }
         return hits.OrderBy(u => prio.Contains(u.Bild) ? 0 : 1).ToList();
+    }
+}
+
+public sealed record Einkaufsliste(IReadOnlyList<UnitInfo> Units, bool VomCoach)
+{
+    public static Einkaufsliste Bilde(LiveRat? rat, IReadOnlyList<string> shop, IReadOnlyList<UnitInfo> treffer, Comp? comp, DataStore store)
+    {
+        if (rat is null) return new(treffer.Take(5).ToList(), false);
+        var coach = rat.KaufUnits(store).DistinctBy(u => u.Bild).ToList();
+        if (shop.Count == 0 || rat.ShopVorher is not { } vorher) return new(coach.Take(5).ToList(), true);
+        var jetzt = shop.ToHashSet();
+        if (jetzt.Except(vorher).Count() < 2)
+            return new(coach.Where(u => jetzt.Contains(u.Bild) || !vorher.Contains(u.Bild)).Take(5).ToList(), true);
+        var eigene = comp?.AllUnits(0).Select(u => u.Bild).ToHashSet();
+        bool andereComp = coach.Count > 0 && eigene is not null && !coach.Any(u => eigene.Contains(u.Bild));
+        return new(coach.Where(u => jetzt.Contains(u.Bild)).Concat(andereComp ? [] : treffer).DistinctBy(u => u.Bild).Take(5).ToList(), false);
     }
 }
 

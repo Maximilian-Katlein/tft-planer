@@ -109,20 +109,20 @@ enum StartPlaner {
 struct StartPunkt: View {
     let lage: StartLage
     let tempo: StartTempo?
+    var gewaehlt: Int? = nil
     let sprache: Sprache
     let f: CGFloat
     @Environment(\.overlayStil) private var stil
 
     var body: some View {
-        let passt = Array(lage.passung.filter { $0.zeichen > 0 }.prefix(2))
+        let passt = gewaehlt.map { g in lage.passung.filter { $0.comp == g } } ?? Array(lage.passung.filter { $0.zeichen > 0 }.prefix(2))
         if tempo != nil || !passt.isEmpty {
             Punkt(symbol: (tempo ?? .offen).symbol, titel: tempo?.titel(sprache) ?? L("Passt bisher", "Fits so far", sprache), farbe: tempo == .stark ? stil.gruen : tempo == .sparen ? stil.orange : stil.blau, f: f) {
                 if !lage.festgelegt, !passt.isEmpty {
-                    FlowLayout(spacing: 14 * f, lineSpacing: 6 * f) {
-                        ForEach(passt, id: \.comp) { p in
-                            let c = Daten.plan.comps[p.comp].fuer(sprache)
-                            if let u = c.items.first?.unit { UnitMarke(unit: UnitInfo(name: c.name, bild: u.bild, kosten: u.kosten), zusatz: zahl(p), f: f) }
-                        }
+                    ForEach(passt, id: \.comp) { p in
+                        (Text(Daten.plan.comps[p.comp].fuer(sprache).name).font(.system(size: 14.5 * f, weight: .bold))
+                            + Text(zahl(p).isEmpty ? "" : "  \(zahl(p))").font(.system(size: 12.5 * f, weight: .medium)).foregroundStyle(stil.zweit))
+                            .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
                     }
                 }
             }
