@@ -127,6 +127,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
     let film: FilmRekorder
+    @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart() } }
+    @Published private(set) var startLage: StartLage?
+    @Published private(set) var sichtungen: [Sichtung] = []
+    private var compFest = false
+    private var startStimme: Int?
+    private var spaeher = ClaudeCoach()
+    private var gespaeht: (runde: Runde, zahl: Int, zeit: Date)?
     @Published var videoAktiv: Bool { didSet { d.set(videoAktiv, forKey: "videoAktiv"); if !videoAktiv { film.beende() } } }
     @Published var videosFuer: Int { didSet { d.set(videosFuer, forKey: "videosFuer"); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) } }
     private let analyseAgent = AnalyseAgent()
@@ -137,7 +144,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     var comp: Comp { Daten.plan.comps[min(compIndex, max(0, Daten.plan.comps.count - 1))] }
     var itemRat: ItemRat? {
-        guard !vonHand, let itemLage else { return nil }
+        guard !vonHand, startLage?.festgelegt != false, let itemLage else { return nil }
         return ItemPlaner.rat(comp: comp, phaseIndex: phase, lage: itemLage)
     }
     var fehlt: [UnitInfo] {
@@ -191,6 +198,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         rekorder = Rekorder(ordner: speicher.ordner)
         analysen = AnalyseSpeicher(ordner: speicher.ordner)
         film = FilmRekorder(ordner: speicher.ordner)
+        compSuche = d.object(forKey: "compSuche") as? Bool ?? true
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
         analyseAktiv = d.object(forKey: "analyseAktiv") as? Bool ?? true
@@ -261,6 +269,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func waehle(_ i: Int) {
+        compFest = runde != nil
         wechsel = nil
         verlassen = []
         compIndex = min(max(0, i), max(0, Daten.plan.comps.count - 1))
@@ -274,6 +283,52 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if let h = ocrStand {
             shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
         }
+        pruefeStart()
+    }
+
+    func pruefeStart() {
+        let neu = StartPlaner.frueh(runde, festgelegt: compFest || !compSuche) && wechsel == nil
+            ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.passend(zu: Daten.plan.patch).starter ?? [], gekauft: einkauf.gekauft, shop: ocrStand?.shopAlle ?? [], items: itemLage, festgelegt: compFest || !compSuche ? compIndex : nil)
+            : nil
+        if neu != startLage { startLage = neu }
+    }
+
+    @discardableResult func uebernimmStart(_ r: LiveRat) -> Bool {
+        guard let l = startLage, !l.festgelegt, let ziel = r.start?.comp, Daten.plan.comps.indices.contains(ziel) else { return false }
+        let sicher = StartPlaner.traegt(ziel, l) || startStimme == ziel
+        startStimme = ziel
+        guard sicher, ziel != compIndex else { return false }
+        stelleUm(auf: ziel)
+        d.set(ziel, forKey: "comp")
+        return true
+    }
+
+    var rivalenWarnung: RivalenWarnung? {
+        startLage == nil || compFest ? Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) : nil
+    }
+
+    func gesichtet(_ s: Sichtung) { sichtungen = Rivalen.merke(s, in: sichtungen) }
+
+    private func spaehe() {
+        guard liveAktiv, let runde, Rivalen.faellig(runde, comp), anbieterBereit(anbieter) else { return }
+        let bisher = gespaeht.flatMap { $0.runde == runde ? $0 : nil }
+        guard (bisher?.zahl ?? 0) < 2, bisher.map({ Date().timeIntervalSince($0.zeit) > 15 }) ?? true else { return }
+        gespaeht = (runde, (bisher?.zahl ?? 0) + 1, Date())
+        let c = comp, a = anbieter, m = modell, k = apiKey, ki = spaeher
+        Task {
+            guard let bild = try? await spielBild(maxBreite: 2880), let jpeg = await Task.detached(priority: .utility, operation: { Rivalen.bogen(bild, c).flatMap { BildKompressor.zuJpegDaten($0, maxBreite: 1920, qualitaet: 0.8) } }).value,
+                  let antwort = try? await ki.sieh(anbieter: a, modell: m, apiKey: k, auftrag: Rivalen.auftrag, text: "Runde \(runde.text). Gesucht: \(Rivalen.kern(c).map(\.name).joined(separator: ", ")).", jpeg: jpeg),
+                  let s = Rivalen.lies(antwort, runde: runde, comp: c), c.name == comp.name else { return }
+            gesichtet(s)
+        }
+    }
+
+    private func vergissPartie() {
+        compFest = false
+        startStimme = nil
+        startLage = nil
+        sichtungen = []
+        gespaeht = nil
     }
 
     func pivotUmschalten() {
@@ -333,6 +388,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         einkauf = Einkauf()
         gedaechtnis = ItemGedaechtnis()
         rat = nil
+        vergissPartie()
     }
 
     func kopiere() {
@@ -815,6 +871,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         letzteHp = nil
         einkauf = Einkauf()
         gedaechtnis = ItemGedaechtnis()
+        vergissPartie()
         loescheVerkauf()
         laeuft = true
         zeigeLeisten()
@@ -893,6 +950,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         if ocrStand != hud { ocrStand = hud }
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
+                        pruefeStart()
                     } else if boardAktiv {
                         merkeFenster(try await quelle.hole().spiel?.frame)
                     }
@@ -934,6 +992,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             }
             let items = await liesItems(bild)
             if let items { rekorder.kampf(items.kampf, runde: rundeImBild) }
+            if items?.kampf == true, rundeImBild == runde { spaehe() }
             let imSpiel = items?.imSpiel
             if Task.isCancelled { return }
             if let items, items.imSpiel, !items.kampf, rundeImBild == runde { rekorder.bild(bild, runde: rundeImBild) }
@@ -968,6 +1027,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         rekorder.neueRunde(r, comp: comp)
         let neu = comp.index(fuer: r)
         if !vonHand { phase = neu }
+        pruefeStart()
         status = L("Runde \(r.text) erkannt", "Round \(r.text) detected", sprache)
     }
 
@@ -1032,7 +1092,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     itemLage: itemLage,
                     gefragt: gefragt,
                     traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt),
-                    persoenlich: persoenlich
+                    persoenlich: persoenlich,
+                    start: startLage,
+                    rivalen: rivalenWarnung
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -1047,7 +1109,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
                 if let bank {
-                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps)
+                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps).union(anfrage.start.map { StartPlaner.schutz($0, comps: Daten.plan.comps) } ?? [])
                     setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: anfrage.gekauft, geschuetzt: schutz, stand: bank.stand), vorlage: bank.stand)
                 }
                 letzteHp = ergebnis.hp ?? letzteHp
@@ -1056,7 +1118,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     uebernehme(rParsed)
                 }
 
-                let gewechselt = uebernimmPivot(ergebnis)
+                let gewechselt = startLage == nil ? uebernimmPivot(ergebnis) : uebernimmStart(ergebnis)
                 rekorder.rat(ergebnis, runde: anfrage.erkannteRunde, comp: comp)
                 let kurz = "\(ergebnis.runde ?? anfrage.erkannteRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)\(gewechselt ? " auf \(comp.name)" : "")"
                 verlauf.append(kurz)
@@ -1519,7 +1581,8 @@ func itemTest(_ argumente: [String]) -> Never {
                 let anfrage = CoachAnfrage(
                     bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
                     verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt,
-                    itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt)
+                    itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
+                    start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil) : nil
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()
@@ -1527,6 +1590,7 @@ func itemTest(_ argumente: [String]) -> Never {
                 let bisRat = ersterRat.zeit.map { Int($0.timeIntervalSince(start) * 1000) }
                 print("OK \(runde.text) (\(modell.rawValue)) Empfehlung \(bisRat.map(String.init) ?? "-")ms, mit Details \(Int(Date().timeIntervalSince(start) * 1000))ms")
                 print("  \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
+                if let s = rat.start { print("  start: \(s.tempo.rawValue) · \(s.comp.map { Daten.plan.comps[$0].name } ?? "-") · \(rat.schritt ?? "-")") }
                 if let bank {
                     let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[compNr].behalten(ab: phase), stand: bank.stand)
                     print("  balken: \(bank.stand.balken.map { $0 ? "x" : "." }.joined()) · oben \(inhalt.minY)")
@@ -1587,6 +1651,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if a.contains("--analyse-test") { analyseTest() }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
+        if let i = a.firstIndex(of: "--spaeher-test"), i + 2 < a.count { spaeherTest(a[i + 1], Int(a[i + 2]) ?? 0) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {
             let m = (i + 2 < a.count) ? a[i + 2] : "sonnet"
             coachTest(a[i + 1], modellName: m)

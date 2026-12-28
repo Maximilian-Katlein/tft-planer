@@ -168,6 +168,8 @@ struct CoachAnfrage {
     var gefragt: [Traeger] = []
     var traegerBogen: CGImage? = nil
     var persoenlich: [Anweisung] = []
+    var start: StartLage? = nil
+    var rivalen: RivalenWarnung? = nil
 }
 
 enum CliSuche {
@@ -280,6 +282,10 @@ actor ClaudeCoach {
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
+        14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null.
+        "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
+        "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
+        15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -298,6 +304,7 @@ actor ClaudeCoach {
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
           "traeger": ["Vayne 90", "Zac 85"],
           "fehlt": ["Unit3"],
+          "start": {"tempo": "STARK" | "SPAREN" | "OFFEN", "comp": "Exakter Name aus den Comps" oder null} nur in der FRÜHPHASE, sonst null,
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -313,7 +320,7 @@ actor ClaudeCoach {
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON, in der FRÜHPHASE danach noch start. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
         - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """
     }
@@ -362,8 +369,9 @@ actor ClaudeCoach {
         let phase = comp.phasen[min(anfrage.aktivePhaseIndex, comp.phasen.count - 1)]
         let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich)
 
+        let offen = anfrage.start.map { !$0.festgelegt } ?? false
         var kontextZeilen = [
-            "Gewählte Comp: [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
+            "Gewählte Comp\(offen ? " (Platzhalter)" : ""): [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
             "Aktuelle Plan-Phase: \(phase.ab) [\(phase.aktion)] — \(phase.ziel)"
         ]
         if let w = anfrage.wechsel, w.zu == anfrage.aktiveCompIndex, w.gilt(comps: plan.comps.count) { kontextZeilen.append(w.zeile(plan.comps)) }
@@ -377,9 +385,13 @@ actor ClaudeCoach {
         if !anfrage.verlauf.isEmpty {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
-        kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt)
-        kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
-        if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
+        if let s = anfrage.start { kontextZeilen += StartPlaner.zeilen(s, comps: plan.comps) }
+        if let r = anfrage.rivalen { kontextZeilen.append(r.zeile(comp, plan.comps)) }
+        if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) }
+        if !offen {
+            kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
+            if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
+        }
         let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
         if !regeln.isEmpty {
             kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
@@ -438,6 +450,10 @@ actor ClaudeCoach {
 
     func fuehreTextPromptAus(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, timeoutSek: Double = 60) async throws -> String {
         try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: [], timeoutSek: timeoutSek)
+    }
+
+    func sieh(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, auftrag: String, text: String, jpeg: Data) async throws -> String {
+        try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: auftrag, userPrompt: text, jpegs: [jpeg], timeoutSek: 40)
     }
 
     func denkeNach(anbieter: AboAnbieter, apiKey: String, systemPrompt: String, userPrompt: String, jpegs: [Data], timeoutSek: Double = 900) async throws -> String {

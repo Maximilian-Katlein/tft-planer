@@ -90,6 +90,7 @@ import SwiftUI
     soll(m.reicht && m.schluesselBilder.map(\.id) == ["2-5", "3-5", "4-5", "5-3"] && rek.bildBogen(m)?.text.contains("2-5, 3-5, 4-5, 5-3") == true, "Vier Schlüsselbilder als Bogen")
 
     pruefeFilm(soll, z, m, vorschau, ordner)
+    pruefeStartUndRivalen(soll, d, platz, ordner)
 
     var ruhe = Bestaetigt()
     soll(ruhe.neu(54) == nil && ruhe.neu(5) == nil && ruhe.neu(54) == nil && ruhe.neu(54) == 54, "Ein einzelner Lesefehler beim Gold zählt nicht")

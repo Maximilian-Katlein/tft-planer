@@ -34,6 +34,7 @@ struct WissensBasis: Codable {
     let stand: String
     let grundlagen: [GrundlagenText]
     let regeln: [Regel]
+    var starter: [Starter]? = nil
 
     static let leer = WissensBasis(patch: "", stand: "", grundlagen: [], regeln: [])
 
