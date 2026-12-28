@@ -277,6 +277,7 @@ struct VideoZeile: View {
 struct TrainingSeite: View {
     @ObservedObject var z: Zustand
     @ObservedObject var analysen: AnalyseSpeicher
+    @State private var offen: Partie?
 
     var body: some View {
         let s = z.sprache
@@ -302,11 +303,37 @@ struct TrainingSeite: View {
             }
             if let f = analysen.fehler[AnalyseSpeicher.trainingId] { Text(f).font(.system(size: 13)).foregroundStyle(fehlerFarbe) }
             HStack(alignment: .top, spacing: 40) {
-                ScrollView { anweisungen(s) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 30) {
+                        letzteAnalyse(s)
+                        anweisungen(s)
+                    }
+                }
                 if !analysen.bilanz.isEmpty { bilanz(s).frame(width: 290) }
             }
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sheet(item: $offen) { PartieAnsicht(z: z, speicher: z.partien, analysen: analysen, partie: $0) }
+    }
+
+    @ViewBuilder private func letzteAnalyse(_ s: Sprache) -> some View {
+        if let a = analysen.akte.analysen.max(by: { $0.zeit < $1.zeit }), let p = z.partien.partien.first(where: { $0.id == a.id }) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(L("Deine letzte Partie", "Your last game", s)).font(.system(size: 17, weight: .bold))
+                    Spacer()
+                    Button(L("Ganze Analyse öffnen", "Open full review", s)) { offen = p }.buttonStyle(.borderedProminent)
+                }
+                Text(a.fazit.text(s)).font(.system(size: 15, weight: .semibold))
+                ForEach(Array(a.fehler.prefix(3).enumerated()), id: \.offset) { _, f in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(f.runde).font(.system(size: 14, weight: .bold)).foregroundStyle(fehlerFarbe).frame(width: 34, alignment: .leading)
+                        Text(f.besser.text(s)).font(.system(size: 14))
+                    }
+                }
+                Text(L("Nächstes Mal: ", "Next time: ", s) + a.fokus.text(s)).font(.system(size: 14, weight: .medium)).foregroundStyle(lebenFarbe)
+            }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func stand(_ neue: Int, _ s: Sprache) -> String {

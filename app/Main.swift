@@ -129,6 +129,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
     let film: FilmRekorder
+    let update = Updater()
+    private var updateGesucht: Date?
+    @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
@@ -221,6 +224,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         analysen = AnalyseSpeicher(ordner: speicher.ordner)
         film = FilmRekorder(ordner: speicher.ordner)
         compSuche = d.object(forKey: "compSuche") as? Bool ?? true
+        autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
         analyseAktiv = d.object(forKey: "analyseAktiv") as? Bool ?? true
@@ -797,6 +801,22 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if neu != persoenlich { persoenlich = neu }
     }
 
+    func bewacheUpdates() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(updateGesucht == nil ? 10 : 60))
+            guard autoUpdate, !laeuft, !partien.laeuft, !analysen.beschaeftigt, updateGesucht.map({ Date().timeIntervalSince($0) > 6 * 3600 }) ?? true else { continue }
+            updateGesucht = Date()
+            update.suche()
+        }
+    }
+
+    func installiereUpdate() {
+        do {
+            try update.einspielen(neustart: true)
+            NSApp.terminate(nil)
+        } catch { status = (error as? UpdateFehler)?.text(sprache) ?? fehlerText(error, sprache) }
+    }
+
     func bewacheAnalysen() async {
         while !Task.isCancelled {
             if analyseAktiv, !partien.laeuft, !analysen.beschaeftigt, anbieterBereit(anbieter) {
@@ -881,6 +901,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func start() {
         if let w = wechsel, !w.gilt(comps: Daten.plan.comps.count) { neuePartie() }
+        if update.beschaeftigt { update.unterbrich(); updateGesucht = nil }
         fenster()
         runde = nil
         vonHand = false
@@ -951,15 +972,18 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func lesen() async {
         var b = Bestaetigung()
         while !Task.isCancelled {
+            var pause = 1.5
             if !einrichten {
                 do {
                     let bild = try await ausschnitt()
                     let gelesen = await rundenLeser.lies(bild, leseRunde)
                     if Task.isCancelled { return }
-                    if let r = b.neu(gelesen), r != runde {
+                    let sicher = b.neu(gelesen), wechselt = sicher != nil && sicher != runde
+                    pause = b.pause(nach: runde, bestaetigt: wechselt)
+                    if let r = sicher, wechselt {
                         uebernehme(r)
                         if liveAktiv && autoBeiRunde {
-                            liveAnalyse(grund: L("Runde \(r.text)", "Round \(r.text)", sprache), verzoegerungSek: 0.7)
+                            liveAnalyse(grund: L("Runde \(r.text)", "Round \(r.text)", sprache), verzoegerungSek: 1.0)
                         }
                     }
 
@@ -984,7 +1008,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     status = L("Kein Zugriff auf den Bildschirm. Weiterschalten geht per Taste.", "No access to the screen. You can still switch phases by hotkey.", sprache)
                 }
             }
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(pause))
         }
     }
 
@@ -1032,10 +1056,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
 
-    @discardableResult private func liesItems(_ bild: CGImage) async -> ItemStand? {
+    @discardableResult private func liesItems(_ bild: CGImage, _ vorrang: TaskPriority = .utility) async -> ItemStand? {
         guard fensterRahmen != nil else { return nil }
         let inhalt = bildInhalt(bild)
-        let s = await Task.detached(priority: .utility, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
+        let s = await Task.detached(priority: vorrang, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
         if let s { merkeItems(s); rekorder.items(itemLage) }
         return s
     }
@@ -1091,7 +1115,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 let bild = try await spielBild(maxBreite: 3840)
                 let inhalt = bildInhalt(bild)
                 let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
-                await liesItems(bild)
+                await liesItems(bild, .userInitiated)
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 let gefragt = gedaechtnis.fraglich
                 ratShop = Set(ocrStand?.shopAlle ?? [])
@@ -1272,6 +1296,22 @@ func tastenRegistrieren() {
     try! png.write(to: URL(filePath: pfad))
 }
 
+private func updatePruefen(_ soll: (Bool, String) -> Void) {
+    let fm = FileManager.default, platz = fm.temporaryDirectory.appending(path: "tft-tausch-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: platz) }
+    func app(_ ort: String, _ v: String) -> URL {
+        let u = platz.appending(path: ort)
+        try? fm.createDirectory(at: u.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        try? PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString": v], format: .xml, options: 0).write(to: u.appending(path: "Contents/Info.plist"))
+        fm.createFile(atPath: u.appending(path: "Contents/MacOS/TFTPlaner").path, contents: Data(v.utf8), attributes: [.posixPermissions: 0o755])
+        return u
+    }
+    let alt = app("Apps/TFT-Planer.app", "0.6.0"), neu = app("neu/TFT-Planer.app", "0.6.1"), leer = platz.appending(path: "leer.app")
+    try? fm.createDirectory(at: leer, withIntermediateDirectories: true)
+    soll((try? Updater.tausche(leer, alt)) == nil && Updater.fassung(alt)?.text == "0.6.0", "Update: unvollständige App ersetzt nichts")
+    soll((try? Updater.tausche(neu, alt)) != nil && Updater.fassung(alt)?.text == "0.6.1" && (try? fm.contentsOfDirectory(atPath: alt.deletingLastPathComponent().path)) == ["TFT-Planer.app"], "Update: App getauscht, keine Reste")
+}
+
 @MainActor func pruefen(_ ordner: String) {
     var fehler = 0
     func soll(_ ok: Bool, _ name: String) { if !ok { fehler += 1 }; print(ok ? "ok    " : "FEHLER", name) }
@@ -1281,6 +1321,15 @@ func tastenRegistrieren() {
     var b = Bestaetigung()
     let r = Runde(stage: 3, round: 2)
     soll(b.neu(r) == nil && b.neu(Runde(stage: 8, round: 2)) == nil && b.neu(r) == nil && b.neu(r) == r, "Zweimal gleich gelesen")
+    func antwort(_ tag: String, _ rest: String = "") -> Data { Data(#"{"tag_name":"\#(tag)"\#(rest)}"#.utf8) }
+    let eigene = Fassung("0.6.0")!
+    soll(Updater.lies(antwort("v0.6.1"), eigene: eigene)?.text == "0.6.1" && Updater.lies(antwort("v0.10.0"), eigene: eigene) != nil, "Update: neuer Patch erkannt")
+    soll(["v0.6.0", "v0.5.9", "0.7", "v1.x.0", "v1..0"].allSatisfy { Updater.lies(antwort($0), eigene: eigene) == nil } && Updater.lies(antwort("v0.7.0", #","draft":true"#), eigene: eigene) == nil && Updater.lies(Data("x".utf8), eigene: eigene) == nil, "Update: gleiche, ältere und kaputte Angaben zählen nicht")
+    updatePruefen(soll)
+    var fk = Bestaetigung()
+    _ = fk.neu(Runde(stage: 3, round: 3))
+    soll(fk.pause(nach: r, bestaetigt: false) == 0.3 && fk.pause(nach: Runde(stage: 4, round: 6), bestaetigt: false) == 1.5 && fk.pause(nach: nil, bestaetigt: false) == 1.5 && fk.pause(nach: r, bestaetigt: true) == 0.6, "Nächste Runde wird sofort noch einmal gelesen")
+    soll(Runde(stage: 1, round: 4).folgt(Runde(stage: 2, round: 1)) && Runde(stage: 2, round: 7).folgt(Runde(stage: 3, round: 1)) && !r.folgt(r) && !r.folgt(Runde(stage: 8, round: 2)), "Rundenfolge")
     let q = Daten.plan.comps[1]
     for (s, n, i) in [(1, 2, 0), (2, 4, 0), (2, 5, 1), (3, 1, 1), (3, 2, 2), (4, 1, 2), (4, 2, 3), (5, 1, 4), (7, 3, 4)] {
         soll(q.index(fuer: Runde(stage: s, round: n)) == i, "Phase bei \(s)-\(n)")
@@ -1661,14 +1710,32 @@ final class Delegate: NSObject, NSApplicationDelegate {
         fenster.makeKeyAndOrderFront(nil)
         tastenRegistrieren()
         Task { await Zustand.shared.bewacheAnalysen() }
+        Task { await Zustand.shared.bewacheUpdates() }
         NSApp.activate(ignoringOtherApps: true)
         if CommandLine.arguments.contains("--leiste") { Zustand.shared.start() }
     }
     @MainActor func applicationWillTerminate(_ n: Notification) {
         Zustand.shared.film.beendeSofort()
         Zustand.shared.beendePartie()
+        Zustand.shared.update.unterbrich()
+        if Zustand.shared.autoUpdate { try? Zustand.shared.update.einspielen(neustart: false) }
     }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster.makeKeyAndOrderFront(nil); return true }
+}
+
+@MainActor func updateTest(_ app: URL) {
+    let ablage = FileManager.default.temporaryDirectory.appending(path: "tft-update-\(UUID().uuidString)")
+    let u = Updater(eigene: Updater.fassung(app), ziel: app, ablage: ablage)
+    Task {
+        let start = Date()
+        u.suche()
+        while u.beschaeftigt { try? await Task.sleep(for: .seconds(0.2)) }
+        print(u.stand, String(format: "%.0f s", Date().timeIntervalSince(start)))
+        do { try u.einspielen(neustart: false) } catch { print(error.localizedDescription); exit(1) }
+        print("Fassung danach:", Updater.fassung(app)?.text ?? "keine")
+        exit(0)
+    }
+    RunLoop.main.run()
 }
 
 @main struct Start {
@@ -1676,6 +1743,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if a.contains("--meta-test") { metaTest() }
+        if let i = a.firstIndex(of: "--update-test"), i + 1 < a.count { updateTest(URL(filePath: a[i + 1])) }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }
         if a.contains("--analyse-test") { analyseTest(a.filter { $0.hasSuffix(".jpg") }) }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }

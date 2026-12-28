@@ -98,6 +98,12 @@ You need macOS 14 or newer on Apple Silicon, and TFT installed. There is no read
 4. **Pick your language and rank** at the top left.
 5. **Connect an AI** (optional, see below), then continue with [your first match](#your-first-match).
 
+## Updates
+
+TFT-Planer updates itself from 0.6.0 on. It looks for a new patch on GitHub when you start it and every six hours, but never while the overlay runs. The patch is installed when you close the app, or right away with **Install patch** at the bottom left. Switch it off there with **Update automatically**.
+
+On Windows the app downloads the ready-made package and checks its checksum. On the Mac it downloads the source of the release and builds it on your computer, which needs the command line tools from step 1 and takes a minute or two.
+
 ## Connect an AI
 
 The live coach and the Meta Agent use your own subscription or API key. Open **Account & Meta Agent** at the bottom left and choose one:

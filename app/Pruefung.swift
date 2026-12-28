@@ -59,6 +59,10 @@ private func phase(_ ab: String) -> Phase {
     let teil = LiveRat.teilweise(aus: anfang, vorher: nil)
     soll(teil?.empfehlung == #"Rolle bis 50 "Gold"."# && teil?.aktion == .rollen && teil?.gold == 54 && teil?.kaufen == ["Qiyana"], "Teilantwort lesbar")
     soll(LiveRat.teilweise(aus: String(anfang.prefix(110)), vorher: nil) == nil, "Unfertige Empfehlung wird nicht gezeigt")
+    let frueh = #"{"aktion":"KAUFEN","schritt":"Kauf Qiyana","kaufen":["Qiyana"],"empfehlung":"Danach auf"#
+    let erste = LiveRat.teilweise(aus: frueh, vorher: nil)
+    soll(erste?.aktion == .kaufen && erste?.schritt == "Kauf Qiyana" && erste?.kaufen == ["Qiyana"] && erste?.empfehlung == "", "Aktion, Schritt und Kauf stehen vor der Begründung")
+    soll(LiveRat.teilweise(aus: String(frueh.prefix(60)), vorher: nil) == nil && LiveRat.teilweise(aus: frueh.replacingOccurrences(of: "KAUFEN", with: "PIVOT"), vorher: nil) == nil, "Halbe Kaufliste und Pivot ohne Ziel warten")
     let sammler = Kasten()
     let strom = StreamSammler { sammler.text = $0 }
     let zeile = Data(#"{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Größe"}}}"#.utf8) + Data([0x0A])
@@ -437,7 +441,7 @@ private func pruefeZielboard(_ soll: (Bool, String) -> Void) {
     soll(teil?.fehlt == ["Mel"] && teil?.schritt == "Rolle bis 10 Gold", "Fehlende Unit bleibt während der nächsten Prüfung stehen")
     soll(LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","schritt":"\#(String(repeating: "x", count: 60))"}"#, comps: comps)?.schritt == nil, "Zu langer Schritt fällt auf die Aktion zurück")
     let system = ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan)
-    soll(system.contains("traeger, fehlt, items") && system.contains("kaufen, schritt, empfehlung"), "Sitzung fragt nach Schritt und fehlenden Units")
+    soll(system.contains("traeger, fehlt, items") && system.contains("aktion, schritt, kaufen, empfehlung"), "Sitzung fragt nach Schritt und fehlenden Units")
     soll(ShopAbgleich.erkenneHud(aus: ["Lvl. 8", "34", "Mel"]).shopNamen == ["Mel"] && HudStand(level: 8, gold: 34, shopNamen: []).mitShop(["Mel 4"]).shopAlle == ["mel"], "Mel wird im Shop gelesen")
 }
 

@@ -332,6 +332,7 @@ public sealed record Runde(int Stage, int Round) : IComparable<Runde>
     private static readonly Regex RoundRegex = new(@"(?:^|[^0-9])([1-9])\s?[-–—]\s?([1-7])0?(?:$|[^0-9])", RegexOptions.Compiled);
     public string Text => $"{Stage}-{Round}";
     public int CompareTo(Runde? other) => other is null ? 1 : (Stage != other.Stage ? Stage.CompareTo(other.Stage) : Round.CompareTo(other.Round));
+    public bool Folgt(Runde n) => n.Stage == Stage ? n.Round == Round + 1 : n.Stage == Stage + 1 && n.Round == 1 && Round >= 3;
     public static Runde? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -360,6 +361,9 @@ public sealed class Bestaetigung
         _kandidat = r;
         return confirmed ? r : null;
     }
+
+    public TimeSpan Pause(Runde? runde, bool bestaetigt) =>
+        TimeSpan.FromMilliseconds(bestaetigt ? 600 : runde is not null && _kandidat is not null && runde.Folgt(_kandidat) ? 300 : 1500);
 }
 
 public enum CoachModell { Sonnet, Haiku, Opus }
@@ -551,19 +555,22 @@ public sealed record LiveRat(
 
     public static LiveRat? ParsePartial(string text, LiveRat? previous)
     {
-        var empfehlung = DoneString(text, "empfehlung");
-        if (string.IsNullOrEmpty(empfehlung)) return null;
+        var empfehlung = DoneString(text, "empfehlung") ?? "";
+        var schritt = KurzerSchritt(DoneString(text, "schritt"));
+        LiveAktion? aktion = DoneString(text, "aktion") is { } a ? LiveAktionExtensions.Parse(a) : null;
         var kaufen = new List<string>();
-        if (Capture(text, "\"kaufen\"\\s*:\\s*(\\[[^\\]]*\\])") is { } roh)
+        var roh = Capture(text, "\"kaufen\"\\s*:\\s*(\\[[^\\]]*\\])");
+        if (empfehlung.Length == 0 && (aktion is null or LiveAktion.Pivot || schritt is null || roh is null)) return null;
+        if (roh is not null)
         {
             try { kaufen = JsonSerializer.Deserialize<List<string>>(roh)?.Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? kaufen; }
             catch (JsonException) { }
         }
-        return new LiveRat(LiveAktionExtensions.Parse(DoneString(text, "aktion") ?? "HALTEN"), DoneString(text, "runde"),
+        return new LiveRat(aktion ?? LiveAktion.Halten, DoneString(text, "runde"),
             DoneInt(text, "level"), DoneInt(text, "gold"), DoneInt(text, "hp"), kaufen, empfehlung, null, null,
             previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null)
         {
-            Schritt = KurzerSchritt(DoneString(text, "schritt")), Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? [], Start = previous?.Start
+            Schritt = schritt, Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? [], Start = previous?.Start
         };
     }
 
@@ -966,6 +973,7 @@ public sealed class AppSettings
     public bool AnalyseAktiv { get; set; } = true;
     public DateTime? AnalyseAb { get; set; }
     public bool CompSuche { get; set; } = true;
+    public bool AutoUpdate { get; set; } = true;
     public bool AnweisungenAktiv { get; set; } = true;
     public bool VideoAktiv { get; set; } = true;
     public int VideosFuer { get; set; } = 5;

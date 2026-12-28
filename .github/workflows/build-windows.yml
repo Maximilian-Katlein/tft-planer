@@ -83,6 +83,29 @@ jobs:
           if ($p.MainWindowHandle -eq 0) { throw "The app has no window" }
           Stop-Process $p
 
+      - name: Let the published app replace a running older copy
+        shell: pwsh
+        run: |
+          Copy-Item dist/TFT-Planer-win-x64 alt -Recurse
+          Set-Content alt/Resources/nur-alt.txt 'alt'
+          Set-Content alt/eigene-notiz.txt 'bleibt'
+          $ziel = (Resolve-Path alt).Path
+          $alt = Start-Process alt/TFT-Planer.exe -PassThru
+          Start-Sleep 8
+          $helfer = Start-Process dist/TFT-Planer-win-x64/TFT-Planer.exe -ArgumentList '--tausche', $ziel, $alt.Id, 'start' -PassThru
+          Start-Sleep 3
+          if ($helfer.HasExited) { throw 'The helper did not wait for the running app' }
+          $null = $alt.CloseMainWindow()
+          if (-not $helfer.WaitForExit(60000)) { throw 'The helper did not finish' }
+          if ($helfer.ExitCode -ne 0) { throw "The swap failed with exit code $($helfer.ExitCode)" }
+          Start-Sleep 8
+          if (Test-Path alt/Resources/nur-alt.txt) { throw 'Old files are still there' }
+          if (-not (Test-Path alt/eigene-notiz.txt)) { throw 'A file of the user is gone' }
+          if ((Test-Path alt/.alt) -or (Test-Path alt/.neu)) { throw 'The swap left folders behind' }
+          $neu = Get-Process TFT-Planer | Where-Object { $_.Path -eq (Join-Path $ziel 'TFT-Planer.exe') -and $_.Id -ne $alt.Id }
+          if (-not $neu) { throw 'The app did not restart' }
+          Stop-Process $neu
+
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:

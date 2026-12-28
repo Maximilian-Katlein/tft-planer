@@ -108,6 +108,7 @@ public sealed class AppState : INotifyPropertyChanged
         Film = new(partien.Ordner);
         Film.Geaendert += () => OnPropertyChanged(nameof(Film));
         Rekorder.BeiSchluss = Film.Beende;
+        Update.Geaendert += () => dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(Update)));
         if (settings.AnweisungenAktiv) Persoenlich = Analysen.Anweisungen.Where(a => a.Aktiv).ToList();
         ScreenService = screenService;
         Settings = settings;
@@ -684,6 +685,40 @@ public sealed class AppState : INotifyPropertyChanged
         }
     }
 
+    public Updater Update { get; } = Updater.FuerDieseApp();
+    private DateTime? _updateGesucht;
+
+    public bool AutoUpdate
+    {
+        get => Settings.AutoUpdate;
+        set
+        {
+            if (Settings.AutoUpdate == value) return;
+            Settings.AutoUpdate = value;
+            Settings.Save();
+            OnPropertyChanged(nameof(Update));
+        }
+    }
+
+    public async Task BewacheUpdatesAsync()
+    {
+        while (!_ende.IsCancellationRequested)
+        {
+            try { await Task.Delay(TimeSpan.FromSeconds(_updateGesucht is null ? 10 : 60), _ende.Token); } catch (OperationCanceledException) { return; }
+            if (!AutoUpdate || Laeuft || Partien.Laeuft || _updateGesucht is { } z && DateTime.Now - z < TimeSpan.FromHours(6)) continue;
+            _updateGesucht = DateTime.Now;
+            await Update.SucheAsync();
+        }
+    }
+
+    public void UpdateBeimBeenden(bool neustart)
+    {
+        Update.Unterbrich();
+        if (!Update.Bereit || !neustart && !AutoUpdate) return;
+        try { Update.Einspielen(neustart); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.IO.IOException) { }
+    }
+
     public bool CompSuche
     {
         get => Settings.CompSuche;
@@ -1014,6 +1049,7 @@ public sealed class AppState : INotifyPropertyChanged
     public void Start()
     {
         if (Wechsel is { } w && !w.Gilt(Store.Plan.Comps.Count)) NeuePartie();
+        if (Update.Beschaeftigt) { Update.Unterbrich(); _updateGesucht = null; }
         EnsureWindows();
         Runde = null;
         VonHand = false;
@@ -1140,6 +1176,7 @@ public sealed class AppState : INotifyPropertyChanged
         var debouncer = new Bestaetigung();
         while (!ct.IsCancellationRequested)
         {
+            var pause = TimeSpan.FromMilliseconds(1500);
             if (!Einrichten)
             {
                 try
@@ -1153,13 +1190,15 @@ public sealed class AppState : INotifyPropertyChanged
                     if (ct.IsCancellationRequested) return;
 
                     var confirmed = debouncer.Next(readRound);
-                    if (confirmed is not null && confirmed != Runde)
+                    bool wechselt = confirmed is not null && confirmed != Runde;
+                    pause = debouncer.Pause(Runde, wechselt);
+                    if (confirmed is not null && wechselt)
                     {
                         await _dispatcher.InvokeAsync(() =>
                         {
                             ApplyRound(confirmed);
                             if (LiveAktiv && AutoBeiRunde)
-                                TriggerLiveAnalysis(Lang.T($"Runde {confirmed.Text}", $"Round {confirmed.Text}", Language), delaySeconds: 0.7);
+                                TriggerLiveAnalysis(Lang.T($"Runde {confirmed.Text}", $"Round {confirmed.Text}", Language), delaySeconds: 1.0);
                         });
                     }
 
@@ -1183,7 +1222,7 @@ public sealed class AppState : INotifyPropertyChanged
                 }
                 catch { if (ct.IsCancellationRequested) return; }
             }
-            try { await Task.Delay(1500, ct); } catch (OperationCanceledException) { return; }
+            try { await Task.Delay(pause, ct); } catch (OperationCanceledException) { return; }
         }
     }
 

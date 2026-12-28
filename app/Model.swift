@@ -189,6 +189,10 @@ struct Runde: Comparable, Hashable {
     var text: String { "\(stage)-\(round)" }
     static func < (a: Runde, b: Runde) -> Bool { (a.stage, a.round) < (b.stage, b.round) }
 
+    func folgt(_ n: Runde) -> Bool {
+        n.stage == stage ? n.round == round + 1 : n.stage == stage + 1 && n.round == 1 && round >= 3
+    }
+
     static func lesen(_ text: String) -> Runde? {
         guard let m = text.firstMatch(of: /(?:^|[^0-9])([1-9])\s?[-–—]\s?([1-7])0?(?:$|[^0-9])/),
               let s = Int(m.1), let r = Int(m.2) else { return nil }
@@ -245,6 +249,11 @@ struct Bestaetigung {
         guard let r else { return nil }
         defer { kandidat = r }
         return r == kandidat ? r : nil
+    }
+    func pause(nach runde: Runde?, bestaetigt: Bool) -> Double {
+        if bestaetigt { return 0.6 }
+        guard let runde, let kandidat, runde.folgt(kandidat) else { return 1.5 }
+        return 0.3
     }
 }
 
@@ -518,9 +527,11 @@ struct LiveRat: Hashable {
     }
 
     static func teilweise(aus text: String, vorher: LiveRat?) -> LiveRat? {
-        guard let empfehlung = fertigesFeld("empfehlung", in: text), !empfehlung.isEmpty else { return nil }
+        let empfehlung = fertigesFeld("empfehlung", in: text) ?? "", schritt = fertigesFeld("schritt", in: text).flatMap(kurzerSchritt)
+        let aktion = fertigesFeld("aktion", in: text).map { LiveAktion(aus: $0) }
+        guard !empfehlung.isEmpty || (aktion != nil && aktion != .pivot && schritt != nil && treffer("\"kaufen\"\\s*:\\s*(\\[[^\\]]*\\])", in: text) != nil) else { return nil }
         return LiveRat(
-            aktion: LiveAktion(aus: fertigesFeld("aktion", in: text) ?? "HALTEN"),
+            aktion: aktion ?? .halten,
             runde: fertigesFeld("runde", in: text),
             level: fertigeZahl("level", in: text),
             gold: fertigeZahl("gold", in: text),
@@ -534,7 +545,7 @@ struct LiveRat: Hashable {
             pivotCompIndex: nil,
             dauerMs: nil,
             fehlt: vorher?.fehlt ?? [],
-            schritt: fertigesFeld("schritt", in: text).flatMap(kurzerSchritt),
+            schritt: schritt,
             gekauftVorher: vorher?.gekauftVorher ?? [],
             start: vorher?.start
         )

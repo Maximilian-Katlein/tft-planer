@@ -254,7 +254,7 @@ public static class Anweisung
             foreach (var o in optionen) reihe.Children.Add(Unit(o.Unit, o.Text(store.Plan.Comps, lang)));
             Dazu(Punkt(Wagen, Lang.T("Hält Comps offen", "Keeps comps open", lang), stil.Blau, reihe));
         }
-        Dazu(Wort(text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
+        Dazu(Wort(text.Length == 0 ? " " : text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
         FrameworkElement? fehlt = null, verkauf = null;
         if (offen.Count > 0)
         {

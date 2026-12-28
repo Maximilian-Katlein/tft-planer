@@ -2,6 +2,16 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.6.0 (2026-12-29)
+
+### New
+- **Automatic updates.** The app looks for new patches on GitHub, never while the overlay runs. Windows downloads the patch and checks it against the checksum from GitHub. The Mac builds it from the source of the release. The patch is installed when you close the app, or right away with **Install patch**. Turn it off with **Update automatically**. If you have 0.5.2 or older, download this patch once by hand.
+- **Your last game** on the **Training** page shows the verdict and what to do better, with a button to the full review. Before, the page only showed a count of mistakes.
+
+### Improved
+- **Faster coach.** A new round is noticed sooner, the coach decides first and explains second, and the card shows the action and the units to buy while the explanation is still being written.
+- From stage 6 on the coach works with the board you have instead of asking for a late change of plan.
+
 ## Patch 0.5.2 (2026-12-28)
 
 ### Improved
