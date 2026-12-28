@@ -1137,18 +1137,18 @@ func tastenRegistrieren() {
     let alle = HStack(alignment: .top, spacing: 18) {
         VStack(spacing: 14) {
             VStack(spacing: 5) {
-                Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
                 LiveFeedbackZeile(comp: q.fuer(.en), rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650, verkauf: [Verkauf(platz: 2, unit: "Kennen", grund: "reaches 30 gold")])
-            }.frame(width: 650, height: 340)
+                Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
+            }.frame(width: 650)
             VStack(spacing: 5) {
-                Leiste(comp: q.fuer(.en), index: 2, runde: "3-5", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
                 LiveFeedbackZeile(comp: q.fuer(.en), rat: rat2, shopTreffer: [], ocrStand: HudStand(level: 6, gold: 32, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
-            }.frame(width: 650, height: 260)
+                Leiste(comp: q.fuer(.en), index: 2, runde: "3-5", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 650)
+            }.frame(width: 650)
         }
         VStack(spacing: 5) {
-            Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
             LiveFeedbackZeile(comp: q.fuer(.en), rat: rat1, shopTreffer: treffer, ocrStand: hud, laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
-        }.frame(width: 340, height: 569)
+            Leiste(comp: q.fuer(.en), index: 2, runde: "3-2", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: 340)
+        }.frame(width: 340)
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
     pruefeAnweisung(ordner)
@@ -1176,6 +1176,20 @@ func tastenRegistrieren() {
     demoBoard.setzeVerkauf([Verkauf(platz: 2, unit: "Kennen", grund: ""), Verkauf(platz: 5, unit: "Lillia", grund: "")], vorlage: BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
     demoBoard.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
     soll(demoBoard.verkaufSichtbar == [2, 5], "Verkaufsmarken sichtbar")
+    demoBoard.gesperrt = true
+    demoBoard.liveAktiv = true
+    demoBoard.ocrStand = HudStand(level: 8, gold: 46, shopNamen: [])
+    demoBoard.rat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","level":8,"gold":46,"hp":38,"kaufen":["Zac"],"schritt":"Roll down to 20 gold","empfehlung":"Yorick is the unit you lack. Then save back to 50 gold and go to level 9.","items":"Give Zac the Gargoyle Stoneplate.","board":"Zac in front of Vayne.","fehlt":["Yorick"],"pivot":{"empfohlen":false,"comp":null,"grund":"Vayne is ready."}}"#, comps: Daten.plan.comps, dauerMs: 2900)
+    for (name, b, h, skala, deck) in [("mk", 427.0, 472.0, 1.1, 0.95), ("standard", 650, 420, 1.1, 0.5), ("klein", 427, 260, 1.1, 0.95), ("gross", 760, 800, 1.8, 0.95)] {
+        demoBoard.skala = skala
+        demoBoard.deckkraft = deck
+        speichere(LeisteLive(z: demoBoard).frame(width: b, height: h).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/fenster-leiste-\(name).png")
+    }
+    demoBoard.skala = 1.1
+    demoBoard.deckkraft = 0.95
+    demoBoard.gesperrt = false
+    demoBoard.rat = nil
+
     let boardPreview = ZStack {
         LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.18), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.08, green: 0.12, blue: 0.16)], startPoint: .top, endPoint: .bottom)
         BoardOverlayView(z: demoBoard)
