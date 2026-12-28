@@ -124,6 +124,15 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var verkaufSichtbar: Set<Int> = []
     @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
+    let rekorder: Rekorder
+    let analysen: AnalyseSpeicher
+    let film: FilmRekorder
+    @Published var videoAktiv: Bool { didSet { d.set(videoAktiv, forKey: "videoAktiv"); if !videoAktiv { film.beende() } } }
+    @Published var videosFuer: Int { didSet { d.set(videosFuer, forKey: "videosFuer"); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) } }
+    private let analyseAgent = AnalyseAgent()
+    private(set) var persoenlich: [Anweisung] = [] { didSet { if persoenlich != oldValue { waermeCoachVor() } } }
+    @Published var analyseAktiv: Bool { didSet { d.set(analyseAktiv, forKey: "analyseAktiv") } }
+    @Published var anweisungenAktiv: Bool { didSet { d.set(anweisungenAktiv, forKey: "anweisungenAktiv"); uebernimmAnweisungen() } }
     @Published var metaModell: CoachModell { didSet { d.set(metaModell.rawValue, forKey: "metaModell") } }
 
     var comp: Comp { Daten.plan.comps[min(compIndex, max(0, Daten.plan.comps.count - 1))] }
@@ -177,7 +186,15 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     init(d: UserDefaults = .standard, schluesselbund: Schluesselbund? = Schluesselbund(), partien: PartienSpeicher? = nil) {
         self.d = d
-        self.partien = partien ?? PartienSpeicher(ordner: PartienSpeicher.standardOrdner())
+        let speicher = partien ?? PartienSpeicher(ordner: PartienSpeicher.standardOrdner())
+        self.partien = speicher
+        rekorder = Rekorder(ordner: speicher.ordner)
+        analysen = AnalyseSpeicher(ordner: speicher.ordner)
+        film = FilmRekorder(ordner: speicher.ordner)
+        videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
+        videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
+        analyseAktiv = d.object(forKey: "analyseAktiv") as? Bool ?? true
+        anweisungenAktiv = d.object(forKey: "anweisungenAktiv") as? Bool ?? true
         self.schluesselbund = schluesselbund
         let s = d.double(forKey: "skala")
         let schrift = d.bool(forKey: "schriftNeu") ? min(max(s, schriftBereich.lowerBound), schriftBereich.upperBound) : max(1.1, min(s, schriftBereich.upperBound))
@@ -205,6 +222,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             boardManuell = false
         }
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
+        rekorder.beiSchluss = { [film] in film.beende() }
+        persoenlich = anweisungenAktiv ? analysen.anweisungen.filter(\.aktiv) : []
         if let raw = d.data(forKey: "wechsel"), let w = try? JSONDecoder().decode(Wechsel.self, from: raw), w.gilt(comps: Daten.plan.comps.count) {
             wechsel = w
             verlassen = [w.anfang, w.von]
@@ -683,6 +702,64 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
 
+    func beendePartie() {
+        partien.beenden()
+        rekorder.schliesse()
+        rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer)
+    }
+
+    func loeschePartie(_ id: String) {
+        partien.loesche(id)
+        rekorder.loesche(id)
+        analysen.loesche(id)
+    }
+
+    func uebernimmAnweisungen() {
+        let neu = anweisungenAktiv ? analysen.anweisungen.filter(\.aktiv) : []
+        if neu != persoenlich { persoenlich = neu }
+    }
+
+    func bewacheAnalysen() async {
+        while !Task.isCancelled {
+            if analyseAktiv, !partien.laeuft, !analysen.beschaeftigt, anbieterBereit(anbieter) {
+                if let p = analysen.faellig(partien, rekorder) {
+                    await analysiere(p)
+                } else if analysen.trainingFaellig, analysen.darf(AnalyseSpeicher.trainingId) {
+                    await trainiere()
+                }
+            }
+            if !partien.laeuft { uebernimmAnweisungen() }
+            try? await Task.sleep(for: .seconds(15))
+        }
+    }
+
+    func analysiere(_ p: Partie) async {
+        guard !analysen.beschaeftigt, let m = rekorder.lade(p.id) else { return }
+        analysen.laufend = p.id
+        defer { analysen.laufend = nil }
+        do {
+            await film.fertigstellung?.value
+            let bilder = await FilmBilder.boegen(m, ordner: film.ordner) ?? rekorder.bildBogen(m)
+            analysen.merke(try await analyseAgent.analysiere(p, m, bilder: bilder, plan: Daten.plan, anbieter: anbieter, apiKey: apiKey, rang: rang))
+        } catch {
+            analysen.gescheitert(p.id, fehlerText(error, sprache))
+        }
+    }
+
+    func trainiere() async {
+        guard !analysen.beschaeftigt, !analysen.akte.analysen.isEmpty else { return }
+        analysen.trainiert = true
+        defer { analysen.trainiert = false }
+        let alle = Array(analysen.akte.analysen.sorted { $0.zeit < $1.zeit }.suffix(AnalyseSpeicher.takt * 2))
+        let mitschnitte = Dictionary(uniqueKeysWithValues: alle.compactMap { a in rekorder.lade(a.id).map { (a.id, $0) } })
+        let text = Auswertung.trainingText(alle, partien: partien.partien, mitschnitte: mitschnitte, bisher: analysen.anweisungen, neue: Set(analysen.neue.map(\.id)))
+        do {
+            analysen.merke(try await analyseAgent.trainiere(alle, text: text, patch: Daten.plan.patch, anbieter: anbieter, apiKey: apiKey, rang: rang), aus: alle)
+        } catch {
+            analysen.gescheitert(AnalyseSpeicher.trainingId, fehlerText(error, sprache))
+        }
+    }
+
     func stelleStandardMetaWiederHer() {
         let vorher = comp.name
         try? FileManager.default.removeItem(at: Daten.benutzerCompsPfad)
@@ -720,8 +797,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     private func waermeCoachVor() {
         guard laeuft, liveAktiv, anbieter == .claude else { return }
-        let m = modell, p = Daten.plan, s = sprache, g = rang
-        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g) }
+        let m = modell, p = Daten.plan, s = sprache, g = rang, a = persoenlich
+        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, persoenlich: a) }
     }
 
     func start() {
@@ -763,7 +840,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         schleife = nil
         partienSchleife?.cancel()
         partienSchleife = nil
-        partien.beenden()
+        beendePartie()
         brecheCoachAb()
         loescheVerkauf()
         Task {
@@ -812,6 +889,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         let hud = await shopLeser.lies(shopBild, HudScanner.lese)
                         if Task.isCancelled { return }
                         einkauf.neu(hud.shopAlle)
+                        rekorder.hud(hud)
                         if ocrStand != hud { ocrStand = hud }
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
@@ -839,18 +917,26 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 letzte = r
                 partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp)
             }
+            rekorder.verbinde(partien.aktive)
             guard partien.laeuft else { continue }
             guard let bild = try? await spielBild(maxBreite: 1920), !Bildpruefung.schwarz(bild) else {
                 if Task.isCancelled { return }
                 if fehltSeit == nil { fehltSeit = Date() }
-                if let f = fehltSeit, Date().timeIntervalSince(f) > 180 { partien.beenden(); fehltSeit = nil }
+                if let f = fehltSeit, Date().timeIntervalSince(f) > 180 { beendePartie(); fehltSeit = nil }
                 continue
             }
             if Task.isCancelled { return }
             fehltSeit = nil
             partien.gesehen()
-            let imSpiel = await liesItems(bild)?.imSpiel
+            let rundeImBild = runde
+            if videoAktiv, rekorder.id != nil, let spiel = try? await quelle.hole().spiel {
+                Task { if let t = await film.pflege(spiel, sprache: sprache) { rekorder.film(t) } }
+            }
+            let items = await liesItems(bild)
+            if let items { rekorder.kampf(items.kampf, runde: rundeImBild) }
+            let imSpiel = items?.imSpiel
             if Task.isCancelled { return }
+            if let items, items.imSpiel, !items.kampf, rundeImBild == runde { rekorder.bild(bild, runde: rundeImBild) }
             let gezeigt = comp
             let suchePlatz = (partien.aktive?.stage ?? 0) >= 3 && platzTakt.faellig(imSpiel: imSpiel, erwartet: partien.platzErwartet)
             let platz = suchePlatz ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
@@ -860,6 +946,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 partien.merkeBild(jpg, comp: gezeigt)
             }
             partien.gelesen(platz: platz) { PartienSpeicher.jpg(bild) }
+            if !partien.laeuft { rekorder.schliesse(); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) }
         }
     }
 
@@ -867,7 +954,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard fensterRahmen != nil else { return nil }
         let inhalt = bildInhalt(bild)
         let s = await Task.detached(priority: .utility, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
-        if let s { merkeItems(s) }
+        if let s { merkeItems(s); rekorder.items(itemLage) }
         return s
     }
 
@@ -878,6 +965,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let vorher = max(runde?.stage ?? 0, wechsel?.stage ?? 0)
         if (r.stage == 1 && vorher > 1) || (r.stage == 2 && vorher >= 4) { neuePartie() }
         runde = r
+        rekorder.neueRunde(r, comp: comp)
         let neu = comp.index(fuer: r)
         if !vonHand { phase = neu }
         status = L("Runde \(r.text) erkannt", "Round \(r.text) detected", sprache)
@@ -943,7 +1031,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     wechsel: wechsel,
                     itemLage: itemLage,
                     gefragt: gefragt,
-                    traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt)
+                    traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt),
+                    persoenlich: persoenlich
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -968,6 +1057,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 }
 
                 let gewechselt = uebernimmPivot(ergebnis)
+                rekorder.rat(ergebnis, runde: anfrage.erkannteRunde, comp: comp)
                 let kurz = "\(ergebnis.runde ?? anfrage.erkannteRunde?.text ?? "?") (\(ergebnis.standKurz ?? "-")) -> \(ergebnis.aktion.titel)\(gewechselt ? " auf \(comp.name)" : "")"
                 verlauf.append(kurz)
                 if verlauf.count > 3 { verlauf.removeFirst(verlauf.count - 3) }
@@ -1260,6 +1350,7 @@ func tastenRegistrieren() {
     soll(demoBoard.verkauf.isEmpty, "Neue Runde löscht die Marken")
     demoBoard.laeuft = false
     pruefePartien(soll, demoBoard.partien, vorschau)
+    pruefeAnalyse(soll, probe, vorschau, ordner)
     for i in 0...Daten.plan.comps.count {
         demoBoard.compIndex = i % Daten.plan.comps.count
         demoBoard.seite = i == Daten.plan.comps.count ? .partien : .comps
@@ -1476,10 +1567,14 @@ final class Delegate: NSObject, NSApplicationDelegate {
         fenster.center()
         fenster.makeKeyAndOrderFront(nil)
         tastenRegistrieren()
+        Task { await Zustand.shared.bewacheAnalysen() }
         NSApp.activate(ignoringOtherApps: true)
         if CommandLine.arguments.contains("--leiste") { Zustand.shared.start() }
     }
-    @MainActor func applicationWillTerminate(_ n: Notification) { Zustand.shared.partien.beenden() }
+    @MainActor func applicationWillTerminate(_ n: Notification) {
+        Zustand.shared.film.beendeSofort()
+        Zustand.shared.beendePartie()
+    }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster.makeKeyAndOrderFront(nil); return true }
 }
 
@@ -1488,6 +1583,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if a.contains("--meta-test") { metaTest() }
+        if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }
+        if a.contains("--analyse-test") { analyseTest() }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {

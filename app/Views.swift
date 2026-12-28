@@ -556,7 +556,8 @@ struct Hauptfenster: View {
             Divider()
             switch z.seite {
             case .comps: CompsSeite(z: z)
-            case .partien: PartienSeite(z: z, speicher: z.partien)
+            case .partien: PartienSeite(z: z, speicher: z.partien, analysen: z.analysen, rekorder: z.rekorder)
+            case .training: TrainingSeite(z: z, analysen: z.analysen)
             }
         }
         .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)

@@ -48,12 +48,12 @@ private func phase(_ ab: String) -> Phase {
     let anthropic = try? ClaudeCoach.leseAnthropic(["stop_reason": "end_turn", "content": [["type": "thinking", "thinking": ""], ["type": "text", "text": "ja"]]])
     soll(anthropic == "ja", "API-Antwort mit Denkblock")
     soll((try? ClaudeCoach.leseAnthropic(["stop_reason": "refusal", "content": []])) == nil && (try? ClaudeCoach.leseAnthropic(["stop_reason": "max_tokens", "content": [["type": "text", "text": "{"]]])) == nil, "API: abgelehnt und abgeschnitten")
-    let (anfrage, _) = try! ClaudeCoach.baueApiAnfrage(key: "sk-ant-x", systemPrompt: "s", userPrompt: "u", jpeg: nil, modell: .haiku, timeoutSek: 25)
+    let (anfrage, _) = try! ClaudeCoach.baueApiAnfrage(key: "sk-ant-x", systemPrompt: "s", userPrompt: "u", jpegs: [], modell: .haiku, timeoutSek: 25)
     let koerper = anfrage.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     soll(koerper?["model"] as? String == "claude-haiku-5-5" && anfrage.timeoutInterval == 25, "API nutzt gewähltes Modell und Zeitlimit")
-    let (gemini, _) = try! ClaudeCoach.baueApiAnfrage(key: "AIzaGeheim", systemPrompt: "s", userPrompt: "u", jpeg: nil, modell: .sonnet, timeoutSek: 25)
+    let (gemini, _) = try! ClaudeCoach.baueApiAnfrage(key: "AIzaGeheim", systemPrompt: "s", userPrompt: "u", jpegs: [], modell: .sonnet, timeoutSek: 25)
     soll(gemini.url?.absoluteString.contains("Geheim") == false, "Gemini-Schlüssel nicht in der URL")
-    soll(ClaudeCoach.codexArgumente(bild: "/b.jpg") == ["exec", "--skip-git-repo-check", "-i", "/b.jpg", "--", "-"], "Codex-Aufruf")
+    soll(ClaudeCoach.codexArgumente(bilder: ["/b.jpg"]) == ["exec", "--skip-git-repo-check", "-i", "/b.jpg", "--", "-"], "Codex-Aufruf")
 
     let anfang = #"{"runde":"3-2","level":6,"gold":54,"hp":70,"aktion":"ROLLEN","kaufen":["Qiyana"],"empfehlung":"Rolle bis 50 \"Gold\".","ite"#
     let teil = LiveRat.teilweise(aus: anfang, vorher: nil)

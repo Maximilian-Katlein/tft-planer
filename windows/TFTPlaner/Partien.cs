@@ -80,6 +80,8 @@ public sealed class PartienSpeicher
     public bool Laeuft => _entwurf is not null;
 
     private string Datei => Path.Combine(_ordner, "partien.json");
+    public string Ordner => _ordner;
+    public Action<string> Entferner => _loesche;
     public string BildPfad(string name) => Path.Combine(_ordner, "partien", Path.GetFileName(name));
 
     public PartienSpeicher(string ordner, Action<string>? loesche = null)

@@ -7,7 +7,7 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
-public enum Seite { Comps, Partien }
+public enum Seite { Comps, Partien, Training }
 
 public sealed class AppState : INotifyPropertyChanged
 {
@@ -81,6 +81,11 @@ public sealed class AppState : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public PartienSpeicher Partien { get; }
+    public Rekorder Rekorder { get; }
+    public AnalyseSpeicher Analysen { get; }
+    public IReadOnlyList<PersoenlicheAnweisung> Persoenlich { get; private set; } = [];
+    private readonly AnalyseAgent _analyseAgent = new();
+    private readonly CancellationTokenSource _ende = new();
 
     public AppState(DataStore store, ScreenService screenService, AppSettings settings, Dispatcher dispatcher, PartienSpeicher partien)
     {
@@ -88,6 +93,10 @@ public sealed class AppState : INotifyPropertyChanged
         Partien.Geaendert += () => OnPropertyChanged(nameof(Partien));
         Store = store;
         _gedaechtnis = new(store.Items);
+        Rekorder = new(partien.Ordner, store, partien.Entferner);
+        Analysen = new(partien.Ordner);
+        Analysen.Geaendert += () => OnPropertyChanged(nameof(Analysen));
+        if (settings.AnweisungenAktiv) Persoenlich = Analysen.Anweisungen.Where(a => a.Aktiv).ToList();
         ScreenService = screenService;
         Settings = settings;
         _dispatcher = dispatcher;
@@ -253,6 +262,88 @@ public sealed class AppState : INotifyPropertyChanged
     {
         get => _rang;
         set { if (Set(ref _rang, value)) { Settings.Rang = value.Key(); Settings.Save(); WarmCoach(); } }
+    }
+
+    public bool AnalyseAktiv
+    {
+        get => Settings.AnalyseAktiv;
+        set { if (Settings.AnalyseAktiv == value) return; Settings.AnalyseAktiv = value; Settings.Save(); OnPropertyChanged(nameof(Analysen)); }
+    }
+
+    public bool AnweisungenAktiv
+    {
+        get => Settings.AnweisungenAktiv;
+        set { if (Settings.AnweisungenAktiv == value) return; Settings.AnweisungenAktiv = value; Settings.Save(); UebernimmAnweisungen(); OnPropertyChanged(nameof(Analysen)); }
+    }
+
+    public void UebernimmAnweisungen()
+    {
+        List<PersoenlicheAnweisung> neu = AnweisungenAktiv ? Analysen.Anweisungen.Where(a => a.Aktiv).ToList() : [];
+        if (neu.SequenceEqual(Persoenlich)) return;
+        Persoenlich = neu;
+        WarmCoach();
+    }
+
+    public void BeendePartie()
+    {
+        Partien.Beenden();
+        SchliesseMitschnitt();
+    }
+
+    private void SchliesseMitschnitt()
+    {
+        Rekorder.Schliesse();
+        Rekorder.RaeumeAuf(Partien.Partien);
+        OnPropertyChanged(nameof(Analysen));
+    }
+
+    public void LoeschePartie(string id)
+    {
+        Rekorder.Loesche(id);
+        Analysen.Loesche(id);
+        Partien.Loesche(id);
+    }
+
+    public async Task BewacheAnalysenAsync(TimeSpan? takt = null)
+    {
+        while (!_ende.IsCancellationRequested)
+        {
+            if (AnalyseAktiv && !Partien.Laeuft && !Analysen.Beschaeftigt && IsProviderReady(Provider))
+            {
+                if (Analysen.Faellig(Partien, Rekorder) is { } p) await AnalysiereAsync(p);
+                else if (Analysen.TrainingFaellig && Analysen.Darf(AnalyseSpeicher.TrainingId)) await TrainiereAsync();
+            }
+            if (!Partien.Laeuft) UebernimmAnweisungen();
+            try { await Task.Delay(takt ?? TimeSpan.FromSeconds(15), _ende.Token); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    public async Task AnalysiereAsync(Partie p)
+    {
+        if (Analysen.Beschaeftigt || Rekorder.Lade(p.Id) is not { } m) return;
+        Analysen.Laufend = p.Id;
+        try
+        {
+            var (plan, wissen, anbieter, key, rang) = (Store.Plan, Store.Wissen, Provider, ApiKey, Rang);
+            Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, Rekorder.BildBogen(m), plan, wissen, anbieter, key, rang)));
+        }
+        catch (Exception e) { Analysen.Gescheitert(p.Id, CoachException.Describe(e, Language)); }
+        finally { Analysen.Laufend = null; }
+    }
+
+    public async Task TrainiereAsync()
+    {
+        if (Analysen.Beschaeftigt || Analysen.Akte.Analysen.Count == 0) return;
+        Analysen.Trainiert = true;
+        try
+        {
+            var alle = Analysen.Akte.Analysen.OrderBy(a => a.Zeit).TakeLast(AnalyseSpeicher.Takt * 2).ToList();
+            var text = Auswertung.TrainingText(alle, Partien.Partien, Rekorder.Lade, Analysen.Anweisungen, Analysen.Neue.Select(a => a.Id).ToHashSet());
+            var (patch, wissen, anbieter, key, rang) = (Store.Plan.Patch, Store.Wissen, Provider, ApiKey, Rang);
+            Analysen.Merke(await Task.Run(() => _analyseAgent.TrainiereAsync(alle, text, patch, wissen, anbieter, key, rang)), alle);
+        }
+        catch (Exception e) { Analysen.Gescheitert(AnalyseSpeicher.TrainingId, CoachException.Describe(e, Language)); }
+        finally { Analysen.Trainiert = false; }
     }
 
     public Seite Seite { get => _seite; set => Set(ref _seite, value); }
@@ -471,36 +562,44 @@ public sealed class AppState : INotifyPropertyChanged
                 last = r;
                 Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, _lastHp);
             }
+            Rekorder.Verbinde(Partien.Aktive);
             if (!Partien.Laeuft) continue;
+            var rundeImBild = Runde;
             var region = CurrentRegion;
             var comp = Comp;
             bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3, erwartet = Partien.PlatzErwartet;
-            (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items) hit = default;
+            (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items, Pixelbild? Bild) hit = default;
             try
             {
-                hit = await Task.Run<(bool, int?, byte[]?, ItemStand?)>(async () =>
+                hit = await Task.Run<(bool, int?, byte[]?, ItemStand?, Pixelbild?)>(async () =>
                 {
                     using var bild = await GameWindow.CaptureAsync(region, ScreenService);
-                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null);
-                    using var img = ScreenService.ToImage(bild.Bild);
+                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null, null);
+                    var img = ScreenService.ToImage(bild.Bild);
                     var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
                     int? platz = spaet && _platzTakt.Faellig(items?.ImSpiel, erwartet) ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
-                    return (true, platz, platz is null && !faellig ? null : ScreenService.EncodeJpeg(img), items);
+                    var jpg = platz is null && !faellig ? null : ScreenService.EncodeJpeg(img);
+                    bool ruhig = items is { ImSpiel: true, Kampf: false };
+                    if (!ruhig) img.Dispose();
+                    return (true, platz, jpg, items, ruhig ? img : null);
                 }, ct);
             }
             catch (Exception e) when (IsCaptureError(e)) { }
-            if (ct.IsCancellationRequested) return;
+            if (ct.IsCancellationRequested) { hit.Bild?.Dispose(); return; }
             if (!hit.Da)
             {
                 missing ??= DateTime.Now;
-                if (DateTime.Now - missing > TimeSpan.FromSeconds(180)) { Partien.Beenden(); missing = null; }
+                if (DateTime.Now - missing > TimeSpan.FromSeconds(180)) { BeendePartie(); missing = null; }
                 continue;
             }
             missing = null;
             Partien.Gesehen();
             MerkeItems(hit.Items);
+            if (hit.Items is not null) Rekorder.Items(ItemLage);
+            if (hit.Bild is { } feld) Rekorder.Bild(feld, rundeImBild == Runde ? rundeImBild : null);
             if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
             Partien.Gelesen(hit.Platz, () => hit.Jpg);
+            if (!Partien.Laeuft) SchliesseMitschnitt();
         }
     }
 
@@ -760,8 +859,8 @@ public sealed class AppState : INotifyPropertyChanged
     private void WarmCoach()
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
-        var (model, plan, lang, wissen, rang) = (Modell, Store.Plan, Language, Store.Wissen, Rang);
-        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang));
+        var (model, plan, lang, wissen, rang, persoenlich) = (Modell, Store.Plan, Language, Store.Wissen, Rang, Persoenlich);
+        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, persoenlich));
     }
 
     public void Stop()
@@ -774,7 +873,7 @@ public sealed class AppState : INotifyPropertyChanged
         _coach.CancelRunning();
         _coach.CoolDown();
         LoescheVerkauf();
-        Partien.Beenden();
+        BeendePartie();
         VersteckeLeisten();
         _boardOverlay?.Hide();
         Laeuft = false;
@@ -880,6 +979,7 @@ public sealed class AppState : INotifyPropertyChanged
                         await _dispatcher.InvokeAsync(() =>
                         {
                             _einkauf.Neu(hud.ShopAlle);
+                            Rekorder.Hud(hud);
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                             if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
@@ -897,6 +997,7 @@ public sealed class AppState : INotifyPropertyChanged
         if (r != Runde) LoescheVerkauf();
         if (PivotVerlauf.NeuePartie(r, Runde, Wechsel)) NeuePartie();
         Runde = r;
+        Rekorder.NeueRunde(r, Comp);
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;
         Status = Lang.T($"Runde {r.Text} erkannt", $"Round {r.Text} detected", Language);
@@ -949,7 +1050,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
@@ -978,6 +1079,7 @@ public sealed class AppState : INotifyPropertyChanged
                         ApplyRound(parsed);
 
                     var auf = UebernimmPivot(result) ? $" auf {Comp.Name}" : "";
+                    Rekorder.Rat(result, req.DetectedRound, Comp);
                     _history.Add($"{result.Runde ?? req.DetectedRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}{auf}");
                     if (_history.Count > 3) _history.RemoveRange(0, _history.Count - 3);
 
@@ -1039,6 +1141,8 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void Shutdown()
     {
+        _ende.Cancel();
+        _analyseAgent.Abbrechen();
         Stop();
         foreach (var w in _leisten) w.Close();
         _regionWindow?.Close();

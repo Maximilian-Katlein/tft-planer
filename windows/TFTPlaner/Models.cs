@@ -937,6 +937,8 @@ public sealed class AppSettings
     public string Sprache { get; set; } = "de";
     public string Rang { get; set; } = "ohne";
     public string MetaModell { get; set; } = "opus";
+    public bool AnalyseAktiv { get; set; } = true;
+    public bool AnweisungenAktiv { get; set; } = true;
     public bool? BoardManuell { get; set; }
     public NormRect? BoardBezug { get; set; }
     public bool? RegionManuell { get; set; }
