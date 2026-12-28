@@ -254,7 +254,8 @@ public static class Auswertung
         SO LIEST DU DEN MITSCHNITT:
         - Eine Zeile je Runde. „Gold 34→12“ ist Anfang und Ende der Runde. Rolls, Käufe, Gold, Level und Items hat die App vom Bildschirm gelesen, einzelne Werte können fehlen oder falsch sein. „?“ heißt nicht gelesen.
         - „Coach“ ist der Rat, den der Live-Coach in dieser Runde gab, mit der Messung, ob der Spieler ihm gefolgt ist.
-        - Gegnerische Boards und Kampfverläufe stehen nicht im Mitschnitt. Behaupte nichts darüber.
+        - Gegner und Kämpfe siehst du nur in Kampfbildern. Fehlen sie oder ist etwas nicht klar zu erkennen, behaupte nichts darüber.
+        - Prüfe in den Bildern Aufstellung, Itemträger, Boardstärke und Bank. Ein Bild ist ein Augenblick, kein ganzer Kampf.
 
         ARBEITSWEISE:
         1. Geh die Partie Runde für Runde durch und vergleiche jede Entscheidung mit den Regeln, die für diese Runde, dieses Level und diese Comp gelten.
@@ -275,7 +276,7 @@ public static class Auswertung
         Höchstens 2 Stärken und 5 Fehler. "runde" ist immer eine Runde aus dem Mitschnitt.
         """;
 
-    public static string PartieText(Partie p, Mitschnitt m, Plan plan, IReadOnlyList<string> bilder)
+    public static string PartieText(Partie p, Mitschnitt m, Plan plan, string? bilder)
     {
         var (ja, von) = m.Gefolgt();
         var z = new List<string>
@@ -288,7 +289,7 @@ public static class Auswertung
             if (plan.Comps.Find(c => c.Name == name) is { } c)
                 z.Add($"Plan {c.Name} ({c.Stil}): " + string.Join(" | ", c.Phasen.Select(f => $"{f.Ab} {f.Aktion}: {f.Ziel} (Board: {string.Join(", ", f.Board.Select(u => u.Name))})"))
                     + " | Items: " + string.Join("; ", c.Items.Select(k => $"{k.Unit.Name}: {string.Join(", ", k.Items.Select(i => i.Name))}")));
-        if (bilder.Count > 0) z.Add($"Das Bild zeigt von links nach rechts und oben nach unten das Spielfeld in den Runden {string.Join(", ", bilder)}.");
+        if (bilder is not null) z.Add(bilder);
         z.Add("MITSCHNITT:\n" + string.Join("\n", Enumerable.Range(0, m.Runden.Count).Select(i => Zeile(m, i))));
         return string.Join("\n", z);
     }
@@ -354,12 +355,12 @@ public static class Auswertung
         {{{Regeln(wissen.ForPlan(patch), rang)}}}
 
         ARBEITSWEISE:
-        1. Eine PersoenlicheAnweisung braucht dasselbe Muster in mindestens 2 Partien. Ein Fehler aus nur einer Partie ist Zufall und bekommt keine PersoenlicheAnweisung.
+        1. Eine Anweisung braucht dasselbe Muster in mindestens 2 Partien. Ein Fehler aus nur einer Partie ist Zufall und bekommt keine Anweisung.
         2. Schreib höchstens 6 Anweisungen, die teuersten und häufigsten zuerst. Wenige klare Anweisungen wirken besser als viele.
-        3. Jede PersoenlicheAnweisung richtet sich an den Live-Coach und sagt, was er in dieser Lage früher, deutlicher oder anders sagen soll, mit Runde, Level oder Goldgrenze. Sie wiederholt keine allgemeine Regel, sondern passt sie auf die Gewohnheit dieses Spielers an.
+        3. Jede Anweisung richtet sich an den Live-Coach und sagt, was er in dieser Lage früher, deutlicher oder anders sagen soll, mit Runde, Level oder Goldgrenze. Sie wiederholt keine allgemeine Regel, sondern passt sie auf die Gewohnheit dieses Spielers an.
         4. urheber "spieler": Der Spieler macht den Fehler trotz oder ohne Rat. urheber "coach": Der Rat des Coaches war mehrfach falsch, zu spät oder unvollständig.
         5. Widersprich nie den Regeln. Überleben geht vor Zinsen.
-        6. Schränke jede PersoenlicheAnweisung mit ab, bis, level, gold und hp auf die Lage ein, in der der Fehler passiert. Nicht nötige Grenzen sind null.
+        6. Schränke jede Anweisung mit ab, bis, level, gold und hp auf die Lage ein, in der der Fehler passiert. Nicht nötige Grenzen sind null.
         7. Bisherige Anweisungen: Behalte eine mit derselben id, wenn der Fehler noch vorkommt, und schärfe sie, wenn sie nicht gewirkt hat. Lass sie weg, wenn der Fehler in den neuen Partien nicht mehr auftritt.
         8. Findest du kein Muster, gib eine leere Liste zurück.
         9. Texte sind kurze, direkte Sätze ohne Gedankenstriche, auf Deutsch und auf natürlichem Englisch.
@@ -372,7 +373,7 @@ public static class Auswertung
             "urheber": "spieler | coach",
             "ab": "3-2" oder null, "bis": "4-1" oder null,
             "level": {"von": 6, "bis": 7} oder null, "gold": {"von": 50, "bis": null} oder null, "hp": {"von": null, "bis": 50} oder null,
-            "text": {"de": "höchstens 170 Zeichen: PersoenlicheAnweisung an den Coach", "en": "..."},
+            "text": {"de": "höchstens 170 Zeichen: Anweisung an den Coach", "en": "..."},
             "grund": {"de": "höchstens 150 Zeichen in der Du-Form an den Spieler: welche Gewohnheit dahintersteht", "en": "..."},
             "belege": ["P1", "P3"]
           }]
@@ -415,7 +416,7 @@ public static class Auswertung
             if (Wert<FehlerArt>(Str(a, "art")) is not { } art || Zwei(a, "text", 220) is not { } text || Zwei(a, "grund", 200) is not { } grund) continue;
             if (!Spanne(a, "level", 1, 11, out var level) || !Spanne(a, "gold", 0, 200, out var gold) || !Spanne(a, "hp", 0, 100, out var hp)) continue;
             var belege = (Liste(a, "belege") ?? []).Where(b => b.ValueKind == JsonValueKind.String)
-                .Select(b => int.TryParse(b.GetString()!.TrimStart('P', 'p', ' '), out int n) && n >= 1 && n <= analysen.Count ? analysen[n - 1].Id : null)
+                .Select(b => int.TryParse(string.Concat(b.GetString()!.SkipWhile(c => !char.IsDigit(c))), out int n) && n >= 1 && n <= analysen.Count ? analysen[n - 1].Id : null)
                 .OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
             if (belege.Count < 2) continue;
             Runde? ab = Runde.Parse(Str(a, "ab")), bis = Runde.Parse(Str(a, "bis"));
@@ -446,15 +447,15 @@ public sealed class AnalyseAgent
 
     public void Abbrechen() => _ki.CancelRunning();
 
-    public async Task<PartieAnalyse> AnalysiereAsync(Partie p, Mitschnitt m, (byte[] Jpeg, List<string> Runden)? bild, Plan plan, WissensBasis wissen, AboAnbieter anbieter, string apiKey, Rang rang)
+    public async Task<PartieAnalyse> AnalysiereAsync(Partie p, Mitschnitt m, AnalyseBilder? bilder, Plan plan, WissensBasis wissen, AboAnbieter anbieter, string apiKey, Rang rang)
     {
-        var antwort = await _ki.DenkeNachAsync(anbieter, apiKey, Auswertung.PartiePrompt(plan, wissen, rang), Auswertung.PartieText(p, m, plan, bild?.Runden ?? []), bild is { } b ? Convert.ToBase64String(b.Jpeg) : null);
+        var antwort = await _ki.DenkeNachAsync(anbieter, apiKey, Auswertung.PartiePrompt(plan, wissen, rang), Auswertung.PartieText(p, m, plan, bilder?.Text), bilder?.Jpegs.Select(Convert.ToBase64String).ToList() ?? []);
         return Auswertung.LiesPartie(antwort, p.Id, m, wissen) ?? throw CoachException.Unreadable(antwort);
     }
 
     public async Task<List<PersoenlicheAnweisung>> TrainiereAsync(IReadOnlyList<PartieAnalyse> analysen, string text, string patch, WissensBasis wissen, AboAnbieter anbieter, string apiKey, Rang rang)
     {
-        var antwort = await _ki.DenkeNachAsync(anbieter, apiKey, Auswertung.TrainingPrompt(patch, wissen, rang), text, null);
+        var antwort = await _ki.DenkeNachAsync(anbieter, apiKey, Auswertung.TrainingPrompt(patch, wissen, rang), text, []);
         return Auswertung.LiesTraining(antwort, analysen) ?? throw CoachException.Unreadable(antwort);
     }
 }

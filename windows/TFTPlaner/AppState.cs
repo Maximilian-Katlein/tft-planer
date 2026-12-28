@@ -83,6 +83,8 @@ public sealed class AppState : INotifyPropertyChanged
     public PartienSpeicher Partien { get; }
     public Rekorder Rekorder { get; }
     public AnalyseSpeicher Analysen { get; }
+    public FilmRekorder Film { get; }
+    private bool _bewacht;
     public IReadOnlyList<PersoenlicheAnweisung> Persoenlich { get; private set; } = [];
     private readonly AnalyseAgent _analyseAgent = new();
     private readonly CancellationTokenSource _ende = new();
@@ -96,6 +98,9 @@ public sealed class AppState : INotifyPropertyChanged
         Rekorder = new(partien.Ordner, store, partien.Entferner);
         Analysen = new(partien.Ordner);
         Analysen.Geaendert += () => OnPropertyChanged(nameof(Analysen));
+        Film = new(partien.Ordner);
+        Film.Geaendert += () => OnPropertyChanged(nameof(Film));
+        Rekorder.BeiSchluss = Film.Beende;
         if (settings.AnweisungenAktiv) Persoenlich = Analysen.Anweisungen.Where(a => a.Aktiv).ToList();
         ScreenService = screenService;
         Settings = settings;
@@ -276,6 +281,37 @@ public sealed class AppState : INotifyPropertyChanged
         set { if (Settings.AnweisungenAktiv == value) return; Settings.AnweisungenAktiv = value; Settings.Save(); UebernimmAnweisungen(); OnPropertyChanged(nameof(Analysen)); }
     }
 
+    public bool VideoAktiv
+    {
+        get => Settings.VideoAktiv;
+        set
+        {
+            if (Settings.VideoAktiv == value) return;
+            Settings.VideoAktiv = value;
+            Settings.Save();
+            if (!value) Film.Beende();
+            OnPropertyChanged(nameof(Film));
+        }
+    }
+
+    public int VideosFuer
+    {
+        get => Math.Max(1, Settings.VideosFuer);
+        set
+        {
+            if (Settings.VideosFuer == value) return;
+            Settings.VideosFuer = value;
+            Settings.Save();
+            Rekorder.RaeumeAuf(Partien.Partien, VideosFuer);
+            OnPropertyChanged(nameof(Film));
+        }
+    }
+
+    private async Task FilmeAsync(IntPtr fenster, int prozess)
+    {
+        if (await Film.PflegeAsync(fenster, prozess, Language) is { } teil) Rekorder.Film(teil);
+    }
+
     public void UebernimmAnweisungen()
     {
         List<PersoenlicheAnweisung> neu = AnweisungenAktiv ? Analysen.Anweisungen.Where(a => a.Aktiv).ToList() : [];
@@ -293,19 +329,21 @@ public sealed class AppState : INotifyPropertyChanged
     private void SchliesseMitschnitt()
     {
         Rekorder.Schliesse();
-        Rekorder.RaeumeAuf(Partien.Partien);
+        Rekorder.RaeumeAuf(Partien.Partien, VideosFuer);
         OnPropertyChanged(nameof(Analysen));
     }
 
     public void LoeschePartie(string id)
     {
+        Partien.Loesche(id);
         Rekorder.Loesche(id);
         Analysen.Loesche(id);
-        Partien.Loesche(id);
     }
 
     public async Task BewacheAnalysenAsync(TimeSpan? takt = null)
     {
+        if (_bewacht) return;
+        _bewacht = true;
         while (!_ende.IsCancellationRequested)
         {
             if (AnalyseAktiv && !Partien.Laeuft && !Analysen.Beschaeftigt && IsProviderReady(Provider))
@@ -325,7 +363,8 @@ public sealed class AppState : INotifyPropertyChanged
         try
         {
             var (plan, wissen, anbieter, key, rang) = (Store.Plan, Store.Wissen, Provider, ApiKey, Rang);
-            Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, Rekorder.BildBogen(m), plan, wissen, anbieter, key, rang)));
+            await Film.Fertigstellung;
+            Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, FilmBilder.Boegen(m, Film.Ordner) ?? Rekorder.BildBogen(m), plan, wissen, anbieter, key, rang)));
         }
         catch (Exception e) { Analysen.Gescheitert(p.Id, CoachException.Describe(e, Language)); }
         finally { Analysen.Laufend = null; }
@@ -594,8 +633,13 @@ public sealed class AppState : INotifyPropertyChanged
             }
             missing = null;
             Partien.Gesehen();
+            if (VideoAktiv && Rekorder.Id is not null && GameWindow.FindWindow() is { } spiel) _ = FilmeAsync(spiel.Handle, spiel.Pid);
             MerkeItems(hit.Items);
-            if (hit.Items is not null) Rekorder.Items(ItemLage);
+            if (hit.Items is not null)
+            {
+                Rekorder.Items(ItemLage);
+                Rekorder.Kampf(hit.Items.Kampf, rundeImBild);
+            }
             if (hit.Bild is { } feld) Rekorder.Bild(feld, rundeImBild == Runde ? rundeImBild : null);
             if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
             Partien.Gelesen(hit.Platz, () => hit.Jpg);
@@ -1143,6 +1187,7 @@ public sealed class AppState : INotifyPropertyChanged
     {
         _ende.Cancel();
         _analyseAgent.Abbrechen();
+        Film.BeendeSofort();
         Stop();
         foreach (var w in _leisten) w.Close();
         _regionWindow?.Close();

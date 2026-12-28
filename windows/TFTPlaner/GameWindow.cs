@@ -24,6 +24,8 @@ public static class GameWindow
 
     public static DrawingRectangle? FindBounds() => Find(VisibleWindows())?.Bounds;
 
+    public static (IntPtr Handle, int Pid)? FindWindow() => Find(VisibleWindows()) is { } w ? (w.Handle, w.Pid) : null;
+
     public static async Task<Spielbild> CaptureForCoachAsync(DrawingRectangle region, ScreenService ocr)
     {
         var shot = await CaptureAsync(region, ocr) ?? throw CoachException.GameNotFound();

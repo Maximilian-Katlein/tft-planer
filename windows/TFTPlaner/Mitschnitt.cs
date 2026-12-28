@@ -27,6 +27,8 @@ public sealed record RundenNotiz
     public List<string> Fehlt { get; init; } = [];
     public List<RatNotiz> Raete { get; init; } = [];
     public string? Bild { get; init; }
+    public DateTime? KampfAb { get; init; }
+    public DateTime? KampfBis { get; init; }
 
     public Runde Runde() => new(Stage, Round);
     public string Id() => $"{Stage}-{Round}";
@@ -63,12 +65,16 @@ public sealed record RundenNotiz
         Lager = neu.Lager.Count == 0 ? Lager : neu.Lager,
         Fehlt = neu.Fehlt.Count == 0 ? Fehlt : neu.Fehlt,
         Raete = [.. Raete, .. neu.Raete],
-        Bild = neu.Bild ?? Bild
+        Bild = neu.Bild ?? Bild,
+        KampfAb = KampfAb ?? neu.KampfAb,
+        KampfBis = neu.KampfBis ?? KampfBis
     };
 }
 
 public sealed record Mitschnitt(string Id, List<RundenNotiz> Runden)
 {
+    public List<FilmTeil> Filme { get; init; } = [];
+
     public bool Reicht() => Runden.Count(r => r.Stage >= 2) >= 6 && Runden[^1].Stage >= 3;
 
     public bool? Befolgt(int i) => Runden[i].Befolgt(i + 1 < Runden.Count ? Runden[i + 1] : null);
@@ -106,6 +112,10 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
     private Einkauf _kauf = new();
     private List<string> _shop = [];
     private (Runde Runde, Pixelbild Bild)? _wartend;
+    private List<FilmTeil> _filme = [];
+
+    public Action? BeiSchluss { get; set; }
+    public IReadOnlyList<FilmTeil> Filme => _filme;
 
     public IReadOnlyList<RundenNotiz> Runden => _runden;
     public string? Id { get; private set; }
@@ -186,6 +196,19 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         _wartend = (runde, bild);
     }
 
+    public void Kampf(bool laeuft, Runde? runde, DateTime? jetzt = null)
+    {
+        if (!laeuft || runde is null || runde != _runden.LastOrDefault()?.Runde()) return;
+        var zeit = jetzt ?? DateTime.Now;
+        Aendere(r => r with { KampfAb = r.KampfAb ?? zeit, KampfBis = zeit });
+    }
+
+    public void Film(FilmTeil t)
+    {
+        _filme.Add(t);
+        Sichere();
+    }
+
     public void Verbinde(Partie? partie)
     {
         if (partie is null || Id == partie.Id || _runden.Count == 0) return;
@@ -198,6 +221,7 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
             if (i >= 0) alle[i] = alle[i].ErgaenztUm(n); else alle.Add(n);
         }
         _runden = alle.OrderBy(r => r.Stage).ThenBy(r => r.Round).ToList();
+        _filme = [.. alt.Filme, .. _filme];
     }
 
     private void Sichere()
@@ -225,7 +249,7 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
                 catch (Exception e) when (Dateifehler(e)) { }
             });
         }
-        var m = new Mitschnitt(id, [.. _runden]);
+        var m = new Mitschnitt(id, [.. _runden]) { Filme = [.. _filme] };
         _speicher[id] = m;
         try
         {
@@ -240,7 +264,9 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
     public void Schliesse()
     {
         Sichere();
+        BeiSchluss?.Invoke();
         _runden = [];
+        _filme = [];
         Id = null;
     }
 
@@ -250,11 +276,25 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         if (!File.Exists(Datei(id))) return null;
         try
         {
-            if (JsonSerializer.Deserialize<Mitschnitt>(File.ReadAllText(Datei(id))) is not { Id: not null, Runden: { Count: > 0 } runden } m || runden.Any(r => r is null)) return null;
+            if (JsonSerializer.Deserialize<Mitschnitt>(File.ReadAllText(Datei(id))) is not { Id: not null, Runden: { Count: > 0 } runden } m || runden.Any(r => r is null) || m.Filme is null || m.Filme.Any(t => t?.Datei is null)) return null;
             return _speicher[id] = m;
         }
         catch (Exception e) when (Dateifehler(e) || e is JsonException) { return null; }
     }
+
+    public void Ersetze(Mitschnitt m) => _speicher[m.Id] = m;
+
+    public static string VideoOrdner(string datenOrdner)
+    {
+        var wandernd = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var lokal = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var ort = wandernd.Length > 0 && datenOrdner.StartsWith(wandernd + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(lokal, Path.GetRelativePath(wandernd, datenOrdner)) : datenOrdner;
+        return Path.Combine(ort, "videos");
+    }
+
+    public List<string> Videos(string id) => (Lade(id)?.Filme ?? [])
+        .Select(t => Path.Combine(VideoOrdner(ordner), Path.GetFileName(t.Datei))).Where(File.Exists).ToList();
 
     private IEnumerable<string> RundenBilder(string id) =>
         Directory.Exists(BildOrdner) ? Directory.GetFiles(BildOrdner, $"{Path.GetFileName(id)}-r*.jpg") : [];
@@ -268,39 +308,27 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
 
     public void Loesche(string id)
     {
-        Entferne([.. RundenBilder(id), Datei(id)], _loesche);
+        Entferne([.. RundenBilder(id), .. Videos(id), Datei(id)], _loesche);
         _speicher.Remove(id);
     }
 
-    public void RaeumeAuf(IEnumerable<Partie> partien)
+    public void RaeumeAuf(IReadOnlyList<Partie> partien, int videosFuer)
     {
+        foreach (var p in partien.Where(p => Videos(p.Id).Count > 0).Skip(videosFuer).ToList()) Entferne(Videos(p.Id), File.Delete);
         foreach (var p in partien.Skip(BilderFuer)) Entferne(RundenBilder(p.Id), File.Delete);
     }
 
     public string BildPfad(string name) => Path.Combine(BildOrdner, Path.GetFileName(name));
 
-    public (byte[] Jpeg, List<string> Runden)? BildBogen(Mitschnitt m)
+    public AnalyseBilder? BildBogen(Mitschnitt m)
     {
-        const int b = 1200, h = 675;
         var teile = new List<(string Runde, SKBitmap Bild)>();
         try
         {
             foreach (var n in m.SchluesselBilder())
                 if (File.Exists(BildPfad(n.Bild!)) && SKBitmap.Decode(BildPfad(n.Bild!)) is { } bild) teile.Add((n.Id(), bild));
-            if (teile.Count == 0) return null;
-            int spalten = teile.Count == 1 ? 1 : 2, zeilen = (teile.Count + spalten - 1) / spalten;
-            using var flaeche = SKSurface.Create(new SKImageInfo(b * spalten, h * zeilen, SKColorType.Rgba8888, SKAlphaType.Opaque));
-            flaeche.Canvas.Clear(SKColors.Black);
-            for (int i = 0; i < teile.Count; i++)
-            {
-                using var bild = SKImage.FromBitmap(teile[i].Bild);
-                float f = Math.Min(b / (float)bild.Width, h / (float)bild.Height), w = bild.Width * f, ho = bild.Height * f;
-                float x = i % spalten * b + (b - w) / 2, y = i / spalten * h + (h - ho) / 2;
-                flaeche.Canvas.DrawImage(bild, new SKRect(x, y, x + w, y + ho), new SKSamplingOptions(SKCubicResampler.Mitchell));
-            }
-            using var fertig = flaeche.Snapshot();
-            using var daten = fertig.Encode(SKEncodedImageFormat.Jpeg, 72);
-            return (daten.ToArray(), teile.Select(t => t.Runde).ToList());
+            if (teile.Count == 0 || Bildraster.Jpeg(teile.Select(t => (SKBitmap?)t.Bild).ToList(), teile.Count == 1 ? 1 : 2, 1200, 675) is not { } jpg) return null;
+            return new AnalyseBilder([jpg], $"Das Bild zeigt von links nach rechts und oben nach unten das Spielfeld in den Runden {string.Join(", ", teile.Select(t => t.Runde))}.");
         }
         finally { foreach (var t in teile) t.Bild.Dispose(); }
     }
