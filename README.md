@@ -70,7 +70,7 @@ Wide with advice, wide with a pivot alert, and narrow as a sidebar.
 
 You need Windows 10 (build 19041 or newer) or Windows 11, 64-bit, and TFT installed.
 
-1. **Download the app.** Open the [latest successful build](https://github.com/Maximilian-Katlein/tft-planer/actions/workflows/build-windows.yml?query=branch%3Amain+is%3Asuccess), click the top entry and download `TFT-Planer-win-x64` under **Artifacts**. GitHub asks you to sign in for this, a free account is enough. Builds are kept for 90 days. You can also [build it yourself](#build-from-source-on-windows).
+1. **Download the app.** Get [TFT-Planer-win-x64.zip](https://github.com/Maximilian-Katlein/tft-planer/releases/latest/download/TFT-Planer-win-x64.zip) from the [latest patch](https://github.com/Maximilian-Katlein/tft-planer/releases/latest). You can also [build it yourself](#build-from-source-on-windows).
 2. **Unzip it completely.** Extract it into a normal folder, for example `Documents\TFT-Planer`. Keep the `Resources` folder next to `TFT-Planer.exe`.
 3. **Start `TFT-Planer.exe`.** The app is not signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
 4. **Pick your language and rank.** Switch `DE` / `EN` at the top left, then set your rank below it.
