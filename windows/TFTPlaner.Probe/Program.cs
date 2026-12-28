@@ -59,6 +59,13 @@ public static class Program
             Lager: ["da_component_recurvebow", "da_component_sparringgloves"]);
     }
 
+    private static Szene Anfang(DataStore store) => Mitte(store, "2-1") with
+    {
+        Bank = new() { [2] = "gnar" }, Shop = ["Kennen", "Draven", "Gnar", "Taric", "Ekko"], Level = 4, Gold = 12, Items = null, Lager = null
+    };
+
+    private static Szene Kampf(DataStore store) => Mitte(store) with { Kampf = true };
+
     private static int Spiel(int breite, int hoehe)
     {
         var store = Daten();
@@ -69,7 +76,7 @@ public static class Program
         {
             while (Console.ReadLine() is { } zeile)
             {
-                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, _ => Mitte(store, zeile) };
+                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "kampf" => Kampf(store), _ => Mitte(store, zeile) };
                 fenster.Invoke(() => bild.Image = Zeichner.Zeichne(store, s, breite, hoehe));
             }
             fenster.Invoke(fenster.Close);
@@ -181,6 +188,7 @@ public static class Program
         fenster.Spieler?.Umschalten();
         Soll(await WarteAsync(() => fenster.Spieler is { Bilder: > 0 } s && s.Stelle > TimeSpan.FromSeconds(1), 20), $"Video läuft im Analysefenster: {fenster.Spieler?.Stelle}, {fenster.Spieler?.Fehler ?? "ohne Fehler"}");
         await RuheAsync();
+        Soll(await WarteAsync(() => ZeigtVideo(fenster, Render(fenster, 1)), 10), "Analysefenster zeigt ein echtes Videobild");
         Schreibe(Render(fenster, 1), Path.Combine(ziel, "windows-review.png"));
         fenster.Close();
         haupt.Close();
@@ -351,6 +359,7 @@ public static class Program
         await RuheAsync();
 
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
+        await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
     }
 
     private static async Task PartieAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
@@ -490,6 +499,94 @@ public static class Program
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
         if (video is not null) await TrainingAsync(ziel, arbeit, store, ocr, video);
+    }
+
+    private static async Task StartUndRivalenAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
+    {
+        int breite = Math.Min(schirm.Width, schirm.Height * 16 / 9), hoehe = breite * 9 / 16;
+        var comps = store.Plan.Comps;
+        int qiyana = comps.FindIndex(c => c.Name.Contains("Qiyana")), vayne = comps.FindIndex(c => c.Name.Contains("Vayne"));
+        Environment.SetEnvironmentVariable("PROBE_COMP", comps[qiyana].Name);
+        using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;
+        var state = new AppState(store, ocr, new AppSettings { Sprache = "en", CompIndex = vayne, VideoAktiv = false, OverlayLeft = 24, OverlayTop = 56 },
+            Dispatcher.CurrentDispatcher, new PartienSpeicher(Path.Combine(arbeit, "start")));
+        try
+        {
+            spiel.StandardInput.WriteLine("start");
+            Soll(await WarteAsync(() => GameWindow.FindBounds() is not null, 15), "Spielfenster für den Start gefunden");
+            await Task.Delay(1500);
+            state.Start();
+            Soll(await WarteAsync(() => state.Rat?.Start is not null, 30), $"Coach antwortet in der Frühphase: {state.Runde?.Text ?? "keine Runde"}, {state.CoachFehler ?? "ohne Fehler"}");
+            Soll(state.StartLage is { Festgelegt: false } && state.Rat?.Start is { Tempo: StartTempo.Stark } s && s.Comp == qiyana, "Startkarte bei offener Comp");
+            Soll(state.CompIndex == vayne && state.ItemRat is null, "Eine KI-Meinung ohne Zeichen stellt nichts um");
+            var coach = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().First(w => w.Teil == OverlayTeil.Coach);
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-start.png", "Starkes Board spielen"), (AppLanguage.En, "start-en.png", "Play your strongest board") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Startkarte sichtbar: {titel}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20), "Erste Prüfung fertig");
+            state.TriggerLiveAnalysis("Probe");
+            Soll(await WarteAsync(() => state.CompIndex == qiyana, 30), $"Zweimal dieselbe Comp stellt um: {state.Comp.Name}");
+
+            spiel.StandardInput.WriteLine("kampf");
+            Soll(await WarteAsync(() => state.RivalenWarnung is not null, 45), $"Rivale erkannt: {state.Runde?.Text}, {state.Sichtungen.Count} Sichtungen, {state.SpaeherFehler ?? "ohne Fehler"}");
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20) && state.RivalenWarnung is { Rat: RivalenRat.Wechseln, Gegner: 1 }, $"Rat zum Rivalen: {state.RivalenWarnung?.Rat}");
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-rivale.png", "Ein Gegner spielt deine Reroll-Comp"), (AppLanguage.En, "pruef-rivale-en.png", "A rival is on your reroll comp") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Rivalenwarnung sichtbar: {titel}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
+            var log = Path.Combine(arbeit, "claude.log");
+            state.TriggerLiveAnalysis("Probe");
+            Soll(await WarteAsync(() => !state.CoachLaedt, 30) && File.ReadAllText(log).Contains("RIVALEN: Ein Gegner spielt auch "), "Coach bekommt den Rivalen in der Lage");
+            if (File.Exists($"{log}-SPAEHER.jpg")) File.Copy($"{log}-SPAEHER.jpg", Path.Combine(ziel, "pruef-spaeherbild.jpg"), true);
+        }
+        finally
+        {
+            state.Shutdown();
+            spiel.StandardInput.Close();
+            if (!spiel.WaitForExit(3000)) spiel.Kill();
+        }
+    }
+
+    private static HashSet<string> Texte(DependencyObject wurzel)
+    {
+        var alle = new HashSet<string>();
+        var offen = new Stack<DependencyObject>([wurzel]);
+        while (offen.TryPop(out var d))
+        {
+            if (d is System.Windows.Controls.TextBlock t) alle.Add(t.Text);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) offen.Push(VisualTreeHelper.GetChild(d, i));
+        }
+        return alle;
+    }
+
+    private static bool ZeigtVideo(PartieFenster fenster, RenderTargetBitmap bild)
+    {
+        var offen = new Stack<DependencyObject>([fenster]);
+        while (offen.TryPop(out var d))
+        {
+            if (d is System.Windows.Controls.Image { Source: { } quelle } flaeche && quelle == fenster.Spieler?.Bild)
+            {
+                var inhalt = (Visual)VisualTreeHelper.GetChild(fenster, 0);
+                var feld = flaeche.TransformToAncestor(inhalt).TransformBounds(new Rect(flaeche.RenderSize));
+                feld.Intersect(new Rect(0, 0, bild.PixelWidth, bild.PixelHeight));
+                if (feld.IsEmpty || feld.Width < 100 || feld.Height < 50) return false;
+                int b = (int)feld.Width, h = (int)feld.Height, hell = 0;
+                var punkte = new byte[b * h * 4];
+                bild.CopyPixels(new Int32Rect((int)feld.X, (int)feld.Y, b, h), punkte, b * 4, 0);
+                for (int i = 0; i < punkte.Length; i += 4)
+                    if (punkte[i] + punkte[i + 1] + punkte[i + 2] > 90) hell++;
+                return hell > b * h / 4;
+            }
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) offen.Push(VisualTreeHelper.GetChild(d, i));
+        }
+        return false;
     }
 
     private static RenderTargetBitmap AufSpiel(BitmapSource bild)

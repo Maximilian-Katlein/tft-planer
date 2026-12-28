@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null);
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false);
 
 public static class Zeichner
 {
@@ -96,6 +96,18 @@ public static class Zeichner
         }
         foreach (var f in figuren) Figur(f.Bild, f.X, f.Y, f.R);
         foreach (var f in figuren) Leiste(f.Bild, f.X, f.Y, f.R);
+
+        if (s.Kampf)
+        {
+            using var rot = new SolidBrush(Color.FromArgb(214, 48, 40));
+            string[] gegner = ["qiyana", "gragas", "evelynn"];
+            for (int i = 0; i < gegner.Length; i++)
+            {
+                float x = 780 + i * 190, y = 300;
+                Figur(gegner[i], x, y, 34);
+                g.FillRectangle(rot, x - 32, y - 56, 64, 7);
+            }
+        }
 
         if (s.Lager is { } lager)
         {
