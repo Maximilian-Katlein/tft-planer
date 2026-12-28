@@ -115,6 +115,7 @@
             <StackPanel Grid.Row="7" Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="2" Width="140" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
+                <TextBlock x:Name="ScaleText" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="42"/>
                 <TextBlock x:Name="OpacityLabel" Text="Hintergrund" FontSize="13" VerticalAlignment="Center" Margin="24,0,10,0"/>
                 <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Width="140" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
             </StackPanel>

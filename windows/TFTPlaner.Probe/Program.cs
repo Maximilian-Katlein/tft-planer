@@ -282,14 +282,32 @@ public static class Program
             state.LiveAktiv = true;
             await RuheAsync();
             Soll(coach.IsVisible && plan.IsVisible, "Mit Live-Feedback kommt der Coach zur\u00fcck");
-            foreach (var (name, fenster, b, h, schrift, deck, schmal) in new[]
+            var (hoch, oben) = (coach.Height, coach.Top);
+            state.Skala = 1.6;
+            await RuheAsync();
+            Soll(coach.Height > hoch * 1.2 && coach.Top == oben, $"Coach w\u00e4chst mit der Schrift: {hoch} auf {coach.Height}");
+            state.Skala = 1.1;
+            await RuheAsync();
+            Soll(coach.Height == hoch && coach.Top == oben, "Coach schrumpft wieder auf den Inhalt");
+            double unten = schirm.Height / VisualTreeHelper.GetDpi(coach).DpiScaleY;
+            coach.Top = unten - hoch - 10;
+            await RuheAsync();
+            state.Skala = 1.6;
+            await RuheAsync();
+            Soll(Math.Abs(coach.Top + coach.Height - unten) < 1, "Am unteren Rand weicht das Fenster nach oben aus");
+            state.Skala = 1.1;
+            await RuheAsync();
+            Soll(Math.Abs(coach.Top - (unten - hoch - 10)) < 1, "Danach steht es wieder an seinem Platz");
+            coach.Top = oben;
+            await RuheAsync();
+            foreach (var (name, fenster, b, schrift, deck, schmal) in new[]
             {
-                ("standard", coach, 650, 385, 1.1, 0.95, false), ("hoch", coach, 427, 472, 1.1, 0.95, false), ("durchsichtig", coach, 427, 472, 1.1, 0.3, false), ("gross", coach, 760, 800, 1.6, 0.75, false), ("schmal", coach, 520, 57, 1.1, 0.95, true),
-                ("plan-standard", plan, 650, 182, 1.1, 0.95, false), ("plan-hoch", plan, 427, 237, 1.1, 0.3, false), ("plan-klein", plan, 427, 90, 1.1, 0.95, false), ("plan-schmal", plan, 520, 57, 1.1, 0.95, true)
+                ("standard", coach, 650, 1.1, 0.95, false), ("hoch", coach, 427, 1.1, 0.95, false), ("durchsichtig", coach, 427, 1.1, 0.3, false), ("gross", coach, 760, 1.6, 0.75, false), ("schmal", coach, 520, 1.1, 0.95, true),
+                ("plan-standard", plan, 650, 1.1, 0.95, false), ("plan-hoch", plan, 427, 1.1, 0.3, false), ("plan-gross", plan, 650, 1.6, 0.95, false), ("plan-schmal", plan, 520, 1.1, 0.95, true)
             })
             {
                 (state.Schmal, state.Skala, state.Deckkraft) = (schmal, schrift, deck);
-                (fenster.Width, fenster.Height) = (b, h);
+                fenster.Width = b;
                 await RuheAsync();
                 Schreibe(AufSpiel(Render(fenster, 2)), Path.Combine(ziel, $"pruef-leiste-{name}.png"));
             }

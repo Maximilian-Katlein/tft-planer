@@ -59,7 +59,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) { sichere(notification) }
 
-    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { Fensterlage.groesse(frameSize) }
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { Fensterlage.groesse(NSSize(width: frameSize.width, height: sender.frame.height)) }
 
     private func sichere(_ notification: Notification) {
         guard let p = notification.object as? Panel else { return }
@@ -158,6 +158,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var coachLauf = 0
     private var letzteHp: Int?
     private var passeGroesseAn = false
+    private var inhaltHoehe: [OverlayTeil: CGFloat] = [:]
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
@@ -354,7 +355,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 leisten[teil] = p
                 d.set(NSStringFromRect(lage), forKey: teil.schluessel)
             }
-            if schmal { aktualisiereLeisteGroesse() }
+            aktualisiereLeisteGroesse()
             aktualisiereInteraktion()
         }
         if boardPanel == nil {
@@ -495,50 +496,102 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func zeigeLeisten() {
-        for (teil, p) in leisten {
-            if teil == .plan || liveAktiv { p.orderFrontRegardless() } else { p.orderOut(nil) }
-        }
+        leisten[.plan]?.orderFrontRegardless()
+        if liveAktiv { leisten[.coach]?.orderFrontRegardless() } else { leisten[.coach]?.orderOut(nil) }
     }
 
     private func versteckeLeisten() { leisten.values.forEach { $0.orderOut(nil) } }
 
-    func aktualisiereLeisteGroesse() {
-        for (teil, p) in leisten {
-            let normal = gespeichert(teil.schluessel, p.frame).size
-            let neu = schmal ? NSSize(width: min(normal.width, 520 * max(1, skala)), height: teil.schmaleHoehe(skala)) : normal
-            passeGroesseAn = true
-            p.setFrame(Fensterlage.obenFest(p.frame, neu), display: true)
-            passeGroesseAn = false
-        }
+    private func schirmFuer(_ r: NSRect) -> NSRect {
+        (NSScreen.screens.first { $0.frame.contains(NSPoint(x: r.midX, y: r.maxY - 1)) } ?? NSScreen.screens.first { $0.frame.intersects(r) } ?? schirm).frame
+    }
+
+    func hoechstens(_ teil: OverlayTeil) -> CGFloat {
+        guard let p = leisten[teil] else { return 900 }
+        return schirmFuer(gespeichert(teil.schluessel, p.frame)).height
+    }
+
+    func passeHoeheAn(_ teil: OverlayTeil, _ hoehe: CGFloat) {
+        guard hoehe >= 1, inhaltHoehe[teil] != hoehe else { return }
+        inhaltHoehe[teil] = hoehe
+        DispatchQueue.main.async { self.richteAus(teil) }
+    }
+
+    func aktualisiereLeisteGroesse() { OverlayTeil.allCases.forEach(richteAus) }
+
+    private func richteAus(_ teil: OverlayTeil) {
+        guard let p = leisten[teil] else { return }
+        let anker = gespeichert(teil.schluessel, p.frame)
+        let neu = Fensterlage.wachsend(anker, breite: schmal ? min(anker.width, 520 * max(1, skala)) : anker.width, hoehe: inhaltHoehe[teil] ?? p.frame.height, auf: schirmFuer(anker))
+        guard neu != p.frame else { return }
+        passeGroesseAn = true
+        p.setFrame(neu, display: true)
+        passeGroesseAn = false
     }
 
     func pruefeFenster(_ soll: (Bool, String) -> Void) {
         fenster()
         guard let coach = leisten[.coach], let plan = leisten[.plan] else { return soll(false, "Zwei Overlay-Fenster") }
+        func setze() {
+            for _ in 0..<3 {
+                for p in [coach, plan] { p.contentView?.layoutSubtreeIfNeeded() }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            }
+        }
+        for p in [coach, plan] {
+            p.alphaValue = 0
+            p.orderFrontRegardless()
+        }
+        defer { versteckeLeisten() }
+        skala = 1.1
+        setze()
         let (c, p) = (coach.frame, plan.frame)
         plan.setFrameOrigin(NSPoint(x: p.minX + 90, y: p.minY - 30))
         soll(coach.frame == c && plan.frame.minX == p.minX + 90, "Plan lässt sich allein verschieben")
-        setzeGroesse(coach, NSSize(width: 500, height: 300))
-        soll(coach.frame.size == NSSize(width: 500, height: 300) && coach.frame.maxY == c.maxY && plan.frame.size == p.size, "Coach lässt sich allein vergrößern")
-        let gemerkt = OverlayTeil.allCases.map { gespeichert($0.schluessel, .zero) }
-        soll(gemerkt == [coach.frame, plan.frame], "Beide Lagen gespeichert")
+        skala = 1.6
+        setze()
+        soll(coach.frame.height > c.height * 1.2 && coach.frame.maxY == c.maxY && coach.frame.width == c.width, "Coach wächst mit der Schrift: \(Int(c.height)) auf \(Int(coach.frame.height))")
+        skala = 1.1
+        setze()
+        soll(coach.frame == c, "Coach schrumpft wieder auf den Inhalt")
+        let voll = rat
+        rat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","level":8,"gold":46,"hp":38,"kaufen":[],"schritt":"Hold","empfehlung":"Hold your gold.","pivot":{"empfohlen":false,"comp":null,"grund":""}}"#, comps: Daten.plan.comps, dauerMs: 1)
+        setze()
+        soll(coach.frame.height < c.height && coach.frame.maxY == c.maxY, "Kurze Anweisung, kleines Fenster: \(Int(coach.frame.height))")
+        rat = voll
+        setzeBreite(coach, 300)
+        setze()
+        soll(coach.frame.width == 300 && coach.frame.height > c.height && plan.frame.width == p.width, "Breite allein verstellbar, Höhe folgt: \(Int(coach.frame.width)) × \(Int(coach.frame.height))")
+        setzeBreite(coach, c.width)
+        setze()
+        let schirmUnten = schirmFuer(c).minY
+        coach.setFrameOrigin(NSPoint(x: c.minX, y: schirmUnten + 10))
+        skala = 1.6
+        setze()
+        soll(coach.frame.minY == schirmUnten, "Am unteren Rand weicht das Fenster nach oben aus")
+        skala = 1.1
+        setze()
+        soll(coach.frame.minY == schirmUnten + 10, "Danach steht es wieder an seinem Platz")
+        let vorher = [coach.frame, plan.frame]
         schmal = true
+        setze()
         soll(coach.frame.height < 90 && plan.frame.height < 90, "Schmaler Modus für beide Fenster")
         schmal = false
-        soll([coach.frame, plan.frame] == gemerkt, "Nach dem schmalen Modus wie vorher")
+        setze()
+        soll([coach.frame, plan.frame] == vorher, "Nach dem schmalen Modus wie vorher")
         gesperrt = true
         soll(coach.ignoresMouseEvents && plan.ignoresMouseEvents, "Sperre gilt für beide Fenster")
         gesperrt = false
-        soll(!leisteSichtbar, "Prüffenster bleiben unsichtbar")
     }
 
-    func setzeGroesse(_ p: Panel, _ groesse: NSSize) {
-        p.setFrame(Fensterlage.obenFest(p.frame, groesse), display: true)
+    func setzeBreite(_ p: Panel, _ breite: CGFloat) {
+        p.setFrame(Fensterlage.obenFest(p.frame, NSSize(width: breite, height: p.frame.height)), display: true)
     }
 
     func sichereLage(_ p: Panel) {
         guard let teil = p.teil, !passeGroesseAn else { return }
-        let lage = schmal ? Fensterlage.obenFest(p.frame, gespeichert(teil.schluessel, p.frame).size) : p.frame
+        let breite = schmal ? gespeichert(teil.schluessel, p.frame).width : p.frame.width
+        let lage = Fensterlage.obenFest(p.frame, NSSize(width: breite, height: p.frame.height))
         d.set(NSStringFromRect(lage), forKey: teil.schluessel)
     }
 
@@ -1191,8 +1244,8 @@ func tastenRegistrieren() {
     demoBoard.skala = 1.1
     demoBoard.deckkraft = 0.95
     demoBoard.gesperrt = false
-    demoBoard.rat = nil
     demoBoard.pruefeFenster(soll)
+    demoBoard.rat = nil
 
     let boardPreview = ZStack {
         LinearGradient(colors: [Color(red: 0.10, green: 0.14, blue: 0.18), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.08, green: 0.12, blue: 0.16)], startPoint: .top, endPoint: .bottom)

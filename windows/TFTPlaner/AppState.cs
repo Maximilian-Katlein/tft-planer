@@ -809,7 +809,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private void ZeigeLeisten()
     {
-        foreach (var w in _leisten)
+        foreach (var w in _leisten.AsEnumerable().Reverse())
         {
             if (w.Teil == OverlayTeil.Coach && !LiveAktiv) { w.Hide(); continue; }
             w.SyncBounds();
@@ -835,7 +835,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     public void SaveOverlayBounds(OverlayTeil teil, double left, double top, double width, double height)
     {
-        if (Schmal) (_, _, width, height) = OverlayLage(teil);
+        if (Schmal) width = OverlayLage(teil).B;
         if (teil == OverlayTeil.Coach)
             (Settings.OverlayLeft, Settings.OverlayTop, Settings.OverlayWidth, Settings.OverlayHeight) = (left, top, Fensterlage.Breite(width), Fensterlage.Hoehe(height));
         else

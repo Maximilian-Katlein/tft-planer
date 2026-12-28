@@ -129,13 +129,14 @@ public partial class MainWindow : Window
             LockCheckBox.IsChecked = _state.Gesperrt;
             SizeLabel.Text = Lang.T("Schriftgröße im Overlay", "Overlay text size", lang);
             ScaleSlider.Value = _state.Skala;
+            ScaleText.Text = $"{Math.Round(_state.Skala * 100)} %";
             OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
             OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
             OpacitySlider.Value = _state.Deckkraft;
             StatusText.Text = _state.Status;
             HotkeyLegendText.Text = Lang.T(
-                "Fenster an allen Kanten frei skalierbar & ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden",
-                "Overlay freely resizable on all edges & draggable · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H Hide",
+                "Fenster ziehen zum Verschieben, Seitenkante für die Breite · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden",
+                "Drag a window to move it, a side edge to set its width · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H Hide",
                 lang);
 
             RankLabel.Text = Lang.T("Rang", "Rank", lang);

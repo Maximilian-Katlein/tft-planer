@@ -4,13 +4,11 @@ enum OverlayTeil: CaseIterable {
     case coach, plan
 
     var schluessel: String { self == .coach ? "leiste_v4" : "plan_v1" }
-
-    func schmaleHoehe(_ skala: Double) -> CGFloat { max(56, round(52 * skala)) }
 }
 
 enum Fensterlage {
     static let breiten: ClosedRange<CGFloat> = 280...1200
-    static let hoehen: ClosedRange<CGFloat> = 48...900
+    static let hoehen: ClosedRange<CGFloat> = 24...4000
     static let abstand: CGFloat = 5
 
     static func groesse(_ s: NSSize) -> NSSize {
@@ -20,6 +18,11 @@ enum Fensterlage {
     static func obenFest(_ alt: NSRect, _ neu: NSSize) -> NSRect {
         let g = groesse(neu)
         return NSRect(x: alt.minX, y: alt.maxY - g.height, width: g.width, height: g.height)
+    }
+
+    static func wachsend(_ anker: NSRect, breite: CGFloat, hoehe: CGFloat, auf schirm: NSRect) -> NSRect {
+        let r = obenFest(anker, NSSize(width: breite, height: hoehe.rounded(.up)))
+        return NSRect(x: r.minX, y: max(r.minY, min(schirm.minY, anker.maxY - 24)), width: r.width, height: r.height)
     }
 
     static func coach(auf schirm: NSRect) -> NSRect {

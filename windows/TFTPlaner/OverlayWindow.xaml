@@ -10,11 +10,11 @@
         ResizeMode="CanResize"
         MinWidth="280"
         MaxWidth="1200"
-        MinHeight="48"
-        MaxHeight="900"
+        MinHeight="24"
+        MaxHeight="4000"
         SizeToContent="Manual">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0" CornerRadius="0"/>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="8,0,8,0" GlassFrameThickness="0" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
     <Grid x:Name="RootGrid">
         <!-- Card 1: Phase Plan (responsive horizontal or vertical stacked) -->
