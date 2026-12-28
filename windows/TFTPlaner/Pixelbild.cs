@@ -190,7 +190,7 @@ public sealed class Pixelbild : IDisposable
         using var schrift = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold);
         using var font = new SKFont(schrift, groesse);
         using var farbe = new SKPaint { Color = SKColors.Black, IsAntialias = true };
-        flaeche.Canvas.DrawText(text, x, grundlinie, font, farbe);
+        flaeche.Canvas.DrawText(text, x, grundlinie, SKTextAlign.Left, font, farbe);
         flaeche.Canvas.Flush();
         return true;
     });
