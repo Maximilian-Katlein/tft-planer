@@ -234,7 +234,7 @@ public sealed class FilmAufnahme
             Sammle();
             long t = Jetzt() - null_;
             bool neu = wartend is not null && t >= faellig;
-            if (neu || t - zuletzt >= 10_000_000)
+            if (neu || t - zuletzt >= 1_000_000)
             {
                 if (neu) Zeichne();
                 if (schreiber.Stau < 10)

@@ -28,7 +28,7 @@ public static class Uebungspartie
         new("5-3", [8], [44, 6], 6, "ROLLEN", "Roll to zero", "Find Zac two stars.") { Kaufen = ["Zac"] }
     ];
 
-    public static Partie Spiele(DataStore store, PartienSpeicher partien, Rekorder rekorder, Comp comp, DateTime beginn, bool mitBild, int platz)
+    public static Partie Spiele(DataStore store, PartienSpeicher partien, Rekorder rekorder, Comp comp, DateTime beginn, bool mitBild, int platz, FilmTeil? film = null)
     {
         for (int i = 0; i < Verlauf.Length; i++)
         {
@@ -46,6 +46,7 @@ public static class Uebungspartie
             if (LiveRat.Parse(rat, store.Plan.Comps, null, store) is { } l) rekorder.Rat(l, r, comp);
             if (mitBild) rekorder.Bild(Pixelbild.AusBgrx(Grau(640, 360), 640, 360), r);
         }
+        if (film is not null) rekorder.Film(film);
         var p = partien.Aktive!;
         var ende = beginn.AddSeconds(Verlauf.Length * 170);
         for (int i = 0; i < 2; i++) partien.Gelesen(platz, () => null, ende);

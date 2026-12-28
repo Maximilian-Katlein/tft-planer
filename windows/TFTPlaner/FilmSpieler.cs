@@ -158,7 +158,11 @@ public sealed class FilmSpieler : IDisposable
         _takt.Stop();
         var alt = _spieler;
         _spieler = null;
-        alt?.Dispose();
+        if (alt is not null)
+        {
+            alt.Source = null;
+            alt.Dispose();
+        }
         _textur?.Dispose();
         _ablage?.Dispose();
         _geraet?.Dispose();
