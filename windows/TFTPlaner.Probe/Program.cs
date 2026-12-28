@@ -150,7 +150,14 @@ public static class Program
             TFTPlaner.Tests.Uebungspartie.Spiele(store, partien, state.Rekorder, store.Plan.Comps[2], beginn, i < 4, new[] { 6, 5, 3, 7, 6 }[i], film);
         }
         var log = Path.Combine(arbeit, "claude.log");
+        state.AnalyseAktiv = false;
         _ = state.BewacheAnalysenAsync(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(1500);
+        Soll(state.Analysen.Akte.Analysen.Count == 0 && !state.Analysen.Beschaeftigt, "Ausgeschaltet läuft keine Analyse");
+        state.AnalyseAktiv = true;
+        await Task.Delay(1500);
+        Soll(state.Analysen.Akte.Analysen.Count == 0 && !state.Analysen.Beschaeftigt, "Einschalten holt übersprungene Partien nicht nach");
+        state.Settings.AnalyseAb = null;
         Soll(await WarteAsync(() => state.Analysen.Akte.Analysen.Count == 5, 60), $"Fünf Partien automatisch analysiert: {state.Analysen.Akte.Analysen.Count} {string.Join("; ", state.Analysen.Fehler.Values)}");
         Soll(await WarteAsync(() => state.Analysen.Akte.Training is not null && !state.Analysen.Beschaeftigt, 30) && state.Analysen.Anweisungen.Count == 3, $"Training mit drei Anweisungen: {state.Analysen.Anweisungen.Count}");
         Soll(await WarteAsync(() => state.Persoenlich.Count == 3, 5), "Anweisungen sind beim Coach");

@@ -62,7 +62,7 @@ public sealed class TrainingView : DockPanel
 
         var kopf = new DockPanel();
         var schalter = new StackPanel { Orientation = Orientation.Horizontal };
-        schalter.Children.Add(Schalter(Lang.T("Jede Partie analysieren", "Review every game", lang), _state.AnalyseAktiv, v => _state.AnalyseAktiv = v));
+        schalter.Children.Add(Schalter(Lang.T("Partien automatisch analysieren", "Review games automatically", lang), _state.AnalyseAktiv, v => _state.AnalyseAktiv = v));
         var nutzt = Schalter(Lang.T("Coach nutzt die Anweisungen", "Coach uses the instructions", lang), _state.AnweisungenAktiv, v => _state.AnweisungenAktiv = v);
         nutzt.Margin = new Thickness(20, 0, 0, 0);
         schalter.Children.Add(nutzt);
@@ -161,6 +161,7 @@ public sealed class TrainingView : DockPanel
     {
         if (_state.Analysen.Trainiert) return Lang.T("Der Coach wird angepasst", "Tuning the coach", lang);
         if (_state.Analysen.Laufend is not null) return Lang.T("Letzte Partie wird analysiert", "Reviewing your last game", lang);
+        if (!_state.AnalyseAktiv) return Lang.T("Automatische Analyse ist aus", "Automatic review is off", lang);
         return Lang.T($"{neue} von {AnalyseSpeicher.Takt} Partien bis zur nächsten Anpassung", $"{neue} of {AnalyseSpeicher.Takt} games until the next update", lang);
     }
 

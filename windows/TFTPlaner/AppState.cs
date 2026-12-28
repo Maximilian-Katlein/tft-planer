@@ -279,7 +279,7 @@ public sealed class AppState : INotifyPropertyChanged
     public bool AnalyseAktiv
     {
         get => Settings.AnalyseAktiv;
-        set { if (Settings.AnalyseAktiv == value) return; Settings.AnalyseAktiv = value; Settings.Save(); OnPropertyChanged(nameof(Analysen)); }
+        set { if (Settings.AnalyseAktiv == value) return; Settings.AnalyseAktiv = value; if (value) Settings.AnalyseAb = DateTime.Now; Settings.Save(); OnPropertyChanged(nameof(Analysen)); }
     }
 
     public bool AnweisungenAktiv
@@ -355,7 +355,7 @@ public sealed class AppState : INotifyPropertyChanged
         {
             if (AnalyseAktiv && !Partien.Laeuft && !Analysen.Beschaeftigt && IsProviderReady(Provider))
             {
-                if (Analysen.Faellig(Partien, Rekorder) is { } p) await AnalysiereAsync(p);
+                if (Analysen.Faellig(Partien, Rekorder, ab: Settings.AnalyseAb) is { } p) await AnalysiereAsync(p);
                 else if (Analysen.TrainingFaellig && Analysen.Darf(AnalyseSpeicher.TrainingId)) await TrainiereAsync();
             }
             if (!Partien.Laeuft) UebernimmAnweisungen();

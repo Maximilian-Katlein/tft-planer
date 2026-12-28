@@ -947,6 +947,7 @@ public sealed class AppSettings
     public string Rang { get; set; } = "ohne";
     public string MetaModell { get; set; } = "opus";
     public bool AnalyseAktiv { get; set; } = true;
+    public DateTime? AnalyseAb { get; set; }
     public bool CompSuche { get; set; } = true;
     public bool AnweisungenAktiv { get; set; } = true;
     public bool VideoAktiv { get; set; } = true;

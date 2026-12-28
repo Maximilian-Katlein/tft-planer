@@ -182,11 +182,11 @@ struct ArtBilanz: Hashable, Identifiable {
         return v.zahl < 3 && jetzt.timeIntervalSince(v.zuletzt) > 600
     }
 
-    func faellig(_ partien: PartienSpeicher, _ rekorder: Rekorder, jetzt: Date = Date()) -> Partie? {
+    func faellig(_ partien: PartienSpeicher, _ rekorder: Rekorder, ab: Date = .distantPast, jetzt: Date = Date()) -> Partie? {
         guard !partien.laeuft else { return nil }
         return partien.partien.enumerated().reversed().first { i, p in
             let beendet = p.platz != nil || i > 0 || jetzt.timeIntervalSince(p.ende) > 15 * 60
-            return beendet && jetzt.timeIntervalSince(p.ende) < 7 * 86400 && analyse(p.id) == nil && darf(p.id, jetzt: jetzt) && rekorder.lade(p.id)?.reicht == true
+            return beendet && p.ende > ab && jetzt.timeIntervalSince(p.ende) < 7 * 86400 && analyse(p.id) == nil && darf(p.id, jetzt: jetzt) && rekorder.lade(p.id)?.reicht == true
         }?.element
     }
 

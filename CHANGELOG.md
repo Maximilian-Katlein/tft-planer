@@ -6,7 +6,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 
 ### New
 - **Match recording:** records the game window with the game's sound, only on your computer. Keeps the newest 5 videos, adjustable from 1 to 20.
-- **Review after every match:** a high-reasoning model goes through your rounds, gold, items and fights and names your mistakes with the round they happened in.
+- **Review after every match:** a high-reasoning model goes through your rounds, gold, items and fights and names your mistakes with the round they happened in. Turn off **Review games automatically** on the **Training** page to save tokens. Games played while it is off are not reviewed later, but you can still review a single game by hand.
 - **Personal training:** after every 5 matches the live coach gets instructions made for your recurring mistakes. You see each one with its evidence and can switch it off.
 - **Start helper:** looks at purchases, shop and item components up to 2-5, finds the comp your start fits best, and says whether to play your strongest board, save, or stay flexible.
 - **Rival warning:** checks the board of your opponent during fights when you play a reroll comp, and tells you to roll now, switch or hold when someone plays the same comp.

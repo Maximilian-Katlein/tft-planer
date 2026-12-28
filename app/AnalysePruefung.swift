@@ -106,6 +106,9 @@ import SwiftUI
     soll(an.faellig(lauf, rc) == nil, "Während einer Partie läuft keine Analyse")
 
     soll(an.faellig(partien, rek)?.id == ids[0], "Älteste offene Partie zuerst")
+    let enden = partien.partien.map(\.ende).sorted()
+    soll(an.faellig(partien, rek, ab: enden[0])?.id == ids[1], "Nach dem Einschalten zählen nur spätere Partien")
+    soll(an.faellig(partien, rek, ab: enden[enden.count - 1]) == nil, "Übersprungene Partien werden nicht nachgeholt")
     an.gescheitert(ids[0], "x")
     soll(an.faellig(partien, rek)?.id == ids[1], "Fehlschlag wartet zehn Minuten")
     let a = Auswertung.liesPartie(Uebungspartie.antwort, partie: ids[0], mitschnitt: m)

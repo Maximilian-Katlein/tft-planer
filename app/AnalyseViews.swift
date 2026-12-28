@@ -285,7 +285,7 @@ struct TrainingSeite: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Training").font(.system(size: 26, weight: .bold))
                 Spacer()
-                Toggle(L("Jede Partie analysieren", "Review every game", s), isOn: $z.analyseAktiv)
+                Toggle(L("Partien automatisch analysieren", "Review games automatically", s), isOn: $z.analyseAktiv)
                 Toggle(L("Coach nutzt die Anweisungen", "Coach uses the instructions", s), isOn: $z.anweisungenAktiv).padding(.leading, 14)
             }.toggleStyle(.switch).controlSize(.small).font(.system(size: 13))
             VideoZeile(z: z, film: z.film)
@@ -312,6 +312,7 @@ struct TrainingSeite: View {
     private func stand(_ neue: Int, _ s: Sprache) -> String {
         if analysen.trainiert { return L("Der Coach wird angepasst", "Tuning the coach", s) }
         if analysen.laufend != nil { return L("Letzte Partie wird analysiert", "Reviewing your last game", s) }
+        if !z.analyseAktiv { return L("Automatische Analyse ist aus", "Automatic review is off", s) }
         return L("\(neue) von \(AnalyseSpeicher.takt) Partien bis zur nächsten Anpassung", "\(neue) of \(AnalyseSpeicher.takt) games until the next update", s)
     }
 

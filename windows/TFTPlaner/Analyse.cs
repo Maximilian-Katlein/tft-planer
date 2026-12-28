@@ -164,7 +164,7 @@ public sealed class AnalyseSpeicher
     public bool Darf(string id, DateTime? jetzt = null) =>
         !_versuche.TryGetValue(id, out var v) || (v.Zahl < 3 && (jetzt ?? DateTime.Now) - v.Zuletzt > TimeSpan.FromMinutes(10));
 
-    public Partie? Faellig(PartienSpeicher partien, Rekorder rekorder, DateTime? zeit = null)
+    public Partie? Faellig(PartienSpeicher partien, Rekorder rekorder, DateTime? zeit = null, DateTime? ab = null)
     {
         if (partien.Laeuft) return null;
         var jetzt = zeit ?? DateTime.Now;
@@ -172,7 +172,7 @@ public sealed class AnalyseSpeicher
         {
             var p = partien.Partien[i];
             bool beendet = p.Platz is not null || i > 0 || jetzt - p.Ende > TimeSpan.FromMinutes(15);
-            if (beendet && jetzt - p.Ende < TimeSpan.FromDays(7) && Analyse(p.Id) is null && Darf(p.Id, jetzt) && rekorder.Lade(p.Id)?.Reicht() == true) return p;
+            if (beendet && p.Ende > (ab ?? DateTime.MinValue) && jetzt - p.Ende < TimeSpan.FromDays(7) && Analyse(p.Id) is null && Darf(p.Id, jetzt) && rekorder.Lade(p.Id)?.Reicht() == true) return p;
         }
         return null;
     }

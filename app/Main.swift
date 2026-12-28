@@ -138,7 +138,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var videosFuer: Int { didSet { d.set(videosFuer, forKey: "videosFuer"); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) } }
     private let analyseAgent = AnalyseAgent()
     private(set) var persoenlich: [Anweisung] = [] { didSet { if persoenlich != oldValue { waermeCoachVor() } } }
-    @Published var analyseAktiv: Bool { didSet { d.set(analyseAktiv, forKey: "analyseAktiv") } }
+    @Published var analyseAktiv: Bool {
+        didSet {
+            d.set(analyseAktiv, forKey: "analyseAktiv")
+            if analyseAktiv, !oldValue { d.set(Date(), forKey: "analyseAb") }
+        }
+    }
+    var analyseAb: Date { d.object(forKey: "analyseAb") as? Date ?? .distantPast }
     @Published var anweisungenAktiv: Bool { didSet { d.set(anweisungenAktiv, forKey: "anweisungenAktiv"); uebernimmAnweisungen() } }
     @Published var metaModell: CoachModell { didSet { d.set(metaModell.rawValue, forKey: "metaModell") } }
 
@@ -778,7 +784,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func bewacheAnalysen() async {
         while !Task.isCancelled {
             if analyseAktiv, !partien.laeuft, !analysen.beschaeftigt, anbieterBereit(anbieter) {
-                if let p = analysen.faellig(partien, rekorder) {
+                if let p = analysen.faellig(partien, rekorder, ab: analyseAb) {
                     await analysiere(p)
                 } else if analysen.trainingFaellig, analysen.darf(AnalyseSpeicher.trainingId) {
                     await trainiere()

@@ -93,6 +93,9 @@ public sealed class AnalyseTests : IDisposable
         var an = new AnalyseSpeicher(_platz);
         var m = Letzter;
         Assert.Equal(_ids[0], an.Faellig(_partien, _rek)?.Id);
+        var enden = _partien.Partien.Select(p => p.Ende).Order().ToList();
+        Assert.Equal(_ids[1], an.Faellig(_partien, _rek, ab: enden[0])?.Id);
+        Assert.Null(an.Faellig(_partien, _rek, ab: enden[^1]));
         an.Gescheitert(_ids[0], "x");
         Assert.Equal(_ids[1], an.Faellig(_partien, _rek)?.Id);
         var a = Auswertung.LiesPartie(Uebungspartie.Antwort, _ids[0], m, _store.Wissen)!;
