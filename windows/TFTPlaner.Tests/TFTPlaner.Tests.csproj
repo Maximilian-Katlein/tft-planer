@@ -16,4 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\TFTPlaner\TFTPlaner.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
