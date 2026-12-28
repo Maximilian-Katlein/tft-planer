@@ -514,7 +514,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func passeHoeheAn(_ teil: OverlayTeil, _ hoehe: CGFloat) {
         guard hoehe >= 1, inhaltHoehe[teil] != hoehe else { return }
         inhaltHoehe[teil] = hoehe
-        richteAus(teil)
+        DispatchQueue.main.async { self.richteAus(teil) }
     }
 
     func aktualisiereLeisteGroesse() { OverlayTeil.allCases.forEach(richteAus) }
@@ -538,6 +538,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             }
         }
+        for p in [coach, plan] {
+            p.alphaValue = 0
+            p.orderFrontRegardless()
+        }
+        defer { versteckeLeisten() }
         skala = 1.1
         setze()
         let (c, p) = (coach.frame, plan.frame)
@@ -556,7 +561,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         rat = voll
         setzeBreite(coach, 300)
         setze()
-        soll(coach.frame.width == 300 && coach.frame.height > c.height && plan.frame.width == p.width, "Breite allein verstellbar, Höhe folgt: \(Int(coach.frame.height))")
+        soll(coach.frame.width == 300 && coach.frame.height > c.height && plan.frame.width == p.width, "Breite allein verstellbar, Höhe folgt: \(Int(coach.frame.width)) × \(Int(coach.frame.height))")
         setzeBreite(coach, c.width)
         setze()
         let schirmUnten = schirmFuer(c).minY
@@ -577,7 +582,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         gesperrt = true
         soll(coach.ignoresMouseEvents && plan.ignoresMouseEvents, "Sperre gilt für beide Fenster")
         gesperrt = false
-        soll(!leisteSichtbar, "Prüffenster bleiben unsichtbar")
     }
 
     func setzeBreite(_ p: Panel, _ breite: CGFloat) {
