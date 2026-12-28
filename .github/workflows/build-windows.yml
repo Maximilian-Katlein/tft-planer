@@ -134,5 +134,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          zip -qr TFT-Planer-win-x64.zip TFT-Planer
-          gh release create "$GITHUB_REF_NAME" TFT-Planer-win-x64.zip --verify-tag --title "TFT-Planer ${GITHUB_REF_NAME#v}" --generate-notes
+          zip -qr TFT-Planer-win-x64.zip TFT-Planer -x '*.pdb'
+          awk -v kopf="## Patch ${GITHUB_REF_NAME#v} " 'index($0, kopf) == 1 { an = 1; next } /^## / { an = 0 } an' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          gh release create "$GITHUB_REF_NAME" TFT-Planer-win-x64.zip --verify-tag --title "Patch ${GITHUB_REF_NAME#v}" --notes-file notes.md
