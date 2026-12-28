@@ -897,7 +897,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 ergebnis.gekauftVorher = anfrage.gekauft
+                sofortTipp = nil
                 rat = ergebnis
+                teilRat = nil
                 if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
                 if let bank {

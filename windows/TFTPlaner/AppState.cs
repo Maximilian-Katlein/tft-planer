@@ -937,7 +937,9 @@ public sealed class AppState : INotifyPropertyChanged
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current()) return;
+                    SofortTipp = null;
                     Rat = result with { GekauftVorher = gekauft };
+                    TeilRat = null;
                     if (result.Traeger.Count > 0)
                     {
                         _gedaechtnis.Benannt(gefragt, result.Traeger, Store.ChampionKey);
