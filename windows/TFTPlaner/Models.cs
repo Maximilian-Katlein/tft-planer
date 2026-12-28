@@ -423,6 +423,7 @@ public sealed record LiveRat(
 {
     public IReadOnlyList<BankPlatz?> Bank { get; init; } = [];
     public IReadOnlyList<Verkauf> Verkaufen { get; init; } = [];
+    public IReadOnlyList<BankPlatz?> Traeger { get; init; } = [];
 
     public string? StandKurz
     {
@@ -528,6 +529,7 @@ public sealed record LiveRat(
                 new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs)
             {
                 Bank = ReadArray(root, "bank").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
+                Traeger = ReadArray(root, "traeger").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
                 Verkaufen = ReadArray(root, "verkaufen")
                     .Where(e => e.ValueKind == JsonValueKind.Object && ReadInt(e, "platz") is not null && ReadNonEmpty(e, "unit") is not null)
                     .Select(e => new Verkauf(ReadInt(e, "platz")!.Value, ReadNonEmpty(e, "unit")!, ReadNonEmpty(e, "grund") ?? "")).ToList()
@@ -768,12 +770,15 @@ public sealed class DataStore
 
     private volatile Snapshot _snapshot = null!;
     private readonly Lazy<HashSet<string>> _champions;
+    private readonly Lazy<ItemLeser> _itemLeser;
 
     public string? ChampionKey(string name) => TextUtil.Key(name) is { Length: > 1 } k && _champions.Value.Contains(k) ? k : null;
 
     public Plan Plan => _snapshot.Plan;
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
+    public ItemBuch Items { get; }
+    public ItemLeser ItemLeser => _itemLeser.Value;
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
     public string UserCompsPath => Path.Combine(UserDataDir, "comps.json");
@@ -784,6 +789,8 @@ public sealed class DataStore
         ResourcesDir = resourcesDir;
         _champions = new(() => LoadChampionIds().Keys.Append("akali").ToHashSet(StringComparer.OrdinalIgnoreCase));
         Wissen = WissensBasis.Load(resourcesDir);
+        Items = ItemBuch.Load(resourcesDir);
+        _itemLeser = new(() => new ItemLeser(Items, ImagePath));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         Reload();
     }

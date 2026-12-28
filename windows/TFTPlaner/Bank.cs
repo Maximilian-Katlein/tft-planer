@@ -127,6 +127,17 @@ public static class Bank
         [" ### ", "#   #", "#   #", " ### ", "#   #", "#   #", " ### "],
         [" ### ", "#   #", "#   #", " ####", "    #", "    #", " ### "]
     ];
+    public static readonly string[][] Buchstaben =
+    [
+        [" ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
+        ["#### ", "#   #", "#   #", "#### ", "#   #", "#   #", "#### "],
+        [" ### ", "#   #", "#    ", "#    ", "#    ", "#   #", " ### "],
+        ["#### ", "#   #", "#   #", "#   #", "#   #", "#   #", "#### "],
+        ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#####"],
+        ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    "],
+        [" ### ", "#   #", "#    ", "# ###", "#   #", "#   #", " ### "],
+        ["#   #", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"]
+    ];
 
     public static double U(int platz) => -0.004 + Abstand * (platz - 1);
 
@@ -136,7 +147,7 @@ public static class Bank
         return new NormPunkt(p.X, p.Y);
     }
 
-    private static Image<Rgba32>? Schnitt(Image<Rgba32> bild, NormRect inhalt, NormRect teil, int breite, int? hoehe = null)
+    public static Image<Rgba32>? Schnitt(Image<Rgba32> bild, NormRect inhalt, NormRect teil, int breite, int? hoehe = null)
     {
         var r = teil.Within(inhalt).Within(new NormRect(0, 0, bild.Width, bild.Height));
         var px = PixelRect.FromLTRB((int)Math.Floor(r.X), (int)Math.Floor(r.Y), (int)Math.Ceiling(r.X + r.W), (int)Math.Ceiling(r.Y + r.H));
@@ -215,13 +226,31 @@ public static class Bank
             double mitte = Punkt(platz).X - Punkt(reihe * jeReihe + 1).X + halb;
             int links = (int)(mitte / (halb * 2 * jeReihe) * breite) - 12;
             int y0 = reihe * (h + band) + h + 6;
-            for (int zy = 0; zy < 7 * punkt; zy++)
-                for (int zx = 0; zx < 5 * punkt; zx++)
-                {
-                    int x = links + zx;
-                    if (Ziffern[platz - 1][zy / punkt][zx / punkt] == '#' && x >= 0 && x < breite) ganz[x, y0 + zy] = new Rgba32(191, 0, 26);
-                }
+            Schreibe(ganz, Ziffern[platz - 1], links, y0, punkt);
         }
+        return ganz;
+    }
+
+    public static void Schreibe(Image<Rgba32> ganz, string[] zeichen, int links, int oben, int punkt)
+    {
+        for (int zy = 0; zy < 7 * punkt; zy++)
+            for (int zx = 0; zx < 5 * punkt; zx++)
+            {
+                int x = links + zx, y = oben + zy;
+                if (zeichen[zy / punkt][zx / punkt] == '#' && x >= 0 && x < ganz.Width && y < ganz.Height) ganz[x, y] = new Rgba32(191, 0, 26);
+            }
+    }
+
+    public static Image<Rgba32>? LadeWebp(string pfad)
+    {
+        try { return SixLabors.ImageSharp.Image.Load<Rgba32>(NurWebp, pfad); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ImageFormatException) { return null; }
+    }
+
+    public static Image<Rgba32> Untereinander(Image<Rgba32> a, Image<Rgba32> b)
+    {
+        var ganz = new Image<Rgba32>(Math.Max(a.Width, b.Width), a.Height + b.Height, new Rgba32(255, 255, 255));
+        ganz.Mutate(c => c.DrawImage(a, new SixLabors.ImageSharp.Point(0, 0), 1f).DrawImage(b, new SixLabors.ImageSharp.Point(0, a.Height), 1f));
         return ganz;
     }
 

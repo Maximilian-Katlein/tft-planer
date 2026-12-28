@@ -122,10 +122,15 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var spielFlaeche: CGRect?
     @Published private(set) var verkauf: [Verkauf] = []
     @Published private(set) var verkaufSichtbar: Set<Int> = []
+    @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
     @Published var metaModell: CoachModell { didSet { d.set(metaModell.rawValue, forKey: "metaModell") } }
 
     var comp: Comp { Daten.plan.comps[min(compIndex, max(0, Daten.plan.comps.count - 1))] }
+    var itemRat: ItemRat? {
+        guard !vonHand, let itemLage else { return nil }
+        return ItemPlaner.rat(comp: comp, phaseIndex: phase, lage: itemLage)
+    }
     var overlayBasisGroesse: NSSize {
         if schmal {
             return NSSize(width: 500, height: liveAktiv ? 81 : 40)
@@ -158,6 +163,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
+    private var gedaechtnis = ItemGedaechtnis() { didSet { if gedaechtnis.bekannt != itemLage { itemLage = gedaechtnis.bekannt } } }
     private var fensterRahmen: CGRect?
     private var oben: Double?
     private var obenVersuche = 0
@@ -299,6 +305,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        gedaechtnis = ItemGedaechtnis()
         rat = nil
     }
 
@@ -658,6 +665,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        gedaechtnis = ItemGedaechtnis()
         loescheVerkauf()
         laeuft = true
         leiste?.orderFrontRegardless()
@@ -759,7 +767,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp)
             }
             guard partien.laeuft else { continue }
-            guard let bild = try? await spielBild() else {
+            guard let bild = try? await spielBild(maxBreite: 1920) else {
                 if Task.isCancelled { return }
                 if fehltSeit == nil { fehltSeit = Date() }
                 if let f = fehltSeit, Date().timeIntervalSince(f) > 180 { partien.beenden(); fehltSeit = nil }
@@ -768,6 +776,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if Task.isCancelled { return }
             fehltSeit = nil
             partien.gesehen()
+            await liesItems(bild)
+            if Task.isCancelled { return }
             let gezeigt = comp
             let platz = (partien.aktive?.stage ?? 0) >= 3 ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
             if Task.isCancelled { return }
@@ -778,6 +788,14 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             partien.gelesen(platz: platz) { PartienSpeicher.jpg(bild) }
         }
     }
+
+    private func liesItems(_ bild: CGImage) async {
+        guard fensterRahmen != nil else { return }
+        let inhalt = bildInhalt(bild)
+        if let s = await Task.detached(priority: .utility, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value { merkeItems(s) }
+    }
+
+    func merkeItems(_ s: ItemStand) { gedaechtnis.neu(s, comp: comp, phaseIndex: phase) }
 
     func uebernehme(_ r: Runde) {
         if r != runde { loescheVerkauf() }
@@ -826,7 +844,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 let bild = try await spielBild(maxBreite: 3840)
                 let inhalt = bildInhalt(bild)
                 let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
+                await liesItems(bild)
                 guard lauf == coachLauf, compIndex == zielComp else { return }
+                let gefragt = gedaechtnis.fraglich
                 let anfrage = CoachAnfrage(
                     bild: bild,
                     aktiveCompIndex: zielComp,
@@ -843,7 +863,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     rang: rang,
                     bank: bank,
                     gekauft: einkauf.gekauft,
-                    wechsel: wechsel
+                    wechsel: wechsel,
+                    itemLage: itemLage,
+                    gefragt: gefragt,
+                    traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt)
                 )
                 let ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -852,6 +875,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 rat = ergebnis
+                if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
                 if let bank {
                     let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps)
@@ -1102,6 +1126,19 @@ func tastenRegistrieren() {
         }.frame(width: 340, height: 569)
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
+    let vayne = Daten.plan.comps[2]
+    func mitItems(_ traeger: [(String, [String])], _ lager: [String], _ breite: CGFloat) -> some View {
+        let lage = ItemLage(traeger: traeger.enumerated().map { Traeger(unit: $1.0, sicher: true, items: $1.1, unbekannt: 0, balken: CGPoint(x: 100 * $0, y: 400), bankplatz: nil) }, lager: lager)
+        return Leiste(comp: vayne.fuer(.en), index: 4, runde: "4-5", schmal: false, sprache: .en, fontSkala: 1.0, verfuegbareBreite: breite, itemRat: ItemPlaner.rat(comp: vayne, phaseIndex: 4, lage: lage)).frame(width: breite)
+    }
+    speichere(HStack(alignment: .top, spacing: 18) {
+        VStack(spacing: 14) {
+            mitItems([("vayne", ["da_guinsoosrageblade", "da_lastwhisper"]), ("olaf", ["da_component_giantsbelt", "da_gargoylestoneplate"])], ["da_component_recurvebow", "da_component_negatroncloak", "da_component_tearofthegoddess"], 650)
+            mitItems([("vayne", ["da_guinsoosrageblade", "da_lastwhisper"])], ["da_component_recurvebow"], 650)
+            mitItems(vayne.phasen[4].halter?.map { ($0.unit.bild, $0.items.map(\.bild)) } ?? [], [], 650)
+        }
+        mitItems([("vayne", ["da_guinsoosrageblade", "da_lastwhisper"]), ("olaf", ["da_component_giantsbelt", "da_gargoylestoneplate"])], ["da_component_recurvebow", "da_component_negatroncloak", "da_component_tearofthegoddess"], 340)
+    }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/items.png")
 
     let demoBoard = Zustand(d: probe, schluesselbund: nil)
     demoBoard.sprache = .en
@@ -1211,6 +1248,39 @@ final class ErsterZeitpunkt: @unchecked Sendable {
     func merke() { sperre.withLock { wert = wert ?? Date() } }
 }
 
+func itemTest(_ argumente: [String]) -> Never {
+    let laut = argumente.contains("--laut")
+    var kacheln: [(CGImage, String, Double, String)] = [], oben: Double?
+    for pfad in argumente where pfad.hasSuffix(".jpg") {
+        guard let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("nicht ladbar: \(pfad)"); continue }
+        oben = SpielFeld.oberkante(bild) ?? oben
+        let inhalt = SpielFeld.inhalt(breite: Double(bild.width), hoehe: Double(bild.height), oben: oben ?? 0)
+        let start = Date()
+        guard let s = ItemLeser.lesen(bild, inhalt: inhalt, melde: laut ? { print($0) } : nil, zeige: { r, n, w in
+            let ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height)), k = ganz.width / 1920
+            if let t = bild.cropping(to: CGRect(x: ganz.minX + r.minX * k, y: ganz.minY + r.minY * k, width: r.width * k, height: r.height * k)) { kacheln.append((t, n, w, URL(filePath: pfad).deletingPathExtension().lastPathComponent.suffix(3).description)) }
+        }) else { print("unlesbar: \(pfad)"); continue }
+        print("\(URL(filePath: pfad).lastPathComponent) \(s.kampf ? "KAMPF " : "")\(s.imSpiel ? "" : "KEINE BANK ")\(s.balken) Balken \(Int(Date().timeIntervalSince(start) * 1000))ms")
+        for t in s.traeger { print("  \(t.bankplatz.map { "Bank \($0)" } ?? "Feld") \(Int(t.balken.x)),\(Int(t.balken.y)): \(t.items.map(ItemBuch.name).joined(separator: " + "))\(t.unbekannt > 0 ? " +\(t.unbekannt) unbekannt" : "")") }
+        print("  Lager: \(s.lager.map(ItemBuch.name).joined(separator: ", "))")
+    }
+    if let i = argumente.firstIndex(of: "--bogen"), argumente.indices.contains(i + 1) {
+        let spalten = 16, b = 118, h = 78, zeilen = (kacheln.count + spalten - 1) / spalten
+        let bogen = NSImage(size: NSSize(width: spalten * b, height: zeilen * h), flipped: true) { r in
+            NSColor.white.setFill(); r.fill()
+            for (n, k) in kacheln.enumerated() {
+                let x = n % spalten * b + 4, y = n / spalten * h + 4
+                NSImage(cgImage: k.0, size: NSSize(width: 52, height: 52)).draw(in: NSRect(x: x, y: y, width: 52, height: 52), from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+                Daten.bild(k.1).draw(in: NSRect(x: x + 55, y: y, width: 52, height: 52), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                NSString(string: "\(k.3)  \(String(format: "%.2f", k.2))").draw(at: NSPoint(x: x, y: y + 54), withAttributes: [.font: NSFont.systemFont(ofSize: 13)])
+            }
+            return true
+        }
+        if let t = bogen.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: URL(filePath: argumente[i + 1])) }
+    }
+    exit(0)
+}
+
 @MainActor func coachTest(_ bildPfad: String, modellName: String) {
     guard let nsBild = NSImage(contentsOfFile: bildPfad),
           let cgBild = nsBild.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -1255,9 +1325,13 @@ final class ErsterZeitpunkt: @unchecked Sendable {
             let gewechselt = wert("--von").flatMap(Int.init).map { Wechsel(anfang: $0, von: $0, zu: compNr, runde: "4-1", zeit: Date()) }
             for (runde, hud, hp) in eigene ?? lagen {
                 let phase = eigene == nil ? 2 : Daten.plan.comps[compNr].index(fuer: runde)
+                var gedaechtnis = ItemGedaechtnis()
+                if argumente.contains("--items"), let s = ItemLeser.lesen(cgBild, inhalt: inhalt) { gedaechtnis.neu(s, comp: Daten.plan.comps[compNr], phaseIndex: phase) }
+                let gefragt = Array((gedaechtnis.bekannt?.traeger ?? []).filter { $0.bankplatz == nil }.prefix(8))
                 let anfrage = CoachAnfrage(
                     bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
-                    verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt
+                    verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt,
+                    itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt)
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()
@@ -1269,6 +1343,13 @@ final class ErsterZeitpunkt: @unchecked Sendable {
                     let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[compNr].behalten(ab: phase), stand: bank.stand)
                     print("  balken: \(bank.stand.balken.map { $0 ? "x" : "." }.joined()) · oben \(inhalt.minY)")
                     print("  bank: \(rat.bank.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" }.joined(separator: ", ")) · roh \(rat.verkaufen.map { "\($0.platz) \($0.unit)" }) · gezeigt \(rein.map { "\($0.platz) \($0.unit): \($0.grund)" })")
+                }
+                if gedaechtnis.bekannt != nil {
+                    print("  vermutet: \(gefragt.map { "\($0.unit ?? "?")=\($0.items.map(ItemBuch.name).joined(separator: "+"))" }) · Coach: \(rat.traeger.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" })")
+                    gedaechtnis.benannt(gefragt, rat.traeger)
+                    let r = ItemPlaner.rat(comp: Daten.plan.comps[compNr], phaseIndex: phase, lage: gedaechtnis.lage)
+                    print("  Schritte: \(r.schritte.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" }) · nächstes \(r.naechstes.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" } ?? "-")")
+                    if let b = ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt), let p = NSBitmapImageRep(cgImage: b).representation(using: .png, properties: [:]) { try? p.write(to: URL(filePath: bildPfad + "-traeger.png")) }
                 }
                 print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
             }
@@ -1310,6 +1391,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if a.contains("--meta-test") { metaTest() }
+        if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {
             let m = (i + 2 < a.count) ? a[i + 2] : "sonnet"

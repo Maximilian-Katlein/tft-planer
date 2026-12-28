@@ -53,7 +53,9 @@ public static class Program
         var comp = store.Plan.Comps[2];
         var bank = new Dictionary<int, string> { [1] = "olaf", [3] = "kennen", [5] = "lillia" };
         if (ohneLillia) bank.Remove(5);
-        return new Szene(runde, comp, comp.IndexForRound(Runde.Parse(runde)!), bank, ["Olaf", "Taric", "Ekko", "Kayle", "Graves"], 6, 54);
+        return new Szene(runde, comp, comp.IndexForRound(Runde.Parse(runde)!), bank, ["Olaf", "Taric", "Ekko", "Kayle", "Graves"], 6, 54,
+            Items: new() { ["varus"] = ["da_guinsoosrageblade", "da_krakensfury"], ["taric"] = ["da_gargoylestoneplate"] },
+            Lager: ["da_component_recurvebow", "da_component_sparringgloves"]);
     }
 
     private static int Spiel(int breite, int hoehe)
@@ -256,6 +258,13 @@ public static class Program
             Soll(protokoll.Contains("Belegt sind genau die Pl\u00e4tze 1, 3, 5."), "Bankbild und belegte Plätze kommen beim Coach an");
             foreach (var art in new[] { "LAGE", "DETAILS" })
                 if (File.Exists(Path.Combine(arbeit, $"claude.log-{art}.jpg"))) File.Copy(Path.Combine(arbeit, $"claude.log-{art}.jpg"), Path.Combine(ziel, $"pruef-coach-{art}.jpg"), true);
+
+            var items = state.ItemRat;
+            string Stand(Traeger t) => $"{t.Unit}{(t.Sicher ? "" : "?")} = {store.Items.Namen(t.Items)}";
+            Soll(state.ItemLage?.Traeger.Select(t => t.Unit).Order().SequenceEqual(["taric", "varus"]) == true, $"Getragene Items gelesen: {string.Join("; ", state.ItemLage?.Traeger.Select(Stand) ?? [])}");
+            Soll(items?.Status.SelectMany(k => k).Count(s => s.Zustand == ItemZustand.Da) == 3, "Getragene Items sind abgehakt");
+            Soll(items?.Schritte.Select(s => $"{s.Item.Bild}>{s.Unit.Bild}").SequenceEqual(["da_lastwhisper>varus"]) == true, $"Bauschritt: {string.Join("; ", items?.Schritte.Select(s => $"{s.Item.Name} auf {s.Unit.Name}") ?? [])}");
+            Soll(protokoll.Contains("schon getragen: ") && protokoll.Contains("Guinsoo's Rageblade, Kraken's Fury"), "Coach erf\u00e4hrt die getragenen Items");
 
             await RuheAsync();
             Zusammen(ziel, store, breite, hoehe);

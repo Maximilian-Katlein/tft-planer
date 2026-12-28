@@ -95,7 +95,7 @@ public sealed class PartienSpeicher
         }
         catch (JsonException)
         {
-            File.Move(Datei, Path.Combine(_ordner, $"partien-defekt-{DateTime.Now:yyyyMMddHHmmssfff}.json"));
+            File.Move(Datei, Path.Combine(_ordner, $"partien-defekt-{DateTime.Now:yyyyMMddHHmmssfff}-{Guid.NewGuid().ToString("N")[..6]}.json"));
         }
         catch (IOException) { }
     }

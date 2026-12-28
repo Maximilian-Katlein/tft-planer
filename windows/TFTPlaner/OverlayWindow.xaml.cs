@@ -150,6 +150,7 @@ public partial class OverlayWindow : Window
         bool narrow = _state.Schmal;
         bool vertical = !narrow && Width < 470;
         double f = Math.Clamp(_state.Skala, 0.75, 1.35);
+        var itemRat = _state.ItemRat;
 
         // Card 1: Phase Plan orientation (left sidebar vs top header bar when narrow/tall)
         DockPanel.SetDock(PlanBadgeBg, vertical ? Dock.Top : Dock.Left);
@@ -193,10 +194,14 @@ public partial class OverlayWindow : Window
 
             PlanKitsPanel.Children.Clear();
             foreach (var k in phase.Halter ?? comp.Items)
-                PlanKitsPanel.Children.Add(Kachel.Kit(_state, k.Unit, k.Items, 24 * f, 10));
+                PlanKitsPanel.Children.Add(Kachel.Kit(_state, k.Unit, k.Items, 24 * f, 10, itemRat?.Fuer(k)));
+            PlanBauPanel.Children.Clear();
+            if (itemRat is not null)
+                foreach (var teil in Kachel.Bauzeile(_state, itemRat, lang, f)) PlanBauPanel.Children.Add(teil);
+            PlanBauPanel.Visibility = itemRat is null ? Visibility.Collapsed : Visibility.Visible;
             PlanItemText.Text = phase.ItemText?.Text(lang) ?? "";
             PlanItemText.FontSize = 11.5 * f;
-            PlanItemText.Visibility = phase.ItemText is null ? Visibility.Collapsed : Visibility.Visible;
+            PlanItemText.Visibility = phase.ItemText is null || itemRat is not null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         // Card 2: Live Feedback
@@ -342,11 +347,12 @@ public partial class OverlayWindow : Window
             var sales = _state.Verkauf.Select(v => v.Zeile(lang));
             SetLabeledBlock(LiveSellBlock, Lang.T("Verkaufen: ", "Sell: ", lang), string.Join(" · ", sales), Color.FromRgb(204, 13, 26), 12 * f);
 
-            bool hasExtra = rat is not null && instant is null && (!string.IsNullOrEmpty(rat.ItemsTipp) || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));
+            string? itemsTipp = rat?.ItemsTipp is { Length: > 0 } tipp && !(itemRat is not null && _state.ItemLage is { } lage && ItemPlaner.Ueberholt(tipp, itemRat, lage, _state.Store.Items)) ? tipp : null;
+            bool hasExtra = rat is not null && instant is null && (itemsTipp is not null || !string.IsNullOrEmpty(rat.BoardTipp) || !string.IsNullOrEmpty(rat.Pivot.Grund));
             LiveExtraRow.Visibility = hasExtra ? Visibility.Visible : Visibility.Collapsed;
             if (hasExtra && rat is not null)
             {
-                SetLabeledBlock(LiveItemsBlock, "Items: ", rat.ItemsTipp, Color.FromRgb(28, 94, 209), 12 * f);
+                SetLabeledBlock(LiveItemsBlock, "Items: ", itemsTipp, Color.FromRgb(28, 94, 209), 12 * f);
                 SetLabeledBlock(LiveBoardBlock, "Board: ", rat.BoardTipp, Color.FromRgb(184, 74, 0), 12 * f);
                 string noteLabel = rat.Pivot.Empfohlen ? "Pivot: " : Lang.T("Einschätzung: ", "Note: ", lang);
                 Color noteColor = rat.Pivot.Empfohlen ? LiveAktion.Pivot.Color() : Color.FromRgb(90, 102, 118);

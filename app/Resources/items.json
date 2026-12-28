@@ -1,0 +1,899 @@
+[
+ {
+  "bild": "da_adaptivehelm",
+  "name": "Adaptive Helm",
+  "art": "fertig",
+  "aus": [
+   "da_component_negatroncloak",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_adaptivehelm_radiant",
+  "name": "Radiant Adaptive Helm",
+  "art": "radiant",
+  "stamm": "da_adaptivehelm"
+ },
+ {
+  "bild": "da_arcanist19_emblem",
+  "name": "Arcanist Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_archangelsstaff",
+  "name": "Archangel's Staff",
+  "art": "fertig",
+  "aus": [
+   "da_component_needlesslylargerod",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_archangelsstaffradiant",
+  "name": "Radiant Archangel's Staff",
+  "art": "radiant",
+  "stamm": "da_archangelsstaff"
+ },
+ {
+  "bild": "da_artifact_aegisofdawn",
+  "name": "Aegis of Dawn",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_aegisofdusk",
+  "name": "Aegis of Dusk",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_blightingjewel",
+  "name": "Blighting Jewel",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_cappajuice",
+  "name": "Cappajuice",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_dawncore",
+  "name": "Dawncore",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_deathsdefiance",
+  "name": "Deathsdefiance",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_eternalpact",
+  "name": "Eternal Pact",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_fishbones",
+  "name": "Fishbones",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_forbiddenidol",
+  "name": "Forbidden Idol",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_gamblersblade",
+  "name": "Gambler's Blade",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_goldcollector",
+  "name": "Gold Collector",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_hellfirehatchet",
+  "name": "Hellfire Hatchet",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_horizonfocus",
+  "name": "Horizon Focus",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_hullcrusher",
+  "name": "Hullcrusher",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_infinityforce",
+  "name": "Infinity Force",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_lichbane",
+  "name": "Lich Bane",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_lightshieldcrest",
+  "name": "Lightshield Crest",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_ludenstempest",
+  "name": "Luden's Tempest",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_manazane",
+  "name": "Manazane",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_mittens",
+  "name": "Mittens",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_mogulsmail",
+  "name": "Mogul's Mail",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_navoriflickerblade",
+  "name": "Flickerblades",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_rapidfirecannon",
+  "name": "Rapid Firecannon",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_seekersarmguard",
+  "name": "Seeker's Armguard",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_silvermeredawn",
+  "name": "Silvermere Dawn",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_statikkshiv",
+  "name": "Statikk Shiv",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_theindomitable",
+  "name": "The Indomitable",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_titanichydra",
+  "name": "Titanic Hydra",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_voidgauntlet",
+  "name": "Void Gauntlet",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_witsend",
+  "name": "Wit's End",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_artifact_zhonyasparadox",
+  "name": "Zhonya's Paradox",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_bloodthirster",
+  "name": "Bloodthirster",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_negatroncloak"
+  ]
+ },
+ {
+  "bild": "da_bloodthirsterradiant",
+  "name": "Radiant Bloodthirster",
+  "art": "radiant",
+  "stamm": "da_bloodthirster"
+ },
+ {
+  "bild": "da_bluebuff",
+  "name": "Blue Buff",
+  "art": "fertig",
+  "aus": [
+   "da_component_tearofthegoddess",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_bluebuffradiant",
+  "name": "Radiant Blue Buff",
+  "art": "radiant",
+  "stamm": "da_bluebuff"
+ },
+ {
+  "bild": "da_bodyguard19_emblem",
+  "name": "Bodyguard Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_bramblevest",
+  "name": "Bramble Vest",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_chainvest"
+  ]
+ },
+ {
+  "bild": "da_bramblevestradiant",
+  "name": "Radiant Bramble Vest",
+  "art": "radiant",
+  "stamm": "da_bramblevest"
+ },
+ {
+  "bild": "da_chaliceofpower",
+  "name": "Chalice of Power",
+  "art": "fertig"
+ },
+ {
+  "bild": "da_choreographer19_emblem",
+  "name": "Choreographer Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_component_bfsword",
+  "name": "B.F. Sword",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_chainvest",
+  "name": "Chain Vest",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_fryingpan",
+  "name": "Frying Pan",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_giantsbelt",
+  "name": "Giant's Belt",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_needlesslylargerod",
+  "name": "Needlessly Large Rod",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_negatroncloak",
+  "name": "Negatron Cloak",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_recurvebow",
+  "name": "Recurve Bow",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_sparringgloves",
+  "name": "Sparring Gloves",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_spatula",
+  "name": "Spatula",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_component_tearofthegoddess",
+  "name": "Tear of the Goddess",
+  "art": "komponente"
+ },
+ {
+  "bild": "da_crownguard",
+  "name": "Crownguard",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_needlesslylargerod"
+  ]
+ },
+ {
+  "bild": "da_crownguardradiant",
+  "name": "Radiant Crownguard",
+  "art": "radiant",
+  "stamm": "da_crownguard"
+ },
+ {
+  "bild": "da_deathblade",
+  "name": "Deathblade",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_bfsword"
+  ]
+ },
+ {
+  "bild": "da_deathbladeradiant",
+  "name": "Radiant Deathblade",
+  "art": "radiant",
+  "stamm": "da_deathblade"
+ },
+ {
+  "bild": "da_demonvision19_emblem",
+  "name": "Demon Vision Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_dragonsclaw",
+  "name": "Dragon's Claw",
+  "art": "fertig",
+  "aus": [
+   "da_component_negatroncloak",
+   "da_component_negatroncloak"
+  ]
+ },
+ {
+  "bild": "da_dragonsclawradiant",
+  "name": "Radiant Dragon's Claw",
+  "art": "radiant",
+  "stamm": "da_dragonsclaw"
+ },
+ {
+  "bild": "da_edgeofnight",
+  "name": "Edge of Night",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_chainvest"
+  ]
+ },
+ {
+  "bild": "da_edgeofnightradiant",
+  "name": "Radiant Edge of Night",
+  "art": "radiant",
+  "stamm": "da_edgeofnight"
+ },
+ {
+  "bild": "da_evenshroud",
+  "name": "Evenshroud",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_negatroncloak"
+  ]
+ },
+ {
+  "bild": "da_evenshroudradiant",
+  "name": "Radiant Evenshroud",
+  "art": "radiant",
+  "stamm": "da_evenshroud"
+ },
+ {
+  "bild": "da_frontman19_emblem",
+  "name": "Frontman Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_gargoylestoneplate",
+  "name": "Gargoyle Stoneplate",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_negatroncloak"
+  ]
+ },
+ {
+  "bild": "da_gargoylestoneplate_radiant",
+  "name": "Radiant Gargoyle Stoneplate",
+  "art": "radiant",
+  "stamm": "da_gargoylestoneplate"
+ },
+ {
+  "bild": "da_giantslayer",
+  "name": "Giant Slayer",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_giantslayer_radiant",
+  "name": "Radiant Giant Slayer",
+  "art": "radiant",
+  "stamm": "da_giantslayer"
+ },
+ {
+  "bild": "da_guinsoosrageblade",
+  "name": "Guinsoo's Rageblade",
+  "art": "fertig",
+  "aus": [
+   "da_component_needlesslylargerod",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_guinsoosragebladeradiant",
+  "name": "Radiant Guinsoo's Rageblade",
+  "art": "radiant",
+  "stamm": "da_guinsoosrageblade"
+ },
+ {
+  "bild": "da_handofjustice",
+  "name": "Hand Of Justice",
+  "art": "fertig",
+  "aus": [
+   "da_component_sparringgloves",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_handofjusticeradiant",
+  "name": "Radiant Hand of Justice",
+  "art": "radiant",
+  "stamm": "da_handofjustice"
+ },
+ {
+  "bild": "da_heartsteel19_emblem",
+  "name": "Heartsteel Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_hextechgunblade",
+  "name": "Hextech Gunblade",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_needlesslylargerod"
+  ]
+ },
+ {
+  "bild": "da_hextechgunbladeradiant",
+  "name": "Radiant Hextech Gunblade",
+  "art": "radiant",
+  "stamm": "da_hextechgunblade"
+ },
+ {
+  "bild": "da_hitmaker19_emblem",
+  "name": "Hitmaker Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_illbeats19_emblem",
+  "name": "Illbeats Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_infinityedge",
+  "name": "Infinity Edge",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_infinityedgeradiant",
+  "name": "Radiant Infinity Edge",
+  "art": "radiant",
+  "stamm": "da_infinityedge"
+ },
+ {
+  "bild": "da_ionicspark",
+  "name": "Ionic Spark",
+  "art": "fertig",
+  "aus": [
+   "da_component_needlesslylargerod",
+   "da_component_negatroncloak"
+  ]
+ },
+ {
+  "bild": "da_ionicspark19_emblem",
+  "name": "Ionic Spark Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_ionicsparkradiant",
+  "name": "Radiant Ionic Spark",
+  "art": "radiant",
+  "stamm": "da_ionicspark"
+ },
+ {
+  "bild": "da_item_artifact_talismanofascension",
+  "name": "Talisman of Ascension",
+  "art": "artefakt"
+ },
+ {
+  "bild": "da_jazz19_emblem",
+  "name": "Jazz Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_jeweledgauntlet",
+  "name": "Jeweled Gauntlet",
+  "art": "fertig",
+  "aus": [
+   "da_component_needlesslylargerod",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_jeweledgauntletradiant",
+  "name": "Radiant Jeweled Gauntlet",
+  "art": "radiant",
+  "stamm": "da_jeweledgauntlet"
+ },
+ {
+  "bild": "da_juggernaut19_emblem",
+  "name": "Juggernaut Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_kda19_emblem",
+  "name": "K/DA Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_krakensfury",
+  "name": "Kraken's Fury",
+  "art": "fertig",
+  "aus": [
+   "da_component_negatroncloak",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_krakensfury_radiant",
+  "name": "Radiant Kraken's Fury",
+  "art": "radiant",
+  "stamm": "da_krakensfury"
+ },
+ {
+  "bild": "da_lastwhisper",
+  "name": "Last Whisper",
+  "art": "fertig",
+  "aus": [
+   "da_component_recurvebow",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_lastwhisperradiant",
+  "name": "Radiant Last Whisper",
+  "art": "radiant",
+  "stamm": "da_lastwhisper"
+ },
+ {
+  "bild": "da_manager19_emblem",
+  "name": "Manager Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_morellonomicon",
+  "name": "Morellonomicon",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_needlesslylargerod"
+  ]
+ },
+ {
+  "bild": "da_morellonomiconradiant",
+  "name": "Radiant Morellonomicon",
+  "art": "radiant",
+  "stamm": "da_morellonomicon"
+ },
+ {
+  "bild": "da_mosher19_emblem",
+  "name": "Mosher Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_nashorstooth",
+  "name": "Nashor's Tooth",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_nashorstoothradiant",
+  "name": "Radiant Nashor's Tooth",
+  "art": "radiant",
+  "stamm": "da_nashorstooth"
+ },
+ {
+  "bild": "da_oceansong19_emblem",
+  "name": "Ocean Song Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_pentakill19_emblem",
+  "name": "Pentakill Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_protectorsvow",
+  "name": "Protector's Vow",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_protectorsvowradiant",
+  "name": "Radiant Protector's Vow",
+  "art": "radiant",
+  "stamm": "da_protectorsvow"
+ },
+ {
+  "bild": "da_quicksilver",
+  "name": "Quicksilver",
+  "art": "fertig",
+  "aus": [
+   "da_component_negatroncloak",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_quicksilverradiant",
+  "name": "Radiant Quicksilver",
+  "art": "radiant",
+  "stamm": "da_quicksilver"
+ },
+ {
+  "bild": "da_rabadonsdeathcap",
+  "name": "Rabadon's Deathcap",
+  "art": "fertig",
+  "aus": [
+   "da_component_needlesslylargerod",
+   "da_component_needlesslylargerod"
+  ]
+ },
+ {
+  "bild": "da_rabadonsdeathcap_radiant",
+  "name": "Radiant Rabadon's Deathcap",
+  "art": "radiant",
+  "stamm": "da_rabadonsdeathcap"
+ },
+ {
+  "bild": "da_randuinsomen",
+  "name": "Randuin's Omen",
+  "art": "fertig"
+ },
+ {
+  "bild": "da_redbuff",
+  "name": "Red Buff",
+  "art": "fertig",
+  "aus": [
+   "da_component_recurvebow",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_redbuffradiant",
+  "name": "Radiant Red Buff",
+  "art": "radiant",
+  "stamm": "da_redbuff"
+ },
+ {
+  "bild": "da_renegade19_emblem",
+  "name": "Renegade Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_spearofshojin",
+  "name": "Spear of Shojin",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_spearofshojinradiant",
+  "name": "Radiant Spear of Shojin",
+  "art": "radiant",
+  "stamm": "da_spearofshojin"
+ },
+ {
+  "bild": "da_spiritvisage",
+  "name": "Spirit Visage",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_spiritvisage_radiant",
+  "name": "Radiant Spirit Visage",
+  "art": "radiant",
+  "stamm": "da_spiritvisage"
+ },
+ {
+  "bild": "da_steadfastheart",
+  "name": "Steadfast Heart",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_steadfastheartradiant",
+  "name": "Radiant Steadfast Heart",
+  "art": "radiant",
+  "stamm": "da_steadfastheart"
+ },
+ {
+  "bild": "da_steraksgage",
+  "name": "Sterak's Gage",
+  "art": "fertig",
+  "aus": [
+   "da_component_bfsword",
+   "da_component_giantsbelt"
+  ]
+ },
+ {
+  "bild": "da_steraksgageradiant",
+  "name": "Radiant Sterak's Gage",
+  "art": "radiant",
+  "stamm": "da_steraksgage"
+ },
+ {
+  "bild": "da_strikersflail",
+  "name": "Striker's Flail",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_strikersflailradiant",
+  "name": "Radiant Striker's Flail",
+  "art": "radiant",
+  "stamm": "da_strikersflail"
+ },
+ {
+  "bild": "da_sunfirecape",
+  "name": "Sunfire Cape",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_giantsbelt"
+  ]
+ },
+ {
+  "bild": "da_sunfirecape_radiant",
+  "name": "Radiant Sunfire Cape",
+  "art": "radiant",
+  "stamm": "da_sunfirecape"
+ },
+ {
+  "bild": "da_swiftstriker19_emblem",
+  "name": "Swiftstriker Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_tacticianscape",
+  "name": "Tactician's Cape",
+  "art": "fertig",
+  "aus": [
+   "da_component_fryingpan",
+   "da_component_spatula"
+  ]
+ },
+ {
+  "bild": "da_tacticianscrown",
+  "name": "Tacticians Crown",
+  "art": "fertig",
+  "aus": [
+   "da_component_spatula",
+   "da_component_spatula"
+  ]
+ },
+ {
+  "bild": "da_tacticiansshield",
+  "name": "Tacticians Shield",
+  "art": "fertig",
+  "aus": [
+   "da_component_fryingpan",
+   "da_component_fryingpan"
+  ]
+ },
+ {
+  "bild": "da_thiefsgloves",
+  "name": "Thief's Gloves",
+  "art": "fertig",
+  "aus": [
+   "da_component_sparringgloves",
+   "da_component_sparringgloves"
+  ]
+ },
+ {
+  "bild": "da_thiefsglovesradiant",
+  "name": "Radiant Thief's Gloves",
+  "art": "radiant",
+  "stamm": "da_thiefsgloves"
+ },
+ {
+  "bild": "da_titansresolve",
+  "name": "Titan's Resolve",
+  "art": "fertig",
+  "aus": [
+   "da_component_chainvest",
+   "da_component_recurvebow"
+  ]
+ },
+ {
+  "bild": "da_titansresolve_radiant",
+  "name": "Radiant Titan's Resolve",
+  "art": "radiant",
+  "stamm": "da_titansresolve"
+ },
+ {
+  "bild": "da_truedamage19_emblem",
+  "name": "True Damage Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_virtuosos19_emblem",
+  "name": "Virtuosos Emblem",
+  "art": "emblem"
+ },
+ {
+  "bild": "da_voidstaff",
+  "name": "Void Staff",
+  "art": "fertig",
+  "aus": [
+   "da_component_recurvebow",
+   "da_component_tearofthegoddess"
+  ]
+ },
+ {
+  "bild": "da_voidstaffradiant",
+  "name": "Radiant Void Staff",
+  "art": "radiant",
+  "stamm": "da_voidstaff"
+ },
+ {
+  "bild": "da_warmogsarmor",
+  "name": "Warmog's Armor",
+  "art": "fertig",
+  "aus": [
+   "da_component_giantsbelt",
+   "da_component_giantsbelt"
+  ]
+ },
+ {
+  "bild": "da_warmogsarmorradiant",
+  "name": "Radiant Warmog's Armor",
+  "art": "radiant",
+  "stamm": "da_warmogsarmor"
+ },
+ {
+  "bild": "da_zekesherald",
+  "name": "Zeke's Herald",
+  "art": "fertig"
+ },
+ {
+  "bild": "da_zzrotportal",
+  "name": "Zz'Rot Portal",
+  "art": "fertig"
+ }
+]

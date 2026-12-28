@@ -54,15 +54,81 @@ struct KitZeile: View {
     let kit: Kit
     var kompakt: Bool = false
     var skala: CGFloat = 1.0
+    var status: [ItemStatus]? = nil
     var body: some View {
         let uSize = (kompakt ? 24.0 : 42.0) * skala
         let iSize = (kompakt ? 22.0 : 42.0) * skala
         HStack(spacing: (kompakt ? 3 : 5) * skala) {
             UnitBild(unit: kit.unit, groesse: uSize).padding(.trailing, (kompakt ? 2 : 5) * skala)
-            ForEach(Array(kit.items.enumerated()), id: \.offset) { _, i in
+            ForEach(Array(kit.items.enumerated()), id: \.offset) { n, i in
+                let s = status.flatMap { $0.indices.contains(n) ? $0[n] : nil }
                 Image(nsImage: Daten.bild(i.bild)).resizable()
                     .frame(width: iSize, height: iSize)
                     .clipShape(RoundedRectangle(cornerRadius: kompakt ? 4 : 7)).help(i.name)
+                    .opacity(s.map { $0.erledigt || $0.jetzt ? 1 : 0.38 } ?? 1)
+                    .overlay { if s?.jetzt == true { RoundedRectangle(cornerRadius: kompakt ? 4 : 7).strokeBorder(bauFarbe, lineWidth: 2.2 * skala) } }
+                    .overlay(alignment: .bottomTrailing) {
+                        if s?.erledigt == true {
+                            Image(systemName: "checkmark.circle.fill").font(.system(size: iSize * 0.5, weight: .bold))
+                                .symbolRenderingMode(.palette).foregroundStyle(.white, hakenFarbe)
+                                .offset(x: iSize * 0.14, y: iSize * 0.14)
+                        }
+                    }
+            }
+        }
+    }
+}
+
+let bauFarbe = Color(red: 0.95, green: 0.42, blue: 0.0)
+let hakenFarbe = Color(red: 0.08, green: 0.55, blue: 0.27)
+
+struct BauZeile: View {
+    let rat: ItemRat
+    var sprache: Sprache = .de
+    var skala: CGFloat = 1
+
+    private func bild(_ n: String, _ g: CGFloat = 22) -> some View {
+        Image(nsImage: Daten.bild(n)).resizable().frame(width: g * skala, height: g * skala)
+            .clipShape(RoundedRectangle(cornerRadius: 4)).help(ItemBuch.name(n))
+    }
+
+    private func wort(_ t: String, _ farbe: Color = tinte) -> some View {
+        Text(t).font(.system(size: 11.5 * skala, weight: .bold)).foregroundStyle(farbe).fixedSize()
+    }
+
+    private func ziel(_ s: ItemSchritt) -> some View {
+        HStack(spacing: 4 * skala) {
+            bild(s.item.bild)
+            Image(systemName: "arrow.right").font(.system(size: 9 * skala, weight: .bold)).foregroundStyle(.secondary)
+            UnitBild(unit: s.unit, groesse: 22 * skala)
+        }
+    }
+
+    @ViewBuilder private func schritt(_ s: ItemSchritt) -> some View {
+        HStack(spacing: 4 * skala) {
+            if case .bauen(let a, let b) = s.status {
+                wort(L("Bauen", "Build", sprache), bauFarbe)
+                bild(a, 18); wort("+"); bild(b, 18); wort("=")
+            } else {
+                wort(L("Anlegen", "Equip", sprache), bauFarbe)
+            }
+            ziel(s)
+        }
+    }
+
+    var body: some View {
+        FlowLayout(spacing: 14, lineSpacing: 4) {
+            if !rat.schritte.isEmpty {
+                ForEach(Array(rat.schritte.prefix(3).enumerated()), id: \.offset) { _, s in schritt(s) }
+            } else if let n = rat.naechstes, case .fehlt(let f) = n.status {
+                HStack(spacing: 4 * skala) {
+                    wort(L("Als Nächstes", "Next", sprache))
+                    ziel(n)
+                    wort(L("fehlt", "needs", sprache)).padding(.leading, 6 * skala)
+                    ForEach(Array(f.enumerated()), id: \.offset) { _, k in bild(k, 18) }
+                }
+            } else {
+                wort(L("Alle Items dieser Phase sitzen.", "All items for this phase are done.", sprache), hakenFarbe)
             }
         }
     }
@@ -122,6 +188,12 @@ struct Leiste: View {
     var fontSkala: CGFloat = 1.0
     var verfuegbareBreite: CGFloat = 650
     var wechselText: String? = nil
+    var itemRat: ItemRat? = nil
+
+    private func status(_ k: Kit) -> [ItemStatus]? {
+        guard let itemRat, let i = itemRat.kits.firstIndex(where: { $0.unit.bild == k.unit.bild && $0.items.map(\.bild) == k.items.map(\.bild) }) else { return nil }
+        return itemRat.status[i]
+    }
 
     var phase: Phase { comp.phasen[min(index, comp.phasen.count - 1)] }
     var danach: String {
@@ -133,7 +205,9 @@ struct Leiste: View {
     private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
 
     @ViewBuilder private func itemHinweis(_ f: CGFloat) -> some View {
-        if let t = phase.itemText {
+        if let itemRat {
+            BauZeile(rat: itemRat, sprache: sprache, skala: f)
+        } else if let t = phase.itemText {
             Text(t.text(sprache)).font(.system(size: 11.5 * f)).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -167,7 +241,7 @@ struct Leiste: View {
                             }
                         }
                         FlowLayout(spacing: 10, lineSpacing: 4) {
-                            ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
+                            ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f, status: status($0)) }
                         }
                         itemHinweis(f)
                         Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
@@ -215,7 +289,7 @@ struct Leiste: View {
                             }
                             HStack(spacing: 10) {
                                 FlowLayout(spacing: 10, lineSpacing: 4) {
-                                    ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f) }
+                                    ForEach(phase.halter ?? comp.items, id: \.self) { KitZeile(kit: $0, kompakt: true, skala: f, status: status($0)) }
                                 }
                                 Spacer(minLength: 4)
                                 Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
@@ -255,6 +329,14 @@ struct LiveFeedbackZeile: View {
     var sofortTipp: String? = nil
     var verkauf: [Verkauf] = []
     var gewechselt = false
+    var itemRat: ItemRat? = nil
+    var itemLage: ItemLage? = nil
+
+    private var itemsTipp: String? {
+        guard let t = rat?.itemsTipp else { return nil }
+        if let itemRat, let itemLage, ItemPlaner.ueberholt(t, rat: itemRat, lage: itemLage) { return nil }
+        return t
+    }
 
     private var pivotTaste: String { gewechselt ? L("⌃⌥P zurück", "⌃⌥P undo", sprache) : "⌃⌥P" }
     private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
@@ -430,10 +512,10 @@ struct LiveFeedbackZeile: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if let rat, !(laedt && sofortTipp != nil), (rat.itemsTipp != nil || rat.boardTipp != nil || !rat.pivot.grund.isEmpty) {
+            if let rat, !(laedt && sofortTipp != nil), (itemsTipp != nil || rat.boardTipp != nil || !rat.pivot.grund.isEmpty) {
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 4) {
-                    if let items = rat.itemsTipp {
+                    if let items = itemsTipp {
                         (Text("Items: ").font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.11, green: 0.37, blue: 0.82))
                          + Text(items).font(.system(size: 12 * f)))
                             .fixedSize(horizontal: false, vertical: true)
@@ -583,7 +665,8 @@ struct LeisteLive: View {
                         sprache: z.sprache,
                         fontSkala: z.skala,
                         verfuegbareBreite: geo.size.width,
-                        wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache)
+                        wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache),
+                        itemRat: z.itemRat
                     )
                     if z.liveAktiv {
                         LiveFeedbackZeile(
@@ -601,7 +684,9 @@ struct LeisteLive: View {
                             verfuegbareBreite: geo.size.width,
                             sofortTipp: z.teilRat == nil ? z.sofortTipp : nil,
                             verkauf: z.verkauf,
-                            gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex
+                            gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex,
+                            itemRat: z.itemRat,
+                            itemLage: z.itemLage
                         )
                     }
                 }

@@ -79,6 +79,7 @@ private func phase(_ ab: String) -> Phase {
     pruefeWissen(soll)
     pruefeSpielfeld(soll, probe)
     pruefeRangUndItems(soll)
+    pruefeItems(soll)
 }
 
 @MainActor private func pruefeSpielfeld(_ soll: (Bool, String) -> Void, _ probe: UserDefaults) {
@@ -343,4 +344,73 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
     soll(z.uebernimmPivot(rat) && z.compIndex == 0, "Neue Partie darf wieder wechseln")
     z.uebernehme(Runde(stage: 1, round: 2))
     soll(z.compIndex == 1 && z.wechsel == nil, "Neue Partie startet mit der gewählten Comp")
+}
+
+private func pruefeItems(_ soll: (Bool, String) -> Void) {
+    let vayne = Daten.plan.comps[2]
+    let bow = "da_component_recurvebow", rod = "da_component_needlesslylargerod", cloak = "da_component_negatroncloak", glove = "da_component_sparringgloves", vest = "da_component_chainvest"
+    let rage = "da_guinsoosrageblade", kraken = "da_krakensfury", lw = "da_lastwhisper", garg = "da_gargoylestoneplate", rot = "da_redbuff"
+    func t(_ unit: String?, _ items: [String], x: Double = 600, sicher: Bool = true) -> Traeger { Traeger(unit: unit, sicher: sicher, items: items, unbekannt: 0, balken: CGPoint(x: x, y: 500), bankplatz: nil) }
+    func roh(_ items: [String], x: Double = 600) -> ItemTraeger { ItemTraeger(balken: CGPoint(x: x, y: 500), items: items, unbekannt: 0, bankplatz: nil) }
+    func rat(_ ab: Int, _ l: ItemLage) -> ItemRat { ItemPlaner.rat(comp: vayne, phaseIndex: ab, lage: l) }
+    let rezepte = ItemBuch.alle.filter { $0.aus != nil }
+    soll(ItemBuch.alle.count > 130 && rezepte.count == 39 && rezepte.allSatisfy { $0.aus!.allSatisfy { ItemBuch.nach[$0]?.art == .komponente } } && ItemBuch.alle.allSatisfy { Daten.bild($0.bild).size.width > 0 }, "Item-Buch: Rezepte und Bilder")
+    soll(Daten.plan.comps.allSatisfy { c in (c.items + c.phasen.flatMap { $0.halter ?? [] }).flatMap(\.items).allSatisfy { ItemBuch.rezept($0.bild) != nil } }, "Jedes Plan-Item hat ein Rezept")
+
+    let phase = 3
+    let r1 = rat(phase, ItemLage(traeger: [t("vayne", [rage, lw])], lager: [bow, cloak, rod]))
+    soll(r1.status[0] == [.da, .bauen(bow, cloak), .da] || r1.status[0] == [.da, .bauen(cloak, bow), .da], "Getragene Items werden abgehakt, das fehlende ist baubar")
+    soll(r1.schritte.map(\.item.bild) == [kraken] && r1.schritte.first?.unit.bild == "vayne", "Nur das fehlende Item wird gefordert")
+    let r2 = rat(phase, ItemLage(traeger: [t("vayne", [rage, kraken, lw]), t("taric", [garg], x: 800)]))
+    soll(r2.fertig && r2.schritte.isEmpty && r2.naechstes == nil, "Alles getragen: nichts mehr bauen")
+    let r3 = rat(phase, ItemLage(traeger: [t("varus", [rage, kraken])], lager: [bow, glove]))
+    soll(r3.status[0][0] == .anderswo("Varus") && r3.status[0][1] == .anderswo("Varus") && r3.schritte.map(\.item.bild) == [lw], "Items auf dem Zwischenträger werden nicht doppelt gebaut")
+    let r4 = rat(phase, ItemLage(traeger: [t("vayne", [rot, rage, "da_infinityedge"])], lager: [bow, cloak, bow, glove]))
+    soll(r4.status[0] == [.da, .ersetzt, .ersetzt] && !r4.schritte.contains { $0.unit.bild == "vayne" }, "Volle Unit bekommt kein viertes Item")
+    let r5 = rat(phase, ItemLage(traeger: [t("vayne", [rot])], lager: [bow, rod, bow, cloak, bow, glove]))
+    soll(r5.schritte.filter { $0.unit.bild == "vayne" }.count == 2 && r5.status[0].last == .ersetzt, "Nur freie Plätze werden belegt")
+    let r6 = rat(phase, ItemLage(traeger: [t("vayne", [bow])], lager: [rod]))
+    soll(r6.schritte.map(\.item.bild) == [rage], "Teil auf dem Champion wird vollendet")
+    let r7 = rat(phase, ItemLage(lager: [bow]))
+    if case .fehlt(let f)? = r7.naechstes?.status { soll(r7.schritte.isEmpty && f == [rod], "Fehlende Komponente wird genannt") } else { soll(false, "Fehlende Komponente wird genannt") }
+    let r8 = rat(phase, ItemLage(lager: [bow, cloak, vest]))
+    soll(r8.schritte.map(\.item.bild) == [kraken], "Baubares Item geht vor, Teile werden nicht doppelt verplant")
+    let r9 = rat(phase, ItemLage(lager: [garg]))
+    soll(r9.schritte.map(\.item.bild) == [garg] && r9.schritte.first?.status == .anlegen, "Fertiges Item auf der Bank wird angelegt")
+    let r10 = rat(phase, ItemLage(traeger: [t("vayne", ["da_guinsoosragebladeradiant"])]))
+    soll(r10.status[0][0] == .da, "Strahlendes Item zählt")
+    let qiyana = ItemPlaner.rat(comp: Daten.plan.comps[1], phaseIndex: 2, lage: ItemLage(traeger: [t("qiyana", ["da_handofjustice"])]))
+    soll(qiyana.status[0].filter { $0 == .da }.count == 1, "Doppelt geplantes Item zählt einzeln")
+
+    let r11 = rat(4, ItemLage(traeger: [t("olaf", ["da_component_giantsbelt", garg])], lager: ["da_component_tearofthegoddess"]))
+    soll(r11.schritte.contains { $0.item.bild == "da_spiritvisage" && $0.unit.bild == "olaf" }, "Zwischenträger wird weitergebaut")
+    let r12 = rat(phase, ItemLage(traeger: [t("vayne", [rage])], lager: ["da_giantslayer"]))
+    soll(r12.schritte.map(\.item.bild) == ["da_giantslayer"] && r12.schritte.first?.unit.bild == "vayne", "Fertige Alternative wird angelegt")
+
+    var g = ItemGedaechtnis()
+    func neu(_ s: ItemStand) { g.neu(s, comp: vayne, phaseIndex: phase) }
+    let voll = ItemStand(traeger: [roh([rage, lw]), roh([garg], x: 800)], lager: [bow], balken: 8)
+    neu(voll)
+    soll(g.lage.traeger.map(\.unit) == ["vayne", "taric"] && g.lage.traeger.allSatisfy { !$0.sicher }, "Träger aus dem Plan vermutet")
+    soll(g.fraglich.count == 2, "Unbestätigte Träger gehen an den Coach")
+    neu(ItemStand(traeger: [], lager: [], kampf: true, balken: 5))
+    soll(g.fraglich.isEmpty, "Im Kampf wird nicht nach Trägern gefragt")
+    neu(ItemStand(traeger: [], lager: [bow, cloak], balken: 0))
+    neu(ItemStand(traeger: [], lager: [bow, cloak], balken: 0))
+    soll(g.lage.traeger.count == 2 && g.lage.lager == [bow, cloak], "Kampf und leeres Feld löschen nichts, Item-Bank bleibt aktuell")
+    neu(ItemStand(traeger: [], lager: [], balken: 90, imSpiel: false))
+    soll(g.lage.lager == [bow, cloak], "Ladebildschirm zählt nicht")
+    g.benannt(g.lage.traeger, [BankPlatz("Varus 90"), BankPlatz("Taric 40")])
+    soll(g.lage.traeger.map(\.unit) == ["varus", "taric"] && g.lage.traeger.map(\.sicher) == [true, false], "Coach benennt den Träger")
+    neu(ItemStand(traeger: [roh([rage, lw, kraken], x: 900), roh([garg], x: 500)], lager: [], balken: 8))
+    soll(g.lage.traeger.first?.unit == "varus" && g.lage.traeger.first?.sicher == true, "Name bleibt nach Umstellen und neuem Item")
+    let weniger = ItemStand(traeger: [roh([garg], x: 500)], lager: [rage, lw, kraken], balken: 7)
+    neu(weniger)
+    soll(g.lage.traeger.count == 2, "Ein einzelner Ausfall zählt nicht")
+    neu(weniger)
+    soll(g.lage.traeger.count == 1, "Verkaufte Unit verschwindet nach Bestätigung")
+
+    let l = ItemLage(traeger: [t("vayne", [rage, kraken, lw])])
+    soll(ItemPlaner.ueberholt("Build Last Whisper on Vayne now", rat: rat(phase, l), lage: l) && !ItemPlaner.ueberholt("Slam Bramble Vest on Taric", rat: rat(phase, l), lage: l), "Überholter Item-Tipp wird ausgeblendet")
+    soll(ItemPlaner.zeilen(l, rat: rat(phase, l)).joined().contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper"), "Coach erfährt die getragenen Items")
 }

@@ -53,6 +53,8 @@ public sealed class AppState : INotifyPropertyChanged
     private Rectangle? _spiel;
     private NormRect? _spielFlaeche;
     private Einkauf _einkauf = new();
+    private ItemGedaechtnis _gedaechtnis;
+    private string _itemSchluessel = "";
     private List<Verkauf> _verkauf = [];
     private HashSet<int> _verkaufSichtbar = [];
     private BankStand? _bankVorlage;
@@ -80,6 +82,7 @@ public sealed class AppState : INotifyPropertyChanged
         Partien = partien;
         Partien.Geaendert += () => OnPropertyChanged(nameof(Partien));
         Store = store;
+        _gedaechtnis = new(store.Items);
         ScreenService = screenService;
         Settings = settings;
         _dispatcher = dispatcher;
@@ -344,6 +347,31 @@ public sealed class AppState : INotifyPropertyChanged
         if (_boardOverlay?.IsVisible == true) UpdateBoardVisibility();
     }
 
+    public ItemLage? ItemLage => _gedaechtnis.Bekannt;
+    public ItemRat? ItemRat => VonHand || ItemLage is not { } lage ? null : ItemPlaner.Rat(Comp, PhaseIndex, lage, Store);
+
+    public void MerkeItems(ItemStand? stand)
+    {
+        if (stand is null) return;
+        _gedaechtnis.Neu(stand, Comp, PhaseIndex);
+        ItemsGeaendert();
+    }
+
+    private void ItemsGeaendert()
+    {
+        var neu = ItemLage?.Schluessel ?? "";
+        if (neu == _itemSchluessel) return;
+        _itemSchluessel = neu;
+        OnPropertyChanged(nameof(ItemLage));
+        RefreshOverlays();
+    }
+
+    private void VergissItems()
+    {
+        _gedaechtnis = new(Store.Items);
+        ItemsGeaendert();
+    }
+
     private void LoescheVerkauf()
     {
         _bankCts?.Cancel();
@@ -423,17 +451,17 @@ public sealed class AppState : INotifyPropertyChanged
             var region = CurrentRegion;
             var comp = Comp;
             bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3;
-            (bool Da, int? Platz, byte[]? Jpg) hit = default;
+            (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items) hit = default;
             try
             {
-                hit = await Task.Run<(bool, int?, byte[]?)>(async () =>
+                hit = await Task.Run<(bool, int?, byte[]?, ItemStand?)>(async () =>
                 {
                     using var bild = await GameWindow.CaptureAsync(region, ScreenService);
-                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null);
+                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null);
                     int? platz = spaet ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
-                    if (platz is null && !faellig) return (true, null, null);
                     using var img = ScreenService.ToImage(bild.Bild);
-                    return (true, platz, ScreenService.EncodeJpeg(img));
+                    var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
+                    return (true, platz, platz is null && !faellig ? null : ScreenService.EncodeJpeg(img), items);
                 }, ct);
             }
             catch (Exception e) when (IsCaptureError(e)) { }
@@ -446,6 +474,7 @@ public sealed class AppState : INotifyPropertyChanged
             }
             missing = null;
             Partien.Gesehen();
+            MerkeItems(hit.Items);
             if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
             Partien.Gelesen(hit.Platz, () => hit.Jpg);
         }
@@ -529,6 +558,7 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        VergissItems();
         Rat = null;
         MerkeWechsel();
     }
@@ -681,6 +711,7 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        VergissItems();
         _spiel = null;
         LoescheVerkauf();
         Laeuft = true;
@@ -863,14 +894,18 @@ public sealed class AppState : INotifyPropertyChanged
                 var aufnahme = Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height));
                 using var streifen = aufnahme?.Streifen;
                 var stand = aufnahme?.Stand;
+                var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
                 ct.ThrowIfCancellationRequested();
 
                 HashSet<string> gekauft = [];
+                List<Traeger> gefragt = [];
                 var req = await _dispatcher.InvokeAsync(() =>
                 {
                     gekauft = [.. _einkauf.Gekauft];
+                    MerkeItems(items);
+                    gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
@@ -879,6 +914,11 @@ public sealed class AppState : INotifyPropertyChanged
                 {
                     if (!Current()) return;
                     Rat = result;
+                    if (result.Traeger.Count > 0)
+                    {
+                        _gedaechtnis.Benannt(gefragt, result.Traeger, Store.ChampionKey);
+                        ItemsGeaendert();
+                    }
                     CoachFehler = null;
                     if (stand is not null)
                     {

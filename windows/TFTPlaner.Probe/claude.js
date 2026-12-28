@@ -6,6 +6,7 @@ const antworten = {
   DETAILS: {
     bank: ['Olaf 92', null, 'Kennen 95', null, 'Lillia 90', null, null, null, null],
     verkaufen: [{ platz: 1, unit: 'Olaf', grund: 'x' }, { platz: 3, unit: 'Kennen', grund: 'reaches 50 gold' }, { platz: 5, unit: 'Lillia', grund: 'not in your comp' }],
+    traeger: ['Taric 90', 'Varus 90'],
     items: 'Recurve Bow first, build Guinsoo\'s Rageblade on Varus.', board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   }
