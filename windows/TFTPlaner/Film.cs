@@ -269,10 +269,10 @@ public sealed class FilmRekorder(string datenOrdner)
         try
         {
             Directory.CreateDirectory(Ordner);
-            var (neu, beginn) = await FilmAufnahme.StarteAsync(fenster, prozess, ziel, () =>
+            var (neu, beginn) = await FilmAufnahme.StarteAsync(fenster, prozess, ziel, grund =>
             {
-                if (zurueck is null) Abgerissen(meiner);
-                else zurueck.Post(_ => Abgerissen(meiner), null);
+                if (zurueck is null) Abgerissen(meiner, grund, sprache);
+                else zurueck.Post(_ => Abgerissen(meiner, grund, sprache), null);
             });
             if (meiner != _auftrag)
             {
@@ -297,10 +297,15 @@ public sealed class FilmRekorder(string datenOrdner)
         finally { _startet = false; }
     }
 
-    private void Abgerissen(int auftrag)
+    private void Abgerissen(int auftrag, Exception? grund, AppLanguage sprache)
     {
         if (auftrag != _auftrag) return;
         (_aufnahme, Laeuft) = (null, false);
+        if (grund is not null)
+        {
+            Fehler = Lang.T($"Video abgebrochen: {grund.Message}", $"Video stopped: {grund.Message}", sprache);
+            _gesperrtBis = DateTime.Now.AddSeconds(30);
+        }
         Geaendert?.Invoke();
     }
 
