@@ -72,7 +72,7 @@ public partial class OverlayWindow : Window
         Left = _state.Settings.OverlayLeft ?? (screen.Left + 68);
         Top = _state.Settings.OverlayTop ?? (screen.Top + 42);
         Width = Math.Clamp(_state.Settings.OverlayWidth <= 0 ? 650 : _state.Settings.OverlayWidth, 280, 1200);
-        Height = Math.Clamp(_state.Settings.OverlayHeight <= 0 ? 260 : _state.Settings.OverlayHeight, 95, 760);
+        Height = Math.Clamp(_state.Settings.OverlayHeight <= 0 ? 280 : _state.Settings.OverlayHeight, 95, 760);
         RenderState();
     }
 
@@ -99,7 +99,7 @@ public partial class OverlayWindow : Window
             }
             else if (Height < 200)
             {
-                Height = Math.Max(_state.Settings.OverlayHeight, 260);
+                Height = Math.Max(_state.Settings.OverlayHeight, 280);
             }
         }
         finally
