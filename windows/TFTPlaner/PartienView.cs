@@ -41,7 +41,7 @@ public sealed class PartienView : DockPanel
         int n => $"{n}th"
     };
 
-    private static Brush PlatzFarbe(int? p) => p switch
+    public static Brush PlatzFarbe(int? p) => p switch
     {
         null => Kachel.Fest(173, 77, 20),
         1 => Kachel.Fest(184, 125, 13),
@@ -167,6 +167,7 @@ public sealed class PartienView : DockPanel
         }
 
         var rechts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
+        if (!live) Analyseknopf(rechts, p, lang);
         foreach (var a in p.Aufnahmen.TakeLast(2)) Vorschau(rechts, p, a.Datei, a.Runde, lang);
         if (p.Endbild is { } ende) Vorschau(rechts, p, ende, Lang.T("Ende", "End", lang), lang);
         var weg = Kachel.Knopf(new TextBlock { Text = "\uE74D", FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"), FontSize = 14, Foreground = Kachel.Leise }, null, 6, () => Loesche(p, lang));
@@ -195,6 +196,26 @@ public sealed class PartienView : DockPanel
         }
         row.Children.Add(texte);
         return row;
+    }
+
+    private void Analyseknopf(StackPanel ziel, Partie p, AppLanguage lang)
+    {
+        if (_state.Analysen.Laufend == p.Id)
+        {
+            ziel.Children.Add(new System.Windows.Controls.ProgressBar { IsIndeterminate = true, Width = 40, Height = 6, Margin = new Thickness(0, 0, 8, 0) });
+            var laeuft = Kachel.Text(Lang.T("Analyse läuft", "Analyzing", lang), 13, farbe: Kachel.Leise);
+            laeuft.Margin = new Thickness(0, 0, 14, 0);
+            ziel.Children.Add(laeuft);
+        }
+        else if (_state.Rekorder.Lade(p.Id) is not null)
+        {
+            var titel = _state.Analysen.Analyse(p.Id) is null ? Lang.T("Mitschnitt", "Recording", lang) : Lang.T("Analyse", "Review", lang);
+            var b = Kachel.Knopf(Kachel.Text(titel, 13, FontWeights.SemiBold), Kachel.Gewaehlt, 8, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
+            b.Height = 32;
+            b.Padding = new Thickness(12, 0, 12, 0);
+            b.Margin = new Thickness(0, 0, 14, 0);
+            ziel.Children.Add(b);
+        }
     }
 
     private void Vorschau(StackPanel ziel, Partie p, string datei, string titel, AppLanguage lang)
@@ -229,7 +250,7 @@ public sealed class PartienView : DockPanel
     {
         var antwort = MessageBox.Show(Window.GetWindow(this)!, Lang.T("Diese Partie löschen? Die Screenshots kommen in den Papierkorb.", "Delete this game? Its screenshots go to the Recycle Bin.", lang),
             Lang.T("Partie löschen", "Delete game", lang), MessageBoxButton.OKCancel, MessageBoxImage.Question);
-        if (antwort == MessageBoxResult.OK) _state.Partien.Loesche(p.Id);
+        if (antwort == MessageBoxResult.OK) _state.LoeschePartie(p.Id);
     }
 }
 
