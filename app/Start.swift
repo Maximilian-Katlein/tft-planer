@@ -39,6 +39,15 @@ struct StartPassung: Hashable {
     var zeichen: Int { units.count + komponenten.count }
 }
 
+struct StartOption: Hashable {
+    let unit: UnitInfo
+    let comps: [Int]
+
+    func text(_ alle: [Comp], _ s: Sprache) -> String {
+        comps.isEmpty ? L("Stark am Start", "Strong early", s) : comps.count > 1 ? L("Passt zu beiden", "Fits both", s) : alle[comps[0]].fuer(s).name
+    }
+}
+
 struct StartLage: Hashable {
     var passung: [StartPassung] = []
     var starter: [String] = []
@@ -84,6 +93,13 @@ enum StartPlaner {
 
     static func schutz(_ l: StartLage, comps: [Comp]) -> Set<String> {
         l.festgelegt ? [] : Set(l.passung.prefix(2).filter { $0.zeichen > 0 }.flatMap { comps[$0.comp].behalten(ab: 0) })
+    }
+
+    static func optionen(_ l: StartLage?, _ rat: LiveRat?, ohne: [UnitInfo], comps: [Comp]) -> [StartOption] {
+        guard let l, !l.festgelegt, let rat, let urteil = rat.start, urteil.comp == nil, !rat.kaufen.isEmpty else { return [] }
+        let ziele = l.passung.prefix(2).filter { $0.zeichen > 0 }.map(\.comp)
+        let schon = Set(ohne.map(\.bild))
+        return Array(l.kaeufe.filter { !schon.contains($0.bild) }.map { u in StartOption(unit: u, comps: ziele.filter { gewicht(u.bild, comps[$0]) >= 1.5 }) }.prefix(3))
     }
 
     static func traegt(_ ziel: Int, _ l: StartLage) -> Bool {

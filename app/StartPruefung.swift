@@ -78,6 +78,13 @@ import SwiftUI
     soll(gerollt.units.map(\.bild) == ["qiyana", "gragas"] && !gerollt.vomCoach, "Nach einem Roll stehen die Treffer im neuen Shop")
     soll(rein(["Kai'Sa"], alt, ["gragas", "kennen"], ["Gragas"]).units.isEmpty, "Spielt der Coach eine andere Comp, zeigt der Shop keine Plan-Units")
 
+    func offen(_ comp: String, kaufen: String = "\"Kennen\"") -> [StartOption] {
+        let r = LiveRat.parsen(aus: #"{"aktion":"KAUFEN","runde":"2-1","kaufen":[\#(kaufen)],"empfehlung":"x","start":{"tempo":"SPAREN","comp":\#(comp)}}"#, comps: comps)!
+        return StartPlaner.optionen(q, r, ohne: r.kaufUnits, comps: comps)
+    }
+    soll(offen("null").contains { $0.unit.bild == "draven" && $0.comps == [draven] } && !offen("null").contains { $0.unit.bild == "kennen" }, "Bei offener Comp zeigt die Karte Units weiterer Comps mit Namen")
+    soll(offen("\"\(name)\"").isEmpty && offen("null", kaufen: "").isEmpty && StartPlaner.optionen(q, nil, ohne: [], comps: comps).isEmpty, "Mit gewählter Comp oder ohne Kaufrat keine weiteren Units")
+
     let starkRat = antwort(#"{"tempo":"STARK","comp":"\#(name)"}"#)
     let sparRat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","runde":"2-2","level":4,"gold":17,"hp":94,"kaufen":[],"schritt":"Warte auf 20 Gold","empfehlung":"Im Shop ist nichts, was ein Paar macht. Halte Ziggs und stelle alles auf.","start":{"tempo":"SPAREN","comp":null}}"#, comps: comps)!
     let rollRat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","runde":"3-2","level":5,"gold":42,"hp":71,"kaufen":["Qiyana"],"schritt":"Rolle bis 30 Gold","empfehlung":"Ein Gegner sammelt auch Qiyana. Rolle jetzt, bevor die Kopien weg sind."}"#, comps: comps)!

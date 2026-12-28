@@ -247,6 +247,13 @@ public static class Anweisung
             }
             Dazu(Punkt(Wagen, einkauf.VomCoach ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
         }
+        var optionen = StartPlaner.Optionen(start, rat, kaeufe, store.Plan.Comps);
+        if (optionen.Count > 0)
+        {
+            var reihe = new WrapPanel();
+            foreach (var o in optionen) reihe.Children.Add(Unit(o.Unit, o.Text(store.Plan.Comps, lang)));
+            Dazu(Punkt(Wagen, Lang.T("Hält Comps offen", "Keeps comps open", lang), stil.Blau, reihe));
+        }
         Dazu(Wort(text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
         FrameworkElement? fehlt = null, verkauf = null;
         if (offen.Count > 0)

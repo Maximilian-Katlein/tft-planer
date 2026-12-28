@@ -55,6 +55,22 @@ public sealed class StartTests
         Assert.Equal(["da_component_tearofthegoddess"], StartPlaner.Komponenten(Lager("da_component_tearofthegoddess"), Store.Items));
     }
 
+    [Fact]
+    public void WhileTheCompIsOpenOtherCompsStayVisible()
+    {
+        var q = Qiyana();
+        List<StartOption> Offen(string comp, string kaufen = "\"Kennen\"")
+        {
+            var rat = LiveRat.Parse($$"""{"aktion":"KAUFEN","runde":"2-1","kaufen":[{{kaufen}}],"empfehlung":"x","start":{"comp":{{comp}},"tempo":"SPAREN"} }""", Comps, store: Store)!;
+            return StartPlaner.Optionen(q, rat, rat.KaufUnits(Store), Comps);
+        }
+        Assert.Equal([Nr("Draven")], Offen("null").Single(o => o.Unit.Bild == "draven").Comps);
+        Assert.DoesNotContain(Offen("null"), o => o.Unit.Bild == "kennen");
+        Assert.Empty(Offen($"\"{Comps[Nr("Qiyana")].Name}\""));
+        Assert.Empty(Offen("null", ""));
+        Assert.Empty(StartPlaner.Optionen(q, null, [], Comps));
+    }
+
     [Theory]
     [InlineData("Draven", "draven,braum,qiyana,olaf", "Qiyana", "draven", true)]
     [InlineData("Draven", "braum,qiyana,olaf", "Qiyana", "", true)]
