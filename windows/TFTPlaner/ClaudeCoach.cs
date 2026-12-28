@@ -5,8 +5,6 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace TFTPlaner;
 
@@ -30,7 +28,7 @@ public sealed record CoachRequest(
     IReadOnlyList<Traeger>? Gefragt = null,
     IReadOnlyList<UnitInfo>? Fehlt = null);
 
-public sealed record BankAnfrage(Image<Rgba32> Streifen, Image<Rgba32> Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
+public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
 public sealed class CoachException(string de, string en) : Exception(de)
 {
@@ -83,8 +81,13 @@ public sealed class StreamCollector(Action<string> report)
 
 public static class CliHelper
 {
-    public static string? FindCli(string name)
+    public static string? NurOrdner { get; set; }
+
+    public static string? FindCli(string name) => FindCli(name, NurOrdner);
+
+    public static string? FindCli(string name, string? nurOrdner)
     {
+        if (nurOrdner is not null) return ErsterTreffer([nurOrdner], name);
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -102,16 +105,11 @@ public static class CliHelper
             if (File.Exists(c)) return c;
 
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
-        foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (var ext in new[] { ".exe", ".cmd", ".bat" })
-            {
-                var full = Path.Combine(dir.Trim(), name + ext);
-                if (File.Exists(full)) return full;
-            }
-        }
-        return null;
+        return ErsterTreffer(pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries), name);
     }
+
+    private static string? ErsterTreffer(IEnumerable<string> ordner, string name) =>
+        ordner.SelectMany(o => new[] { ".exe", ".cmd", ".bat" }.Select(e => Path.Combine(o.Trim(), name + e))).FirstOrDefault(File.Exists);
 
     public static bool IsBatch(string path) =>
         path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
@@ -246,7 +244,7 @@ public sealed class ClaudeCoach
         return s;
     }
 
-    public static (Image<Rgba32> Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null)
+    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null)
     {
         var behalten = Schutz(comp, phase, rat, store.Plan.Comps).Order(StringComparer.Ordinal).ToList();
         var namen = behalten.Select(k => store.FindUnit(k)?.Name ?? k).ToList();
@@ -370,7 +368,7 @@ public sealed class ClaudeCoach
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
         var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang);
         var userPrompt = BuildUserPrompt(request, store);
-        (Image<Rgba32> Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
+        (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
             request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt);
         (string Jpeg, string Hinweis)? BankJpeg(LiveRat rat)
         {

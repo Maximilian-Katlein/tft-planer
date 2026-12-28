@@ -18,14 +18,14 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.FirstOrDefault() == "spiel") return Spiel(int.Parse(args[1]), int.Parse(args[2]));
-        if (args.FirstOrDefault() == "ocr") { OcrAsync().GetAwaiter().GetResult(); return 0; }
+        if (args.FirstOrDefault() == "ocr") return OcrAsync().GetAwaiter().GetResult() ? 0 : 1;
         var ziel = Path.GetFullPath(args.ElementAtOrDefault(0) ?? "bilder");
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Directory.CreateDirectory(ziel);
         var arbeit = Directory.CreateTempSubdirectory("tft-probe-").FullName;
         AppSettings.SettingsPath = Path.Combine(arbeit, "settings.json");
         Environment.SetEnvironmentVariable("PROBE_LOG", Path.Combine(arbeit, "claude.log"));
-        Environment.SetEnvironmentVariable("PATH", AppContext.BaseDirectory + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
+        CliHelper.NurOrdner = AppContext.BaseDirectory;
 
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources = new ResourceDictionary { Source = new Uri("/TFT-Planer;component/Stil.xaml", UriKind.Relative) };
@@ -77,7 +77,7 @@ public static class Program
         return 0;
     }
 
-    private static async Task OcrAsync()
+    private static async Task<bool> OcrAsync()
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var store = Daten();
@@ -104,7 +104,9 @@ public static class Program
             if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
         }
         int n = bilder.Count;
-        Console.WriteLine($"{(new[] { runde, level, gold }.Min() >= n * 0.95 ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
+        bool gut = new[] { runde, level, gold }.Min() >= n * 0.95;
+        Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n} | {string.Join(" ; ", fehl.Take(20))}");
+        return gut;
     }
 
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)
@@ -195,6 +197,7 @@ public static class Program
         var store = Daten(arbeit);
         var ocr = new ScreenService();
         Soll(ocr.OcrReady, "Windows-Texterkennung vorhanden");
+        Soll(CliHelper.FindCli("claude") == Path.Combine(AppContext.BaseDirectory, "claude.cmd") && CliHelper.FindCli("codex") is null, "Nur der nachgestellte Coach ist erreichbar");
         var schirm = Forms.Screen.PrimaryScreen!.Bounds;
         Console.WriteLine($"Bildschirm {schirm.Width}x{schirm.Height}, Windows {Environment.OSVersion.Version}");
 

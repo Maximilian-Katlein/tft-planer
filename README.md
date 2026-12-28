@@ -118,6 +118,9 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 | The hexes are slightly off | Click **Auto Board** during a match. To adjust by hand, click **Calibrate Board** and drag the four corners. |
 | "TFT window not found, nothing sent" | Bring the game to the front and press `Ctrl+Alt+F` / `⌃⌥F`. |
 | The coach does not answer | Open **Account & Meta Agent** and sign in again. |
+| Building on Windows: "No .NET SDKs were found" | Only a .NET runtime is installed. Run `windows\setup.ps1`, or install the .NET 8 SDK. |
+| Building on Windows: `NU1100` | NuGet has no package source. The repo brings its own `nuget.config`, so pull the latest version and run the command inside the `tft-planer` folder. |
+| Building on Windows: `TFTClient-Probe.exe` closes with `-2147450730` | The SDK is installed for your user only. Run `$env:DOTNET_ROOT = "$env:LOCALAPPDATA\Microsoft\dotnet"` first. |
 | The comps are out of date | Open **Account & Meta Agent** and click **Update Meta with AI now**. |
 
 ---
@@ -170,7 +173,15 @@ The second command runs the self-tests and needs the `claude` CLI to be installe
 
 ## Build from source on Windows
 
-The code is in [`windows/`](windows/) and shares `app/Resources` with the Mac app. You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+The code is in [`windows/`](windows/) and shares `app/Resources` with the Mac app. The setup script does everything: it installs the .NET 8 SDK for your user if it is missing (it asks first, no admin rights needed), runs the tests, builds the app and adds it to the Start menu.
+
+```powershell
+git clone https://github.com/Maximilian-Katlein/tft-planer.git
+cd tft-planer
+powershell -ExecutionPolicy Bypass -File windows\setup.ps1
+```
+
+By hand you need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). A .NET runtime alone is not enough: `dotnet --list-sdks` has to show a line that starts with `8.`.
 
 ```powershell
 git clone https://github.com/Maximilian-Katlein/tft-planer.git

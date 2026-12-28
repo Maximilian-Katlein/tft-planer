@@ -1,5 +1,4 @@
 using System.IO;
-using SixLabors.ImageSharp;
 using Xunit;
 using WpfSize = System.Windows.Size;
 
@@ -137,8 +136,8 @@ public sealed class CoreTests
             {
                 var path = store.ImagePath(u.Bild);
                 Assert.True(File.Exists(path), $"Missing image {path}");
-                using var img = Image.Load(path);
-                Assert.True(img.Width > 0 && img.Height > 0);
+                using var img = Pixelbild.LadeWebp(path);
+                Assert.True(img is { Width: > 0, Height: > 0 }, path);
             }
         }
     }

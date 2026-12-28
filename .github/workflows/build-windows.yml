@@ -3,6 +3,7 @@ name: Build Windows Native App
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -50,6 +51,18 @@ jobs:
       - name: Run unit tests
         run: dotnet test windows/TFTPlaner.Tests/TFTPlaner.Tests.csproj -c Release --verbosity minimal
 
+      - name: Check packages for known vulnerabilities
+        shell: pwsh
+        run: |
+          foreach ($p in 'TFTPlaner', 'TFTPlaner.Tests', 'TFTPlaner.Probe') {
+            dotnet restore "windows/$p/$p.csproj"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $bericht = dotnet list "windows/$p/$p.csproj" package --vulnerable --include-transitive --format json | Out-String
+            if ($LASTEXITCODE -ne 0) { throw $bericht }
+            if ($bericht -match '"vulnerabilities"') { throw $bericht }
+            Write-Host "$p has no known vulnerable packages"
+          }
+
       - name: Publish self-contained Windows x64 executable
         run: |
           dotnet publish windows/TFTPlaner/TFTPlaner.csproj `
@@ -75,3 +88,51 @@ jobs:
         with:
           name: TFT-Planer-win-x64
           path: dist/TFT-Planer-win-x64
+
+  setup-script:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up on a PC without an SDK and without a package source
+        shell: powershell
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'dotnet.exe')) }) -join ';'
+          $env:DOTNET_ROOT = $null
+          if (Get-Command dotnet -ErrorAction SilentlyContinue) { throw 'dotnet is still on the PATH' }
+          New-Item -ItemType Directory -Force "$env:APPDATA\NuGet" | Out-Null
+          Set-Content "$env:APPDATA\NuGet\NuGet.Config" '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>'
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/setup.ps1 -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'TFT-Planer.lnk'
+          $ziel = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+          if (-not (Test-Path $ziel)) { throw "The shortcut points to nothing: $ziel" }
+          Start-Process $link
+          Start-Sleep 12
+          if (-not (Get-Process -Name 'TFT-Planer' -ErrorAction SilentlyContinue)) { throw 'The app did not stay open' }
+          Stop-Process -Name 'TFT-Planer'
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ simulated-match, build-windows, setup-script ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the app version
+        run: grep -qF "<Version>${GITHUB_REF_NAME#v}</Version>" windows/TFTPlaner/TFTPlaner.csproj
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: TFT-Planer-win-x64
+          path: TFT-Planer
+
+      - name: Publish the zip as a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr TFT-Planer-win-x64.zip TFT-Planer
+          gh release create "$GITHUB_REF_NAME" TFT-Planer-win-x64.zip --verify-tag --title "TFT-Planer ${GITHUB_REF_NAME#v}" --generate-notes
