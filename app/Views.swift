@@ -608,6 +608,7 @@ struct CompsSeite: View {
                 Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)
+                UpdateZeile(z: z, update: z.update).padding(.bottom, 8)
                 Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13))
             }
             .id(z.planRevision)

@@ -37,6 +37,29 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void NextRoundIsReadAgainRightAway()
+    {
+        var b = new Bestaetigung();
+        b.Next(new Runde(3, 3));
+        Assert.Equal(300, b.Pause(new Runde(3, 2), false).TotalMilliseconds);
+        Assert.Equal(600, b.Pause(new Runde(3, 2), true).TotalMilliseconds);
+        Assert.Equal(1500, b.Pause(new Runde(4, 6), false).TotalMilliseconds);
+        Assert.Equal(1500, b.Pause(null, false).TotalMilliseconds);
+        Assert.True(new Runde(1, 4).Folgt(new Runde(2, 1)) && new Runde(2, 7).Folgt(new Runde(3, 1)));
+        Assert.False(new Runde(3, 2).Folgt(new Runde(3, 2)) || new Runde(3, 2).Folgt(new Runde(8, 2)));
+    }
+
+    [Fact]
+    public void CardShowsActionStepAndBuysBeforeTheReason()
+    {
+        const string frueh = """{"aktion":"KAUFEN","schritt":"Buy Qiyana","kaufen":["Qiyana"],"empfehlung":"Then le""";
+        var erste = LiveRat.ParsePartial(frueh, null);
+        Assert.Equal((LiveAktion.Kaufen, "Buy Qiyana", "Qiyana", ""), (erste!.Aktion, erste.Schritt, erste.Kaufen.Single(), erste.Empfehlung));
+        Assert.Null(LiveRat.ParsePartial(frueh[..60], null));
+        Assert.Null(LiveRat.ParsePartial(frueh.Replace("KAUFEN", "PIVOT"), null));
+    }
+
+    [Fact]
     public void PhaseIndexingMatchesPlan()
     {
         var store = LoadStore();

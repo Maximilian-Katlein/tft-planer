@@ -235,7 +235,7 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
-            Text(haupttext)
+            Text(haupttext.isEmpty ? " " : haupttext)
                 .font(.system(size: 16 * f, weight: .semibold)).lineSpacing(2 * f)
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))

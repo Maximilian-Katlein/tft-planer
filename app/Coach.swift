@@ -320,8 +320,9 @@ actor ClaudeCoach {
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON, in der FRÜHPHASE danach noch start. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern aktion, schritt, kaufen, empfehlung, runde, level, gold, hp als JSON in genau dieser Reihenfolge, in der FRÜHPHASE danach noch start. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
         - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        - Ab Stage 6 gibt es keinen PIVOT mehr: Dann zählt nur das stärkste Board aus dem, was da ist, mit Upgrades für Units, die schon auf dem Board stehen.
         """
     }
 

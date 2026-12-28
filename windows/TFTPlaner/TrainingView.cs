@@ -111,7 +111,10 @@ public sealed class TrainingView : DockPanel
             SetDock(rechts, Dock.Right);
             Children.Add(rechts);
         }
-        _scroll.Content = Anweisungen(lang);
+        var inhalt = Anweisungen(lang);
+        if (an.Akte.Analysen.MaxBy(a => a.Zeit) is { } letzte && _state.Partien.Partien.FirstOrDefault(p => p.Id == letzte.Id) is { } partie)
+            inhalt.Children.Insert(0, LetzteAnalyse(letzte, partie, lang));
+        _scroll.Content = inhalt;
         Children.Add(_scroll);
         _scroll.ScrollToVerticalOffset(stelle);
     }
@@ -163,6 +166,32 @@ public sealed class TrainingView : DockPanel
         if (_state.Analysen.Laufend is not null) return Lang.T("Letzte Partie wird analysiert", "Reviewing your last game", lang);
         if (!_state.AnalyseAktiv) return Lang.T("Automatische Analyse ist aus", "Automatic review is off", lang);
         return Lang.T($"{neue} von {AnalyseSpeicher.Takt} Partien bis zur nächsten Anpassung", $"{neue} of {AnalyseSpeicher.Takt} games until the next update", lang);
+    }
+
+    private StackPanel LetzteAnalyse(PartieAnalyse a, Partie p, AppLanguage lang)
+    {
+        var feld = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
+        var kopf = new DockPanel();
+        var auf = new Button { Content = Lang.T("Ganze Analyse öffnen", "Open full review", lang) };
+        if (TryFindResource("Haupt") is Style stil) auf.Style = stil;
+        auf.Click += (_, _) => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog();
+        SetDock(auf, Dock.Right);
+        kopf.Children.Add(auf);
+        kopf.Children.Add(Satz(Lang.T("Deine letzte Partie", "Your last game", lang), 17, FontWeights.Bold));
+        feld.Children.Add(kopf);
+        feld.Children.Add(Satz(a.Fazit.Text(lang), 15, FontWeights.SemiBold, abstand: 12));
+        foreach (var f in a.Fehler.Take(3))
+        {
+            var reihe = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var runde = Satz(f.Runde, 14, FontWeights.Bold, Farben.Fehler);
+            runde.Width = 42;
+            SetDock(runde, Dock.Left);
+            reihe.Children.Add(runde);
+            reihe.Children.Add(Satz(f.Besser.Text(lang), 14));
+            feld.Children.Add(reihe);
+        }
+        feld.Children.Add(Satz(Lang.T("Nächstes Mal: ", "Next time: ", lang) + a.Fokus.Text(lang), 14, FontWeights.Medium, Farben.Leben, 12));
+        return feld;
     }
 
     private StackPanel Anweisungen(AppLanguage lang)

@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private readonly AppState _state;
     private bool _syncingUi = true;
+    private bool _neustart, _sitzungEndet;
     private HwndSource? _hwndSource;
     private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -46,10 +47,13 @@ public partial class MainWindow : Window
         {
             UnregisterHotkeys();
             _state.Shutdown();
+            if (!_sitzungEndet) _state.UpdateBeimBeenden(_neustart);
         };
+        if (System.Windows.Application.Current is { } app) app.SessionEnding += (_, _) => _sitzungEndet = true;
 
         SyncUi();
         _ = _state.BewacheAnalysenAsync();
+        _ = _state.BewacheUpdatesAsync();
 
         if (Environment.GetCommandLineArgs().Contains("--leiste", StringComparer.OrdinalIgnoreCase))
             _state.Start();
@@ -97,8 +101,43 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
+    private void SyncUpdate()
+    {
+        var lang = _state.Language;
+        var u = _state.Update;
+        AutoUpdateText.Text = Lang.T("Automatisch aktualisieren", "Update automatically", lang);
+        AutoUpdateCheckBox.IsChecked = _state.AutoUpdate;
+        UpdateText.Text = u.Phase switch
+        {
+            UpdatePhase.Sucht => Lang.T("Suche nach Updates", "Checking for updates", lang),
+            UpdatePhase.Aktuell => Lang.T("Die App ist aktuell", "The app is up to date", lang),
+            UpdatePhase.Laedt => Lang.T($"Patch {u.PatchText} wird geladen: {u.Prozent} %", $"Downloading patch {u.PatchText}: {u.Prozent}%", lang),
+            UpdatePhase.Fehler => u.Fehler?.Text(lang) ?? "",
+            _ => ""
+        };
+        UpdateText.Visibility = UpdateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBtn.Visibility = u.Moeglich && !u.Beschaeftigt && u.Phase != UpdatePhase.Aktuell ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBtn.IsEnabled = !u.Bereit || !_state.Laeuft && !_state.Partien.Laeuft;
+        UpdateBtn.Content = u.Bereit ? Lang.T($"Patch {u.PatchText} installieren", $"Install patch {u.PatchText}", lang)
+            : u.Phase == UpdatePhase.Fehler ? Lang.T("Erneut versuchen", "Try again", lang)
+            : Lang.T("Nach Updates suchen", "Check for updates", lang);
+        UpdateBtn.Style = u.Bereit && TryFindResource("Haupt") is Style haupt ? haupt : null;
+        if (UpdateBtn.Style is null) UpdateBtn.ClearValue(StyleProperty);
+    }
+
+    private void AutoUpdateCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoUpdate = AutoUpdateCheckBox.IsChecked == true; }
+
+    private void UpdateBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_state.Update.Bereit) { _ = _state.Update.SucheAsync(); return; }
+        _neustart = true;
+        Close();
+    }
+
     private void SyncUi(string? changed = null)
     {
+        if (changed is null or nameof(AppState.Update) or nameof(AppState.Laeuft) or nameof(AppState.Partien) or nameof(AppState.Language)) SyncUpdate();
+        if (changed is nameof(AppState.Update)) return;
         if (changed is nameof(AppState.Analysen) or nameof(AppState.Film))
         {
             if (_state.Seite == Seite.Training) _training.Render();
