@@ -2,6 +2,14 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.5.1 (2026-12-28)
+
+### Fixed
+- The coach card shows champion icons under **Buy** only for units the coach wants. Before, units from the plan were mixed in, even when the coach was playing another comp.
+- Icons disappear once you bought the unit. After a reroll the card shows matches for the comp the coach is playing, under **In shop**.
+- **Still missing** no longer lists units of the old comp while the coach suggests a pivot.
+- Possible comps in the first rounds are shown as text, so they no longer look like units to buy.
+
 ## Patch 0.5.0 (2026-12-28)
 
 ### New

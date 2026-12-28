@@ -101,6 +101,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
     @Published var apiKey: String { didSet { if apiKey != oldValue { speichereApiKey() } } }
     @Published var shopTreffer: [UnitInfo] = []
+    private var ratShop = Set<String>()
+    private var ratShopOffen = false
     @Published var ocrStand: HudStand?
     @Published var rat: LiveRat?
     @Published var teilRat: LiveRat?
@@ -154,8 +156,22 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         return ItemPlaner.rat(comp: comp, phaseIndex: phase, lage: itemLage)
     }
     var fehlt: [UnitInfo] {
-        guard let r = teilRat ?? rat else { return [] }
+        guard let r = teilRat ?? rat, pivotZiel(r) == nil else { return [] }
         return comp.fehlend(r.fehlt, level: ocrStand?.level ?? r.level, phaseIndex: phase, gekauft: einkauf.gekauft.subtracting(r.gekauftVorher))
+    }
+    var einkaufsliste: Einkaufsliste {
+        let r = teilRat ?? rat
+        let ziel = r.flatMap { r in startLage == nil ? pivotZiel(r) : r.start?.comp }.flatMap { Daten.plan.comps.indices.contains($0) ? Daten.plan.comps[$0] : nil }
+        let treffer: [UnitInfo] = if let ziel, let h = ocrStand {
+            ShopAbgleich.treffer(im: h, fuer: ziel, phaseIndex: runde.map { ziel.index(fuer: $0) } ?? 0)
+        } else { startLage?.kaeufe ?? shopTreffer }
+        return Einkaufsliste.bilde(r, shop: ocrStand?.shopAlle ?? [], treffer: treffer, comp: ziel ?? (startLage == nil ? comp : nil))
+    }
+    private func merkeRatShop(_ shop: [String]) {
+        guard ratShopOffen, !shop.isEmpty else { return }
+        ratShopOffen = false
+        ratShop.formUnion(shop)
+        if coachLaedt { teilRat?.shopVorher = ratShop } else { rat?.shopVorher = ratShop }
     }
     var aktuelleBoardPlaetze: [HexPlatz] {
         if let r = rat, !r.aufstellung.isEmpty { return r.aufstellung }
@@ -953,6 +969,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         if Task.isCancelled { return }
                         einkauf.neu(hud.shopAlle)
                         rekorder.hud(hud)
+                        merkeRatShop(hud.shopAlle)
                         if ocrStand != hud { ocrStand = hud }
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
@@ -1077,6 +1094,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 await liesItems(bild)
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 let gefragt = gedaechtnis.fraglich
+                ratShop = Set(ocrStand?.shopAlle ?? [])
+                ratShopOffen = true
                 let anfrage = CoachAnfrage(
                     bild: bild,
                     aktiveCompIndex: zielComp,
@@ -1104,11 +1123,15 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
-                        if lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp { self.teilRat = teil }
+                        guard lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp else { return }
+                        var teil = teil
+                        teil.shopVorher = self.ratShop
+                        self.teilRat = teil
                     }
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 ergebnis.gekauftVorher = anfrage.gekauft
+                ergebnis.shopVorher = ratShop
                 sofortTipp = nil
                 rat = ergebnis
                 teilRat = nil

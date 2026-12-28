@@ -77,8 +77,9 @@ public static class Anweisung
         var hud = state.OcrStand;
         bool pivot = rat?.Pivot.Empfohlen == true;
 
-        var kaeufe = (rat?.KaufUnits(store) ?? []).Concat(treffer).DistinctBy(u => u.Bild).Take(5).ToList();
-        var frei = rat?.UnmappedBuys(store).Take(3).ToList() ?? [];
+        var einkauf = state.Einkaufsliste;
+        var kaeufe = einkauf.Units;
+        var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
         var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList() : [];
 
         var farbe = new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
@@ -218,15 +219,18 @@ public static class Anweisung
             var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
-        if (start is not null && (rat?.Start is not null || start.Passt.Any()))
+        if (start is not null && (rat?.Start is not null || start.Passt().Any()))
         {
             var tempo = rat?.Start?.Tempo;
-            var reihe = new WrapPanel();
+            var reihe = new StackPanel();
             if (!start.Festgelegt)
-                foreach (var p in start.Passt)
+                foreach (var p in start.Passt(rat?.Start?.Comp))
                 {
                     var comp = store.Plan.Comps[p.Comp].For(lang);
-                    if (comp.Items.Count > 0) reihe.Children.Add(Unit(comp.Items[0].Unit with { Name = comp.Name }, p.Kurz(lang)));
+                    var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Effect = stil.Schatten };
+                    tb.Inlines.Add(new Run(comp.Name) { FontSize = 14.5 * f, FontWeight = FontWeights.Bold, Foreground = stil.Text });
+                    if (p.Kurz(lang) is { Length: > 0 } kurz) tb.Inlines.Add(new Run("  " + kurz) { FontSize = 12.5 * f, FontWeight = FontWeights.Medium, Foreground = stil.Zweit });
+                    reihe.Children.Add(tb);
                 }
             Dazu(Punkt(tempo == StartTempo.Stark ? Blitz : tempo == StartTempo.Sparen ? Geld : Blick, tempo?.Titel(lang) ?? Lang.T("Passt bisher", "Fits so far", lang),
                 tempo == StartTempo.Stark ? stil.Gruen : tempo == StartTempo.Sparen ? stil.Orange : stil.Blau, reihe));
@@ -241,7 +245,7 @@ public static class Anweisung
                 w.Margin = new Thickness(0, 0, 12 * f, 4 * f);
                 reihe.Children.Add(w);
             }
-            Dazu(Punkt(Wagen, rat is not null ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
+            Dazu(Punkt(Wagen, einkauf.VomCoach ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
         }
         Dazu(Wort(text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
         FrameworkElement? fehlt = null, verkauf = null;

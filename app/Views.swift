@@ -404,7 +404,8 @@ struct OverlayFenster: View {
             itemLage: z.itemLage,
             fehlt: z.startLage == nil ? z.fehlt : [],
             start: z.startLage,
-            rivalen: z.rivalenWarnung
+            rivalen: z.rivalenWarnung,
+            liste: z.einkaufsliste
         )
     }
 
