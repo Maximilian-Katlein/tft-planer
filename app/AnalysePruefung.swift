@@ -262,6 +262,17 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
             rek.beende()
             await rek.fertigstellung?.value
             print("Größe \(rek.belegt()) Bytes")
+            klang?.stop()
+            let spieler = FilmSpieler(filme: [t], ordner: ordner.appending(path: "videos")), pw = NSWindow(contentRect: NSRect(x: 120, y: 120, width: 700, height: 420), styleMask: [.titled], backing: .buffered, defer: false)
+            pw.contentView = NSHostingView(rootView: FilmFenster(player: spieler.player))
+            pw.orderFrontRegardless()
+            spieler.springe(t.beginn.addingTimeInterval(sekunden / 2))
+            try await Task.sleep(for: .seconds(2))
+            let neu = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let pf = neu.windows.first(where: { $0.windowID == CGWindowID(pw.windowNumber) }) else { print("FEHLER: Spieler fehlt"); exit(1) }
+            let bild = try await SpielFenster.bild(von: pf), ziel = ordner.appending(path: "spieler.png")
+            try NSBitmapImageRep(cgImage: bild).representation(using: .png, properties: [:])?.write(to: ziel)
+            print("Spieler: \(spieler.hatFilm) \(ziel.path)")
             exit(0)
         } catch { print("FEHLER: \(error)"); exit(1) }
     }
@@ -281,7 +292,9 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(filePath: pfad))
 }
 
-@MainActor func analyseTest() {
+@MainActor func analyseTest(_ pfade: [String]) {
+    let fotos = pfade.compactMap { NSImage(contentsOfFile: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+    let bilder = fotos.isEmpty ? nil : Bildraster.jpeg(fotos, spalten: 2, breite: 1080, hoehe: 608).map { AnalyseBilder(jpegs: [$0], text: "Bild 1, zeilenweise von links: " + fotos.indices.map { "Runde \(["3-1", "5-3"][min($0, 1)])" }.joined(separator: ", ") + ".") }
     Task {
         let platz = FileManager.default.temporaryDirectory.appending(path: "tft-analysetest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: platz) }
@@ -289,7 +302,7 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
         let zwei = (0..<2).map { Uebungspartie.spiele(partien, rek, comp: Daten.plan.comps[2], beginn: Date().addingTimeInterval(Double($0 - 3) * 5400), bild: nil, platz: 6 + $0) }
         let start = Date()
         do {
-            async let eins = agent.analysiere(zwei[0], rek.lade(zwei[0].id)!, bilder: nil, plan: Daten.plan, anbieter: .claude, apiKey: "", rang: .ohne)
+            async let eins = agent.analysiere(zwei[0], rek.lade(zwei[0].id)!, bilder: bilder, plan: Daten.plan, anbieter: .claude, apiKey: "", rang: .ohne)
             async let zweite = AnalyseAgent().analysiere(zwei[1], rek.lade(zwei[1].id)!, bilder: nil, plan: Daten.plan, anbieter: .claude, apiKey: "", rang: .ohne)
             let l = try await [eins, zweite]
             print("Analysen in \(Int(Date().timeIntervalSince(start)))s")
