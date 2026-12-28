@@ -113,7 +113,9 @@ public partial class MainWindow : Window
             var comp = _state.Comp.For(lang);
             LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
 
-            PatchInfoText.Text = $"Patch {_state.Store.Plan.Patch}, {Lang.T("Stand", "Updated", lang)} {_state.Store.Plan.Stand}";
+            PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
+            CompSucheText.Text = Lang.T("Am Start passende Comp suchen", "Find the best comp early", lang);
+            CompSucheCheckBox.IsChecked = _state.CompSuche;
             AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
 
             CompTitleText.Text = comp.Name;
@@ -338,6 +340,7 @@ public partial class MainWindow : Window
     private void BoardCalibBtn_Click(object sender, RoutedEventArgs e) => _state.ToggleBoardCalibration();
     private void AutoBoardBtn_Click(object sender, RoutedEventArgs e) => _state.DetectBoardViaVision();
     private void AccountMetaBtn_Click(object sender, RoutedEventArgs e) { new AccountMetaWindow(_state) { Owner = this }.ShowDialog(); }
+    private void CompSucheCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.CompSuche = CompSucheCheckBox.IsChecked == true; }
     private void LiveCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.LiveAktiv = LiveCheckBox.IsChecked == true; }
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
     private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }

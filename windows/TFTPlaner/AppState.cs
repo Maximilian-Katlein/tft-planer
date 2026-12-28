@@ -15,6 +15,13 @@ public sealed class AppState : INotifyPropertyChanged
     public ScreenService ScreenService { get; }
     public AppSettings Settings { get; }
     private readonly ClaudeCoach _coach = new();
+    private readonly ClaudeCoach _spaeher = new();
+    private StartLage? _startLage;
+    private List<Sichtung> _sichtungen = [];
+    private bool _compFest;
+    private int _partie;
+    private int? _startStimme;
+    private (Runde Runde, int Zahl, DateTime Zeit)? _gespaeht;
     private readonly MetaResearchAgent _metaAgent = new();
     private readonly Dispatcher _dispatcher;
 
@@ -502,7 +509,7 @@ public sealed class AppState : INotifyPropertyChanged
     }
 
     public ItemLage? ItemLage => _gedaechtnis.Bekannt;
-    public ItemRat? ItemRat => VonHand || ItemLage is not { } lage ? null : ItemPlaner.Rat(Comp, PhaseIndex, lage, Store);
+    public ItemRat? ItemRat => VonHand || StartLage is { Festgelegt: false } || ItemLage is not { } lage ? null : ItemPlaner.Rat(Comp, PhaseIndex, lage, Store);
 
     public void MerkeItems(ItemStand? stand)
     {
@@ -639,6 +646,7 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 Rekorder.Items(ItemLage);
                 Rekorder.Kampf(hit.Items.Kampf, rundeImBild);
+                if (hit.Items.Kampf && rundeImBild == Runde) Spaehe();
             }
             if (hit.Bild is { } feld) Rekorder.Bild(feld, rundeImBild == Runde ? rundeImBild : null);
             if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
@@ -647,8 +655,106 @@ public sealed class AppState : INotifyPropertyChanged
         }
     }
 
+    public bool CompSuche
+    {
+        get => Settings.CompSuche;
+        set
+        {
+            if (Settings.CompSuche == value) return;
+            Settings.CompSuche = value;
+            Settings.Save();
+            OnPropertyChanged();
+            PruefeStart();
+        }
+    }
+
+    public StartLage? StartLage => _startLage;
+    public IReadOnlyList<Sichtung> Sichtungen => _sichtungen;
+    public string? SpaeherFehler { get; private set; }
+
+    public RivalenWarnung? RivalenWarnung => _startLage is null || _compFest
+        ? Rivalen.Warnung(_sichtungen, Comp, Runde, OcrStand?.Gold, Wechsel is not null)
+        : null;
+
+    public void PruefeStart()
+    {
+        bool fest = _compFest || !CompSuche;
+        var neu = StartPlaner.Frueh(Runde, fest) && Wechsel is null
+            ? StartPlaner.Lage(Store.Plan.Comps, Store, Store.Wissen.ForPlan(Store.Plan.Patch).Starter ?? [], _einkauf.Gekauft.ToList(), OcrStand?.ShopAlle ?? [], ItemLage, fest ? CompIndex : null)
+            : null;
+        if (neu?.Schluessel == _startLage?.Schluessel) return;
+        _startLage = neu;
+        OnPropertyChanged(nameof(StartLage));
+        RefreshOverlays();
+    }
+
+    public bool UebernimmStart(LiveRat rat)
+    {
+        if (_startLage is not { Festgelegt: false } lage || rat.Start?.Comp is not int ziel || ziel < 0 || ziel >= Store.Plan.Comps.Count) return false;
+        bool sicher = StartPlaner.Traegt(ziel, lage) || _startStimme == ziel;
+        _startStimme = ziel;
+        if (!sicher || ziel == CompIndex) return false;
+        StelleUm(ziel);
+        Settings.CompIndex = CompIndex;
+        Settings.Save();
+        return true;
+    }
+
+    public void Gesichtet(Sichtung s)
+    {
+        _sichtungen = Rivalen.Merke(s, _sichtungen);
+        OnPropertyChanged(nameof(Sichtungen));
+        RefreshOverlays();
+    }
+
+    private void Spaehe()
+    {
+        if (!LiveAktiv || Runde is not { } runde || !Rivalen.Faellig(runde, Comp) || !IsProviderReady(Provider)) return;
+        var (zahl, zeit) = _gespaeht is { } g && g.Runde == runde ? (g.Zahl, g.Zeit) : (0, DateTime.MinValue);
+        if (zahl >= 2 || DateTime.UtcNow - zeit <= TimeSpan.FromSeconds(15)) return;
+        _gespaeht = (runde, zahl + 1, DateTime.UtcNow);
+        _ = SpaeheAsync(runde, Comp, Provider, Modell, ApiKey, CurrentRegion, _ende.Token);
+    }
+
+    private async Task SpaeheAsync(Runde runde, Comp comp, AboAnbieter anbieter, CoachModell modell, string key, Rectangle region, CancellationToken ct)
+    {
+        int partie = _partie;
+        try
+        {
+            var jpeg = await Task.Run(async () =>
+            {
+                using var bild = await GameWindow.CaptureAsync(region, ScreenService);
+                if (bild is null || ScreenService.IsBlack(bild.Bild)) return null;
+                using var img = ScreenService.ToImage(bild.Bild);
+                using var bogen = Rivalen.Bogen(img, SpielFeld.Inhalt(img.Width, img.Height), comp, Store);
+                return Convert.ToBase64String(ScreenService.EncodeJpeg(bogen, 1920, 80));
+            }, ct);
+            if (jpeg is null) return;
+            var frage = $"Runde {runde.Text}. Gesucht: {string.Join(", ", Rivalen.Kern(comp).Select(u => u.Name))}.";
+            var antwort = await Task.Run(() => _spaeher.SiehAsync(anbieter, modell, key, Rivalen.Auftrag, frage, jpeg, ct), ct);
+            if (partie != _partie) return;
+            if (Rivalen.Lies(antwort, runde, comp, Store) is { } s && comp.Name == Comp.Name) Gesichtet(s);
+            SpaeherFehler = null;
+        }
+        catch (Exception e) { SpaeherFehler = e.Message; }
+    }
+
+    private void VergissPartie()
+    {
+        _compFest = false;
+        _startStimme = null;
+        _startLage = null;
+        _sichtungen = [];
+        _gespaeht = null;
+        _partie++;
+        _spaeher.CancelRunning();
+        OnPropertyChanged(nameof(StartLage));
+        OnPropertyChanged(nameof(Sichtungen));
+    }
+
     public void SelectComp(int index)
     {
+        _compFest = Runde is not null;
         _pivot.Vergiss();
         CompIndex = index;
         Settings.CompIndex = CompIndex;
@@ -661,6 +767,7 @@ public sealed class AppState : INotifyPropertyChanged
         CoachFehler = null;
         if (OcrStand is not null)
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
+        PruefeStart();
     }
 
     public void TogglePivot()
@@ -726,6 +833,7 @@ public sealed class AppState : INotifyPropertyChanged
         _lastHp = null;
         _einkauf = new();
         VergissItems();
+        VergissPartie();
         Rat = null;
         MerkeWechsel();
     }
@@ -845,11 +953,14 @@ public sealed class AppState : INotifyPropertyChanged
         VonHand = false;
         PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
         Rat = null;
+        _startStimme = null;
+        _sichtungen = [];
         LoescheVerkauf();
         Kopiert = false;
         ShopTreffer = OcrStand is null ? new() : ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
         OnPropertyChanged(nameof(Comp));
         OnPropertyChanged(nameof(CurrentPhase));
+        PruefeStart();
         RefreshOverlays();
         if (wasChecking && LiveAktiv) TriggerLiveAnalysis("Meta");
     }
@@ -879,6 +990,7 @@ public sealed class AppState : INotifyPropertyChanged
         _lastHp = null;
         _einkauf = new();
         VergissItems();
+        VergissPartie();
         _spiel = null;
         LoescheVerkauf();
         Laeuft = true;
@@ -916,6 +1028,7 @@ public sealed class AppState : INotifyPropertyChanged
         AbortCoach();
         _coach.CancelRunning();
         _coach.CoolDown();
+        _spaeher.CancelRunning();
         LoescheVerkauf();
         BeendePartie();
         VersteckeLeisten();
@@ -1027,6 +1140,7 @@ public sealed class AppState : INotifyPropertyChanged
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                             if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
+                            PruefeStart();
                         });
                     }
                 }
@@ -1044,6 +1158,7 @@ public sealed class AppState : INotifyPropertyChanged
         Rekorder.NeueRunde(r, Comp);
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;
+        PruefeStart();
         Status = Lang.T($"Runde {r.Text} erkannt", $"Round {r.Text} detected", Language);
     }
 
@@ -1094,7 +1209,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
@@ -1114,6 +1229,7 @@ public sealed class AppState : INotifyPropertyChanged
                     if (stand is not null)
                     {
                         var geschuetzt = ClaudeCoach.Schutz(Comp, req.ActivePhaseIndex, result, Store.Plan.Comps);
+                        if (req.Start is { } start) geschuetzt.UnionWith(StartPlaner.Schutz(start, Store.Plan.Comps));
                         SetzeVerkauf(Bank.Pruefe(result.Verkaufen, result.Bank, gekauft, geschuetzt, stand, Store.ChampionKey), stand);
                         ZeigeVerkauf(stand);
                     }
@@ -1122,7 +1238,7 @@ public sealed class AppState : INotifyPropertyChanged
                     if (Runde is null && result.Runde is not null && Runde.Parse(result.Runde) is { } parsed)
                         ApplyRound(parsed);
 
-                    var auf = UebernimmPivot(result) ? $" auf {Comp.Name}" : "";
+                    var auf = (StartLage is null ? UebernimmPivot(result) : UebernimmStart(result)) ? $" auf {Comp.Name}" : "";
                     Rekorder.Rat(result, req.DetectedRound, Comp);
                     _history.Add($"{result.Runde ?? req.DetectedRound?.Text ?? "?"} ({result.StandKurz ?? "-"}) -> {result.Aktion.Title(Language)}{auf}");
                     if (_history.Count > 3) _history.RemoveRange(0, _history.Count - 3);
