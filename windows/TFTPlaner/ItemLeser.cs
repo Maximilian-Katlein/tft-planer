@@ -3,10 +3,6 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-using PixelRect = SixLabors.ImageSharp.Rectangle;
 
 namespace TFTPlaner;
 
@@ -52,13 +48,11 @@ public sealed class ItemLeser
 
     private readonly List<Muster> _muster = [];
 
-    private sealed class Pixel(Rgba32[] roh, int b, int h)
+    private sealed class Pixel(Farbpunkt[] roh, int b, int h)
     {
-        public static Pixel Aus(Image<Rgba32> bild)
+        public static Pixel Aus(Pixelbild bild)
         {
-            var px = new Rgba32[bild.Width * bild.Height];
-            bild.CopyPixelDataTo(px);
-            return new Pixel(px, bild.Width, bild.Height);
+            return new Pixel(bild.Punkte.ToArray(), bild.Width, bild.Height);
         }
 
         public int Summe(int x, int y) { var c = roh[y * b + x]; return c.R + c.G + c.B; }
@@ -93,11 +87,11 @@ public sealed class ItemLeser
     {
         foreach (var e in buch.Alle)
         {
-            if (Bank.LadeWebp(pfad(e.Bild)) is not { } bild) continue;
+            if (Pixelbild.LadeWebp(pfad(e.Bild)) is not { } bild) continue;
             using (bild)
+            using (var gleich = bild.Skaliert(132, 132))
             {
-                bild.Mutate(c => c.Resize(132, 132));
-                var px = Pixel.Aus(bild);
+                var px = Pixel.Aus(gleich);
                 var roh = px.Feld(6, 6, 120, Kante)!;
                 if (Genormt(roh) is { } f && Genormt(roh, true) is { } farbe && Genormt(px.Feld(6, 6, 120, Grob)!) is { } k)
                     _muster.Add(new Muster(e.Bild, f, farbe, k));
@@ -214,7 +208,7 @@ public sealed class ItemLeser
         return m > 45 && MathF.Sqrt(q / innen.Length) > 25;
     }
 
-    public ItemStand? Lesen(Image<Rgba32> bild, NormRect inhalt)
+    public ItemStand? Lesen(Pixelbild bild, NormRect inhalt)
     {
         using var teil = Bank.Schnitt(bild, inhalt, NormRect.Full, Breite, Hoehe);
         if (teil is null) return null;
@@ -252,11 +246,11 @@ public sealed class ItemLeser
 
     public static string Buchstabe(int i) => ((char)('A' + i)).ToString();
 
-    public static Image<Rgba32>? Bogen(Image<Rgba32> bild, NormRect inhalt, IReadOnlyList<Traeger> traeger)
+    public static Pixelbild? Bogen(Pixelbild bild, NormRect inhalt, IReadOnlyList<Traeger> traeger)
     {
         if (traeger.Count == 0) return null;
         const int zelle = 175, h = 220, band = 34;
-        var ganz = new Image<Rgba32>(1400, h + band, new Rgba32(255, 255, 255));
+        var ganz = new Pixelbild(1400, h + band, new Farbpunkt(255, 255, 255));
         for (int i = 0; i < Math.Min(8, traeger.Count); i++)
         {
             var t = traeger[i];
@@ -264,8 +258,7 @@ public sealed class ItemLeser
             using var teil = Bank.Schnitt(bild, inhalt, feld, zelle - 4, h);
             if (teil is not null)
             {
-                var ort = new SixLabors.ImageSharp.Point(i * zelle + 2, 0);
-                ganz.Mutate(c => c.DrawImage(teil, ort, 1f));
+                ganz.Zeichne(teil, i * zelle + 2, 0);
             }
             Bank.Schreibe(ganz, Bank.Buchstaben[i], i * zelle + 78, h + 4, 4);
         }

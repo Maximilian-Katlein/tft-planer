@@ -1,6 +1,4 @@
 using System.IO;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 
 namespace TFTPlaner.Tests;
@@ -124,13 +122,13 @@ public sealed class PivotTests
         var store = LoadStore();
         Assert.All(store.Plan.Comps.SelectMany(c => c.KeepFrom(0)), k => Assert.True(File.Exists(store.ImagePath(k)), k));
 
-        using var streifen = new Image<Rgba32>(1400, 300, new Rgba32(255, 255, 255));
+        using var streifen = new Pixelbild(1400, 300, new Farbpunkt(255, 255, 255));
         using var leer = Bank.Bogen(streifen, []);
         Assert.Equal(300, leer.Height);
         using var bogen = Bank.Bogen(streifen, Enumerable.Repeat(store.ImagePath("olaf"), 15).ToList());
         Assert.Equal(300 + 2 * 100, bogen.Height);
-        Assert.Contains(Enumerable.Range(0, 100), x => bogen[x, 350] != new Rgba32(255, 255, 255));
-        Assert.Contains(Enumerable.Range(0, 100), x => bogen[x, 450] != new Rgba32(255, 255, 255));
+        Assert.Contains(Enumerable.Range(0, 100), x => bogen[x, 350] != new Farbpunkt(255, 255, 255));
+        Assert.Contains(Enumerable.Range(0, 100), x => bogen[x, 450] != new Farbpunkt(255, 255, 255));
 
         var comp = store.Plan.Comps[1];
         var rat = LiveRat.Parse("""{"aktion":"PIVOT","empfehlung":"Pivot auf Juggernaut Vayne: kauf Varus."}""", store.Plan.Comps, 1)!;

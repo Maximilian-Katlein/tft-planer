@@ -1,12 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-using PixelRect = SixLabors.ImageSharp.Rectangle;
+using PixelRect = System.Drawing.Rectangle;
 using WpfSize = System.Windows.Size;
 
 namespace TFTPlaner;
@@ -103,7 +97,7 @@ public sealed record BankStand(bool[] Balken, double[][] Signatur)
     public List<int>? Belegt => BalkenSichtbar ? Enumerable.Range(1, Balken.Length).Where(i => Balken[i - 1]).ToList() : null;
 }
 
-public sealed record BankBild(Image<Rgba32> Streifen, BankStand Stand);
+public sealed record BankBild(Pixelbild Streifen, BankStand Stand);
 
 public static class Bank
 {
@@ -112,7 +106,6 @@ public static class Bank
     private const double MaxAbstand = 0.2;
     public const int MinFremd = 70;
     private const int Spalten = 14;
-    private static readonly DecoderOptions NurWebp = new() { Configuration = new Configuration(new WebpConfigurationModule()), SkipMetadata = true };
     private static readonly NormRect Feld = new(0.18, 0.625, 0.57, 0.14);
     private static readonly NormRect Ausschnitt = new(0.17, 0.615, 0.59, 0.158);
     private static readonly string[][] Ziffern =
@@ -147,23 +140,22 @@ public static class Bank
         return new NormPunkt(p.X, p.Y);
     }
 
-    public static Image<Rgba32>? Schnitt(Image<Rgba32> bild, NormRect inhalt, NormRect teil, int breite, int? hoehe = null)
+    public static Pixelbild? Schnitt(Pixelbild bild, NormRect inhalt, NormRect teil, int breite, int? hoehe = null)
     {
         var r = teil.Within(inhalt).Within(new NormRect(0, 0, bild.Width, bild.Height));
         var px = PixelRect.FromLTRB((int)Math.Floor(r.X), (int)Math.Floor(r.Y), (int)Math.Ceiling(r.X + r.W), (int)Math.Ceiling(r.Y + r.H));
         px.Intersect(bild.Bounds);
         if (px.Width < 2 || px.Height < 2) return null;
         int h = hoehe ?? Math.Max(1, breite * px.Height / px.Width);
-        return bild.Clone(c => c.Crop(px).Resize(breite, h, KnownResamplers.Triangle));
+        return bild.Ausschnitt(px, breite, h, Abtastung.Dreieck);
     }
 
-    public static BankStand? Lesen(Image<Rgba32> bild, NormRect inhalt)
+    public static BankStand? Lesen(Pixelbild bild, NormRect inhalt)
     {
         int b = (int)(Feld.W * 1920), h = (int)(Feld.H * 1080);
         using var teil = Schnitt(bild, inhalt, Feld, b, h);
         if (teil is null) return null;
-        var px = new Rgba32[b * h];
-        teil.CopyPixelDataTo(px);
+        var px = teil.Punkte;
 
         var balken = new bool[Anzahl];
         var signatur = new double[Anzahl][];
@@ -208,7 +200,7 @@ public static class Bank
         return Unterschied(vorher.Signatur[i], jetzt.Signatur[i]) < MaxAbstand;
     }
 
-    public static Image<Rgba32>? Streifen(Image<Rgba32> bild, NormRect inhalt)
+    public static Pixelbild? Streifen(Pixelbild bild, NormRect inhalt)
     {
         const int breite = 1400, band = 46, punkt = 5, jeReihe = 5;
         double halb = (Punkt(2).X - Punkt(1).X) / 2;
@@ -218,8 +210,9 @@ public static class Bank
         int h = oben.Height;
         using var unten = Schnitt(bild, inhalt, Reihe(jeReihe + 1, Anzahl - jeReihe), breite * (Anzahl - jeReihe) / jeReihe, h);
         if (unten is null) return null;
-        var ganz = new Image<Rgba32>(breite, 2 * (h + band), new Rgba32(255, 255, 255));
-        ganz.Mutate(c => c.DrawImage(oben, new SixLabors.ImageSharp.Point(0, 0), 1f).DrawImage(unten, new SixLabors.ImageSharp.Point(0, h + band), 1f));
+        var ganz = new Pixelbild(breite, 2 * (h + band), new Farbpunkt(255, 255, 255));
+        ganz.Zeichne(oben, 0, 0);
+        ganz.Zeichne(unten, 0, h + band);
         for (int platz = 1; platz <= Anzahl; platz++)
         {
             int reihe = (platz - 1) / jeReihe;
@@ -231,66 +224,52 @@ public static class Bank
         return ganz;
     }
 
-    public static void Schreibe(Image<Rgba32> ganz, string[] zeichen, int links, int oben, int punkt)
+    public static void Schreibe(Pixelbild ganz, string[] zeichen, int links, int oben, int punkt)
     {
         for (int zy = 0; zy < 7 * punkt; zy++)
             for (int zx = 0; zx < 5 * punkt; zx++)
             {
                 int x = links + zx, y = oben + zy;
-                if (zeichen[zy / punkt][zx / punkt] == '#' && x >= 0 && x < ganz.Width && y < ganz.Height) ganz[x, y] = new Rgba32(191, 0, 26);
+                if (zeichen[zy / punkt][zx / punkt] == '#' && x >= 0 && x < ganz.Width && y < ganz.Height) ganz[x, y] = new Farbpunkt(191, 0, 26);
             }
     }
 
-    public static Image<Rgba32>? LadeWebp(string pfad)
+    public static Pixelbild Untereinander(Pixelbild a, Pixelbild b)
     {
-        try { return SixLabors.ImageSharp.Image.Load<Rgba32>(NurWebp, pfad); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ImageFormatException) { return null; }
-    }
-
-    public static Image<Rgba32> Untereinander(Image<Rgba32> a, Image<Rgba32> b)
-    {
-        var ganz = new Image<Rgba32>(Math.Max(a.Width, b.Width), a.Height + b.Height, new Rgba32(255, 255, 255));
-        ganz.Mutate(c => c.DrawImage(a, new SixLabors.ImageSharp.Point(0, 0), 1f).DrawImage(b, new SixLabors.ImageSharp.Point(0, a.Height), 1f));
+        var ganz = new Pixelbild(Math.Max(a.Width, b.Width), a.Height + b.Height, new Farbpunkt(255, 255, 255));
+        ganz.Zeichne(a, 0, 0);
+        ganz.Zeichne(b, 0, a.Height);
         return ganz;
     }
 
-    public static Image<Rgba32> Bogen(Image<Rgba32> streifen, IReadOnlyList<string> portraits)
+    public static Pixelbild Bogen(Pixelbild streifen, IReadOnlyList<string> portraits)
     {
         int zelle = streifen.Width / Spalten;
-        var ganz = new Image<Rgba32>(streifen.Width, streifen.Height + (portraits.Count + Spalten - 1) / Spalten * zelle, new Rgba32(255, 255, 255));
-        ganz.Mutate(c => c.DrawImage(streifen, new SixLabors.ImageSharp.Point(0, 0), 1f));
+        var ganz = new Pixelbild(streifen.Width, streifen.Height + (portraits.Count + Spalten - 1) / Spalten * zelle, new Farbpunkt(255, 255, 255));
+        ganz.Zeichne(streifen, 0, 0);
         for (int i = 0; i < portraits.Count; i++)
         {
-            try
-            {
-                using var p = SixLabors.ImageSharp.Image.Load<Rgba32>(NurWebp, portraits[i]);
-                p.Mutate(c => c.Resize(zelle - 6, zelle - 6));
-                var ort = new SixLabors.ImageSharp.Point(i % Spalten * zelle + 3, streifen.Height + i / Spalten * zelle + 3);
-                ganz.Mutate(c => c.DrawImage(p, ort, 1f));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ImageFormatException) { }
+            using var p = Pixelbild.LadeWebp(portraits[i]);
+            using var klein = p?.Skaliert(zelle - 6, zelle - 6);
+            if (klein is not null) ganz.Zeichne(klein, i % Spalten * zelle + 3, streifen.Height + i / Spalten * zelle + 3);
         }
         return ganz;
     }
 
-    public static string Jpeg(Image<Rgba32> bild)
-    {
-        using var ms = new MemoryStream();
-        bild.Save(ms, new JpegEncoder { Quality = 78 });
-        return Convert.ToBase64String(ms.ToArray());
-    }
+    public static string Jpeg(Pixelbild bild) => Convert.ToBase64String(bild.Jpeg());
 
-    public static BankBild? Aufnahme(Image<Rgba32> bild, NormRect inhalt) =>
+    public static BankBild? Aufnahme(Pixelbild bild, NormRect inhalt) =>
         Lesen(bild, inhalt) is { } stand && Streifen(bild, inhalt) is { } s ? new BankBild(s, stand) : null;
 
-    public static Image<Rgba32> Angehaengt(Image<Rgba32> streifen, Image<Rgba32> bild)
+    public static Pixelbild Angehaengt(Pixelbild streifen, Pixelbild bild)
     {
         const int b = 1440;
         int h = Math.Max(1, b * bild.Height / bild.Width), hs = Math.Max(1, b * streifen.Height / streifen.Width);
-        using var oben = bild.Clone(c => c.Resize(b, h));
-        using var unten = streifen.Clone(c => c.Resize(b, hs));
-        var ganz = new Image<Rgba32>(b, h + hs);
-        ganz.Mutate(c => c.DrawImage(oben, new SixLabors.ImageSharp.Point(0, 0), 1f).DrawImage(unten, new SixLabors.ImageSharp.Point(0, h), 1f));
+        using var oben = bild.Skaliert(b, h);
+        using var unten = streifen.Skaliert(b, hs);
+        var ganz = new Pixelbild(b, h + hs, new Farbpunkt(255, 255, 255));
+        ganz.Zeichne(oben, 0, 0);
+        ganz.Zeichne(unten, 0, h);
         return ganz;
     }
 

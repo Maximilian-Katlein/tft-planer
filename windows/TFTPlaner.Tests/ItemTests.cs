@@ -1,7 +1,4 @@
 using System.IO;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using Xunit;
 
 namespace TFTPlaner.Tests;
@@ -117,32 +114,32 @@ public sealed class ItemTests
     [InlineData(3440, 1440)]
     public void ReaderFindsWornAndStoredItems(int breite, int hoehe)
     {
-        using var spiel = new Image<Rgba32>(1920, 1080, new Rgba32(92, 70, 140));
-        void Kasten(int x, int y, int b, int h, Rgba32 c)
+        using var spiel = new Pixelbild(1920, 1080, new Farbpunkt(92, 70, 140));
+        void Kasten(int x, int y, int b, int h, Farbpunkt c)
         {
             for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + b; xx++) spiel[xx, yy] = c;
         }
         void Icon(string bild, int x, int y, int seite)
         {
-            using var i = Bank.LadeWebp(Store.ImagePath(bild))!;
-            i.Mutate(c => c.Resize(seite, seite));
-            spiel.Mutate(c => c.DrawImage(i, new Point(x, y), 1f));
+            using var voll = Pixelbild.LadeWebp(Store.ImagePath(bild))!;
+            using var i = voll.Skaliert(seite, seite);
+            spiel.Zeichne(i, x, y);
         }
         void Unit(int x, int y, params string[] items)
         {
-            Kasten(x, y, 76, 8, new Rgba32(40, 200, 50));
+            Kasten(x, y, 76, 8, new Farbpunkt(40, 200, 50));
             for (int n = 0; n < items.Length; n++) Icon(items[n], x - 9 + n * 26, y + 11, 25);
         }
-        Kasten(5, 250, 56, 560, new Rgba32(20, 22, 30));
+        Kasten(5, 250, 56, 560, new Farbpunkt(20, 22, 30));
         Icon(Bow, 12, 263, 41);
         Icon(Cloak, 12, 317, 41);
         Unit(700, 420, Rage, Whisper);
         Unit(900, 340, Gargoyle);
-        Kasten(900, 340, 10, 1, new Rgba32(92, 70, 140));
+        Kasten(900, 340, 10, 1, new Farbpunkt(92, 70, 140));
         Unit(500, 560);
-        using var bild = new Image<Rgba32>(breite, hoehe, new Rgba32(0, 0, 0));
+        using var bild = new Pixelbild(breite, hoehe, new Farbpunkt(0, 0, 0));
         int b = Math.Min(breite, hoehe * 16 / 9);
-        using (var skaliert = spiel.Clone(c => c.Resize(b, hoehe))) bild.Mutate(c => c.DrawImage(skaliert, new Point((breite - b) / 2, 0), 1f));
+        using (var skaliert = spiel.Skaliert(b, hoehe)) bild.Zeichne(skaliert, (breite - b) / 2, 0);
 
         var s = Store.ItemLeser.Lesen(bild, SpielFeld.Inhalt(breite, hoehe))!;
         Assert.True(s is { ImSpiel: true, Kampf: false, Balken: 3 }, $"{s.ImSpiel} {s.Kampf} {s.Balken}");

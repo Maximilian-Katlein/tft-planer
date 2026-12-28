@@ -11,11 +11,11 @@ public static class Zeichner
     private static Bitmap? Portraet(DataStore store, string bild)
     {
         var pfad = store.ImagePath(bild);
-        if (!File.Exists(pfad)) return null;
-        using var img = SixLabors.ImageSharp.Image.Load(pfad);
-        using var ms = new MemoryStream();
-        img.Save(ms, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
-        return new Bitmap(ms);
+        using var img = Pixelbild.LadeWebp(pfad);
+        if (img is null) return null;
+        using var ms = new MemoryStream(img.Png());
+        using var bmp = new Bitmap(ms);
+        return new Bitmap(bmp);
     }
 
     public static Bitmap Zeichne(DataStore store, Szene s, int breite, int hoehe)

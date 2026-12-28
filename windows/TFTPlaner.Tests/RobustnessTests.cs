@@ -276,4 +276,49 @@ public sealed class WindowsOnlyTests
         Assert.False(GameWindow.IsGame("LeagueClientUx", "RCLIENT"));
         Assert.False(GameWindow.IsGame("chrome", "Chrome_WidgetWin_1"));
     }
+
+    [Fact]
+    public void RestrictedCliSearchNeverLeavesItsFolder()
+    {
+        var ordner = Directory.CreateTempSubdirectory("tft-cli-").FullName;
+        try
+        {
+            Assert.Null(CliHelper.FindCli("cmd", ordner));
+            Assert.NotNull(CliHelper.FindCli("cmd", null));
+            File.WriteAllText(Path.Combine(ordner, "cmd.cmd"), "");
+            Assert.Equal(Path.Combine(ordner, "cmd.cmd"), CliHelper.FindCli("cmd", ordner));
+        }
+        finally { Directory.Delete(ordner, true); }
+    }
+
+    [Fact]
+    public void OnlyWebpFilesAreDecoded()
+    {
+        var pfad = Path.GetTempFileName();
+        try
+        {
+            using var bild = new Pixelbild(40, 20, new Farbpunkt(200, 30, 60));
+            File.WriteAllBytes(pfad, bild.Png());
+            Assert.Null(Pixelbild.LadeWebp(pfad));
+            File.WriteAllBytes(pfad, [1, 2, 3]);
+            Assert.Null(Pixelbild.LadeWebp(pfad));
+            Assert.Null(Pixelbild.LadeWebp(pfad + "-fehlt"));
+        }
+        finally { File.Delete(pfad); }
+    }
+
+    [Fact]
+    public void ScalingKeepsColoursAndEdges()
+    {
+        using var bild = new Pixelbild(400, 200, new Farbpunkt(200, 30, 60));
+        for (int y = 0; y < 200; y++) for (int x = 200; x < 400; x++) bild[x, y] = new Farbpunkt(10, 220, 90);
+        foreach (var art in Enum.GetValues<Abtastung>())
+        {
+            using var klein = bild.Skaliert(100, 50, art);
+            Assert.Equal(new Farbpunkt(200, 30, 60), klein[10, 25]);
+            Assert.Equal(new Farbpunkt(10, 220, 90), klein[90, 25]);
+        }
+        using var teil = bild.Ausschnitt(new System.Drawing.Rectangle(300, 50, 50, 50), 50, 50);
+        Assert.Equal(new Farbpunkt(10, 220, 90), teil[0, 0]);
+    }
 }

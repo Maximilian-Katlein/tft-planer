@@ -6,19 +6,12 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
 using DrawingBitmap = System.Drawing.Bitmap;
 using DrawingRectangle = System.Drawing.Rectangle;
-using ImageSharpImage = SixLabors.ImageSharp.Image;
 
 namespace TFTPlaner;
 
@@ -26,11 +19,6 @@ public sealed class ScreenService
 {
     private readonly ConcurrentDictionary<string, BitmapImage?> _imageCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly OcrEngine? _ocrEngine;
-    private static readonly SixLabors.ImageSharp.Formats.DecoderOptions WebpOnly = new()
-    {
-        Configuration = new Configuration(new WebpConfigurationModule()),
-        SkipMetadata = true
-    };
 
     public bool OcrReady => _ocrEngine is not null;
 
@@ -49,10 +37,9 @@ public sealed class ScreenService
             try
             {
                 if (!File.Exists(p)) return null;
-                using var img = ImageSharpImage.Load(WebpOnly, p);
-                using var ms = new MemoryStream();
-                img.Save(ms, new PngEncoder());
-                ms.Position = 0;
+                using var img = Pixelbild.LadeWebp(p);
+                if (img is null) return null;
+                using var ms = new MemoryStream(img.Png());
 
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
@@ -168,16 +155,14 @@ public sealed class ScreenService
 
     public async Task<int?> RecognizePlacementAsync(DrawingBitmap bmp) => PlatzLeser.Platz(await RecognizeLinesAsync(bmp, upscale: 1));
 
-    public static Image<Rgba32> ToImage(DrawingBitmap bmp)
+    public static Pixelbild ToImage(DrawingBitmap bmp)
     {
         var data = bmp.LockBits(new DrawingRectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
         try
         {
             var bytes = new byte[data.Stride * bmp.Height];
             Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
-            for (int i = 3; i < bytes.Length; i += 4) bytes[i] = 255;
-            using var bgra = ImageSharpImage.LoadPixelData<Bgra32>(bytes, bmp.Width, bmp.Height);
-            return bgra.CloneAs<Rgba32>();
+            return Pixelbild.AusBgrx(bytes, bmp.Width, bmp.Height);
         }
         finally { bmp.UnlockBits(data); }
     }
@@ -194,16 +179,11 @@ public sealed class ScreenService
         return hell * 50 < alle;
     }
 
-    public static byte[] EncodeJpeg(Image<Rgba32> img, int maxWidth = 1440, int quality = 78)
+    public static byte[] EncodeJpeg(Pixelbild img, int maxWidth = 1440, int quality = 78)
     {
-        using var ms = new MemoryStream();
-        if (img.Width <= maxWidth) img.Save(ms, new JpegEncoder { Quality = quality });
-        else
-        {
-            using var small = img.Clone(x => x.Resize(maxWidth, Math.Max(1, (int)Math.Round(img.Height * (maxWidth / (double)img.Width))), KnownResamplers.Lanczos3));
-            small.Save(ms, new JpegEncoder { Quality = quality });
-        }
-        return ms.ToArray();
+        if (img.Width <= maxWidth) return img.Jpeg(quality);
+        using var small = img.Skaliert(maxWidth, Math.Max(1, (int)Math.Round(img.Height * (maxWidth / (double)img.Width))), Abtastung.Lanczos);
+        return small.Jpeg(quality);
     }
 
     private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)

@@ -1,6 +1,4 @@
 using System.IO;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 using WpfSize = System.Windows.Size;
 
@@ -113,16 +111,16 @@ public sealed class ParityTests
         Assert.Equal(["garen", "kaisa", "vayne"], hud.ShopAlle);
     }
 
-    private static Image<Rgba32> Bench(int width, int height, params int[] slots)
+    private static Pixelbild Bench(int width, int height, params int[] slots)
     {
-        var img = new Image<Rgba32>(width, height, new Rgba32(40, 50, 90));
+        var img = new Pixelbild(width, height, new Farbpunkt(40, 50, 90));
         double s = height / 1080.0, left = (width - height * 16 / 9.0) / 2;
         foreach (int slot in slots)
         {
             var p = Bank.Punkt(slot);
             int mx = (int)(left + p.X * 1920 * s), my = (int)(p.Y * 1080 * s);
-            for (int y = my - (int)(66 * s); y < my - (int)(58 * s); y++) for (int x = mx - (int)(35 * s); x < mx + (int)(35 * s); x++) img[x, y] = new Rgba32(40, 200, 50);
-            for (int y = my - (int)(50 * s); y < my + (int)(30 * s); y++) for (int x = mx - (int)(30 * s); x < mx + (int)(30 * s); x++) img[x, y] = new Rgba32((byte)(slot * 25), 90, 60);
+            for (int y = my - (int)(66 * s); y < my - (int)(58 * s); y++) for (int x = mx - (int)(35 * s); x < mx + (int)(35 * s); x++) img[x, y] = new Farbpunkt(40, 200, 50);
+            for (int y = my - (int)(50 * s); y < my + (int)(30 * s); y++) for (int x = mx - (int)(30 * s); x < mx + (int)(30 * s); x++) img[x, y] = new Farbpunkt((byte)(slot * 25), 90, 60);
         }
         return img;
     }
