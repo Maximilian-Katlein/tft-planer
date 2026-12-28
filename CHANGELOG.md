@@ -2,6 +2,11 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.5.2 (2026-12-28)
+
+### Improved
+- While your comp is still open, the coach names core units for both comps that fit. Other shop units that keep a second comp possible are listed under **Keeps comps open**, each with the name of its comp. The list is gone once the comp is decided or the coach says to buy nothing.
+
 ## Patch 0.5.1 (2026-12-28)
 
 ### Fixed

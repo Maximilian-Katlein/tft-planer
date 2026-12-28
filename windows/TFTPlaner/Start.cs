@@ -42,6 +42,12 @@ public sealed record StartPassung(int Comp, double Punkte, IReadOnlyList<string>
     }.Where(t => t is not null));
 }
 
+public sealed record StartOption(UnitInfo Unit, IReadOnlyList<int> Comps)
+{
+    public string Text(IReadOnlyList<Comp> alle, AppLanguage lang) =>
+        Comps.Count == 0 ? Lang.T("Stark am Start", "Strong early", lang) : Comps.Count > 1 ? Lang.T("Passt zu beiden", "Fits both", lang) : alle[Comps[0]].For(lang).Name;
+}
+
 public sealed record StartLage(IReadOnlyList<StartPassung> Passung, IReadOnlyList<string> Starter, IReadOnlyList<UnitInfo> Kaeufe, IReadOnlyList<string> Komponenten, bool Festgelegt)
 {
     public IEnumerable<StartPassung> Passt(int? gewaehlt = null) =>
@@ -92,6 +98,13 @@ public static class StartPlaner
     public static HashSet<string> Schutz(StartLage l, IReadOnlyList<Comp> comps) => l.Festgelegt
         ? new(StringComparer.OrdinalIgnoreCase)
         : l.Passt().SelectMany(p => comps[p.Comp].KeepFrom(0)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public static List<StartOption> Optionen(StartLage? l, LiveRat? rat, IReadOnlyList<UnitInfo> ohne, IReadOnlyList<Comp> comps)
+    {
+        if (l is null or { Festgelegt: true } || rat?.Start is not { Comp: null } || rat.Kaufen.Count == 0) return [];
+        var ziele = l.Passt().Select(p => p.Comp).ToList();
+        return l.Kaeufe.Where(u => ohne.All(o => o.Bild != u.Bild)).Select(u => new StartOption(u, ziele.Where(z => Gewicht(u.Bild, comps[z]) >= 1.5).ToList())).Take(3).ToList();
+    }
 
     public static bool Traegt(int ziel, StartLage l) => l.Passung.Take(2).Any(p => p.Comp == ziel && p.Zeichen >= 2);
 

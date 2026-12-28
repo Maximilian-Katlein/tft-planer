@@ -144,6 +144,7 @@ struct LiveFeedbackZeile: View {
 
     private var einkauf: Einkaufsliste { liste ?? Einkaufsliste.bilde(rat, shop: [], treffer: shopTreffer) }
     private var kaeufe: [UnitInfo] { einkauf.units }
+    private var optionen: [StartOption] { StartPlaner.optionen(start, rat, ohne: kaeufe, comps: Daten.plan.comps) }
     private var freieKaeufe: [String] { einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
     private var offen: [UnitInfo] { fehlt.filter { u in !kaeufe.contains { $0.bild == u.bild } } }
     private var istFehler: Bool { fehler != nil && rat == nil }
@@ -224,6 +225,13 @@ struct LiveFeedbackZeile: View {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
                         ForEach(kaeufe, id: \.self) { UnitMarke(unit: $0, f: f) }
                         ForEach(freieKaeufe, id: \.self) { Text($0).font(.system(size: 14.5 * f, weight: .bold)).modifier(Lesbar(stil: stil)) }
+                    }
+                }
+            }
+            if !optionen.isEmpty {
+                Punkt(symbol: "cart", titel: L("Hält Comps offen", "Keeps comps open", sprache), farbe: stil.blau, f: f) {
+                    FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
+                        ForEach(optionen, id: \.self) { UnitMarke(unit: $0.unit, zusatz: $0.text(Daten.plan.comps, sprache), f: f) }
                     }
                 }
             }
