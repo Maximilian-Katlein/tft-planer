@@ -20,6 +20,16 @@ The app reads which items your champions already carry and shows the next one to
 
 If your comp is contested, the coach suggests a pivot, and plan, items and board hexes switch with it.
 
+![Coach cards: buy Kennen, wait for 20 gold, roll before the rival does](docs/start-and-rivals.png)
+
+In the first rounds it finds the comp your start fits and tells you when to buy and when to wait. Later it warns you when an opponent plays the same reroll comp.
+
+![Match review with timeline, mistakes and the round they happened in](docs/match-review.png)
+
+After the match an AI reviews the recording and names your mistakes (Windows, sample data from a simulated match). Every 5 matches the live coach gets instructions made for you.
+
+What is new in each version is in the [changelog](CHANGELOG.md).
+
 ## Screenshots
 
 ### In game
@@ -43,6 +53,9 @@ Round 6-1: 106 gold in the bank, so go to level 9.
 | Windows | macOS |
 |---|---|
 | ![Match history on Windows](docs/windows-history.png) | ![Match history on macOS](docs/mac-history.png) |
+
+### Training (sample data)
+![Training page with personal instructions for the coach](docs/training.png)
 
 ### Overlay layouts
 Wide with advice, wide with a pivot alert, and narrow as a sidebar.
@@ -100,12 +113,12 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 ## Your first match
 
-1. Open TFT-Planer and pick a comp on the left. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
+1. Open TFT-Planer and pick a comp on the left. With **Find the best comp early** switched on, the app replaces it once your start clearly fits another one. A comp you pick during the match always stays. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
 2. Click **Start Overlay** and tick **Live Feedback**, **Auto on round change** and **Board Hex**.
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
 4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
 5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
-6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it.
+6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it. The review starts by itself, and the **Training** tab shows what the coach has learned about you.
 
 ## Troubleshooting
 
@@ -127,6 +140,11 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 ## Features
 
+- **Start Helper:** Up to round 2-5 the app compares your purchases, the shop and your item components with every comp and gives the result to the coach. It buys pairs and strong early units, names the comp once at least two signs agree, and says **play your strongest board**, **save and wait** or **stay flexible**. Without upgrades or a direction it tells you which gold to wait for.
+- **Rival Warning for Reroll Comps:** From 2-5 to 5-1 the app looks at the board during fights and searches it for the core units of your reroll comp. If the opponent collects the same units, the card says who is ahead and whether to roll now, switch or hold your copies. It only knows the opponents you have fought in the last seven rounds, and it can miss a unit in a crowded fight.
+- **Match Recording:** Records the TFT window with the game's sound while the overlay runs. The coach overlay and other windows are not in it. Videos stay on your computer, the newest 5 are kept (1 to 20, or switched off), and nothing is recorded with less than 10 GB of free space.
+- **Automatic Match Review:** After each match a high-reasoning model gets your rounds, gold, level, health, items, the coach's advice and still pictures from the recording. It names your mistakes with round, reason and the better play. Click one to jump to that moment in the video. The still pictures go to the AI provider you chose, the video does not. Switch off **Review games automatically** on the **Training** page to save tokens. You can still start the review of a single match by hand.
+- **A Coach That Learns Your Habits:** After every 5 reviewed matches the same model writes up to a few instructions for the live coach, based on mistakes that keep coming back. Each one shows its evidence and can be switched off on the **Training** page.
 - **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 meta hex layouts from `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
 - **Pivots That Stick:** When the coach recommends a pivot, the whole plan switches to the new comp (board hexes, items, shop highlights, sell markers) and stays there for the rest of the match. The overlay shows when you switched and from which comp, and one hotkey takes it back. A new match starts with your original comp again.

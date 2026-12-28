@@ -427,6 +427,7 @@ public sealed record LiveRat(
     public IReadOnlyList<string> Fehlt { get; init; } = [];
     public string? Schritt { get; init; }
     public IReadOnlyCollection<string> GekauftVorher { get; init; } = [];
+    public StartUrteil? Start { get; init; }
 
     public string? StandKurz
     {
@@ -532,6 +533,7 @@ public sealed record LiveRat(
                 new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs)
             {
                 Schritt = KurzerSchritt(ReadString(root, "schritt")),
+                Start = LiesStart(root, comps),
                 Fehlt = ReadArray(root, "fehlt").Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList(),
                 Bank = ReadArray(root, "bank").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
                 Traeger = ReadArray(root, "traeger").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
@@ -560,8 +562,15 @@ public sealed record LiveRat(
             DoneInt(text, "level"), DoneInt(text, "gold"), DoneInt(text, "hp"), kaufen, empfehlung, null, null,
             previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null)
         {
-            Schritt = KurzerSchritt(DoneString(text, "schritt")), Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? []
+            Schritt = KurzerSchritt(DoneString(text, "schritt")), Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? [], Start = previous?.Start
         };
+    }
+
+    private static StartUrteil? LiesStart(JsonElement root, IReadOnlyList<Comp> comps)
+    {
+        if (!root.TryGetProperty("start", out var el) || el.ValueKind != JsonValueKind.Object) return null;
+        if (StartTexte.Parse(ReadString(el, "tempo")) is not { } tempo) return null;
+        return new StartUrteil(tempo, ReadString(el, "comp") is { } name ? GenannteComp(name, comps) : null);
     }
 
     private static string? KurzerSchritt(string? s)
@@ -937,6 +946,12 @@ public sealed class AppSettings
     public string Sprache { get; set; } = "de";
     public string Rang { get; set; } = "ohne";
     public string MetaModell { get; set; } = "opus";
+    public bool AnalyseAktiv { get; set; } = true;
+    public DateTime? AnalyseAb { get; set; }
+    public bool CompSuche { get; set; } = true;
+    public bool AnweisungenAktiv { get; set; } = true;
+    public bool VideoAktiv { get; set; } = true;
+    public int VideosFuer { get; set; } = 5;
     public bool? BoardManuell { get; set; }
     public NormRect? BoardBezug { get; set; }
     public bool? RegionManuell { get; set; }

@@ -105,6 +105,8 @@ struct LiveFeedbackZeile: View {
     var itemRat: ItemRat? = nil
     var itemLage: ItemLage? = nil
     var fehlt: [UnitInfo] = []
+    var start: StartLage? = nil
+    var rivalen: RivalenWarnung? = nil
     @Environment(\.overlayStil) private var stil
 
     private var itemsTipp: String? {
@@ -209,6 +211,7 @@ struct LiveFeedbackZeile: View {
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
             Spacer(minLength: 2)
+            if rivalen != nil { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17 * f, weight: .bold)).foregroundStyle(stil.rot).accessibilityLabel(rivalen!.titel(sprache)) }
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: true).padding(.trailing, 6) }
         }.frame(height: 46 * f)
     }
@@ -216,6 +219,8 @@ struct LiveFeedbackZeile: View {
     @ViewBuilder private func inhalt(_ f: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
+            if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f) }
+            if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, sprache: sprache, f: f) }
             if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
                 Punkt(symbol: "cart.fill", titel: rat != nil ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {

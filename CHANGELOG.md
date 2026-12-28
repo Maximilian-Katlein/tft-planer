@@ -1,0 +1,96 @@
+# Changelog
+
+Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
+
+## Patch 0.5.0 (2026-12-28)
+
+### New
+- **Match recording:** records the game window with the game's sound, only on your computer. Keeps the newest 5 videos, adjustable from 1 to 20.
+- **Review after every match:** a high-reasoning model goes through your rounds, gold, items and fights and names your mistakes with the round they happened in. Turn off **Review games automatically** on the **Training** page to save tokens. Games played while it is off are not reviewed later, but you can still review a single game by hand.
+- **Personal training:** after every 5 matches the live coach gets instructions made for your recurring mistakes. You see each one with its evidence and can switch it off.
+- **Start helper:** looks at purchases, shop and item components up to 2-5, finds the comp your start fits best, and says whether to play your strongest board, save, or stay flexible.
+- **Rival warning:** checks the board of your opponent during fights when you play a reroll comp, and tells you to roll now, switch or hold when someone plays the same comp.
+- This changelog.
+
+## Patch 0.4.7 (2026-12-28)
+
+### Fixed
+- Windows: image library with known vulnerabilities replaced, all images decode identically
+- Windows: a one-step setup script, `windows/setup.ps1`, and a package source in the repo
+
+## Patch 0.4.6 (2026-12-28)
+
+### Improved
+- Both overlay windows grow with their content, the text keeps the size you chose
+
+## Patch 0.4.5 (2026-12-28)
+
+### New
+- Coach card and round plan are two windows that you move and resize separately
+
+## Patch 0.4.4 (2026-12-28)
+
+### New
+- The next click in large type, with units to buy, units still missing and units to sell
+- Overlay text size from 75 to 200 percent, background from solid to see-through
+
+### Improved
+- The coach keeps naming a unit your target board still lacks
+- Less CPU: text recognition only runs when the screen has changed
+- Kayle's level 8 board lists Mel as the eighth unit
+
+## Patch 0.4.3 (2026-12-28)
+
+### New
+- Reads the items your champions already wear and shows the next build step
+- Icon for both apps
+
+### Fixed
+- The coach no longer asks for items that are already finished
+
+## Patch 0.4.2 (2026-12-28)
+
+### Fixed
+- A pivot now changes the whole plan and stays until the end of the match
+- The sell marker on the bench works
+
+## Patch 0.4.1 (2026-12-27)
+
+### Fixed
+- Crash on round change when the level could not be read
+
+## Patch 0.4.0 (2026-12-27)
+
+### New
+- Rank setting, item plans and match history
+- Red marker on the bench for units to sell
+- Windows app on the same feature level as the Mac app, with a modern look and a startup guide
+
+### Improved
+- Faster coach answers
+- Reliable recognition of round, level and gold on Windows
+
+### Fixed
+- Crash on every Windows start
+
+## Patch 0.3.1 (2026-12-27)
+
+### Improved
+- Resize the overlay freely in width and height and drag it anywhere
+
+## Patch 0.3.0 (2026-12-27)
+
+### New
+- Board positions drawn on the hexes in the game
+- Meta update through your own AI subscription
+- German and English
+
+## Patch 0.2.0 (2026-12-27)
+
+### New
+- Windows app
+
+## Patch 0.1.0 (2026-12-27)
+
+### New
+- Mac overlay with round detection and live coach

@@ -387,7 +387,7 @@ struct OverlayFenster: View {
         LiveFeedbackZeile(
             comp: z.comp.fuer(z.sprache),
             rat: z.teilRat ?? z.rat,
-            shopTreffer: z.shopTreffer,
+            shopTreffer: z.startLage?.kaeufe ?? z.shopTreffer,
             ocrStand: z.ocrStand,
             laedt: z.coachLaedt,
             fehler: z.coachFehler,
@@ -402,7 +402,9 @@ struct OverlayFenster: View {
             gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex,
             itemRat: z.itemRat,
             itemLage: z.itemLage,
-            fehlt: z.fehlt
+            fehlt: z.startLage == nil ? z.fehlt : [],
+            start: z.startLage,
+            rivalen: z.rivalenWarnung
         )
     }
 
@@ -556,7 +558,8 @@ struct Hauptfenster: View {
             Divider()
             switch z.seite {
             case .comps: CompsSeite(z: z)
-            case .partien: PartienSeite(z: z, speicher: z.partien)
+            case .partien: PartienSeite(z: z, speicher: z.partien, analysen: z.analysen, rekorder: z.rekorder)
+            case .training: TrainingSeite(z: z, analysen: z.analysen)
             }
         }
         .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)
@@ -599,11 +602,12 @@ struct CompsSeite: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }.buttonStyle(.plain)
                 }
+                Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 10)
                 Spacer()
                 Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)
-                Text("Patch \(Daten.plan.patch), \(L("Stand", "Updated", s)) \(Daten.plan.stand)").font(.system(size: 13))
+                Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13))
             }
             .id(z.planRevision)
             .padding(24).frame(width: 300)

@@ -167,6 +167,9 @@ struct CoachAnfrage {
     var itemLage: ItemLage? = nil
     var gefragt: [Traeger] = []
     var traegerBogen: CGImage? = nil
+    var persoenlich: [Anweisung] = []
+    var start: StartLage? = nil
+    var rivalen: RivalenWarnung? = nil
 }
 
 enum CliSuche {
@@ -221,7 +224,7 @@ actor ClaudeCoach {
 
     static func findeClaudePfad() -> String? { CliSuche.finde("claude") }
 
-    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne) -> String {
+    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne, persoenlich: [Anweisung] = []) -> String {
         let wissen = basis.passend(zu: plan.patch)
         let grundlagen = wissen.grundlagen(fuer: rang).map { "- \($0.de)" }.joined(separator: "\n")
         let wissensBlock = grundlagen.isEmpty ? "" : "GRUNDWISSEN (Stand \(wissen.stand), Patch \(wissen.patch)):\n\(grundlagen)\n"
@@ -254,7 +257,7 @@ actor ClaudeCoach {
 
         \(compTexte)
 
-        \(wissensBlock)
+        \(wissensBlock)\(Auswertung.profil(persoenlich))
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt gleichmäßig aufzufächern; Main-Tank mittig (c2-c4) oder auf der Carry-Seite (Strong-Side).
@@ -279,6 +282,10 @@ actor ClaudeCoach {
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
+        14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null.
+        "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
+        "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
+        15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -297,6 +304,7 @@ actor ClaudeCoach {
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
           "traeger": ["Vayne 90", "Zac 85"],
           "fehlt": ["Unit3"],
+          "start": {"tempo": "STARK" | "SPAREN" | "OFFEN", "comp": "Exakter Name aus den Comps" oder null} nur in der FRÜHPHASE, sonst null,
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -306,13 +314,13 @@ actor ClaudeCoach {
         """
     }
 
-    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne) -> String {
+    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne, persoenlich: [Anweisung] = []) -> String {
         """
-        \(baueSystemPrompt(plan: plan, sprache: sprache, rang: rang))
+        \(baueSystemPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich))
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON, in der FRÜHPHASE danach noch start. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
         - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """
     }
@@ -359,10 +367,11 @@ actor ClaudeCoach {
         let plan = Daten.plan
         let comp = plan.comps[min(anfrage.aktiveCompIndex, plan.comps.count - 1)]
         let phase = comp.phasen[min(anfrage.aktivePhaseIndex, comp.phasen.count - 1)]
-        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, rang: anfrage.rang)
+        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich)
 
+        let offen = anfrage.start.map { !$0.festgelegt } ?? false
         var kontextZeilen = [
-            "Gewählte Comp: [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
+            "Gewählte Comp\(offen ? " (Platzhalter)" : ""): [\(anfrage.aktiveCompIndex)] \(comp.name) (\(comp.stil))",
             "Aktuelle Plan-Phase: \(phase.ab) [\(phase.aktion)] — \(phase.ziel)"
         ]
         if let w = anfrage.wechsel, w.zu == anfrage.aktiveCompIndex, w.gilt(comps: plan.comps.count) { kontextZeilen.append(w.zeile(plan.comps)) }
@@ -376,13 +385,19 @@ actor ClaudeCoach {
         if !anfrage.verlauf.isEmpty {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
-        kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt)
-        kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
-        if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
+        if let s = anfrage.start { kontextZeilen += StartPlaner.zeilen(s, comps: plan.comps) }
+        if let r = anfrage.rivalen { kontextZeilen.append(r.zeile(comp, plan.comps)) }
+        if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) }
+        if !offen {
+            kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
+            if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
+        }
         let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
         if !regeln.isEmpty {
             kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
         }
+        let persoenlich = Auswertung.passend(anfrage.persoenlich, Self.lage(anfrage, comp: comp))
+        if !persoenlich.isEmpty { kontextZeilen.append("Persönlich, trifft jetzt zu:\n" + persoenlich.map { "- \($0.text.de)" }.joined(separator: "\n")) }
         kontextZeilen.append("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.")
         let userPrompt = kontextZeilen.joined(separator: "\n")
 
@@ -403,7 +418,7 @@ actor ClaudeCoach {
             { text in if let r = LiveRat.teilweise(aus: text, vorher: vorher) { melde(r) } }
         }
         if anfrage.anbieter == .claude {
-            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang)
+            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich)
             if let s = sitzung {
                 do {
                     if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: { rat in bankTeil(rat).flatMap { t in BildKompressor.zuJpegDaten(t.bogen).map { ($0, t.hinweis) } } }, comps: plan.comps, start: start, melde: melde) { return rat }
@@ -420,7 +435,7 @@ actor ClaudeCoach {
             anbieter: anfrage.anbieter, modell: anfrage.modell, apiKey: anfrage.apiKey,
             systemPrompt: systemPrompt,
             userPrompt: bank.map { "\(userPrompt)\nUnten am Bild angehängt: \($0.hinweis)" } ?? userPrompt,
-            jpeg: bank.flatMap { Bank.angehaengt($0.bogen, an: anfrage.bild) }.flatMap { BildKompressor.zuJpegDaten($0) } ?? jpeg,
+            jpegs: [bank.flatMap { Bank.angehaengt($0.bogen, an: anfrage.bild) }.flatMap { BildKompressor.zuJpegDaten($0) } ?? jpeg],
             timeoutSek: anfrage.anbieter == .claude || anfrage.anbieter == .api ? 25 : 30,
             teil: melde
         )
@@ -434,44 +449,50 @@ actor ClaudeCoach {
     }
 
     func fuehreTextPromptAus(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, timeoutSek: Double = 60) async throws -> String {
-        try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: nil, timeoutSek: timeoutSek)
+        try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: [], timeoutSek: timeoutSek)
     }
 
-    private func frage(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double, teil: (@Sendable (String) -> Void)? = nil) async throws -> String {
+    func sieh(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, auftrag: String, text: String, jpeg: Data) async throws -> String {
+        try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: auftrag, userPrompt: text, jpegs: [jpeg], timeoutSek: 40)
+    }
+
+    func denkeNach(anbieter: AboAnbieter, apiKey: String, systemPrompt: String, userPrompt: String, jpegs: [Data], timeoutSek: Double = 900) async throws -> String {
+        try await frage(anbieter: anbieter, modell: .opus, apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, timeoutSek: timeoutSek, gruendlich: true)
+    }
+
+    private func frage(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, systemPrompt: String, userPrompt: String, jpegs: [Data], timeoutSek: Double, gruendlich: Bool = false, teil: (@Sendable (String) -> Void)? = nil) async throws -> String {
         switch anbieter {
         case .claude:
-            return try await rufeClaudeCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek, teil: teil)
+            return try await rufeClaudeCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, modell: modell, timeoutSek: timeoutSek, gruendlich: gruendlich, teil: teil)
         case .codex:
-            return try await rufeCodexCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, timeoutSek: timeoutSek)
+            return try await rufeCodexCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, timeoutSek: timeoutSek, gruendlich: gruendlich)
         case .gemini:
-            return try await rufeGeminiCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, timeoutSek: timeoutSek)
+            return try await rufeGeminiCli(systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, timeoutSek: timeoutSek)
         case .api:
-            return try await rufeDirektApi(apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek)
+            return try await rufeDirektApi(apiKey: apiKey, systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, modell: modell, timeoutSek: timeoutSek, gruendlich: gruendlich)
         }
     }
 
-    private func rufeClaudeCli(systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double, teil: (@Sendable (String) -> Void)?) async throws -> String {
+    private func rufeClaudeCli(systemPrompt: String, userPrompt: String, jpegs: [Data], modell: CoachModell, timeoutSek: Double, gruendlich: Bool, teil: (@Sendable (String) -> Void)?) async throws -> String {
         guard let pfad = CliSuche.finde("claude") else { throw CoachFehler.cliNichtGefunden("Claude") }
         var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
-        if let jpeg {
-            content.insert(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
-        }
+        content.insert(contentsOf: jpegs.map { ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": $0.base64EncodedString()]] }, at: 0)
         let payload: [String: Any] = ["type": "user", "message": ["role": "user", "content": content]]
         let inputData = try JSONSerialization.data(withJSONObject: payload) + Data([0x0A])
-        let args = Self.claudeArgumente(systemPrompt: systemPrompt, modell: modell, teilweise: teil != nil)
+        let args = Self.claudeArgumente(systemPrompt: systemPrompt, modell: modell, teilweise: teil != nil, gruendlich: gruendlich)
         let sammler = teil.map { StreamSammler(melde: $0) }
         let stueck = sammler.map { s in { (d: Data) in s.nimm(d) } }
         let stdout = try await starteProzess(pfad: pfad, args: args, stdinData: inputData, removeKeys: ["ANTHROPIC_API_KEY"], timeoutSek: timeoutSek, stueck: stueck)
         return Self.extrahiereStreamAntwort(stdout)
     }
 
-    private static func claudeArgumente(systemPrompt: String, modell: CoachModell, teilweise: Bool) -> [String] {
+    static func claudeArgumente(systemPrompt: String, modell: CoachModell, teilweise: Bool, gruendlich: Bool = false) -> [String] {
         [
             "-p", "--model", modell.cliName,
             "--setting-sources", "", "--strict-mcp-config",
             "--system-prompt", systemPrompt,
             "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", modell.effort
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", gruendlich ? "high" : modell.effort
         ] + (teilweise ? ["--include-partial-messages"] : [])
     }
 
@@ -483,9 +504,9 @@ actor ClaudeCoach {
         return env
     }
 
-    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne) {
+    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne, persoenlich: [Anweisung] = []) {
         guard let pfad = CliSuche.finde("claude") else { return }
-        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang), modell: modell, teilweise: true)
+        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich), modell: modell, teilweise: true)
         if let s = sitzung, s.args == args, s.brauchbar { return }
         kaltstellen()
         guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"])) else { return }
@@ -498,26 +519,33 @@ actor ClaudeCoach {
         sitzung = nil
     }
 
-    static func codexArgumente(bild: String?) -> [String] {
-        ["exec", "--skip-git-repo-check"] + (bild.map { ["-i", $0] } ?? []) + ["--", "-"]
+    static func codexArgumente(bilder: [String], gruendlich: Bool = false) -> [String] {
+        ["exec", "--skip-git-repo-check"] + (gruendlich ? ["-c", "model_reasoning_effort=\"high\""] : []) + bilder.flatMap { ["-i", $0] } + ["--", "-"]
     }
 
-    private func rufeCodexCli(systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double) async throws -> String {
+    private func rufeCodexCli(systemPrompt: String, userPrompt: String, jpegs: [Data], timeoutSek: Double, gruendlich: Bool) async throws -> String {
         guard let pfad = CliSuche.finde("codex") else { throw CoachFehler.cliNichtGefunden("Codex (ChatGPT)") }
         return try await mitArbeitsordner { ordner in
-            let bild = ordner.appending(path: "board.jpg")
-            try jpeg?.write(to: bild)
+            let bilder = try Self.schreibe(jpegs, in: ordner)
             let prompt = Data("\(systemPrompt)\n\n\(userPrompt)".utf8)
-            return try await starteProzess(pfad: pfad, args: Self.codexArgumente(bild: jpeg == nil ? nil : bild.path), stdinData: prompt, removeKeys: ["OPENAI_API_KEY"], timeoutSek: timeoutSek, ordner: ordner)
+            return try await starteProzess(pfad: pfad, args: Self.codexArgumente(bilder: bilder.map(\.path), gruendlich: gruendlich), stdinData: prompt, removeKeys: ["OPENAI_API_KEY"], timeoutSek: timeoutSek, ordner: ordner)
         }
     }
 
-    private func rufeGeminiCli(systemPrompt: String, userPrompt: String, jpeg: Data?, timeoutSek: Double) async throws -> String {
+    private func rufeGeminiCli(systemPrompt: String, userPrompt: String, jpegs: [Data], timeoutSek: Double) async throws -> String {
         guard let pfad = CliSuche.finde("gemini") else { throw CoachFehler.cliNichtGefunden("Gemini") }
         return try await mitArbeitsordner { ordner in
-            try jpeg?.write(to: ordner.appending(path: "board.jpg"))
-            let bildHinweis = jpeg == nil ? "" : "Analysiere das Bild @board.jpg\n"
+            let bilder = try Self.schreibe(jpegs, in: ordner)
+            let bildHinweis = bilder.isEmpty ? "" : "Analysiere \(bilder.map { "@\($0.lastPathComponent)" }.joined(separator: " "))\n"
             return try await starteProzess(pfad: pfad, args: ["-p", "\(systemPrompt)\n\n\(bildHinweis)\(userPrompt)"], stdinData: nil, removeKeys: ["GEMINI_API_KEY"], timeoutSek: timeoutSek, ordner: ordner)
+        }
+    }
+
+    private static func schreibe(_ jpegs: [Data], in ordner: URL) throws -> [URL] {
+        try jpegs.enumerated().map { i, d in
+            let ziel = ordner.appending(path: "board\(i + 1).jpg")
+            try d.write(to: ziel)
+            return ziel
         }
     }
 
@@ -528,10 +556,10 @@ actor ClaudeCoach {
         return try await arbeit(ordner)
     }
 
-    private func rufeDirektApi(apiKey: String, systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double) async throws -> String {
+    private func rufeDirektApi(apiKey: String, systemPrompt: String, userPrompt: String, jpegs: [Data], modell: CoachModell, timeoutSek: Double, gruendlich: Bool) async throws -> String {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw CoachFehler.apiKeyFehlt }
-        let (req, lesen) = try Self.baueApiAnfrage(key: key, systemPrompt: systemPrompt, userPrompt: userPrompt, jpeg: jpeg, modell: modell, timeoutSek: timeoutSek)
+        let (req, lesen) = try Self.baueApiAnfrage(key: key, systemPrompt: systemPrompt, userPrompt: userPrompt, jpegs: jpegs, modell: modell, timeoutSek: timeoutSek, gruendlich: gruendlich)
         let data: Data, resp: URLResponse
         do {
             (data, resp) = try await URLSession.shared.data(for: req)
@@ -551,7 +579,7 @@ actor ClaudeCoach {
         return try lesen(obj)
     }
 
-    static func baueApiAnfrage(key: String, systemPrompt: String, userPrompt: String, jpeg: Data?, modell: CoachModell, timeoutSek: Double) throws -> (URLRequest, ([String: Any]) throws -> String) {
+    static func baueApiAnfrage(key: String, systemPrompt: String, userPrompt: String, jpegs: [Data], modell: CoachModell, timeoutSek: Double, gruendlich: Bool = false) throws -> (URLRequest, ([String: Any]) throws -> String) {
         let url: String
         var kopf: [String: String] = ["content-type": "application/json"]
         let body: [String: Any]
@@ -562,36 +590,30 @@ actor ClaudeCoach {
             kopf["x-api-key"] = key
             kopf["anthropic-version"] = "2023-06-01"
             var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
-            if let jpeg {
-                content.insert(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
-            }
+            content.insert(contentsOf: jpegs.map { ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": $0.base64EncodedString()]] }, at: 0)
             body = [
                 "model": modell.apiName,
-                "max_tokens": jpeg == nil ? 32000 : 4000,
-                "output_config": ["effort": modell.effort],
+                "max_tokens": gruendlich || jpegs.isEmpty ? 32000 : 4000,
+                "output_config": ["effort": gruendlich ? "high" : modell.effort],
                 "system": [["type": "text", "text": systemPrompt, "cache_control": ["type": "ephemeral"]]],
                 "messages": [["role": "user", "content": content]]
             ]
             lesen = leseAnthropic
         } else if key.hasPrefix("AIza") {
-            url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+            url = "https://generativelanguage.googleapis.com/v1beta/models/\(gruendlich ? "gemini-3.1-pro-preview" : "gemini-3.5-flash-lite"):generateContent"
             kopf["x-goog-api-key"] = key
             var parts: [[String: Any]] = [["text": "\(systemPrompt)\n\n\(userPrompt)"]]
-            if let jpeg {
-                parts.insert(["inline_data": ["mime_type": "image/jpeg", "data": jpeg.base64EncodedString()]], at: 0)
-            }
-            body = ["contents": [["parts": parts]]]
+            parts.insert(contentsOf: jpegs.map { ["inline_data": ["mime_type": "image/jpeg", "data": $0.base64EncodedString()]] }, at: 0)
+            body = gruendlich ? ["contents": [["parts": parts]], "generationConfig": ["thinkingConfig": ["thinkingLevel": "high"]]] : ["contents": [["parts": parts]]]
             lesen = leseGemini
         } else {
             url = "https://api.openai.com/v1/chat/completions"
             kopf["Authorization"] = "Bearer \(key)"
             var content: [[String: Any]] = [["type": "text", "text": userPrompt]]
-            if let jpeg {
-                content.insert(["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(jpeg.base64EncodedString())"]], at: 0)
-            }
+            content.insert(contentsOf: jpegs.map { ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\($0.base64EncodedString())"]] }, at: 0)
             body = [
-                "model": "gpt-6-luna",
-                "reasoning_effort": "low",
+                "model": gruendlich ? "gpt-6-sol" : "gpt-6-luna",
+                "reasoning_effort": gruendlich ? "high" : "low",
                 "messages": [
                     ["role": "system", "content": systemPrompt],
                     ["role": "user", "content": content]

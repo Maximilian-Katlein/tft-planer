@@ -19,6 +19,7 @@ public static class Program
     {
         if (args.FirstOrDefault() == "spiel") return Spiel(int.Parse(args[1]), int.Parse(args[2]));
         if (args.FirstOrDefault() == "ocr") return OcrAsync().GetAwaiter().GetResult() ? 0 : 1;
+        if (args.FirstOrDefault() == "film") return Filme((IntPtr)long.Parse(args[1]), int.Parse(args[2]), args[3]);
         var ziel = Path.GetFullPath(args.ElementAtOrDefault(0) ?? "bilder");
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Directory.CreateDirectory(ziel);
@@ -58,6 +59,13 @@ public static class Program
             Lager: ["da_component_recurvebow", "da_component_sparringgloves"]);
     }
 
+    private static Szene Anfang(DataStore store) => Mitte(store, "2-1") with
+    {
+        Bank = new() { [2] = "gnar" }, Shop = ["Kennen", "Draven", "Gnar", "Taric", "Ekko"], Level = 4, Gold = 12, Items = null, Lager = null
+    };
+
+    private static Szene Kampf(DataStore store) => Mitte(store) with { Kampf = true };
+
     private static int Spiel(int breite, int hoehe)
     {
         var store = Daten();
@@ -68,13 +76,134 @@ public static class Program
         {
             while (Console.ReadLine() is { } zeile)
             {
-                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, _ => Mitte(store, zeile) };
+                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "kampf" => Kampf(store), _ => Mitte(store, zeile) };
                 fenster.Invoke(() => bild.Image = Zeichner.Zeichne(store, s, breite, hoehe));
             }
             fenster.Invoke(fenster.Close);
         });
         Forms.Application.Run(fenster);
         return 0;
+    }
+
+    private static int Filme(IntPtr fenster, int prozess, string pfad)
+    {
+        try { FilmAufnahme.StarteAsync(fenster, prozess, pfad).GetAwaiter().GetResult(); }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            return 1;
+        }
+        Console.WriteLine("laeuft");
+        Thread.Sleep(60000);
+        return 0;
+    }
+
+    private sealed record FilmBefund(double Dauer, int Breite, int Hoehe, long Bytes, List<Bitmap> Bilder);
+
+    private static Task<FilmBefund> PruefeFilmAsync(string pfad, params double[] stellen) => Task.Run(() =>
+    {
+        using var leser = new FilmLeser(pfad);
+        double dauer = leser.Dauer();
+        var bilder = new List<Bitmap>();
+        foreach (var anteil in stellen)
+        {
+            using var bild = leser.Bild(anteil * dauer);
+            if (bild is null) continue;
+            using var daten = bild.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            using var strom = new MemoryStream(daten.ToArray());
+            using var roh = new Bitmap(strom);
+            bilder.Add(new Bitmap(roh));
+        }
+        return new FilmBefund(dauer, leser.Breite, leser.Hoehe, new FileInfo(pfad).Length, bilder);
+    });
+
+    private static async Task<(string Pfad, DateTime Beginn)?> AbbruchAsync(Process aufnahme, string pfad)
+    {
+        var zeile = await aufnahme.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        if (zeile != "laeuft")
+        {
+            Soll(false, $"Zweite Aufnahme startet: {zeile}");
+            return null;
+        }
+        var beginn = DateTime.Now;
+        await Task.Delay(16000);
+        aufnahme.Kill();
+        aufnahme.WaitForExit(5000);
+        return (pfad, beginn);
+    }
+
+    private static async Task TrainingAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, string video)
+    {
+        var ordner = Path.Combine(arbeit, "training");
+        var partien = new PartienSpeicher(ordner);
+        var state = new AppState(store, ocr, new AppSettings { Sprache = "en", CompIndex = 2 }, Dispatcher.CurrentDispatcher, partien);
+        for (int i = 0; i < 5; i++)
+        {
+            var beginn = DateTime.Now.AddSeconds((i - 6) * 5400);
+            FilmTeil? film = null;
+            if (i == 4)
+            {
+                Directory.CreateDirectory(state.Film.Ordner);
+                File.Copy(video, Path.Combine(state.Film.Ordner, "probe.mp4"));
+                film = new FilmTeil("probe.mp4", beginn);
+            }
+            TFTPlaner.Tests.Uebungspartie.Spiele(store, partien, state.Rekorder, store.Plan.Comps[2], beginn, i < 4, new[] { 6, 5, 3, 7, 6 }[i], film);
+        }
+        var log = Path.Combine(arbeit, "claude.log");
+        state.AnalyseAktiv = false;
+        _ = state.BewacheAnalysenAsync(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(1500);
+        Soll(state.Analysen.Akte.Analysen.Count == 0 && !state.Analysen.Beschaeftigt, "Ausgeschaltet läuft keine Analyse");
+        state.AnalyseAktiv = true;
+        await Task.Delay(1500);
+        Soll(state.Analysen.Akte.Analysen.Count == 0 && !state.Analysen.Beschaeftigt, "Einschalten holt übersprungene Partien nicht nach");
+        state.Settings.AnalyseAb = null;
+        Soll(await WarteAsync(() => state.Analysen.Akte.Analysen.Count == 5, 60), $"Fünf Partien automatisch analysiert: {state.Analysen.Akte.Analysen.Count} {string.Join("; ", state.Analysen.Fehler.Values)}");
+        Soll(await WarteAsync(() => state.Analysen.Akte.Training is not null && !state.Analysen.Beschaeftigt, 30) && state.Analysen.Anweisungen.Count == 3, $"Training mit drei Anweisungen: {state.Analysen.Anweisungen.Count}");
+        Soll(await WarteAsync(() => state.Persoenlich.Count == 3, 5), "Anweisungen sind beim Coach");
+        var protokoll = File.ReadAllText(log);
+        Soll(protokoll.Contains("Die Bilder stammen aus dem Video der Partie.") && protokoll.Contains("Das Bild zeigt von links nach rechts"), "Analyse bekommt Videobögen oder Rundenbilder");
+        foreach (var art in new[] { "ANALYSE", "TRAINING" })
+            Soll(protokoll.Contains($"\"art\":\"{art}\""), $"Nachgestellte Antwort für {art}");
+        if (File.Exists($"{log}-ANALYSE.jpg")) File.Copy($"{log}-ANALYSE.jpg", Path.Combine(ziel, "pruef-analysebild.jpg"), true);
+        state.Analysen.Schalte("level-6", false);
+        state.UebernimmAnweisungen();
+        Soll(state.Persoenlich.Count == 2, "Abgeschaltete Anweisung fehlt beim Coach");
+        state.AnweisungenAktiv = false;
+        Soll(state.Persoenlich.Count == 0, "Schalter nimmt alle Anweisungen heraus");
+        state.AnweisungenAktiv = true;
+        state.Analysen.Schalte("level-6", true);
+        state.UebernimmAnweisungen();
+
+        var haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        haupt.Show();
+        foreach (var sprache in new[] { AppLanguage.En, AppLanguage.De })
+        {
+            var name = sprache == AppLanguage.En ? "en" : "de";
+            state.Language = sprache;
+            state.Seite = Seite.Training;
+            await RuheAsync();
+            Schreibe(Render(haupt, 1), Path.Combine(ziel, $"pruef-training-{name}.png"));
+            state.Seite = Seite.Partien;
+            await RuheAsync();
+            Schreibe(Render(haupt, 1), Path.Combine(ziel, $"pruef-verlauf-analyse-{name}.png"));
+        }
+        state.Language = AppLanguage.En;
+        var fenster = new PartieFenster(state, partien.Partien[0]) { Owner = haupt };
+        fenster.Show();
+        fenster.Waehle(0);
+        fenster.Spieler?.Umschalten();
+        Soll(await WarteAsync(() => fenster.Spieler is { Bilder: > 0 } s && s.Stelle > TimeSpan.FromSeconds(1), 20), $"Video läuft im Analysefenster: {fenster.Spieler?.Stelle}, {fenster.Spieler?.Fehler ?? "ohne Fehler"}");
+        await RuheAsync();
+        Soll(await WarteAsync(() => ZeigtVideo(fenster, Render(fenster, 1)), 10), "Analysefenster zeigt ein echtes Videobild");
+        Schreibe(Render(fenster, 1), Path.Combine(ziel, "windows-review.png"));
+        fenster.Close();
+        haupt.Close();
+        await Task.Delay(1000);
+        var zuletzt = partien.Partien[0].Id;
+        state.LoeschePartie(zuletzt);
+        Soll(state.Rekorder.Lade(zuletzt) is null && state.Analysen.Analyse(zuletzt) is null && partien.Partien.Count == 4 && !File.Exists(Path.Combine(state.Film.Ordner, "probe.mp4")), "Partie löschen nimmt Video, Mitschnitt und Analyse mit");
+        state.Shutdown();
     }
 
     private static async Task<bool> OcrAsync()
@@ -237,6 +366,7 @@ public static class Program
         await RuheAsync();
 
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
+        await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
     }
 
     private static async Task PartieAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
@@ -245,10 +375,15 @@ public static class Program
         using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;
         var partien = new PartienSpeicher(Path.Combine(arbeit, "echt"));
         var state = new AppState(store, ocr, new AppSettings { Sprache = "en", CompIndex = 2, BoardAktiv = true, OverlayLeft = 24, OverlayTop = 56 }, Dispatcher.CurrentDispatcher, partien);
+        Process? zweite = null;
+        Task<(string Pfad, DateTime Beginn)?>? abbruch = null;
+        var uhr = new Stopwatch();
+        string? video = null;
         try
         {
             Soll(await WarteAsync(() => GameWindow.FindBounds() is not null, 15), "Spielfenster gefunden");
             state.Start();
+            uhr.Start();
             Soll(await WarteAsync(() => state.Runde?.Text == "3-2", 20), $"Runde gelesen: {state.Runde?.Text ?? "keine"}");
             Soll(await WarteAsync(() => state.OcrStand?.ShopAlle.Count == 5, 10), $"Shop gelesen: {string.Join(", ", state.OcrStand?.ShopAlle ?? [])}");
             Soll(state.OcrStand is { Level: 6, Gold: 54 }, $"Level und Gold gelesen: {state.OcrStand?.Level}, {state.OcrStand?.Gold}");
@@ -261,6 +396,15 @@ public static class Program
             Soll(protokoll.Contains("Belegt sind genau die Pl\u00e4tze 1, 3, 5."), "Bankbild und belegte Plätze kommen beim Coach an");
             foreach (var art in new[] { "LAGE", "DETAILS" })
                 if (File.Exists(Path.Combine(arbeit, $"claude.log-{art}.jpg"))) File.Copy(Path.Combine(arbeit, $"claude.log-{art}.jpg"), Path.Combine(ziel, $"pruef-coach-{art}.jpg"), true);
+
+            Soll(await WarteAsync(() => state.Film.Laeuft, 30), $"Video wird aufgenommen: {state.Film.Fehler ?? "ohne Fehler"}");
+            Console.WriteLine($"Aufnahme: Hardware {state.Film.Aufnahme?.Hardware}, Ton {state.Film.Aufnahme?.MitTon}");
+            if (GameWindow.FindWindow() is { } fensterSpiel)
+            {
+                var pfad = Path.Combine(arbeit, "abbruch.mp4");
+                zweite = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"film {fensterSpiel.Handle} {fensterSpiel.Pid} \"{pfad}\"") { RedirectStandardOutput = true })!;
+                abbruch = AbbruchAsync(zweite, pfad);
+            }
 
             var items = state.ItemRat;
             string Stand(Traeger t) => $"{t.Unit}{(t.Sicher ? "" : "?")} = {store.Items.Namen(t.Items)}";
@@ -327,6 +471,87 @@ public static class Program
             Soll(await WarteAsync(() => partien.Partien.FirstOrDefault()?.Stage == 5, 12), "Verlauf folgt der Runde");
             spiel.StandardInput.WriteLine("ende");
             Soll(await WarteAsync(() => partien.Partien.FirstOrDefault()?.Platz == 4, 20), $"Platzierung gelesen: {partien.Partien.FirstOrDefault()?.Platz?.ToString() ?? "keine"}");
+
+            var dauer = uhr.Elapsed.TotalSeconds;
+            await state.Film.Fertigstellung;
+            var videos = state.Rekorder.Videos(partien.Partien[0].Id);
+            Soll(!state.Film.Laeuft && videos.Count == 1 && state.Film.Fehler is null, $"Ein durchgehendes Video gehört zur Partie: {videos.Count}, {state.Film.Fehler ?? "ohne Fehler"}");
+            if (videos.Count >= 1)
+            {
+                video = videos[0];
+                var f = await PruefeFilmAsync(video, 0, 0.5, 0.9);
+                Soll(f.Dauer > 8 && f.Dauer < dauer + 5, $"Videodauer {f.Dauer:0.0} s bei {dauer:0.0} s Partie");
+                Soll(f.Breite is >= 640 and <= 1920 && f.Breite % 2 == 0 && f.Hoehe % 2 == 0 && f.Bytes > 30_000 && f.Bytes < f.Dauer * 1_500_000 + 1_000_000, $"Video {f.Breite}x{f.Hoehe}, {f.Bytes / 1024} KB");
+                Soll(f.Bilder.Count == 3 && f.Bilder.All(b => !ScreenService.IsBlack(b)), $"Bilder aus dem Video sind nicht schwarz: {f.Bilder.Count}");
+                if (f.Bilder.Count > 0)
+                {
+                    f.Bilder[0].Save(Path.Combine(ziel, "pruef-video.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    using var soll = new Bitmap(Zeichner.Zeichne(store, Mitte(store), breite, hoehe), f.Breite, f.Hoehe);
+                    Soll(Unterschied(f.Bilder[0], soll) < 0.08, $"Video zeigt nur das Spielfenster: Abweichung {Unterschied(f.Bilder[0], soll):0.000}");
+                }
+                f.Bilder.ForEach(b => b.Dispose());
+            }
+            if (abbruch is not null && await abbruch is { } a)
+            {
+                var f = await PruefeFilmAsync(a.Pfad, 0.8);
+                Soll(f.Dauer >= 5 && f.Bilder.Count == 1 && !ScreenService.IsBlack(f.Bilder[0]), $"Abgebrochene Aufnahme bleibt abspielbar: {f.Dauer:0.0} s, {f.Bytes / 1024} KB");
+                f.Bilder.ForEach(b => b.Dispose());
+            }
+        }
+        finally
+        {
+            state.Shutdown();
+            if (zweite is { HasExited: false }) zweite.Kill();
+            spiel.StandardInput.Close();
+            if (!spiel.WaitForExit(3000)) spiel.Kill();
+        }
+        if (video is not null) await TrainingAsync(ziel, arbeit, store, ocr, video);
+    }
+
+    private static async Task StartUndRivalenAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
+    {
+        int breite = Math.Min(schirm.Width, schirm.Height * 16 / 9), hoehe = breite * 9 / 16;
+        var comps = store.Plan.Comps;
+        int qiyana = comps.FindIndex(c => c.Name.Contains("Qiyana")), vayne = comps.FindIndex(c => c.Name.Contains("Vayne"));
+        Environment.SetEnvironmentVariable("PROBE_COMP", comps[qiyana].Name);
+        using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;
+        var state = new AppState(store, ocr, new AppSettings { Sprache = "en", CompIndex = vayne, VideoAktiv = false, OverlayLeft = 24, OverlayTop = 56 },
+            Dispatcher.CurrentDispatcher, new PartienSpeicher(Path.Combine(arbeit, "start")));
+        try
+        {
+            spiel.StandardInput.WriteLine("start");
+            Soll(await WarteAsync(() => GameWindow.FindBounds() is not null, 15), "Spielfenster für den Start gefunden");
+            await Task.Delay(1500);
+            state.Start();
+            Soll(await WarteAsync(() => state.Rat?.Start is not null, 30), $"Coach antwortet in der Frühphase: {state.Runde?.Text ?? "keine Runde"}, {state.CoachFehler ?? "ohne Fehler"}");
+            Soll(state.StartLage is { Festgelegt: false } && state.Rat?.Start is { Tempo: StartTempo.Stark } s && s.Comp == qiyana, "Startkarte bei offener Comp");
+            Soll(state.CompIndex == vayne && state.ItemRat is null, "Eine KI-Meinung ohne Zeichen stellt nichts um");
+            var coach = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().First(w => w.Teil == OverlayTeil.Coach);
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-start.png", "Starkes Board spielen"), (AppLanguage.En, "start-en.png", "Play your strongest board") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Startkarte sichtbar: {titel}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20), "Erste Prüfung fertig");
+            state.TriggerLiveAnalysis("Probe");
+            Soll(await WarteAsync(() => state.CompIndex == qiyana, 30), $"Zweimal dieselbe Comp stellt um: {state.Comp.Name}");
+
+            spiel.StandardInput.WriteLine("kampf");
+            Soll(await WarteAsync(() => state.RivalenWarnung is not null, 45), $"Rivale erkannt: {state.Runde?.Text}, {state.Sichtungen.Count} Sichtungen, {state.SpaeherFehler ?? "ohne Fehler"}");
+            Soll(await WarteAsync(() => !state.CoachLaedt, 20) && state.RivalenWarnung is { Rat: RivalenRat.Wechseln, Gegner: 1 }, $"Rat zum Rivalen: {state.RivalenWarnung?.Rat}");
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-rivale.png", "Ein Gegner spielt deine Reroll-Comp"), (AppLanguage.En, "pruef-rivale-en.png", "A rival is on your reroll comp") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Rivalenwarnung sichtbar: {titel}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
+            var log = Path.Combine(arbeit, "claude.log");
+            state.TriggerLiveAnalysis("Probe");
+            Soll(await WarteAsync(() => !state.CoachLaedt, 30) && File.ReadAllText(log).Contains("RIVALEN: Ein Gegner spielt auch "), "Coach bekommt den Rivalen in der Lage");
+            if (File.Exists($"{log}-SPAEHER.jpg")) File.Copy($"{log}-SPAEHER.jpg", Path.Combine(ziel, "pruef-spaeherbild.jpg"), true);
         }
         finally
         {
@@ -334,6 +559,41 @@ public static class Program
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
+    }
+
+    private static HashSet<string> Texte(DependencyObject wurzel)
+    {
+        var alle = new HashSet<string>();
+        var offen = new Stack<DependencyObject>([wurzel]);
+        while (offen.TryPop(out var d))
+        {
+            if (d is System.Windows.Controls.TextBlock t) alle.Add(t.Text);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) offen.Push(VisualTreeHelper.GetChild(d, i));
+        }
+        return alle;
+    }
+
+    private static bool ZeigtVideo(PartieFenster fenster, RenderTargetBitmap bild)
+    {
+        var offen = new Stack<DependencyObject>([fenster]);
+        while (offen.TryPop(out var d))
+        {
+            if (d is System.Windows.Controls.Image { Source: { } quelle } flaeche && quelle == fenster.Spieler?.Bild)
+            {
+                var inhalt = (Visual)VisualTreeHelper.GetChild(fenster, 0);
+                var feld = flaeche.TransformToAncestor(inhalt).TransformBounds(new Rect(flaeche.RenderSize));
+                feld.Intersect(new Rect(0, 0, bild.PixelWidth, bild.PixelHeight));
+                if (feld.IsEmpty || feld.Width < 100 || feld.Height < 50) return false;
+                int b = (int)feld.Width, h = (int)feld.Height, hell = 0;
+                var punkte = new byte[b * h * 4];
+                bild.CopyPixels(new Int32Rect((int)feld.X, (int)feld.Y, b, h), punkte, b * 4, 0);
+                for (int i = 0; i < punkte.Length; i += 4)
+                    if (punkte[i] + punkte[i + 1] + punkte[i + 2] > 90) hell++;
+                return hell > b * h / 4;
+            }
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) offen.Push(VisualTreeHelper.GetChild(d, i));
+        }
+        return false;
     }
 
     private static RenderTargetBitmap AufSpiel(BitmapSource bild)

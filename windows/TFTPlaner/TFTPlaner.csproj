@@ -9,13 +9,16 @@
     <AssemblyName>TFT-Planer</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>TFTPlaner</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
   </ItemGroup>
 
   <ItemGroup>

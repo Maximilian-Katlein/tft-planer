@@ -3,11 +3,13 @@ import SwiftUI
 enum Seite: String, CaseIterable, Identifiable {
     case comps
     case partien
+    case training
     var id: String { rawValue }
     func titel(_ s: Sprache) -> String {
         switch self {
         case .comps: "Comps"
         case .partien: L("Verlauf", "History", s)
+        case .training: "Training"
         }
     }
 }
@@ -59,6 +61,8 @@ struct TaschenLeiste: View {
             if let u = z.comp.items.first?.unit { Image(nsImage: Daten.bild(u.bild)).resizable() }
         case .partien:
             Image(systemName: "trophy.fill").font(.system(size: 22)).foregroundStyle(Color(red: 0.76, green: 0.53, blue: 0.08))
+        case .training:
+            Image(systemName: "scope").font(.system(size: 23, weight: .semibold)).foregroundStyle(Color(red: 0.11, green: 0.37, blue: 0.82))
         }
     }
 }
@@ -87,6 +91,9 @@ struct GrossesBild: Identifiable {
 struct PartienSeite: View {
     @ObservedObject var z: Zustand
     @ObservedObject var speicher: PartienSpeicher
+    @ObservedObject var analysen: AnalyseSpeicher
+    @ObservedObject var rekorder: Rekorder
+    @State private var offen: Partie?
     @State private var filter: String?
     @State private var gross: GrossesBild?
     @State private var loeschen: Partie?
@@ -142,9 +149,10 @@ struct PartienSeite: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sheet(item: $offen) { PartieAnsicht(z: z, speicher: speicher, analysen: analysen, partie: $0) }
         .sheet(item: $gross) { BildAnsicht(speicher: speicher, partie: $0.partie, sprache: s, auswahl: $0.start) }
         .confirmationDialog(L("Diese Partie löschen?", "Delete this game?", s), isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }), presenting: loeschen) { p in
-            Button(L("Löschen", "Delete", s), role: .destructive) { speicher.loesche(p.id) }
+            Button(L("Löschen", "Delete", s), role: .destructive) { z.loeschePartie(p.id) }
             Button(L("Abbrechen", "Cancel", s), role: .cancel) {}
         } message: { _ in
             Text(L("Die Screenshots kommen in den Papierkorb.", "Its screenshots go to the Trash.", s))
@@ -202,11 +210,24 @@ struct PartienSeite: View {
                 }
             }
             Spacer(minLength: 12)
+            if !laeuft { analyseKnopf(p, s) }
             ForEach(p.aufnahmen.suffix(2), id: \.datei) { a in vorschau(p, a.datei, "\(a.runde)") }
             if let e = p.endbild { vorschau(p, e, L("Ende", "End", s)) }
             Button { loeschen = p } label: { Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 28, height: 28).contentShape(Rectangle()) }
                 .buttonStyle(.plain).disabled(laeuft).opacity(laeuft ? 0 : 1).help(L("Partie löschen", "Delete game", s))
         }.padding(.vertical, 12)
+    }
+
+    @ViewBuilder private func analyseKnopf(_ p: Partie, _ s: Sprache) -> some View {
+        if analysen.laufend == p.id {
+            ProgressView().controlSize(.small)
+            Text(L("Analyse läuft", "Analyzing", s)).font(.system(size: 13)).foregroundStyle(.secondary)
+        } else if rekorder.lade(p.id) != nil {
+            Button { offen = p } label: {
+                Text(analysen.analyse(p.id) == nil ? L("Mitschnitt", "Recording", s) : L("Analyse", "Review", s)).font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 12).frame(height: 32).background(Color(red: 0.87, green: 0.92, blue: 1)).clipShape(RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
     }
 
     private func details(_ p: Partie, _ s: Sprache) -> String {

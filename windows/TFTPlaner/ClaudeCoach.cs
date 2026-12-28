@@ -26,7 +26,10 @@ public sealed record CoachRequest(
     Wechsel? Wechsel = null,
     ItemLage? ItemLage = null,
     IReadOnlyList<Traeger>? Gefragt = null,
-    IReadOnlyList<UnitInfo>? Fehlt = null);
+    IReadOnlyList<UnitInfo>? Fehlt = null,
+    IReadOnlyList<PersoenlicheAnweisung>? Persoenlich = null,
+    StartLage? Start = null,
+    RivalenWarnung? Rivalen = null);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -124,17 +127,16 @@ public static class CliHelper
         return $"/d /s /c \"{string.Join(" ", args.Prepend(path).Select(Quote))}\"";
     }
 
-    public static string[] ClaudeArgs(CoachModell model, string systemPromptFile, bool partial)
+    public static string[] ClaudeArgs(CoachModell model, string systemPromptFile, bool partial, bool gruendlich = false)
     {
         string[] args = ["-p", "--model", model.CliName(), "--setting-sources", "", "--strict-mcp-config",
             "--system-prompt-file", systemPromptFile, "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", model.Effort()];
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", gruendlich ? "high" : model.Effort()];
         return partial ? [.. args, "--include-partial-messages"] : args;
     }
 
-    public static string[] CodexArgs(string? imagePath) => imagePath is null
-        ? ["exec", "--skip-git-repo-check", "--", "-"]
-        : ["exec", "--skip-git-repo-check", "-i", imagePath, "--", "-"];
+    public static string[] CodexArgs(IEnumerable<string> bilder, bool gruendlich = false) =>
+        ["exec", "--skip-git-repo-check", .. gruendlich ? new[] { "-c", "model_reasoning_effort=high" } : [], .. bilder.SelectMany(b => new[] { "-i", b }), "--", "-"];
 
     public static void OpenLoginInTerminal(AboAnbieter provider)
     {
@@ -175,17 +177,17 @@ public sealed class ClaudeCoach
         }
     }
 
-    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne) =>
-        BuildSystemPrompt(plan, lang, wissen, rang) + """
+    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null) =>
+        BuildSystemPrompt(plan, lang, wissen, rang, persoenlich) + """
 
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON, in der FRÜHPHASE danach noch start. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
         - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """;
 
-    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang) => EnsureSession(model, plan, lang, wissen, rang);
+    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null) => EnsureSession(model, plan, lang, wissen, rang, persoenlich);
 
     public void CoolDown()
     {
@@ -194,9 +196,9 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
-    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang)
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich)
     {
-        var prompt = BuildSessionPrompt(plan, lang, wissen, rang);
+        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, persoenlich);
         var key = $"{model}\n{prompt}";
         lock (_procLock)
         {
@@ -244,9 +246,11 @@ public sealed class ClaudeCoach
         return s;
     }
 
-    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null)
+    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null, StartLage? start = null)
     {
-        var behalten = Schutz(comp, phase, rat, store.Plan.Comps).Order(StringComparer.Ordinal).ToList();
+        var schutz = Schutz(comp, phase, rat, store.Plan.Comps);
+        if (start is not null) schutz.UnionWith(StartPlaner.Schutz(start, store.Plan.Comps));
+        var behalten = schutz.Order(StringComparer.Ordinal).ToList();
         var namen = behalten.Select(k => store.FindUnit(k)?.Name ?? k).ToList();
         var bogen = TFTPlaner.Bank.Bogen(bank.Streifen, behalten.Select(store.ImagePath).ToList());
         var hinweis = TFTPlaner.Bank.Hinweis(bank.Stand, namen, bank.Gekauft);
@@ -273,7 +277,7 @@ public sealed class ClaudeCoach
 
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
 
-    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne)
+    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null)
     {
         var wissen = basis?.ForPlan(plan.Patch).ForRank(rang);
         string wissensBlock = wissen is { Grundlagen.Count: > 0 }
@@ -309,7 +313,7 @@ public sealed class ClaudeCoach
 
         {{sb}}
 
-        {{wissensBlock}}
+        {{wissensBlock}}{{Auswertung.Profil(persoenlich ?? [])}}
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
@@ -334,6 +338,10 @@ public sealed class ClaudeCoach
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
+        14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null.
+        "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
+        "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
+        15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -352,6 +360,7 @@ public sealed class ClaudeCoach
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
           "traeger": ["Vayne 90", "Zac 85"],
           "fehlt": ["Unit3"],
+          "start": {"tempo": "STARK" | "SPAREN" | "OFFEN", "comp": "Exakter Name aus den Comps" oder null} nur in der FRÜHPHASE, sonst null,
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -366,10 +375,10 @@ public sealed class ClaudeCoach
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang);
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang, request.Persoenlich);
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
-            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt);
+            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start);
         (string Jpeg, string Hinweis)? BankJpeg(LiveRat rat)
         {
             if (BankTeil(rat) is not { } t) return null;
@@ -382,7 +391,7 @@ public sealed class ClaudeCoach
         {
             if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang) is { } session)
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang, request.Persoenlich) is { } session)
         {
             try
             {
@@ -403,7 +412,7 @@ public sealed class ClaudeCoach
             jpeg = TFTPlaner.Bank.Jpeg(ganz);
             userPrompt += "\nUnten am Bild angehängt: " + teilBank.Hinweis;
         }
-        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, jpeg, timeout, ct, onText);
+        string answer = await AskAsync(request.Provider, request.Model, request.ApiKey, systemPrompt, userPrompt, [jpeg], timeout, ct, onText);
 
         var rat = LiveRat.Parse(answer, plan.Comps, (int)sw.ElapsedMilliseconds, store)
                   ?? throw CoachException.Unreadable(answer);
@@ -416,9 +425,10 @@ public sealed class ClaudeCoach
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
         var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
 
+        var offen = request.Start is { Festgelegt: false };
         var contextLines = new List<string>
         {
-            $"Gewählte Comp: [{request.ActiveCompIndex}] {comp.Name} ({comp.Stil})",
+            $"Gewählte Comp{(offen ? " (Platzhalter)" : "")}: [{request.ActiveCompIndex}] {comp.Name} ({comp.Stil})",
             $"Aktuelle Plan-Phase: {phase.Ab} [{phase.Aktion}] — {phase.Ziel}"
         };
         if (request.Wechsel is { } w && w.Zu == request.ActiveCompIndex && w.Gilt(plan.Comps.Count)) contextLines.Add(w.Zeile(plan.Comps));
@@ -431,23 +441,37 @@ public sealed class ClaudeCoach
             if (parts.Count > 0) contextLines.Add("Lokaler Hinweis: " + string.Join(" | ", parts));
         }
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
-        var regeln = Wissen.Select(SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp), store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
-        contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));
-        contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
-        if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store));
+        var spielLage = SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp);
+        var regeln = Wissen.Select(spielLage, store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
+        if (request.Start is { } start) contextLines.AddRange(StartPlaner.Zeilen(start, plan.Comps, store));
+        if (request.Rivalen is { } rivalen) contextLines.Add(rivalen.Zeile(comp, plan.Comps, store));
+        if (!offen)
+        {
+            contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));
+            contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
+            if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store));
+        }
         if (regeln.Count > 0)
             contextLines.Add("Regeln für diese Lage (wichtigste zuerst):\n" + string.Join("\n", regeln.Select(r => $"- [{r.Thema}] {r.De}")));
+        if (Auswertung.Passend(request.Persoenlich ?? [], spielLage) is { Count: > 0 } persoenlich)
+            contextLines.Add("Persönlich, trifft jetzt zu:\n" + string.Join("\n", persoenlich.Select(a => $"- {a.Text.De}")));
         contextLines.Add("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.");
         return string.Join("\n", contextLines);
     }
 
     public Task<string> RunTextPromptAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, int timeoutSeconds, CancellationToken ct) =>
-        AskAsync(provider, model, apiKey, systemPrompt, userPrompt, null, timeoutSeconds, ct, null);
+        AskAsync(provider, model, apiKey, systemPrompt, userPrompt, [], timeoutSeconds, ct, null);
 
-    private async Task<string> AskAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, string? jpegB64, int timeoutSeconds, CancellationToken ct, Action<string>? onText)
+    public Task<string> SiehAsync(AboAnbieter provider, CoachModell model, string apiKey, string auftrag, string text, string jpegB64, CancellationToken ct = default) =>
+        AskAsync(provider, model, apiKey, auftrag, text, [jpegB64], 40, ct, null);
+
+    public Task<string> DenkeNachAsync(AboAnbieter provider, string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, int timeoutSeconds = 900, CancellationToken ct = default) =>
+        AskAsync(provider, CoachModell.Opus, apiKey, systemPrompt, userPrompt, jpegs, timeoutSeconds, ct, null, gruendlich: true);
+
+    private async Task<string> AskAsync(AboAnbieter provider, CoachModell model, string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, int timeoutSeconds, CancellationToken ct, Action<string>? onText, bool gruendlich = false)
     {
         if (provider == AboAnbieter.Api)
-            return await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, jpegB64, model, timeoutSeconds, ct);
+            return await RunDirectApiAsync(apiKey, systemPrompt, userPrompt, jpegs, model, timeoutSeconds, ct, gruendlich);
 
         var (cli, label) = provider switch
         {
@@ -460,35 +484,40 @@ public sealed class ClaudeCoach
         Directory.CreateDirectory(dir);
         try
         {
-            var image = Path.Combine(dir, "board.jpg");
-            if (jpegB64 is not null && provider != AboAnbieter.Claude)
-                await File.WriteAllBytesAsync(image, Convert.FromBase64String(jpegB64), ct);
+            var bilder = new List<string>();
+            if (provider != AboAnbieter.Claude)
+                foreach (var jpeg in jpegs)
+                {
+                    bilder.Add(Path.Combine(dir, $"board{bilder.Count + 1}.jpg"));
+                    await File.WriteAllBytesAsync(bilder[^1], Convert.FromBase64String(jpeg), ct);
+                }
 
             if (provider == AboAnbieter.Codex)
-                return await RunProcessAsync(path, CliHelper.CodexArgs(jpegB64 is null ? null : image), $"{systemPrompt}\n\n{userPrompt}", ["OPENAI_API_KEY"], timeoutSeconds, dir, ct);
+                return await RunProcessAsync(path, CliHelper.CodexArgs(bilder, gruendlich), $"{systemPrompt}\n\n{userPrompt}", ["OPENAI_API_KEY"], timeoutSeconds, dir, ct);
 
             if (provider == AboAnbieter.Gemini)
             {
-                var hint = jpegB64 is null ? "" : "Analysiere das Bild @board.jpg\n";
+                var hint = bilder.Count == 0 ? "" : $"Analysiere {string.Join(" ", bilder.Select(b => "@" + Path.GetFileName(b)))}\n";
                 return await RunProcessAsync(path, ["-p", "Antworte jetzt mit dem geforderten JSON."], $"{systemPrompt}\n\n{hint}{userPrompt}", ["GEMINI_API_KEY"], timeoutSeconds, dir, ct);
             }
 
             var promptFile = Path.Combine(dir, "system.txt");
             await File.WriteAllTextAsync(promptFile, systemPrompt, new UTF8Encoding(false), ct);
             var content = new List<object>();
-            if (jpegB64 is not null)
-                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpeg } });
             content.Add(new { type = "text", text = userPrompt });
             var payload = JsonSerializer.Serialize(new { type = "user", message = new { role = "user", content } }) + "\n";
             var collector = onText is null ? null : new StreamCollector(onText);
-            var stdout = await RunProcessAsync(path, CliHelper.ClaudeArgs(model, promptFile, partial: onText is not null), payload, ["ANTHROPIC_API_KEY"], timeoutSeconds, dir, ct, collector is null ? null : collector.Take);
+            var stdout = await RunProcessAsync(path, CliHelper.ClaudeArgs(model, promptFile, partial: onText is not null, gruendlich), payload, ["ANTHROPIC_API_KEY"], timeoutSeconds, dir, ct, collector is null ? null : collector.Take);
             return ExtractStreamAnswer(stdout);
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
 
-    public static (HttpRequestMessage Request, Func<JsonElement, string> Read) BuildApiRequest(string key, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model)
+    public static (HttpRequestMessage Request, Func<JsonElement, string> Read) BuildApiRequest(string key, string systemPrompt, string userPrompt, IReadOnlyList<string>? jpegs, CoachModell model, bool gruendlich = false)
     {
+        jpegs ??= [];
         static HttpRequestMessage Post(string url, object body) => new(HttpMethod.Post, url)
         {
             Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
@@ -497,14 +526,14 @@ public sealed class ClaudeCoach
         if (key.StartsWith("sk-ant-", StringComparison.Ordinal))
         {
             var content = new List<object>();
-            if (jpegB64 is not null)
-                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                content.Add(new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = jpeg } });
             content.Add(new { type = "text", text = userPrompt });
             var req = Post("https://api.anthropic.com/v1/messages", new
             {
                 model = model.ApiName(),
-                max_tokens = jpegB64 is null ? 32000 : 4000,
-                output_config = new { effort = model.Effort() },
+                max_tokens = gruendlich || jpegs.Count == 0 ? 32000 : 4000,
+                output_config = new { effort = gruendlich ? "high" : model.Effort() },
                 system = new[] { new { type = "text", text = systemPrompt, cache_control = new { type = "ephemeral" } } },
                 messages = new[] { new { role = "user", content } }
             });
@@ -516,22 +545,24 @@ public sealed class ClaudeCoach
         if (key.StartsWith("AIza", StringComparison.Ordinal))
         {
             var parts = new List<object>();
-            if (jpegB64 is not null)
-                parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = jpegB64 } });
+            foreach (var jpeg in jpegs)
+                parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = jpeg } });
             parts.Add(new { text = $"{systemPrompt}\n\n{userPrompt}" });
-            var req = Post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", new { contents = new[] { new { parts } } });
+            var contents = new[] { new { parts } };
+            var req = Post($"https://generativelanguage.googleapis.com/v1beta/models/{(gruendlich ? "gemini-3.1-pro-preview" : "gemini-3.5-flash-lite")}:generateContent",
+                gruendlich ? new { contents, generationConfig = new { thinkingConfig = new { thinkingLevel = "high" } } } : new { contents });
             req.Headers.Add("x-goog-api-key", key);
             return (req, ReadGemini);
         }
 
         var parts2 = new List<object>();
-        if (jpegB64 is not null)
-            parts2.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpegB64}" } });
+        foreach (var jpeg in jpegs)
+            parts2.Add(new { type = "image_url", image_url = new { url = $"data:image/jpeg;base64,{jpeg}" } });
         parts2.Add(new { type = "text", text = userPrompt });
         var openAi = Post("https://api.openai.com/v1/chat/completions", new
         {
-            model = "gpt-6-luna",
-            reasoning_effort = "low",
+            model = gruendlich ? "gpt-6-sol" : "gpt-6-luna",
+            reasoning_effort = gruendlich ? "high" : "low",
             messages = new object[] { new { role = "system", content = systemPrompt }, new { role = "user", content = parts2 } }
         });
         openAi.Headers.Add("Authorization", $"Bearer {key}");
@@ -571,13 +602,13 @@ public sealed class ClaudeCoach
         return NotEmpty(Str(message, "content") ?? "", root);
     }
 
-    private static async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, string? jpegB64, CoachModell model, int timeoutSeconds, CancellationToken ct)
+    private static async Task<string> RunDirectApiAsync(string apiKey, string systemPrompt, string userPrompt, IReadOnlyList<string> jpegs, CoachModell model, int timeoutSeconds, CancellationToken ct, bool gruendlich)
     {
         var key = (apiKey ?? "").Trim();
         if (key.Length == 0)
             throw new CoachException("Bitte API-Key im Konto-Dialog eintragen.", "Please enter your API key in the account dialog.");
 
-        var (request, read) = BuildApiRequest(key, systemPrompt, userPrompt, jpegB64, model);
+        var (request, read) = BuildApiRequest(key, systemPrompt, userPrompt, jpegs, model, gruendlich);
         using var req = request;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));

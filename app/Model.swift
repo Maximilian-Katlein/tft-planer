@@ -394,6 +394,7 @@ struct LiveRat: Hashable {
     var fehlt: [String] = []
     var schritt: String? = nil
     var gekauftVorher: Set<String> = []
+    var start: StartUrteil? = nil
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -479,6 +480,11 @@ struct LiveRat: Hashable {
         let pivotGrund = ((pivotRaw?["grund"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let pivotIdx = pivotCompName.flatMap { findeCompIndex($0, in: comps) } ?? (pivotEmpfohlen ? genannteComp(empfehlung, in: comps) : nil)
 
+        let startRaw = raw["start"] as? [String: Any]
+        let start = (startRaw?["tempo"] as? String).flatMap { StartTempo(rawValue: $0.uppercased()) }.map { t in
+            StartUrteil(tempo: t, comp: (startRaw?["comp"] as? String).flatMap { genannteComp($0, in: comps) })
+        }
+
         return LiveRat(
             aktion: pivotEmpfohlen && aktion == .halten ? .pivot : aktion,
             runde: runde,
@@ -500,7 +506,8 @@ struct LiveRat: Hashable {
             },
             traeger: (raw["traeger"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? [],
             fehlt: ((raw["fehlt"] as? [Any]) ?? []).compactMap { $0 as? String },
-            schritt: (raw["schritt"] as? String).flatMap(kurzerSchritt)
+            schritt: (raw["schritt"] as? String).flatMap(kurzerSchritt),
+            start: start
         )
     }
 
@@ -527,7 +534,8 @@ struct LiveRat: Hashable {
             dauerMs: nil,
             fehlt: vorher?.fehlt ?? [],
             schritt: fertigesFeld("schritt", in: text).flatMap(kurzerSchritt),
-            gekauftVorher: vorher?.gekauftVorher ?? []
+            gekauftVorher: vorher?.gekauftVorher ?? [],
+            start: vorher?.start
         )
     }
 

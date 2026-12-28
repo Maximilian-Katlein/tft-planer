@@ -671,6 +671,32 @@
    "zeitlos": true
   },
   {
+   "id": "start-stark",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "2-5",
+   "prio": 2,
+   "sofort": false,
+   "de": "Siegesserie ist realistisch mit einem starken Item auf einer Zwei-Sterne-Unit, mehreren Upgrades und einem Item- oder Kampf-Augment. Dann alles aufstellen.",
+   "en": "A win streak is realistic with a strong item on a two-star unit, several upgrades and an item or combat augment. Then field everything.",
+   "quelle": "https://bunnymuffins.lol/openers/",
+   "patch": "19.2",
+   "zeitlos": true
+  },
+  {
+   "id": "start-eco",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "2-5",
+   "prio": 2,
+   "sofort": false,
+   "de": "Ohne Richtung und ohne Upgrades sparen, am besten mit Eco-Augment. Mehr als acht Niederlagen kosten meist die Top 4, spätestens auf 3-5 muss das Board stark sein.",
+   "en": "With no direction and no upgrades, save, ideally with an economy augment. More than eight losses usually cost you top 4, and the board must be strong by 3-5.",
+   "quelle": "https://bunnymuffins.lol/openers/",
+   "patch": "19.2",
+   "zeitlos": true
+  },
+  {
    "id": "serie-ende",
    "thema": "eco",
    "ab": "3-1",
@@ -1319,6 +1345,146 @@
    "ab": "3-5",
    "bis": "7-7",
    "zeitlos": true
+  }
+ ],
+ "starter": [
+  {
+   "unit": "gnar",
+   "name": "Gnar",
+   "wert": 3,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "olaf",
+   "name": "Olaf",
+   "wert": 3,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "qiyana",
+   "name": "Qiyana",
+   "wert": 3,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "swain",
+   "name": "Swain",
+   "wert": 3,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "sett",
+   "name": "Sett",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "ziggs",
+   "name": "Ziggs",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "jax",
+   "name": "Jax",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "illaoi",
+   "name": "Illaoi",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "gragas",
+   "name": "Gragas",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "annie",
+   "name": "Annie",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "ashe",
+   "name": "Ashe",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "nasus",
+   "name": "Nasus",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "karthus",
+   "name": "Karthus",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "lucian",
+   "name": "Lucian",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "samira",
+   "name": "Samira",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "viego",
+   "name": "Viego",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "evelynn",
+   "name": "Evelynn",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "draven",
+   "name": "Draven",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "kaisa",
+   "name": "Kai'Sa",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "amumu",
+   "name": "Amumu",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "malzahar",
+   "name": "Malzahar",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "braum",
+   "name": "Braum",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
+  },
+  {
+   "unit": "ekko",
+   "name": "Ekko",
+   "wert": 2,
+   "quelle": "https://bunnymuffins.lol/openers/"
   }
  ]
 }

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     private readonly PartienView _partien;
+    private readonly TrainingView _training;
 
     public MainWindow() : this(LoadState()) { }
 
@@ -36,6 +37,8 @@ public partial class MainWindow : Window
         _state = state;
         _partien = new PartienView(state);
         PartienHost.Content = _partien;
+        _training = new TrainingView(state);
+        TrainingHost.Content = _training;
         _state.PropertyChanged += (_, e) => SyncUi(e.PropertyName);
 
         SourceInitialized += MainWindow_SourceInitialized;
@@ -46,6 +49,7 @@ public partial class MainWindow : Window
         };
 
         SyncUi();
+        _ = _state.BewacheAnalysenAsync();
 
         if (Environment.GetCommandLineArgs().Contains("--leiste", StringComparer.OrdinalIgnoreCase))
             _state.Start();
@@ -95,6 +99,12 @@ public partial class MainWindow : Window
 
     private void SyncUi(string? changed = null)
     {
+        if (changed is nameof(AppState.Analysen) or nameof(AppState.Film))
+        {
+            if (_state.Seite == Seite.Training) _training.Render();
+            else if (_state.Seite == Seite.Partien) _partien.Render();
+            return;
+        }
         if (changed is null or nameof(AppState.Partien) or nameof(AppState.Seite) or nameof(AppState.Language) or nameof(AppState.Comp)) SyncSeiten();
         _syncingUi = true;
         try
@@ -103,7 +113,9 @@ public partial class MainWindow : Window
             var comp = _state.Comp.For(lang);
             LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
 
-            PatchInfoText.Text = $"Patch {_state.Store.Plan.Patch}, {Lang.T("Stand", "Updated", lang)} {_state.Store.Plan.Stand}";
+            PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
+            CompSucheText.Text = Lang.T("Am Start passende Comp suchen", "Find the best comp early", lang);
+            CompSucheCheckBox.IsChecked = _state.CompSuche;
             AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
 
             CompTitleText.Text = comp.Name;
@@ -226,10 +238,12 @@ public partial class MainWindow : Window
 
     private void SyncSeiten()
     {
-        bool partien = _state.Seite == Seite.Partien;
-        CompsSeite.Visibility = partien ? Visibility.Collapsed : Visibility.Visible;
+        bool partien = _state.Seite == Seite.Partien, training = _state.Seite == Seite.Training;
+        CompsSeite.Visibility = _state.Seite == Seite.Comps ? Visibility.Visible : Visibility.Collapsed;
         PartienHost.Visibility = partien ? Visibility.Visible : Visibility.Collapsed;
+        TrainingHost.Visibility = training ? Visibility.Visible : Visibility.Collapsed;
         if (partien) _partien.Render();
+        if (training) _training.Render();
 
         TaschenPanel.Children.Clear();
         foreach (var seite in Enum.GetValues<Seite>())
@@ -243,6 +257,12 @@ public partial class MainWindow : Window
             };
             if (seite == Seite.Comps)
                 kachel.Child = new Border { CornerRadius = new CornerRadius(5), Background = _state.Comp.Items.FirstOrDefault() is { } k ? Kachel.Bild(_state, k.Unit.Bild) : null };
+            else if (seite == Seite.Training)
+                kachel.Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M12,4 A8,8 0 1 1 11.99,4 Z M12,9 A3,3 0 1 1 11.99,9 Z M12,0 V6 M12,18 V24 M0,12 H6 M18,12 H24"),
+                    Stroke = Kachel.Blau, StrokeThickness = 2.6, Stretch = Stretch.Uniform, Margin = new Thickness(8)
+                };
             else
                 kachel.Child = new System.Windows.Shapes.Path
                 {
@@ -257,7 +277,7 @@ public partial class MainWindow : Window
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
                     Child = Kachel.Text($"{_state.Partien.Partien.Count}", 11, FontWeights.Bold, System.Windows.Media.Brushes.White)
                 });
-            var titel = Kachel.Text(seite == Seite.Comps ? "Comps" : Lang.T("Verlauf", "History", _state.Language), 11, gewaehlt ? FontWeights.Bold : FontWeights.Medium, gewaehlt ? Kachel.Tinte : Kachel.Leise);
+            var titel = Kachel.Text(seite switch { Seite.Comps => "Comps", Seite.Partien => Lang.T("Verlauf", "History", _state.Language), _ => "Training" }, 11, gewaehlt ? FontWeights.Bold : FontWeights.Medium, gewaehlt ? Kachel.Tinte : Kachel.Leise);
             titel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
             titel.Margin = new Thickness(0, 3, 0, 0);
             var knopf = Kachel.Knopf(new StackPanel { Children = { fach, titel } }, null, 9, () => _state.Seite = seite);
@@ -320,6 +340,7 @@ public partial class MainWindow : Window
     private void BoardCalibBtn_Click(object sender, RoutedEventArgs e) => _state.ToggleBoardCalibration();
     private void AutoBoardBtn_Click(object sender, RoutedEventArgs e) => _state.DetectBoardViaVision();
     private void AccountMetaBtn_Click(object sender, RoutedEventArgs e) { new AccountMetaWindow(_state) { Owner = this }.ShowDialog(); }
+    private void CompSucheCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.CompSuche = CompSucheCheckBox.IsChecked == true; }
     private void LiveCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.LiveAktiv = LiveCheckBox.IsChecked == true; }
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
     private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }
