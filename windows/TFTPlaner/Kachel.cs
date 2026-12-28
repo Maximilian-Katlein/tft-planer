@@ -79,7 +79,7 @@ public static class Kachel
 
     private static readonly Geometry HakenForm = Geometry.Parse("M0,4 L3,7 L8,1");
 
-    public static IEnumerable<UIElement> Bauzeile(AppState state, ItemRat rat, AppLanguage lang, double f)
+    public static IEnumerable<UIElement> Bauzeile(AppState state, ItemRat rat, AppLanguage lang, double f, OverlayStil stil)
     {
         var buch = state.Store.Items;
         Border Bildchen(string bild, double g) => new()
@@ -98,16 +98,16 @@ public static class Kachel
             foreach (var t in teile) r.Children.Add(t);
             return r;
         }
-        UIElement[] Ziel(ItemSchritt s) => [Bildchen(s.Item.Bild, 22), Wort("→", Leise), Portraet(state, s.Unit, 22 * f)];
+        UIElement[] Ziel(ItemSchritt s) => [Bildchen(s.Item.Bild, 22), Wort("→", stil.Zweit), Portraet(state, s.Unit, 22 * f)];
 
         if (rat.Schritte.Count > 0)
             return rat.Schritte.Take(3).Select(s => s.Status is { Zustand: ItemZustand.Bauen, Teile: { Count: 2 } t }
-                ? Reihe([Wort(Lang.T("Bauen", "Build", lang), Bauen), Bildchen(t[0], 18), Wort("+", Tinte), Bildchen(t[1], 18), Wort("=", Tinte), .. Ziel(s)])
-                : Reihe([Wort(Lang.T("Anlegen", "Equip", lang), Bauen), .. Ziel(s)]));
-        if (rat.Naechstes is not { } n) return [Reihe(Wort(Lang.T("Alle Items dieser Phase sitzen.", "All items for this phase are done.", lang), Haken))];
-        var fehlt = Wort(Lang.T("fehlt", "needs", lang), Tinte);
+                ? Reihe([Wort(Lang.T("Bauen", "Build", lang), stil.Orange), Bildchen(t[0], 18), Wort("+", stil.Text), Bildchen(t[1], 18), Wort("=", stil.Text), .. Ziel(s)])
+                : Reihe([Wort(Lang.T("Anlegen", "Equip", lang), stil.Orange), .. Ziel(s)]));
+        if (rat.Naechstes is not { } n) return [Reihe(Wort(Lang.T("Alle Items dieser Phase sitzen.", "All items for this phase are done.", lang), stil.Gruen))];
+        var fehlt = Wort(Lang.T("fehlt", "needs", lang), stil.Text);
         fehlt.Margin = new Thickness(10 * f, 0, 4 * f, 0);
-        return [Reihe([Wort(Lang.T("Als Nächstes", "Next", lang), Tinte), .. Ziel(n), fehlt, .. (n.Status.Teile ?? []).Select(t => Bildchen(t, 18))])];
+        return [Reihe([Wort(Lang.T("Als Nächstes", "Next", lang), stil.Text), .. Ziel(n), fehlt, .. (n.Status.Teile ?? []).Select(t => Bildchen(t, 18))])];
     }
 
     public static TextBlock Text(string text, double size, FontWeight? weight = null, Brush? farbe = null) => new()

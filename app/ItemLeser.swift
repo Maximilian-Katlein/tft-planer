@@ -1,4 +1,5 @@
 import AppKit
+import Accelerate
 import CoreText
 
 struct ItemEintrag: Codable, Hashable {
@@ -106,11 +107,9 @@ enum ItemLeser {
     }
 
     private static func gleich(_ a: [Float], _ b: [Float]) -> Float {
-        a.withUnsafeBufferPointer { p in b.withUnsafeBufferPointer { q in
-            var s: Float = 0
-            for i in 0..<p.count { s += p[i] * q[i] }
-            return s
-        } }
+        var s: Float = 0
+        vDSP_dotpr(a, 1, b, 1, &s, vDSP_Length(a.count))
+        return s
     }
 
     private static let muster: [Muster] = ItemBuch.alle.compactMap { e in
@@ -249,6 +248,7 @@ enum ItemLeser {
         var traeger: [ItemTraeger] = []
         let rote = roteBalken(px), gruene = balken(px), sichtbar = lagerSichtbar(px)
         melde?("  rot \(rote.map { "\($0.0),\($0.1)" }) gruen \(gruene.count) lager \(sichtbar)")
+        guard sichtbar, gruene.count <= 24 else { return ItemStand(traeger: [], lager: [], kampf: rote.count >= 2, balken: gruene.count, imSpiel: false) }
         for p in rote.count >= 2 ? [] : gruene {
             var items: [String] = [], unbekannt = 0
             var x = p.x - 8, y = p.y + 13
@@ -269,7 +269,7 @@ enum ItemLeser {
             traeger.append(ItemTraeger(balken: p, items: items, unbekannt: unbekannt, bankplatz: platz))
         }
         var lager: [String] = []
-        for spalte in 0..<(sichtbar ? 2 : 0) {
+        for spalte in 0..<2 {
             for reihe in 0..<10 {
                 let mx = 32.5 + 57.0 * Double(spalte), my = 283.5 + 54.0 * Double(reihe)
                 let f = suche(px, x: mx - 18.5, y: my - 18.5, seite: 37, spiel: 4)
@@ -277,6 +277,6 @@ enum ItemLeser {
                 if let f, f.wert >= mindestLager { lager.append(f.bild); zeige?(CGRect(x: f.x, y: f.y, width: 37, height: 37), f.bild, f.wert) }
             }
         }
-        return ItemStand(traeger: traeger, lager: lager, kampf: rote.count >= 2, balken: gruene.count, imSpiel: sichtbar && gruene.count <= 24)
+        return ItemStand(traeger: traeger, lager: lager, kampf: rote.count >= 2, balken: gruene.count)
     }
 }

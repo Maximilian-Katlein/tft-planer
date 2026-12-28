@@ -75,7 +75,9 @@ final class StreamSammler: @unchecked Sendable {
 }
 
 enum HudScanner {
-    static func leseShopUndHud(_ bild: CGImage) -> HudStand {
+    static func leseShopUndHud(_ bild: CGImage) -> HudStand { lese(bild).wert }
+
+    static func lese(_ bild: CGImage) -> Lesung<HudStand> {
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = .fast
         req.usesLanguageCorrection = false
@@ -84,12 +86,23 @@ enum HudScanner {
         let zeilen = (req.results ?? []).compactMap { o in
             o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
         }
-        return ShopAbgleich.erkenneHud(aus: zeilen).mitShop(leseNamen(bild))
+        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitShop(leseNamen(bild))
+        guard hud.level != nil, hud.gold != nil else { return Lesung(wert: hud) }
+        let stellen = (req.results ?? []).filter { !($0.topCandidates(1).first?.string.contains("%") ?? true) }.map { stelle($0.boundingBox) }.filter { $0.minY >= 0.3 }
+        return Lesung(wert: hud, stellen: stellen + [namen], sicher: true)
+    }
+
+    private static let namen = CGRect(x: 0.19, y: 0.82, width: 0.66, height: 0.18)
+
+    static func stelle(_ box: CGRect) -> CGRect {
+        CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+            .insetBy(dx: -box.height * 0.1, dy: -box.height * 0.3)
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
     private static func leseNamen(_ bild: CGImage) -> [String] {
         let b = Double(bild.width), h = Double(bild.height)
-        guard let teil = bild.cropping(to: CGRect(x: b * 0.19, y: h * 0.82, width: b * 0.66, height: h * 0.18).integral) else { return [] }
+        guard let teil = bild.cropping(to: CGRect(x: b * namen.minX, y: h * namen.minY, width: b * namen.width, height: h * namen.height).integral) else { return [] }
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = .accurate
         req.usesLanguageCorrection = false
@@ -149,6 +162,7 @@ struct CoachAnfrage {
     var rang: Rang = .ohne
     var bank: BankBild? = nil
     var gekauft: Set<String> = []
+    var fehlt: [UnitInfo] = []
     var wechsel: Wechsel? = nil
     var itemLage: ItemLage? = nil
     var gefragt: [Traeger] = []
@@ -257,13 +271,14 @@ actor ClaudeCoach {
         4. Wenn kein TFT-Spielbildschirm sichtbar ist, setze aktion="HALTEN", kaufen=[], empfehlung="\(keinBoardText)", aufstellung=[], pivot.empfohlen=false.
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **\(antwortSprache)**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
-        7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
+        7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "empfehlung" sagt, wie es danach weitergeht. Keine Rückfragen, keine Hinweise auf Messfehler.
         8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
+        13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -273,13 +288,15 @@ actor ClaudeCoach {
           "hp": 74 oder null,
           "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "kaufen": ["Unit1", "Unit2"],
-          "empfehlung": "Maximal 210 Zeichen, direkt & konkret auf \(antwortSprache) (kaufen, rollen/leveln, Goldgrenze).",
+          "schritt": "Der nächste Klick als Befehl auf \(antwortSprache), höchstens 32 Zeichen, mit Stopp, z. B. \(sprache == .en ? "Roll down to 20 gold" : "Rolle bis 20 Gold")",
+          "empfehlung": "Maximal 170 Zeichen auf \(antwortSprache): was danach kommt und warum, konkret und ohne den schritt zu wiederholen.",
           "items": "Maximal 110 Zeichen auf \(antwortSprache): Item jetzt bauen/slammen oder Komponente halten" oder null,
           "board": "Maximal 110 Zeichen auf \(antwortSprache): welche Unit aufs Board, Positionierung oder Eco-Grenze" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
           "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
           "traeger": ["Vayne 90", "Zac 85"],
+          "fehlt": ["Unit3"],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -295,8 +312,8 @@ actor ClaudeCoach {
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
-        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """
     }
 
@@ -359,6 +376,7 @@ actor ClaudeCoach {
         if !anfrage.verlauf.isEmpty {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
+        kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt)
         kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
         if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
         let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
@@ -841,6 +859,7 @@ actor MetaResearchAgent {
         }
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
+        Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
         Erlaubte Items, exakt so geschrieben: \(kuerzel.joined(separator: ", ")).
         """
     }

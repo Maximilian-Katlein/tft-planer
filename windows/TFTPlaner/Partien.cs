@@ -133,6 +133,8 @@ public sealed class PartienSpeicher
         if (_entwurf is not null) _entwurf = _entwurf with { Ende = zeit ?? DateTime.Now };
     }
 
+    public bool PlatzErwartet => _kandidat is not null;
+
     public bool BildFaellig(Comp comp)
     {
         if (_entwurf is not { } p || !p.Zaehlt()) return false;

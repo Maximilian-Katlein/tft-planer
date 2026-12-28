@@ -128,7 +128,10 @@ public partial class MainWindow : Window
             LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
             LockCheckBox.IsChecked = _state.Gesperrt;
             SizeLabel.Text = Lang.T("Schrift", "Text", lang);
-            ScaleSlider.Value = Math.Clamp(_state.Skala, 0.75, 1.35);
+            ScaleSlider.Value = _state.Skala;
+            OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
+            OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
+            OpacitySlider.Value = _state.Deckkraft;
             StatusText.Text = _state.Status;
             HotkeyLegendText.Text = Lang.T(
                 "Fenster an allen Kanten frei skalierbar & ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden",
@@ -322,5 +325,6 @@ public partial class MainWindow : Window
     private void LockCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gesperrt = LockCheckBox.IsChecked == true; }
     private void RankCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && RankCombo.SelectedIndex >= 0) _state.Rang = (Rang)RankCombo.SelectedIndex; }
     private void LangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi) _state.Language = LangCombo.SelectedIndex == 1 ? AppLanguage.En : AppLanguage.De; }
+    private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_syncingUi) _state.Deckkraft = OpacitySlider.Value; }
     private void ScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_syncingUi) _state.Skala = ScaleSlider.Value; }
 }

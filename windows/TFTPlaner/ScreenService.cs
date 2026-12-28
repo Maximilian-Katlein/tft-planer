@@ -127,23 +127,43 @@ public sealed class ScreenService
         return string.Join(" ", (await RecognizeLinesAsync(bild, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
     }
 
-    public async Task<Runde?> RecognizeRoundAsync(DrawingBitmap bmp)
+    public async Task<Lesung<Runde?>> RecognizeRoundAsync(DrawingBitmap bmp)
     {
         if (Math.Abs(bmp.Width / (double)bmp.Height - 6) < 0.6
-            && Runde.Parse(await FeldtextAsync(bmp, 360, 60, 82, 12, 56, 32)) is { } genau) return genau;
+            && Runde.Parse(await FeldtextAsync(bmp, 360, 60, 82, 12, 56, 32)) is { } genau) return new(genau, [new(82 / 360.0, 12 / 60.0, 56 / 360.0, 32 / 60.0)], true);
         foreach (var line in await RecognizeLinesAsync(bmp, upscale: 3))
-            if (Runde.Parse(line.Text) is { } r) return r;
-        return null;
+            if (Runde.Parse(line.Text) is { } r) return new(r, [NormRect.Full], true);
+        return Lesung<Runde?>.Unsicher(null);
     }
 
-    public async Task<HudStand> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
+    private static readonly NormRect[] ShopStellen =
+        [new(116 / 1612.8, 85 / 280.8, 80 / 1612.8, 36 / 280.8), new(791 / 1612.8, 91 / 280.8, 50 / 1612.8, 34 / 280.8), new(0.19, 0.82, 0.66, 0.18)];
+
+    public static GrauBild Grau(DrawingBitmap bmp)
+    {
+        var data = bmp.LockBits(new DrawingRectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        try
+        {
+            var bytes = new byte[data.Stride * bmp.Height];
+            Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+            var grau = new byte[bmp.Width * bmp.Height];
+            for (int y = 0; y < bmp.Height; y++)
+                for (int x = 0, q = y * data.Stride; x < bmp.Width; x++, q += 4)
+                    grau[y * bmp.Width + x] = (byte)((bytes[q] * 29 + bytes[q + 1] * 150 + bytes[q + 2] * 77) >> 8);
+            return new GrauBild(grau, bmp.Width, bmp.Height);
+        }
+        finally { bmp.UnlockBits(data); }
+    }
+
+    public async Task<Lesung<HudStand>> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
     {
         var hud = ShopAbgleich.RecognizeHud(await RecognizeLinesAsync(bmp, upscale: 1), store);
         var level = HudFeld.Level(await FeldtextAsync(bmp, 1612.8, 280.8, 116, 85, 80, 36));
         var gold = HudFeld.Gold(await FeldtextAsync(bmp, 1612.8, 280.8, 791, 91, 50, 34));
         hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
-        return hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
+        hud = hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
+        return level is not null && gold is not null ? new(hud, ShopStellen, true) : Lesung<HudStand>.Unsicher(hud);
     }
 
     public async Task<int?> RecognizePlacementAsync(DrawingBitmap bmp) => PlatzLeser.Platz(await RecognizeLinesAsync(bmp, upscale: 1));
@@ -164,10 +184,14 @@ public sealed class ScreenService
 
     public static bool IsBlack(DrawingBitmap bmp)
     {
-        for (int y = 0; y < bmp.Height; y += Math.Max(1, bmp.Height / 12))
+        int hell = 0, alle = 0;
+        for (int y = 0; y < bmp.Height; y += Math.Max(1, bmp.Height / 24))
             for (int x = 0; x < bmp.Width; x += Math.Max(1, bmp.Width / 40))
-                if (bmp.GetPixel(x, y) is var c && c.R + c.G + c.B > 0) return false;
-        return true;
+            {
+                alle++;
+                if (bmp.GetPixel(x, y) is var c && c.R + c.G + c.B > 36) hell++;
+            }
+        return hell * 50 < alle;
     }
 
     public static byte[] EncodeJpeg(Image<Rgba32> img, int maxWidth = 1440, int quality = 78)

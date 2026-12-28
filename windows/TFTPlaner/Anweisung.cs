@@ -1,0 +1,247 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using FontFamily = System.Windows.Media.FontFamily;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Orientation = System.Windows.Controls.Orientation;
+
+namespace TFTPlaner;
+
+public sealed class OverlayStil(double deckkraft)
+{
+    public const double SchriftMin = 0.75, SchriftMax = 2.0;
+    public double Deckkraft { get; } = Math.Clamp(deckkraft, 0, 1);
+    public bool Hell => Deckkraft < 0.6;
+    public Brush Text => Hell ? Brushes.White : Kachel.Tinte;
+    public Brush Zweit => Hell ? Kachel.Fest(224, 224, 224) : Kachel.Fest(92, 105, 122);
+    public Brush Gruen => Hell ? Kachel.Fest(125, 240, 158) : Kachel.Fest(26, 122, 66);
+    public Brush Rot => Hell ? Kachel.Fest(255, 153, 158) : Kachel.Fest(204, 13, 26);
+    public Brush Blau => Hell ? Kachel.Fest(153, 204, 255) : Kachel.Fest(28, 94, 209);
+    public Brush Orange => Hell ? Kachel.Fest(255, 189, 107) : Kachel.Fest(184, 74, 0);
+    public Brush Violett => Hell ? Kachel.Fest(204, 184, 255) : Kachel.Fest(74, 23, 196);
+    public Effect? Schatten => Hell ? new DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 0, Opacity = 1 } : null;
+
+    public Brush Grund(bool pivot = false)
+    {
+        var b = new SolidColorBrush(pivot ? Color.FromRgb(255, 245, 245) : Colors.White) { Opacity = Deckkraft };
+        b.Freeze();
+        return b;
+    }
+}
+
+public static class Anweisung
+{
+    private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738";
+
+    private static string Symbol(LiveAktion a) => a switch
+    {
+        LiveAktion.Kaufen => Wagen, LiveAktion.Rollen => Rollen, LiveAktion.Leveln => Hoch, LiveAktion.Pivot => Wechsel, _ => Halt
+    };
+
+    private static TextBlock Wort(string text, double groesse, FontWeight staerke, Brush farbe, bool umbruch = false) => new()
+    {
+        Text = text, FontSize = groesse, FontWeight = staerke, Foreground = farbe, VerticalAlignment = VerticalAlignment.Center,
+        TextWrapping = umbruch ? TextWrapping.Wrap : TextWrapping.NoWrap
+    };
+
+    private static TextBlock Zeichen(string z, double groesse, Brush farbe) => new()
+    {
+        Text = z, FontFamily = Symbole, FontSize = groesse, Foreground = farbe, VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private static StackPanel Reihe(params UIElement[] teile)
+    {
+        var r = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var t in teile) r.Children.Add(t);
+        return r;
+    }
+
+    public static UIElement Karte(AppState state, double f, OverlayStil stil)
+    {
+        var lang = state.Language;
+        var store = state.Store;
+        var rat = state.TeilRat ?? state.Rat;
+        bool laedt = state.CoachLaedt;
+        string? tipp = laedt && state.TeilRat is null ? state.SofortTipp : null;
+        var treffer = state.ShopTreffer;
+        var hud = state.OcrStand;
+        bool pivot = rat?.Pivot.Empfohlen == true;
+
+        var kaeufe = (rat?.KaufUnits(store) ?? []).Concat(treffer).DistinctBy(u => u.Bild).Take(5).ToList();
+        var frei = rat?.UnmappedBuys(store).Take(3).ToList() ?? [];
+        var offen = state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList();
+
+        var farbe = new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
+        string zeichen = laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
+        string pruefe = Lang.T("Prüfe…", "Checking…", lang);
+        string titel = laedt && (rat is null || tipp is not null) ? pruefe
+            : rat is not null ? rat.Schritt ?? rat.Aktion.Title(lang)
+            : treffer.Count > 0 ? Lang.T("Im Shop", "In shop", lang) : "Live-Coach";
+        string name = state.Provider.Short();
+        string text = tipp ?? rat?.Empfehlung ?? state.CoachFehler ?? (treffer.Count > 0
+            ? Lang.T("Passende Units im Shop. Ctrl+Alt+F prüft Board und Pivot.", "Matching units in shop. Ctrl+Alt+F checks board and pivot.", lang)
+            : state.AutoBeiRunde
+                ? Lang.T($"Coach ({name}) bereit. Er prüft bei jedem Rundenwechsel und mit Ctrl+Alt+F.", $"Coach ({name}) ready. It checks on every round change and with Ctrl+Alt+F.", lang)
+                : Lang.T($"Coach ({name}) bereit. Ctrl+Alt+F holt eine Empfehlung.", $"Coach ({name}) ready. Press Ctrl+Alt+F for advice.", lang));
+        var textFarbe = state.CoachFehler is not null && rat is null ? stil.Rot : stil.Text;
+
+        UIElement PivotTafel(bool kurz)
+        {
+            var comps = store.Plan.Comps;
+            var ziel = rat!.PivotCompIndex is int pi && pi >= 0 && pi < comps.Count ? comps[pi].For(lang).Name : rat.Pivot.Comp ?? state.Comp.For(lang).PivotKurz;
+            var taste = state.Wechsel is not null && rat.PivotCompIndex == state.CompIndex ? Lang.T("Ctrl+Alt+P zurück", "Ctrl+Alt+P undo", lang) : "Ctrl+Alt+P";
+            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
+            tb.Inlines.Add(new Run(kurz ? "Pivot  " : $"Pivot → {ziel}  ") { FontSize = 14 * f, FontWeight = FontWeights.Bold });
+            tb.Inlines.Add(new Run(taste) { FontSize = 12 * f, FontWeight = FontWeights.SemiBold });
+            return new Border
+            {
+                Background = new SolidColorBrush(LiveAktion.Pivot.Color()), CornerRadius = new CornerRadius(6), Padding = new Thickness(9 * f, 5 * f, 9 * f, 5 * f),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = tb
+            };
+        }
+
+        if (state.Schmal)
+        {
+            var zeile = new DockPanel { Height = 46 * f, LastChildFill = true };
+            var kopf = Reihe(Zeichen(zeichen, 13 * f, Brushes.White), Wort(laedt && rat is null ? pruefe : rat?.Aktion.Title(lang) ?? titel, 13.5 * f, FontWeights.Bold, Brushes.White));
+            ((TextBlock)kopf.Children[1]).Margin = new Thickness(5 * f, 0, 0, 0);
+            var links = new Border { Background = farbe, CornerRadius = new CornerRadius(11, 0, 0, 11), Padding = new Thickness(9 * f, 0, 9 * f, 0), Child = kopf };
+            DockPanel.SetDock(links, Dock.Left);
+            zeile.Children.Add(links);
+            if (pivot)
+            {
+                var p = (FrameworkElement)PivotTafel(true);
+                p.Margin = new Thickness(6, 0, 6, 0);
+                DockPanel.SetDock(p, Dock.Right);
+                zeile.Children.Add(p);
+            }
+            foreach (var u in kaeufe.Take(2))
+            {
+                var p = Kachel.Portraet(state, u, 28 * f);
+                p.Margin = new Thickness(6 * f, 0, 0, 0);
+                DockPanel.SetDock(p, Dock.Left);
+                zeile.Children.Add(p);
+            }
+            var satz = Wort(tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
+            satz.Margin = new Thickness(8 * f, 0, 6, 0);
+            satz.TextTrimming = TextTrimming.CharacterEllipsis;
+            satz.MaxHeight = 40 * f;
+            satz.Effect = stil.Schatten;
+            zeile.Children.Add(satz);
+            return zeile;
+        }
+
+        var karte = new StackPanel();
+        var leiste = new DockPanel { LastChildFill = true };
+        var symbol = Zeichen(zeichen, 19 * f, Brushes.White);
+        symbol.Margin = new Thickness(0, 0, 9 * f, 0);
+        DockPanel.SetDock(symbol, Dock.Left);
+        leiste.Children.Add(symbol);
+        var stand = new List<string>();
+        if ((hud?.Level ?? rat?.Level) is int lv) stand.Add($"Lv {lv}");
+        if ((hud?.Gold ?? rat?.Gold) is int g) stand.Add($"{g} {Lang.T("Gold", "gold", lang)}");
+        if (rat?.Hp is int hp) stand.Add($"{hp} HP");
+        if (stand.Count > 0)
+        {
+            var s = Wort(string.Join(" · ", stand), 12.5 * f, FontWeights.SemiBold, Brushes.White);
+            s.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(s, Dock.Right);
+            leiste.Children.Add(s);
+        }
+        leiste.Children.Add(Wort(titel, 21 * f, FontWeights.Bold, Brushes.White, umbruch: true));
+        karte.Children.Add(new Border { Background = farbe, CornerRadius = new CornerRadius(11, 11, 0, 0), Padding = new Thickness(12 * f, 7 * f, 12 * f, 8 * f), Child = leiste });
+
+        var inhalt = new StackPanel { Margin = new Thickness(12 * f, 9 * f, 12 * f, 0), Effect = stil.Schatten };
+        karte.Children.Add(inhalt);
+        void Dazu(FrameworkElement e, double abstand = 9)
+        {
+            e.Margin = new Thickness(0, 0, 0, abstand * f);
+            inhalt.Children.Add(e);
+        }
+        void Punkt(string z, string kopf, Brush b, UIElement was)
+        {
+            var k = Reihe(Zeichen(z, 12 * f, b), Wort(kopf, 13 * f, FontWeights.Bold, b));
+            ((TextBlock)k.Children[1]).Margin = new Thickness(5 * f, 0, 0, 0);
+            k.Margin = new Thickness(0, 0, 0, 4 * f);
+            var p = new StackPanel();
+            p.Children.Add(k);
+            p.Children.Add(was);
+            Dazu(p);
+        }
+        UIElement Unit(UnitInfo u, string? zusatz)
+        {
+            var bild = Kachel.Portraet(state, u, 34 * f);
+            bild.Margin = new Thickness(0, 0, 6 * f, 0);
+            var worte = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            worte.Children.Add(Wort(u.Name, 14.5 * f, FontWeights.Bold, stil.Text));
+            if (zusatz is not null) worte.Children.Add(Wort(zusatz, 12 * f, FontWeights.Medium, stil.Zweit));
+            var r = Reihe(bild, worte);
+            r.Margin = new Thickness(0, 0, 12 * f, 4 * f);
+            return r;
+        }
+        void Hinweis(string kopf, string? was, Brush b)
+        {
+            if (string.IsNullOrWhiteSpace(was)) return;
+            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13.5 * f, Foreground = stil.Text };
+            tb.Inlines.Add(new Run(kopf + ": ") { FontWeight = FontWeights.Bold, Foreground = b });
+            tb.Inlines.Add(new Run(was));
+            Dazu(tb, 5);
+        }
+
+        if (pivot) Dazu((FrameworkElement)PivotTafel(false));
+        if (kaeufe.Count > 0 || frei.Count > 0)
+        {
+            var reihe = new WrapPanel();
+            foreach (var u in kaeufe) reihe.Children.Add(Unit(u, null));
+            foreach (var n in frei)
+            {
+                var w = Wort(n, 14.5 * f, FontWeights.Bold, stil.Text);
+                w.Margin = new Thickness(0, 0, 12 * f, 4 * f);
+                reihe.Children.Add(w);
+            }
+            Punkt(Wagen, rat is not null ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe);
+        }
+        Dazu(Wort(text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
+        if (offen.Count > 0)
+        {
+            var reihe = new WrapPanel();
+            foreach (var u in offen) reihe.Children.Add(Unit(u, $"{u.Kosten} {Lang.T("Gold", "gold", lang)}"));
+            Punkt(Lupe, Lang.T("Fehlt noch", "Still missing", lang), stil.Violett, reihe);
+        }
+        if (state.Verkauf.Count > 0)
+        {
+            var liste = new StackPanel();
+            foreach (var v in state.Verkauf)
+            {
+                var zahl = Wort($"{v.Platz}", 14 * f, FontWeights.Bold, Brushes.White);
+                zahl.HorizontalAlignment = HorizontalAlignment.Center;
+                var kreis = new Border { Width = 24 * f, Height = 24 * f, CornerRadius = new CornerRadius(12 * f), Background = Kachel.Fest(204, 13, 26), Margin = new Thickness(0, 0, 7 * f, 0), VerticalAlignment = VerticalAlignment.Top, Child = zahl };
+                var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = stil.Text };
+                tb.Inlines.Add(new Run(v.Unit.Length == 0 ? $"{Lang.T("Bankplatz", "Bench slot", lang)} {v.Platz}  " : v.Unit + "  ") { FontSize = 14.5 * f, FontWeight = FontWeights.Bold });
+                tb.Inlines.Add(new Run(v.Grund) { FontSize = 13 * f, Foreground = stil.Zweit });
+                var reihe = new DockPanel { Margin = new Thickness(0, 0, 0, 4 * f) };
+                DockPanel.SetDock(kreis, Dock.Left);
+                reihe.Children.Add(kreis);
+                reihe.Children.Add(tb);
+                liste.Children.Add(reihe);
+            }
+            Punkt(Minus, Lang.T("Verkaufen", "Sell", lang), stil.Rot, liste);
+        }
+        if (rat is not null && tipp is null)
+        {
+            var items = rat.ItemsTipp;
+            if (items is not null && state.ItemRat is { } ir && state.ItemLage is { } lage && ItemPlaner.Ueberholt(items, ir, lage, store.Items)) items = null;
+            Hinweis("Items", items, stil.Blau);
+            Hinweis("Board", rat.BoardTipp, stil.Orange);
+            Hinweis(pivot ? "Pivot" : Lang.T("Einschätzung", "Note", lang), rat.Pivot.Grund, pivot ? stil.Rot : stil.Zweit);
+        }
+        if (!laedt) Dazu(Wort(rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Ctrl+Alt+F" : "Ctrl+Alt+F", 11 * f, FontWeights.Normal, stil.Zweit), 7);
+        return karte;
+    }
+}

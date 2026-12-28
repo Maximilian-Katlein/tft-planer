@@ -86,20 +86,21 @@ struct BauZeile: View {
     let rat: ItemRat
     var sprache: Sprache = .de
     var skala: CGFloat = 1
+    @Environment(\.overlayStil) private var stil
 
     private func bild(_ n: String, _ g: CGFloat = 22) -> some View {
         Image(nsImage: Daten.bild(n)).resizable().frame(width: g * skala, height: g * skala)
             .clipShape(RoundedRectangle(cornerRadius: 4)).help(ItemBuch.name(n))
     }
 
-    private func wort(_ t: String, _ farbe: Color = tinte) -> some View {
-        Text(t).font(.system(size: 11.5 * skala, weight: .bold)).foregroundStyle(farbe).fixedSize()
+    private func wort(_ t: String, _ farbe: Color? = nil) -> some View {
+        Text(t).font(.system(size: 11.5 * skala, weight: .bold)).foregroundStyle(farbe ?? stil.text).fixedSize()
     }
 
     private func ziel(_ s: ItemSchritt) -> some View {
         HStack(spacing: 4 * skala) {
             bild(s.item.bild)
-            Image(systemName: "arrow.right").font(.system(size: 9 * skala, weight: .bold)).foregroundStyle(.secondary)
+            Image(systemName: "arrow.right").font(.system(size: 9 * skala, weight: .bold)).foregroundStyle(stil.zweit)
             UnitBild(unit: s.unit, groesse: 22 * skala)
         }
     }
@@ -107,10 +108,10 @@ struct BauZeile: View {
     @ViewBuilder private func schritt(_ s: ItemSchritt) -> some View {
         HStack(spacing: 4 * skala) {
             if case .bauen(let a, let b) = s.status {
-                wort(L("Bauen", "Build", sprache), bauFarbe)
+                wort(L("Bauen", "Build", sprache), stil.orange)
                 bild(a, 18); wort("+"); bild(b, 18); wort("=")
             } else {
-                wort(L("Anlegen", "Equip", sprache), bauFarbe)
+                wort(L("Anlegen", "Equip", sprache), stil.orange)
             }
             ziel(s)
         }
@@ -128,37 +129,9 @@ struct BauZeile: View {
                     ForEach(Array(f.enumerated()), id: \.offset) { _, k in bild(k, 18) }
                 }
             } else {
-                wort(L("Alle Items dieser Phase sitzen.", "All items for this phase are done.", sprache), hakenFarbe)
+                wort(L("Alle Items dieser Phase sitzen.", "All items for this phase are done.", sprache), stil.gruen)
             }
         }
-    }
-}
-
-struct KaufChip: View {
-    let unit: UnitInfo
-    var skala: CGFloat = 1.0
-    var body: some View {
-        HStack(spacing: 4) {
-            UnitBild(unit: unit, groesse: 19 * skala)
-            Text(unit.name).font(.system(size: 11.5 * skala, weight: .semibold)).lineLimit(1)
-        }
-        .padding(.leading, 2).padding(.trailing, 6).padding(.vertical, 2)
-        .background(Color(red: 0.90, green: 0.96, blue: 0.92))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(red: 0.10, green: 0.48, blue: 0.26).opacity(0.35), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-    }
-}
-
-struct TextKaufChip: View {
-    let name: String
-    var skala: CGFloat = 1.0
-    var body: some View {
-        Text(name)
-            .font(.system(size: 11.5 * skala, weight: .semibold)).lineLimit(1)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Color(red: 0.90, green: 0.96, blue: 0.92))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(red: 0.10, green: 0.48, blue: 0.26).opacity(0.35), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -189,6 +162,7 @@ struct Leiste: View {
     var verfuegbareBreite: CGFloat = 650
     var wechselText: String? = nil
     var itemRat: ItemRat? = nil
+    @Environment(\.overlayStil) private var stil
 
     private func status(_ k: Kit) -> [ItemStatus]? {
         guard let itemRat, let i = itemRat.kits.firstIndex(where: { $0.unit.bild == k.unit.bild && $0.items.map(\.bild) == k.items.map(\.bild) }) else { return nil }
@@ -202,7 +176,7 @@ struct Leiste: View {
         return "\(n.ab) \(n.kurz)"
     }
 
-    private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
+    private var vertikalModus: Bool { verfuegbareBreite < 470 * max(1, fontSkala) && !schmal }
 
     @ViewBuilder private func itemHinweis(_ f: CGFloat) -> some View {
         if let itemRat {
@@ -213,7 +187,7 @@ struct Leiste: View {
     }
 
     var body: some View {
-        let f = min(max(fontSkala, 0.75), 1.35)
+        let f = min(max(fontSkala, schriftBereich.lowerBound), schriftBereich.upperBound)
         Group {
             if vertikalModus {
                 // Tall / narrow sidebar mode: colored top header bar + wrapping units & kits below
@@ -245,10 +219,10 @@ struct Leiste: View {
                         }
                         itemHinweis(f)
                         Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
-                            .font(.system(size: 11 * f)).foregroundStyle(.secondary)
+                            .font(.system(size: 11 * f)).foregroundStyle(stil.zweit)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.horizontal, 12).padding(.vertical, 8).modifier(Lesbar(stil: stil))
                 }
             } else {
                 // Horizontal mode: colored left badge + fluid wrapping body
@@ -267,7 +241,7 @@ struct Leiste: View {
                         Text(phase.ziel)
                             .font(.system(size: 13 * f, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                             .padding(.horizontal, 12).padding(.vertical, 10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading).modifier(Lesbar(stil: stil))
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -277,7 +251,7 @@ struct Leiste: View {
                                 Spacer(minLength: 4)
                                 Text("→ \(danach)")
                                     .font(.system(size: 11 * f, weight: .medium))
-                                    .foregroundStyle(.secondary).lineLimit(1)
+                                    .foregroundStyle(stil.zweit).lineLimit(1)
                             }
                             FlowLayout(spacing: 6, lineSpacing: 4) {
                                 ForEach(phase.board, id: \.self) { u in
@@ -293,287 +267,23 @@ struct Leiste: View {
                                 }
                                 Spacer(minLength: 4)
                                 Text(wechselText ?? "Pivot: \(comp.pivotKurz)")
-                                    .font(.system(size: 11 * f)).foregroundStyle(.secondary)
+                                    .font(.system(size: 11 * f)).foregroundStyle(stil.zweit)
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
                             itemHinweis(f)
                         }
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading).modifier(Lesbar(stil: stil))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .foregroundStyle(tinte)
+        .foregroundStyle(stil.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.95))
+        .background(Color.white.opacity(stil.deckkraft))
         .clipShape(RoundedRectangle(cornerRadius: 11))
-        .environment(\.colorScheme, .light)
-    }
-}
-
-struct LiveFeedbackZeile: View {
-    let comp: Comp
-    let rat: LiveRat?
-    let shopTreffer: [UnitInfo]
-    let ocrStand: HudStand?
-    let laedt: Bool
-    let fehler: String?
-    let modell: CoachModell
-    let autoBeiRunde: Bool
-    let schmal: Bool
-    var sprache: Sprache = .de
-    var fontSkala: CGFloat = 1.0
-    var verfuegbareBreite: CGFloat = 650
-    var sofortTipp: String? = nil
-    var verkauf: [Verkauf] = []
-    var gewechselt = false
-    var itemRat: ItemRat? = nil
-    var itemLage: ItemLage? = nil
-
-    private var itemsTipp: String? {
-        guard let t = rat?.itemsTipp else { return nil }
-        if let itemRat, let itemLage, ItemPlaner.ueberholt(t, rat: itemRat, lage: itemLage) { return nil }
-        return t
-    }
-
-    private var pivotTaste: String { gewechselt ? L("⌃⌥P zurück", "⌃⌥P undo", sprache) : "⌃⌥P" }
-    private var vertikalModus: Bool { verfuegbareBreite < 470 && !schmal }
-
-    private var badgeFarbe: Color {
-        if let rat { return rat.aktion.farbe }
-        if !shopTreffer.isEmpty { return LiveAktion.kaufen.farbe }
-        return LiveAktion.halten.farbe
-    }
-
-    private var badgeTitel: String {
-        if laedt { return L("Prüfe…", "Checking…", sprache) }
-        if let rat { return rat.aktion.titel(fuer: sprache) }
-        if !shopTreffer.isEmpty { return "Shop" }
-        return "Live"
-    }
-
-    private var standZeile1: String? {
-        var t: [String] = []
-        if let l = rat?.level ?? ocrStand?.level { t.append("Lv \(l)") }
-        if let g = rat?.gold ?? ocrStand?.gold { t.append("\(g)g") }
-        return t.isEmpty ? nil : t.joined(separator: " · ")
-    }
-
-    private var standZeile2: String? { rat?.hp.map { "\($0) HP" } }
-
-    private var gezeigteUnits: [UnitInfo] {
-        var erg: [UnitInfo] = []
-        var gesehen = Set<String>()
-        for u in (rat?.kaufUnits ?? []) + shopTreffer where gesehen.insert(u.bild).inserted {
-            erg.append(u)
-        }
-        return Array(erg.prefix(5))
-    }
-
-    private var freieKaeufe: [String] { Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) }
-
-    private var haupttext: String {
-        if laedt, let sofortTipp { return sofortTipp }
-        if let rat { return rat.empfehlung }
-        if let fehler { return fehler }
-        if !shopTreffer.isEmpty {
-            return L("Passende Units im Shop — ⌃⌥F für volle Board- & Pivot-Analyse", "Matching units in shop — press ⌃⌥F for full board & pivot analysis", sprache)
-        }
-        return autoBeiRunde
-            ? L("Coach (\(modell.titel)) bereit — prüft bei Rundenwechsel & per ⌃⌥F", "Coach (\(modell.titel)) ready — checks on round change & via ⌃⌥F", sprache)
-            : L("Coach (\(modell.titel)) bereit — ⌃⌥F für sofortige Empfehlung", "Coach (\(modell.titel)) ready — press ⌃⌥F for instant advice", sprache)
-    }
-
-    var body: some View {
-        let f = min(max(fontSkala, 0.75), 1.35)
-        Group {
-            if vertikalModus {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 6) {
-                        if laedt {
-                            Image(systemName: "sparkle").font(.system(size: 11 * f, weight: .bold)).symbolEffect(.pulse, isActive: laedt)
-                        }
-                        Text(badgeTitel).font(.system(size: 13.5 * f, weight: .bold))
-                        if let s1 = standZeile1 {
-                            Text(s1).font(.system(size: 11 * f, weight: .semibold).monospacedDigit()).opacity(0.92)
-                        }
-                        if let s2 = standZeile2 {
-                            Text("· \(s2)").font(.system(size: 11 * f, weight: .medium).monospacedDigit()).opacity(0.9)
-                        }
-                        Spacer()
-                        pivotPill(f: f, aufFarbe: true)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(badgeFarbe)
-
-                    liveInhalt(f: f, zeigePivotOben: false)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .clipped()
-                }
-            } else {
-                HStack(spacing: 0) {
-                    VStack(spacing: 1) {
-                        HStack(spacing: 3) {
-                            if laedt {
-                                Image(systemName: "sparkle")
-                                    .font(.system(size: (schmal ? 10 : 11) * f, weight: .bold))
-                                    .symbolEffect(.pulse, isActive: laedt)
-                            }
-                            Text(badgeTitel).font(.system(size: (schmal ? 11.5 : 13.5) * f, weight: .bold)).lineLimit(1)
-                        }
-                        if !schmal {
-                            if let s1 = standZeile1 {
-                                Text(s1).font(.system(size: 10.5 * f, weight: .semibold).monospacedDigit()).opacity(0.92).lineLimit(1)
-                            }
-                            if let s2 = standZeile2 {
-                                Text(s2).font(.system(size: 10 * f, weight: .medium).monospacedDigit()).opacity(0.88).lineLimit(1)
-                            }
-                        }
-                    }
-                    .foregroundStyle(.white)
-                    .frame(width: (schmal ? 64 : 82) * f)
-                    .frame(maxHeight: .infinity)
-                    .background(badgeFarbe)
-
-                    if schmal {
-                        HStack(spacing: 6) {
-                            if !gezeigteUnits.isEmpty {
-                                HStack(spacing: 3) {
-                                    ForEach(gezeigteUnits.prefix(2), id: \.self) { KaufChip(unit: $0, skala: f) }
-                                }
-                            }
-                            Text(haupttext)
-                                .font(.system(size: 11.5 * f, weight: .medium))
-                                .foregroundStyle(fehler != nil && rat == nil ? Color(red: 0.72, green: 0.12, blue: 0.16) : tinte)
-                                .lineLimit(2).minimumScaleFactor(0.8)
-                            Spacer(minLength: 2)
-                            if let rat, rat.pivot.empfohlen {
-                                Text("Pivot \(pivotTaste)")
-                                    .font(.system(size: 10.5 * f, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 6).padding(.vertical, 3)
-                                    .background(LiveAktion.pivot.farbe)
-                                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                            }
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    } else {
-                        liveInhalt(f: f, zeigePivotOben: true)
-                            .padding(.horizontal, 13).padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .clipped()
-                    }
-                }
-            }
-        }
-        .foregroundStyle(tinte)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(rat?.pivot.empfohlen == true ? Color(red: 1.0, green: 0.96, blue: 0.96, opacity: 0.96) : Color.white.opacity(0.95))
-        .clipShape(RoundedRectangle(cornerRadius: 11))
-        .environment(\.colorScheme, .light)
-    }
-
-    @ViewBuilder private func liveInhalt(f: CGFloat, zeigePivotOben: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if zeigePivotOben || !gezeigteUnits.isEmpty || !freieKaeufe.isEmpty {
-                HStack(alignment: .top, spacing: 6) {
-                    if !gezeigteUnits.isEmpty || !freieKaeufe.isEmpty {
-                        FlowLayout(spacing: 5, lineSpacing: 4) {
-                            Text(rat != nil ? L("Kaufen:", "Buy:", sprache) : "Shop:")
-                                .font(.system(size: 11.5 * f, weight: .bold))
-                                .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.26))
-                                .padding(.top, 3)
-                            ForEach(gezeigteUnits, id: \.self) { KaufChip(unit: $0, skala: f) }
-                            ForEach(freieKaeufe, id: \.self) { TextKaufChip(name: $0, skala: f) }
-                        }
-                    } else if zeigePivotOben {
-                        Text(rat != nil ? L("Live-Empfehlung", "Live Advice", sprache) : "Coach · \(modell.titel)")
-                            .font(.system(size: 11.5 * f, weight: .bold))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    if zeigePivotOben { pivotPill(f: f, aufFarbe: false) }
-                }
-            }
-
-            Text(haupttext)
-                .font(.system(size: 13.5 * f, weight: .semibold))
-                .foregroundStyle(fehler != nil && rat == nil ? Color(red: 0.72, green: 0.12, blue: 0.16) : tinte)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if !verkauf.isEmpty {
-                (Text(L("Verkaufen: ", "Sell: ", sprache)).font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.8, green: 0.05, blue: 0.1))
-                 + Text(verkauf.map { "\($0.unit.isEmpty ? L("Bankplatz", "Bench slot", sprache) + " \($0.platz)" : "\($0.unit) (\(L("Platz", "slot", sprache)) \($0.platz))")\($0.grund.isEmpty ? "" : ", \($0.grund)")" }.joined(separator: " · ")).font(.system(size: 12 * f)))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let rat, !(laedt && sofortTipp != nil), (itemsTipp != nil || rat.boardTipp != nil || !rat.pivot.grund.isEmpty) {
-                Divider().opacity(0.5)
-                VStack(alignment: .leading, spacing: 4) {
-                    if let items = itemsTipp {
-                        (Text("Items: ").font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.11, green: 0.37, blue: 0.82))
-                         + Text(items).font(.system(size: 12 * f)))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let board = rat.boardTipp {
-                        (Text("Board: ").font(.system(size: 11.5 * f, weight: .bold)).foregroundStyle(Color(red: 0.72, green: 0.29, blue: 0))
-                         + Text(board).font(.system(size: 12 * f)))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !rat.pivot.grund.isEmpty {
-                        (Text(rat.pivot.empfohlen ? "Pivot: " : L("Einschätzung: ", "Note: ", sprache))
-                            .font(.system(size: 11.5 * f, weight: .bold))
-                            .foregroundStyle(rat.pivot.empfohlen ? LiveAktion.pivot.farbe : Color.secondary)
-                         + Text(rat.pivot.grund).font(.system(size: 11.5 * f)).foregroundStyle(.secondary))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func pivotZiel(_ rat: LiveRat) -> String {
-        if let i = rat.pivotCompIndex, Daten.plan.comps.indices.contains(i) { return Daten.plan.comps[i].fuer(sprache).name }
-        return rat.pivot.comp ?? comp.pivotKurz
-    }
-
-    @ViewBuilder private func pivotPill(f: CGFloat, aufFarbe: Bool) -> some View {
-        if let rat, rat.pivot.empfohlen {
-            HStack(spacing: 4) {
-                Text("Pivot → \(pivotZiel(rat))")
-                    .font(.system(size: 11 * f, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                Text(pivotTaste)
-                    .font(.system(size: 10 * f, weight: .bold).monospacedDigit())
-                    .padding(.horizontal, 4).padding(.vertical, 1)
-                    .background(Color.white.opacity(0.22))
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(aufFarbe ? Color.black.opacity(0.28) : LiveAktion.pivot.farbe)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-        } else if let rat, rat.dauerMs != nil {
-            HStack(spacing: 5) {
-                Text(L("Bleiben", "Stay", sprache))
-                    .font(.system(size: 11 * f, weight: .bold))
-                    .foregroundStyle(aufFarbe ? .white : Color(red: 0.10, green: 0.48, blue: 0.26))
-                if let ms = rat.dauerMs {
-                    Text(String(format: "%.1fs · ⌃⌥F", Double(ms) / 1000))
-                        .font(.system(size: 10.5 * f).monospacedDigit())
-                        .foregroundStyle(aufFarbe ? .white.opacity(0.85) : .secondary)
-                }
-            }
-        } else {
-            Text("⌃⌥F")
-                .font(.system(size: 10.5 * f, weight: .semibold))
-                .foregroundStyle(aufFarbe ? .white.opacity(0.85) : .secondary)
-        }
+        .environment(\.colorScheme, stil.hell ? .dark : .light)
     }
 }
 
@@ -653,44 +363,64 @@ final class GriffNSView: NSView {
 
 struct LeisteLive: View {
     @ObservedObject var z: Zustand
+
+    private func plan(_ breite: CGFloat, schmal: Bool) -> some View {
+        Leiste(
+            comp: z.comp.fuer(z.sprache),
+            index: z.phase,
+            runde: z.vonHand ? nil : z.runde?.text,
+            schmal: schmal,
+            sprache: z.sprache,
+            fontSkala: z.skala,
+            verfuegbareBreite: breite,
+            wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache),
+            itemRat: z.itemRat
+        )
+    }
+
+    private func anweisung(_ breite: CGFloat, skala: CGFloat = 1) -> some View {
+        LiveFeedbackZeile(
+            comp: z.comp.fuer(z.sprache),
+            rat: z.teilRat ?? z.rat,
+            shopTreffer: z.shopTreffer,
+            ocrStand: z.ocrStand,
+            laedt: z.coachLaedt,
+            fehler: z.coachFehler,
+            modell: z.modell,
+            autoBeiRunde: z.autoBeiRunde,
+            schmal: z.schmal,
+            sprache: z.sprache,
+            fontSkala: z.skala * skala,
+            verfuegbareBreite: breite,
+            sofortTipp: z.teilRat == nil ? z.sofortTipp : nil,
+            verkauf: z.verkauf,
+            gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex,
+            itemRat: z.itemRat,
+            itemLage: z.itemLage,
+            fehlt: z.fehlt
+        )
+    }
+
     var body: some View {
         GeometryReader { geo in
+            let b = geo.size.width
             ZStack(alignment: .bottomTrailing) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Leiste(
-                        comp: z.comp.fuer(z.sprache),
-                        index: z.phase,
-                        runde: z.vonHand ? nil : z.runde?.text,
-                        schmal: z.schmal,
-                        sprache: z.sprache,
-                        fontSkala: z.skala,
-                        verfuegbareBreite: geo.size.width,
-                        wechselText: z.wechsel?.hinweis(Daten.plan.comps, z.sprache),
-                        itemRat: z.itemRat
-                    )
-                    if z.liveAktiv {
-                        LiveFeedbackZeile(
-                            comp: z.comp.fuer(z.sprache),
-                            rat: z.teilRat ?? z.rat,
-                            shopTreffer: z.shopTreffer,
-                            ocrStand: z.ocrStand,
-                            laedt: z.coachLaedt,
-                            fehler: z.coachFehler,
-                            modell: z.modell,
-                            autoBeiRunde: z.autoBeiRunde,
-                            schmal: z.schmal,
-                            sprache: z.sprache,
-                            fontSkala: z.skala,
-                            verfuegbareBreite: geo.size.width,
-                            sofortTipp: z.teilRat == nil ? z.sofortTipp : nil,
-                            verkauf: z.verkauf,
-                            gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex,
-                            itemRat: z.itemRat,
-                            itemLage: z.itemLage
-                        )
+                Group {
+                    if !z.liveAktiv {
+                        plan(b, schmal: z.schmal)
+                    } else if z.schmal {
+                        VStack(spacing: 5) { anweisung(b); plan(b, schmal: true) }
+                    } else {
+                        ViewThatFits(in: .vertical) {
+                            VStack(spacing: 5) { anweisung(b); plan(b, schmal: false) }
+                            VStack(spacing: 5) { anweisung(b); plan(b, schmal: true) }
+                            anweisung(b)
+                            anweisung(b, skala: 0.85)
+                            anweisung(b, skala: 0.7)
+                        }
                     }
                 }
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .frame(width: b, height: geo.size.height, alignment: .topLeading)
 
                 if !z.gesperrt {
                     GroessenGriffView(z: z)
@@ -699,6 +429,7 @@ struct LeisteLive: View {
                 }
             }
         }
+        .environment(\.overlayStil, OverlayStil(deckkraft: z.deckkraft))
     }
 }
 
@@ -908,7 +639,8 @@ struct CompsSeite: View {
                     Button(z.boardKalibrieren ? L("Board fertig", "Board Done", s) : L("Board kalibrieren", "Calibrate Board", s)) { z.boardKalibrierenUmschalten() }
                     Button(L("Auto-Board", "Auto Board", s)) { z.boardPerVisionErkennen() }
                     Toggle(L("Sperren", "Lock", s), isOn: $z.gesperrt).toggleStyle(.checkbox)
-                    Text(L("Schrift", "Text", s)); Slider(value: $z.skala, in: 0.75...1.35).frame(width: 90)
+                    Text(L("Schrift", "Text", s)); Slider(value: $z.skala, in: schriftBereich).frame(width: 90)
+                    Text(L("Hintergrund", "Background", s)); Slider(value: $z.deckkraft, in: 0...1).frame(width: 90).help(L("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", s))
                     Spacer()
                     Text(z.status).font(.system(size: 12.5)).lineLimit(2)
                 }

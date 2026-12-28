@@ -28,6 +28,10 @@ public sealed class AppState : INotifyPropertyChanged
     private bool _kopiert;
     private string _status = "Bereit";
     private double _skala;
+    private double _deckkraft;
+    private readonly Lesespeicher<Runde?> _rundenLeser = new();
+    private readonly Lesespeicher<HudStand> _shopLeser = new();
+    private readonly PlatzTakt _platzTakt = new();
     private bool _gesperrt;
     private bool _liveAktiv;
     private bool _autoBeiRunde;
@@ -88,7 +92,9 @@ public sealed class AppState : INotifyPropertyChanged
         _dispatcher = dispatcher;
 
         _compIndex = Math.Clamp(settings.CompIndex, 0, Math.Max(0, store.Plan.Comps.Count - 1));
-        _skala = Math.Clamp(settings.Skala <= 0 ? 0.9 : settings.Skala, 0.45, 1.6);
+        if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.SchriftNeu = true; }
+        _skala = Math.Clamp(settings.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
+        _deckkraft = Math.Clamp(settings.Deckkraft, 0, 1);
         _liveAktiv = settings.LiveAktiv;
         _autoBeiRunde = settings.AutoBeiRunde;
         _gesperrt = settings.Gesperrt;
@@ -155,7 +161,7 @@ public sealed class AppState : INotifyPropertyChanged
         get => _skala;
         set
         {
-            var clamped = Math.Clamp(value, 0.75, 1.35);
+            var clamped = Math.Clamp(value, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
             if (Math.Abs(_skala - clamped) > 0.001)
             {
                 _skala = clamped;
@@ -163,9 +169,26 @@ public sealed class AppState : INotifyPropertyChanged
                 Settings.Save();
                 OnPropertyChanged();
                 RefreshOverlays();
+                if (Schmal) _overlay?.SyncBounds();
             }
         }
     }
+
+    public double Deckkraft
+    {
+        get => _deckkraft;
+        set
+        {
+            if (!Set(ref _deckkraft, Math.Clamp(value, 0, 1))) return;
+            Settings.Deckkraft = _deckkraft;
+            Settings.Save();
+            RefreshOverlays();
+        }
+    }
+
+    public List<UnitInfo> Fehlt => (TeilRat ?? Rat) is { } r
+        ? Comp.Fehlend(r.Fehlt, OcrStand?.Level ?? r.Level, PhaseIndex, Store, _einkauf.Gekauft.Except(r.GekauftVorher).ToHashSet())
+        : [];
 
     public bool Gesperrt
     {
@@ -450,7 +473,7 @@ public sealed class AppState : INotifyPropertyChanged
             if (!Partien.Laeuft) continue;
             var region = CurrentRegion;
             var comp = Comp;
-            bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3;
+            bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3, erwartet = Partien.PlatzErwartet;
             (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items) hit = default;
             try
             {
@@ -458,9 +481,9 @@ public sealed class AppState : INotifyPropertyChanged
                 {
                     using var bild = await GameWindow.CaptureAsync(region, ScreenService);
                     if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null);
-                    int? platz = spaet ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
                     using var img = ScreenService.ToImage(bild.Bild);
                     var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
+                    int? platz = spaet && _platzTakt.Faellig(items?.ImSpiel, erwartet) ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
                     return (true, platz, platz is null && !faellig ? null : ScreenService.EncodeJpeg(img), items);
                 }, ct);
             }
@@ -787,7 +810,7 @@ public sealed class AppState : INotifyPropertyChanged
         Settings.OverlayLeft = left;
         Settings.OverlayTop = top;
         Settings.OverlayWidth = Math.Clamp(width, 280, 1200);
-        Settings.OverlayHeight = Math.Clamp(height, 95, 760);
+        Settings.OverlayHeight = Math.Clamp(height, 95, 900);
         Settings.Save();
     }
 
@@ -812,7 +835,7 @@ public sealed class AppState : INotifyPropertyChanged
                     var region = CurrentRegion;
                     Runde? readRound;
                     using (var regionBmp = ScreenService.CaptureRegion(region))
-                        readRound = await ScreenService.RecognizeRoundAsync(regionBmp);
+                        readRound = await _rundenLeser.LiesAsync(ScreenService.Grau(regionBmp), DateTime.Now, () => ScreenService.RecognizeRoundAsync(regionBmp));
                     if (ct.IsCancellationRequested) return;
 
                     var confirmed = debouncer.Next(readRound);
@@ -830,13 +853,14 @@ public sealed class AppState : INotifyPropertyChanged
                     {
                         HudStand hud;
                         using (var strip = ScreenService.CaptureShopStrip(game ?? ScreenService.ActiveScreen(region).Bounds))
-                            hud = await ScreenService.RecognizeShopAndHudAsync(strip, Store);
+                            hud = await _shopLeser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store));
                         if (ct.IsCancellationRequested) return;
                         await _dispatcher.InvokeAsync(() =>
                         {
                             _einkauf.Neu(hud.ShopAlle);
-                            OcrStand = hud;
-                            ShopTreffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
+                            if (!hud.Gleicht(OcrStand)) OcrStand = hud;
+                            var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
+                            if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
                         });
                     }
                 }
@@ -905,7 +929,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = teil; }));
@@ -913,7 +937,7 @@ public sealed class AppState : INotifyPropertyChanged
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current()) return;
-                    Rat = result;
+                    Rat = result with { GekauftVorher = gekauft };
                     if (result.Traeger.Count > 0)
                     {
                         _gedaechtnis.Benannt(gefragt, result.Traeger, Store.ChampionKey);

@@ -424,6 +424,9 @@ public sealed record LiveRat(
     public IReadOnlyList<BankPlatz?> Bank { get; init; } = [];
     public IReadOnlyList<Verkauf> Verkaufen { get; init; } = [];
     public IReadOnlyList<BankPlatz?> Traeger { get; init; } = [];
+    public IReadOnlyList<string> Fehlt { get; init; } = [];
+    public string? Schritt { get; init; }
+    public IReadOnlyCollection<string> GekauftVorher { get; init; } = [];
 
     public string? StandKurz
     {
@@ -528,6 +531,8 @@ public sealed record LiveRat(
                 finalAktion, runde, level, gold, hp, kaufen, empfehlung, itemsTipp, boardTipp, HexOrdnung.Entzerren(aufstellung),
                 new PivotHinweis(pivotEmpfohlen, pivotComp, pivotGrund), pivotIdx, dauerMs)
             {
+                Schritt = KurzerSchritt(ReadString(root, "schritt")),
+                Fehlt = ReadArray(root, "fehlt").Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList(),
                 Bank = ReadArray(root, "bank").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
                 Traeger = ReadArray(root, "traeger").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
                 Verkaufen = ReadArray(root, "verkaufen")
@@ -553,7 +558,16 @@ public sealed record LiveRat(
         }
         return new LiveRat(LiveAktionExtensions.Parse(DoneString(text, "aktion") ?? "HALTEN"), DoneString(text, "runde"),
             DoneInt(text, "level"), DoneInt(text, "gold"), DoneInt(text, "hp"), kaufen, empfehlung, null, null,
-            previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null);
+            previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null)
+        {
+            Schritt = KurzerSchritt(DoneString(text, "schritt")), Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? []
+        };
+    }
+
+    private static string? KurzerSchritt(string? s)
+    {
+        var t = (s ?? "").Trim().Trim('.', '!', ' ');
+        return t.Length is 0 or > 48 || t.Equals("null", StringComparison.OrdinalIgnoreCase) ? null : t;
     }
 
     private static string? Capture(string text, string pattern)
@@ -662,6 +676,8 @@ public static class HudFeld
 public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
     public List<string> ShopAlle { get; init; } = [];
+
+    public bool Gleicht(HudStand? b) => b is not null && Level == b.Level && Gold == b.Gold && ShopNamen.SequenceEqual(b.ShopNamen) && ShopAlle.SequenceEqual(b.ShopAlle);
 
     public HudStand WithShop(IEnumerable<string> lines, DataStore store)
     {
@@ -909,7 +925,9 @@ public sealed class DataStore
 public sealed class AppSettings
 {
     public int CompIndex { get; set; } = 0;
-    public double Skala { get; set; } = 0.9;
+    public double Skala { get; set; } = 1.1;
+    public bool SchriftNeu { get; set; }
+    public double Deckkraft { get; set; } = 0.95;
     public bool LiveAktiv { get; set; } = true;
     public bool AutoBeiRunde { get; set; } = true;
     public bool Gesperrt { get; set; } = false;

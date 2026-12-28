@@ -27,7 +27,8 @@ public sealed record CoachRequest(
     BankAnfrage? Bank = null,
     Wechsel? Wechsel = null,
     ItemLage? ItemLage = null,
-    IReadOnlyList<Traeger>? Gefragt = null);
+    IReadOnlyList<Traeger>? Gefragt = null,
+    IReadOnlyList<UnitInfo>? Fehlt = null);
 
 public sealed record BankAnfrage(Image<Rgba32> Streifen, Image<Rgba32> Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -182,8 +183,8 @@ public sealed class ClaudeCoach
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
-        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
-        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, schritt, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, fehlt, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """;
 
     public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang) => EnsureSession(model, plan, lang, wissen, rang);
@@ -327,13 +328,14 @@ public sealed class ClaudeCoach
         4. Wenn kein TFT-Spielbildschirm sichtbar ist, setze aktion="HALTEN", kaufen=[], empfehlung="{{noBoardText}}", aufstellung=[], pivot.empfohlen=false.
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
-        7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
+        7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "empfehlung" sagt, wie es danach weitergeht. Keine Rückfragen, keine Hinweise auf Messfehler.
         8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
+        13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -343,13 +345,15 @@ public sealed class ClaudeCoach
           "hp": 74 oder null,
           "aktion": "KAUFEN" | "ROLLEN" | "LEVELN" | "HALTEN" | "PIVOT",
           "kaufen": ["Unit1", "Unit2"],
-          "empfehlung": "Maximal 210 Zeichen auf {{answerLang}} (kaufen, rollen/leveln, Goldgrenze).",
+          "schritt": "Der nächste Klick als Befehl auf {{answerLang}}, höchstens 32 Zeichen, mit Stopp, z. B. {{(lang == AppLanguage.En ? "Roll down to 20 gold" : "Rolle bis 20 Gold")}}",
+          "empfehlung": "Maximal 170 Zeichen auf {{answerLang}}: was danach kommt und warum, konkret und ohne den schritt zu wiederholen.",
           "items": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "board": "Maximal 110 Zeichen auf {{answerLang}}" oder null,
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
           "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
           "traeger": ["Vayne 90", "Zac 85"],
+          "fehlt": ["Unit3"],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -430,6 +434,7 @@ public sealed class ClaudeCoach
         }
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
         var regeln = Wissen.Select(SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp), store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
+        contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));
         contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
         if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store));
         if (regeln.Count > 0)
@@ -867,6 +872,7 @@ public sealed class MetaResearchAgent
         }
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
+        Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
         Erlaubte Items, exakt so geschrieben: {{string.Join(", ", itemNames)}}.
         """;
     }

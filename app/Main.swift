@@ -4,7 +4,9 @@ import Carbon.HIToolbox
 import ScreenCaptureKit
 import Vision
 
-func erkenne(_ bild: CGImage) -> Runde? {
+func erkenne(_ bild: CGImage) -> Runde? { leseRunde(bild).wert }
+
+func leseRunde(_ bild: CGImage) -> Lesung<Runde?> {
     let r = VNRecognizeTextRequest()
     r.recognitionLevel = .accurate
     r.usesLanguageCorrection = false
@@ -13,10 +15,10 @@ func erkenne(_ bild: CGImage) -> Runde? {
     for o in r.results ?? [] {
         for k in o.topCandidates(3) {
             if CommandLine.arguments.contains("--texte") { print("   ", k.string) }
-            if let runde = Runde.lesen(k.string) { return runde }
+            if let runde = Runde.lesen(k.string) { return Lesung(wert: runde, stellen: [HudScanner.stelle(o.boundingBox)], sicher: true) }
         }
     }
-    return nil
+    return Lesung(wert: nil)
 }
 
 final class Panel: NSPanel {
@@ -58,7 +60,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         NSSize(
             width: min(max(round(frameSize.width), 280), 1200),
-            height: min(max(round(frameSize.height), 95), 760)
+            height: min(max(round(frameSize.height), 95), 900)
         )
     }
 
@@ -87,7 +89,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var einrichten = false
     @Published var kopiert = false
     @Published var status = "Bereit"
-    @Published var skala: Double { didSet { d.set(skala, forKey: "skala") } }
+    @Published var skala: Double { didSet { d.set(skala, forKey: "skala"); if schmal, skala != oldValue { aktualisiereLeisteGroesse() } } }
+    @Published var deckkraft: Double { didSet { d.set(deckkraft, forKey: "deckkraft") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
     @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if liveAktiv { waermeCoachVor() } else { Task { await coach.kaltstellen() } } } }
@@ -131,6 +134,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard !vonHand, let itemLage else { return nil }
         return ItemPlaner.rat(comp: comp, phaseIndex: phase, lage: itemLage)
     }
+    var fehlt: [UnitInfo] {
+        guard let r = teilRat ?? rat else { return [] }
+        return comp.fehlend(r.fehlt, level: ocrStand?.level ?? r.level, phaseIndex: phase, gekauft: einkauf.gekauft.subtracting(r.gekauftVorher))
+    }
     var overlayBasisGroesse: NSSize {
         if schmal {
             return NSSize(width: 500, height: liveAktiv ? 81 : 40)
@@ -163,6 +170,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
+    private let quelle = FensterQuelle()
+    private let rundenLeser = Lesespeicher<Runde?>()
+    private let shopLeser = Lesespeicher<HudStand>()
+    private var platzTakt = PlatzTakt()
     private var gedaechtnis = ItemGedaechtnis() { didSet { if gedaechtnis.bekannt != itemLage { itemLage = gedaechtnis.bekannt } } }
     private var fensterRahmen: CGRect?
     private var oben: Double?
@@ -177,7 +188,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         self.partien = partien ?? PartienSpeicher(ordner: PartienSpeicher.standardOrdner())
         self.schluesselbund = schluesselbund
         let s = d.double(forKey: "skala")
-        skala = s == 0 ? 0.9 : min(max(s, 0.45), 1.6)
+        let schrift = d.bool(forKey: "schriftNeu") ? min(max(s, schriftBereich.lowerBound), schriftBereich.upperBound) : max(1.1, min(s, schriftBereich.upperBound))
+        skala = schrift
+        d.set(true, forKey: "schriftNeu")
+        d.set(schrift, forKey: "skala")
+        deckkraft = min(max(d.object(forKey: "deckkraft") as? Double ?? 0.95, 0), 1)
         gesperrt = d.bool(forKey: "gesperrt")
         compIndex = min(max(0, d.integer(forKey: "comp")), max(0, Daten.plan.comps.count - 1))
         liveAktiv = d.object(forKey: "liveAktiv") as? Bool ?? true
@@ -338,11 +353,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             let standard = NSRect(x: xLinks, y: topOben - 260, width: 650, height: 260)
             var rect = gespeichert("leiste_v4", standard)
             rect.size.width = min(max(rect.size.width, 280), 1200)
-            rect.size.height = min(max(rect.size.height, 95), 760)
+            rect.size.height = min(max(rect.size.height, 95), 900)
             let p = Panel(rect, stil: .resizable)
             p.delegate = leisteDelegate
             p.minSize = NSSize(width: 280, height: 95)
-            p.maxSize = NSSize(width: 1200, height: 760)
+            p.maxSize = NSSize(width: 1200, height: 900)
             p.contentView = NSHostingView(rootView: LeisteLive(z: self))
             leiste = p
             aktualisiereInteraktion()
@@ -486,7 +501,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard let p = leiste, !passeGroesseAn else { return }
         if schmal {
             let alt = p.frame
-            let neu = NSRect(x: alt.minX, y: alt.maxY - 104, width: min(alt.width, 520), height: 104)
+            let hoch = max(104, 95 * skala + 5)
+            let neu = NSRect(x: alt.minX, y: alt.maxY - hoch, width: min(alt.width, 520 * max(1, skala)), height: hoch)
             passeGroesseAn = true
             p.setFrame(neu, display: true)
             passeGroesseAn = false
@@ -504,7 +520,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func setzeLeisteGroesse(breite: CGFloat, hoehe: CGFloat) {
         guard let p = leiste else { return }
         let w = min(max(round(breite), 280), 1200)
-        let h = min(max(round(hoehe), 95), 760)
+        let h = min(max(round(hoehe), 95), 900)
         let alt = p.frame
         let neu = NSRect(x: alt.minX, y: alt.maxY - h, width: w, height: h)
         passeGroesseAn = true
@@ -727,7 +743,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if !einrichten {
                 do {
                     let bild = try await ausschnitt()
-                    let gelesen = await Task.detached { erkenne(bild) }.value
+                    let gelesen = await rundenLeser.lies(bild, leseRunde)
                     if Task.isCancelled { return }
                     if let r = b.neu(gelesen), r != runde {
                         uebernehme(r)
@@ -738,17 +754,19 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
                     if liveAktiv {
                         let shopBild = try await shopStreifen()
-                        let hud = await Task.detached { HudScanner.leseShopUndHud(shopBild) }.value
+                        let hud = await shopLeser.lies(shopBild, HudScanner.lese)
                         if Task.isCancelled { return }
-                        ocrStand = hud
                         einkauf.neu(hud.shopAlle)
-                        shopTreffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
+                        if ocrStand != hud { ocrStand = hud }
+                        let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
+                        if shopTreffer != treffer { shopTreffer = treffer }
                     } else if boardAktiv {
-                        merkeFenster(SpielFenster.finde(in: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))?.frame)
+                        merkeFenster(try await quelle.hole().spiel?.frame)
                     }
                     await sucheOberkante()
                 } catch {
                     if Task.isCancelled { return }
+                    quelle.vergiss()
                     status = L("Kein Zugriff auf den Bildschirm. Weiterschalten geht per Taste.", "No access to the screen. You can still switch phases by hotkey.", sprache)
                 }
             }
@@ -767,7 +785,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp)
             }
             guard partien.laeuft else { continue }
-            guard let bild = try? await spielBild(maxBreite: 1920) else {
+            guard let bild = try? await spielBild(maxBreite: 1920), !Bildpruefung.schwarz(bild) else {
                 if Task.isCancelled { return }
                 if fehltSeit == nil { fehltSeit = Date() }
                 if let f = fehltSeit, Date().timeIntervalSince(f) > 180 { partien.beenden(); fehltSeit = nil }
@@ -776,10 +794,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if Task.isCancelled { return }
             fehltSeit = nil
             partien.gesehen()
-            await liesItems(bild)
+            let imSpiel = await liesItems(bild)?.imSpiel
             if Task.isCancelled { return }
             let gezeigt = comp
-            let platz = (partien.aktive?.stage ?? 0) >= 3 ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
+            let suchePlatz = (partien.aktive?.stage ?? 0) >= 3 && platzTakt.faellig(imSpiel: imSpiel, erwartet: partien.platzErwartet)
+            let platz = suchePlatz ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
             if Task.isCancelled { return }
             if platz == nil, partien.bildFaellig(gezeigt), let jpg = await Task.detached(priority: .utility, operation: { PartienSpeicher.jpg(bild) }).value {
                 if Task.isCancelled { return }
@@ -789,10 +808,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
 
-    private func liesItems(_ bild: CGImage) async {
-        guard fensterRahmen != nil else { return }
+    @discardableResult private func liesItems(_ bild: CGImage) async -> ItemStand? {
+        guard fensterRahmen != nil else { return nil }
         let inhalt = bildInhalt(bild)
-        if let s = await Task.detached(priority: .utility, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value { merkeItems(s) }
+        let s = await Task.detached(priority: .utility, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
+        if let s { merkeItems(s) }
+        return s
     }
 
     func merkeItems(_ s: ItemStand) { gedaechtnis.neu(s, comp: comp, phaseIndex: phase) }
@@ -863,17 +884,19 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     rang: rang,
                     bank: bank,
                     gekauft: einkauf.gekauft,
+                    fehlt: fehlt,
                     wechsel: wechsel,
                     itemLage: itemLage,
                     gefragt: gefragt,
                     traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt)
                 )
-                let ergebnis = try await coach.analysiere(anfrage) { teil in
+                var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
                         if lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp { self.teilRat = teil }
                     }
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
+                ergebnis.gekauftVorher = anfrage.gekauft
                 rat = ergebnis
                 if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
@@ -912,10 +935,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func spielBild(maxBreite: Double = 1440) async throws -> CGImage {
-        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        if let spiel = SpielFenster.finde(in: inhalt) {
+        let (inhalt, spiel) = try await quelle.hole()
+        if let spiel {
             merkeFenster(spiel.frame)
-            return try await SpielFenster.bild(von: spiel, maxBreite: maxBreite)
+            do { return try await SpielFenster.bild(von: spiel, maxBreite: maxBreite) } catch { quelle.vergiss(); throw error }
         }
         if let r = rahmen?.frame {
             let punkt = CGPoint(x: r.midX, y: schirm.frame.maxY - r.midY)
@@ -930,14 +953,14 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         throw CoachFehler.spielNichtGefunden
     }
 
-    private func aktivesDisplay() async throws -> (NSScreen, SCShareableContent, SCContentFilter) {
+    private func aktivesDisplay() async throws -> (NSScreen, SCWindow?, SCContentFilter) {
         let s = aktiveBildschirm()
         let id = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID
-        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let (inhalt, spiel) = try await quelle.hole()
         guard let display = inhalt.displays.first(where: { $0.displayID == id }) else { throw CocoaError(.featureUnsupported) }
         let eigene = inhalt.applications.filter { $0.processID == getpid() }
         let filter = SCContentFilter(display: display, excludingApplications: eigene, exceptingWindows: [])
-        return (s, inhalt, filter)
+        return (s, spiel, filter)
     }
 
     private func ausschnitt() async throws -> CGImage {
@@ -953,12 +976,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func shopStreifen() async throws -> CGImage {
-        let (s, inhalt, filter) = try await aktivesDisplay()
+        let (s, spielfenster, filter) = try await aktivesDisplay()
         let k = SCStreamConfiguration()
         let voll = CGRect(origin: .zero, size: s.frame.size)
         let versatz = CGPoint(x: s.frame.minX, y: schirm.frame.maxY - s.frame.maxY)
-        merkeFenster(SpielFenster.finde(in: inhalt)?.frame)
-        let spiel = SpielFenster.finde(in: inhalt)?.frame.offsetBy(dx: -versatz.x, dy: -versatz.y).intersection(voll)
+        merkeFenster(spielfenster?.frame)
+        let spiel = spielfenster?.frame.offsetBy(dx: -versatz.x, dy: -versatz.y).intersection(voll)
         let flaeche = spiel.flatMap { $0.width >= 500 && $0.height >= 300 ? $0 : nil } ?? voll
         let h = flaeche.height * 0.26
         let w = flaeche.width * 0.84
@@ -1096,7 +1119,7 @@ func tastenRegistrieren() {
 
     var falsch = 0
     for n in 2...9 {
-        for schritt in 0...60 {
+        for schritt in 0...125 {
             let k = 0.75 + CGFloat(schritt) * 0.01
             for start in [12, 94, 82 * k + 12] as [CGFloat] {
                 let g = Array(repeating: CGSize(width: 49 * k, height: 50 * k), count: n)
@@ -1126,6 +1149,7 @@ func tastenRegistrieren() {
         }.frame(width: 340, height: 569)
     }.padding(20).background(Color(red: 0.25, green: 0.36, blue: 0.38))
     speichere(alle, ordner + "/leisten.png")
+    pruefeAnweisung(ordner)
     let vayne = Daten.plan.comps[2]
     func mitItems(_ traeger: [(String, [String])], _ lager: [String], _ breite: CGFloat) -> some View {
         let lage = ItemLage(traeger: traeger.enumerated().map { Traeger(unit: $1.0, sicher: true, items: $1.1, unbekannt: 0, balken: CGPoint(x: 100 * $0, y: 400), bankplatz: nil) }, lager: lager)

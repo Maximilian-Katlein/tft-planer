@@ -97,8 +97,8 @@ public static class Program
         {
             using var oben = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat);
             using var unten = b.Clone(new Rectangle((int)(b.Width * 0.08), b.Height - (int)(b.Height * 0.26), (int)(b.Width * 0.84), (int)(b.Height * 0.26)), b.PixelFormat);
-            var r = (await ocr.RecognizeRoundAsync(oben))?.Text;
-            var hud = await ocr.RecognizeShopAndHudAsync(unten, store);
+            var r = (await ocr.RecognizeRoundAsync(oben)).Wert?.Text;
+            var hud = (await ocr.RecognizeShopAndHudAsync(unten, store)).Wert;
             if (r == s.Runde) runde++; else fehl.Add($"{s.Runde}:{r}");
             if (hud.Level == s.Level) level++; else fehl.Add($"L{s.Level}:{hud.Level}");
             if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
@@ -253,7 +253,7 @@ public static class Program
             Soll(state.BoardTrapez.DistanceTo(erwartet) < 0.002, "Hexfelder liegen auf dem Spielfenster");
 
             Soll(await WarteAsync(() => state.Verkauf.Count == 2 && state.VerkaufSichtbar.Count == 2, 30), $"Coach antwortet, Verkaufsmarken: {string.Join(", ", state.Verkauf.Select(v => $"{v.Platz} {v.Unit}"))}");
-            Soll(state.Rat?.Empfehlung.StartsWith("Buy Olaf", StringComparison.Ordinal) == true, $"Empfehlung in {state.Rat?.DauerMs} ms, Fehler: {state.CoachFehler ?? "keiner"}");
+            Soll(state.Rat is { Schritt: "Buy Olaf and Taric" } && state.Fehlt.Count > 0, $"Empfehlung in {state.Rat?.DauerMs} ms, Fehler: {state.CoachFehler ?? "keiner"}");
             var protokoll = File.Exists(Path.Combine(arbeit, "claude.log")) ? File.ReadAllText(Path.Combine(arbeit, "claude.log")) : "";
             Soll(protokoll.Contains("Belegt sind genau die Pl\u00e4tze 1, 3, 5."), "Bankbild und belegte Plätze kommen beim Coach an");
             foreach (var art in new[] { "LAGE", "DETAILS" })
@@ -269,6 +269,16 @@ public static class Program
             await RuheAsync();
             Zusammen(ziel, store, breite, hoehe);
             SchreibeBildschirm(Path.Combine(ziel, "pruef-aufnahme.png"));
+            var leiste = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Single();
+            foreach (var (name, b, h, schrift, deck, schmal) in new[]
+                { ("standard", 650, 280, 1.1, 0.95, false), ("hoch", 427, 760, 1.1, 0.95, false), ("durchsichtig", 427, 760, 1.1, 0.3, false), ("gross", 760, 800, 1.6, 0.75, false), ("schmal", 520, 110, 1.1, 0.95, true) })
+            {
+                (state.Schmal, state.Skala, state.Deckkraft) = (schmal, schrift, deck);
+                (leiste.Width, leiste.Height) = (b, h);
+                await RuheAsync();
+                Schreibe(AufSpiel(Render(leiste, 2)), Path.Combine(ziel, $"pruef-leiste-{name}.png"));
+            }
+            (state.Schmal, state.Skala, state.Deckkraft) = (false, 1.1, 0.95);
             using (var hell = ScreenService.CaptureRegion(new Rectangle(0, 0, breite, hoehe)))
             using (var rein = Zeichner.Zeichne(store, Mitte(store), breite, hoehe))
                 Soll(Unterschied(hell, rein) < 0.01, "Leiste und Hexfelder fehlen in der Bildschirmaufnahme");
@@ -288,6 +298,19 @@ public static class Program
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
+    }
+
+    private static RenderTargetBitmap AufSpiel(BitmapSource bild)
+    {
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+        {
+            dc.DrawRectangle(new LinearGradientBrush(System.Windows.Media.Color.FromRgb(107, 69, 158), System.Windows.Media.Color.FromRgb(178, 158, 168), 45), null, new Rect(0, 0, bild.PixelWidth, bild.PixelHeight));
+            dc.DrawImage(bild, new Rect(0, 0, bild.PixelWidth, bild.PixelHeight));
+        }
+        var fertig = new RenderTargetBitmap(bild.PixelWidth, bild.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+        fertig.Render(v);
+        return fertig;
     }
 
     private static double Unterschied(Bitmap a, Bitmap b)
