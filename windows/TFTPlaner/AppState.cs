@@ -748,8 +748,10 @@ public sealed class AppState : INotifyPropertyChanged
     public string? SpaeherFehler { get; private set; }
 
     public RivalenWarnung? RivalenWarnung => _startLage is null || _compFest
-        ? Rivalen.Warnung(_sichtungen, Comp, Runde, OcrStand?.Gold, Wechsel is not null)
+        ? Rivalen.Warnung(_sichtungen, Comp, Runde, OcrStand?.Gold, Wechsel is not null) is { } w ? w with { Ziel = Ausweg } : null
         : null;
+
+    private int Ausweg => AugmentPlaner.Ausweg(Augments, Store.Plan.Comps, CompIndex, Store.Strategie);
 
     public IReadOnlyList<GewaehltesAugment> Augments => _augments.Genommen;
 
@@ -913,7 +915,7 @@ public sealed class AppState : INotifyPropertyChanged
             StelleUm(alt);
             MerkeWechsel();
         }
-        else Wechsle(Math.Min(Comp.PivotZu, count - 1));
+        else Wechsle(Ausweg);
         Rat = null;
         LoescheVerkauf();
         CoachFehler = null;

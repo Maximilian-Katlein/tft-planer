@@ -105,6 +105,8 @@ public sealed class StrategieTests
         Assert.Same(rat, Nach([], R32));
         Assert.Same(rat, Nach([genommen[0] with { Sicher = false }], R32));
         Assert.Same(rat, Nach(genommen, new Runde(5, 1)));
+        Assert.Equal(Comps[Qiyana].PivotZu, AugmentPlaner.Ausweg([], Comps, Qiyana, Basis));
+        Assert.Equal("reroll", Basis.Stil(Comps[AugmentPlaner.Ausweg(genommen, Comps, Qiyana, Basis)]));
         Assert.Contains(AugmentPlaner.Zeilen(genommen, [], Comps[Qiyana], Comps, Basis), z => z.StartsWith("Kein PIVOT zu") && z.Contains(Comps[Vayne].Name));
     }
 

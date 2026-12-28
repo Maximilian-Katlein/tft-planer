@@ -72,6 +72,9 @@ private struct KartenBild: View {
     soll(AugmentPlaner.ohneWiderspruch(weg, [], comps, aktuell: qiyana, runde: r32, .de) == weg && AugmentPlaner.ohneWiderspruch(weg, genommen, comps, aktuell: qiyana, runde: Runde(stage: 5, round: 1), .de) == weg, "Ohne Augment und ab Stage 5 bleibt der Wechsel frei")
     soll(AugmentPlaner.zeilen(genommen, [], comp: comps[qiyana], comps: comps).contains { $0.hasPrefix("Kein PIVOT zu") && $0.contains(comps[vayne].name) }, "Coach kennt die gesperrten Wechsel")
 
+    let ausweg = comps.indices.map { AugmentPlaner.ausweg(genommen, comps, aktuell: $0) }
+    soll(comps.indices.allSatisfy { ausweg[$0] != $0 && (b.stil(comps[$0]) != "reroll" || b.stil(comps[ausweg[$0]]) == "reroll") } && AugmentPlaner.ausweg([], comps, aktuell: qiyana) == comps[qiyana].pivotZu, "Pivot-Taste und Rivalen-Warnung zeigen auf eine Comp, die zum Augment passt")
+
     var g = AugmentGedaechtnis()
     soll(g.neu(r21, dreier) { _ in nil } && !g.neu(r21, dreier) { _ in nil }, "Angebot gemerkt")
     g.klick(x: 0.51, y: 0.5)

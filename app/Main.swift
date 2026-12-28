@@ -383,7 +383,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     var rivalenWarnung: RivalenWarnung? {
-        startLage == nil || compFest ? Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) : nil
+        guard startLage == nil || compFest, var w = Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) else { return nil }
+        w.ziel = AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex)
+        return w
     }
 
     func gesichtet(_ s: Sichtung) { sichtungen = Rivalen.merke(s, in: sichtungen) }
@@ -421,7 +423,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             stelleUm(auf: w.von)
             wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
         } else {
-            wechsle(zu: min(comp.pivotZu, Daten.plan.comps.count - 1))
+            wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex))
         }
         rat = nil
         loescheVerkauf()

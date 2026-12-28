@@ -191,6 +191,15 @@ public static class AugmentPlaner
     public static List<int> Gesperrt(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, StrategieBasis basis) =>
         Enumerable.Range(0, comps.Count).Where(i => i != aktuell && genommen.Any(g => g.Sicher && Zug(g.Info, comps[i], basis) < 0 && Zug(g.Info, comps[aktuell], basis) >= 0)).ToList();
 
+    public static int Ausweg(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, StrategieBasis basis)
+    {
+        int standard = Math.Min(comps[aktuell].PivotZu, comps.Count - 1);
+        var zu = Gesperrt(genommen, comps, aktuell, basis);
+        if (!zu.Contains(standard)) return standard;
+        var frei = Enumerable.Range(0, comps.Count).Where(i => i != aktuell && !zu.Contains(i)).ToList();
+        return frei.Count == 0 ? standard : frei.MaxBy(i => genommen.Sum(g => Zug(g.Info, comps[i], basis)));
+    }
+
     public static LiveRat OhneWiderspruch(LiveRat rat, IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, Runde? runde, StrategieBasis basis, AppLanguage lang)
     {
         if (!rat.Pivot.Empfohlen || rat.PivotCompIndex is not int ziel || runde?.Stage >= 5 || !Gesperrt(genommen, comps, aktuell, basis).Contains(ziel)) return rat;

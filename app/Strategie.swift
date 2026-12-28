@@ -208,6 +208,13 @@ enum AugmentPlaner {
         comps.indices.filter { i in i != aktuell && genommen.contains { $0.sicher && zug($0.info, comps[i]) < 0 && zug($0.info, comps[aktuell]) >= 0 } }
     }
 
+    static func ausweg(_ genommen: [GewaehltesAugment], _ comps: [Comp], aktuell: Int) -> Int {
+        let standard = min(comps[aktuell].pivotZu, comps.count - 1), zu = gesperrt(genommen, comps, aktuell: aktuell)
+        guard zu.contains(standard) else { return standard }
+        func punkte(_ i: Int) -> Double { genommen.reduce(0) { $0 + zug($1.info, comps[i]) } }
+        return comps.indices.filter { $0 != aktuell && !zu.contains($0) }.max { (punkte($0), -$0) < (punkte($1), -$1) } ?? standard
+    }
+
     static func ohneWiderspruch(_ rat: LiveRat, _ genommen: [GewaehltesAugment], _ comps: [Comp], aktuell: Int, runde: Runde?, _ s: Sprache) -> LiveRat {
         guard rat.pivot.empfohlen, let ziel = rat.pivotCompIndex, (runde?.stage ?? 0) < 5, gesperrt(genommen, comps, aktuell: aktuell).contains(ziel),
               let a = genommen.last(where: { $0.sicher && zug($0.info, comps[ziel]) < 0 })?.info else { return rat }
