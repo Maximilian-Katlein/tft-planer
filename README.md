@@ -103,7 +103,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 1. Open TFT-Planer and pick a comp on the left. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
 2. Click **Start Overlay** and tick **Live Feedback**, **Auto on round change** and **Board Hex**.
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
-4. Drag the overlay wherever you like and pull its edges to resize it. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
+4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull its edges to resize it. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
 5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
 6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it.
 
@@ -136,7 +136,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Light on the CPU:** Text recognition only runs when the round, level, gold or shop on screen has changed, with a forced re-read every few seconds.
 - **Match History:** While the overlay runs, every game from round 2-1 on is saved locally with the comps you played, one screenshot per comp and your placement. Placements that could not be read are set with one click. Filter by comp to see average place, top 4 rate and wins.
 - **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps & hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live. With Claude the check runs on **Opus 5.6** (or Sonnet, your choice), separate from the faster live coach model, and it builds on the season-independent rules of the knowledge base.
-- **Freely Movable & Responsive Width/Height Resizable Overlay:** Click and drag **anywhere inside the overlay** to place it wherever you want (no setup mode needed), and drag **any edge or corner** (or the bottom-right grip) to resize width and height independently (`280×95` up to `1200×760`). Narrowing the overlay automatically switches it into a vertical top-to-bottom sidebar; pulling it taller gives unconstrained room for full multi-line coaching, item, and board tips. Text/icon density scales independently (`0.75×–1.35×`), and `⌃⌥L` / `Ctrl+Alt+L` toggles click-through lock anytime.
+- **Two Independent Windows:** The coach card and the round plan are separate windows. Click and drag **anywhere inside a window** to move it, drag **any edge or corner** to resize it (`280×48` up to `1200×900`). Each window remembers its own position and size, and a narrow window switches to a vertical layout. With **Live Feedback** off only the plan stays on screen. `⌃⌥L` / `Ctrl+Alt+L` locks both windows for click-through, `⌃⌥H` / `Ctrl+Alt+H` hides both.
 - **Live Coach With Its Own Knowledge Base:** `app/Resources/wissen.json` holds short, sourced rules on economy, leveling, items, positioning and pivots. For every request the app picks the rules that match the current round, level, gold, HP and comp. When a rule fits the situation for certain, it is shown right away while the AI is still thinking, and with the Claude CLI the advice itself appears before the full answer has finished. Rules that hold in any season are tagged, and only those are used once a new set is out.
 - **Only the Game Is Sent to the AI:** The coach captures the TFT window, not your whole screen. If no TFT window is found, nothing is sent and the overlay says so.
 - **API Keys Stay Encrypted:** Keys are stored in the macOS Keychain or with Windows DPAPI. Keys saved in plain text by older versions are moved over on first start.
@@ -149,12 +149,12 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 |---|---|---|
 | `⌃⌥B` | `Ctrl+Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
 | `⌃⌥F` | `Ctrl+Alt+F` | Run live coach analysis now |
-| `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock overlay (click-through mode) |
+| `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock both overlay windows (click-through mode) |
 | `⌃⌥P` | `Ctrl+Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |
 | `⌃⌥→` / `⌃⌥←` | `Ctrl+Alt+→` / `Ctrl+Alt+←` | Next / previous phase manually |
 | `⌃⌥↑` | `Ctrl+Alt+↑` | Return to automatic round tracking |
 | `⌃⌥↓` | `Ctrl+Alt+↓` | Toggle compact narrow mode |
-| `⌃⌥H` | `Ctrl+Alt+H` | Hide / show overlay |
+| `⌃⌥H` | `Ctrl+Alt+H` | Hide / show both overlay windows |
 
 ---
 

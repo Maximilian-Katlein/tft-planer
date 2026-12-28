@@ -10,20 +10,15 @@
         ResizeMode="CanResize"
         MinWidth="280"
         MaxWidth="1200"
-        MinHeight="95"
+        MinHeight="48"
         MaxHeight="900"
         SizeToContent="Manual">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
     <Grid x:Name="RootGrid">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
         <!-- Card 1: Phase Plan (responsive horizontal or vertical stacked) -->
-        <Border x:Name="PlanCard" Grid.Row="1" VerticalAlignment="Top" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
+        <Border x:Name="PlanCard" VerticalAlignment="Top" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True">
             <DockPanel x:Name="PlanDock" LastChildFill="True">
                 <!-- Left / Top colored phase badge -->
                 <Border x:Name="PlanBadgeBg" DockPanel.Dock="Left" Width="82" Background="#1C5ED1">
@@ -56,10 +51,10 @@
             </DockPanel>
         </Border>
 
-        <Border x:Name="LiveCard" Grid.Row="0" Margin="0,0,0,5" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True"/>
+        <Border x:Name="LiveCard" VerticalAlignment="Top" CornerRadius="11" Background="#F2FFFFFF" ClipToBounds="True"/>
 
         <!-- Bottom-right free width & height resize grip -->
-        <Canvas x:Name="ResizeGrip" Grid.RowSpan="2" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        <Canvas x:Name="ResizeGrip" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Background="Transparent" Cursor="SizeNWSE">
             <Line X1="10" Y1="19" X2="19" Y2="10" Stroke="#8017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             <Line X1="14" Y1="19" X2="19" Y2="14" Stroke="#8017202B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>

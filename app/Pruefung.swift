@@ -476,6 +476,17 @@ private func pruefeSparsam(_ soll: (Bool, String) -> Void) {
     soll(Bildpruefung.schwarz(schwarz.makeImage()!) && !Bildpruefung.schwarz(tafel("39")), "Schwarzes Bild wird verworfen")
 }
 
+func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
+    let schirm = NSRect(x: 0, y: 0, width: 1440, height: 932)
+    for coach in [Fensterlage.coach(auf: schirm), NSRect(x: 17, y: 107, width: 427, height: 472), NSRect(x: 17, y: 20, width: 427, height: 880), NSRect(x: 900, y: 20, width: 500, height: 880), NSRect(x: 0, y: 0, width: 1200, height: 900)] {
+        let plan = Fensterlage.plan(neben: coach, auf: schirm, skala: 1.1)
+        soll(schirm.contains(plan) && (coach.width == 1200 || !plan.intersects(coach)), "Planfenster frei neben dem Coach bei \(Int(coach.width)) × \(Int(coach.height))")
+    }
+    let fest = Fensterlage.obenFest(NSRect(x: 50, y: 300, width: 400, height: 200), NSSize(width: 100, height: 60))
+    soll(fest == NSRect(x: 50, y: 440, width: 280, height: 60), "Größenänderung hält die Oberkante")
+    soll(OverlayTeil.coach.schluessel != OverlayTeil.plan.schluessel, "Beide Fenster merken sich ihre Lage getrennt")
+}
+
 @MainActor func pruefeAnweisung(_ ordner: String) {
     let comps = Daten.plan.comps, kayle = comps.first { $0.name.contains("Kayle") }!, i = kayle.phasen.count - 1
     func rat(_ aktion: String, _ schritt: String, _ kaufen: String, _ text: String) -> LiveRat {
