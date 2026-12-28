@@ -390,6 +390,7 @@ struct LiveRat: Hashable {
     let dauerMs: Int?
     var bank: [BankPlatz?] = []
     var verkaufen: [Verkauf] = []
+    var traeger: [BankPlatz?] = []
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -493,7 +494,8 @@ struct LiveRat: Hashable {
             verkaufen: ((raw["verkaufen"] as? [Any]) ?? []).compactMap { e in
                 guard let v = e as? [String: Any], let platz = ganzzahl(v["platz"]), let unit = v["unit"] as? String else { return nil }
                 return Verkauf(platz: platz, unit: unit.trimmingCharacters(in: .whitespacesAndNewlines), grund: (v["grund"] as? String) ?? "")
-            }
+            },
+            traeger: (raw["traeger"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? []
         )
     }
 

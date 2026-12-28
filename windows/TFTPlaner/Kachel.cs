@@ -43,14 +43,71 @@ public static class Kachel
         Background = Bild(state, it.Bild), ToolTip = it.Name
     };
 
-    public static StackPanel Kit(AppState state, UnitInfo u, IEnumerable<ItemInfo> items, double size, double abstand)
+    public static StackPanel Kit(AppState state, UnitInfo u, IEnumerable<ItemInfo> items, double size, double abstand, ItemStatus[]? status = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, abstand, 3) };
         var p = Portraet(state, u, size);
         p.Margin = new Thickness(0, 0, size < 28 ? 4 : 7, 0);
         row.Children.Add(p);
-        foreach (var it in items) row.Children.Add(Item(state, it, size < 28 ? size - 2 : size));
+        int n = 0;
+        foreach (var it in items)
+        {
+            var bild = Item(state, it, size < 28 ? size - 2 : size);
+            row.Children.Add(status is null || n >= status.Length ? bild : MitStatus(bild, status[n]));
+            n++;
+        }
         return row;
+    }
+
+    public static readonly Brush Bauen = Fest(242, 107, 0);
+    public static readonly Brush Haken = Fest(20, 140, 69);
+
+    private static UIElement MitStatus(Border bild, ItemStatus s)
+    {
+        if (!s.Erledigt && !s.Jetzt) bild.Opacity = 0.38;
+        if (s.Jetzt) { bild.BorderBrush = Bauen; bild.BorderThickness = new Thickness(2.2); }
+        if (!s.Erledigt) return bild;
+        double g = bild.Width * 0.5;
+        var kreis = new Grid { Width = g, Height = g, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, bild.Margin.Right - 2, -2) };
+        kreis.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Haken });
+        kreis.Children.Add(new System.Windows.Shapes.Path { Data = HakenForm, Stroke = Brushes.White, StrokeThickness = 1.6, Stretch = Stretch.Uniform, Margin = new Thickness(g * 0.24) });
+        var feld = new Grid();
+        feld.Children.Add(bild);
+        feld.Children.Add(kreis);
+        return feld;
+    }
+
+    private static readonly Geometry HakenForm = Geometry.Parse("M0,4 L3,7 L8,1");
+
+    public static IEnumerable<UIElement> Bauzeile(AppState state, ItemRat rat, AppLanguage lang, double f)
+    {
+        var buch = state.Store.Items;
+        Border Bildchen(string bild, double g) => new()
+        {
+            Width = g * f, Height = g * f, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 4 * f, 0), Background = Bild(state, bild), ToolTip = buch.Name(bild)
+        };
+        TextBlock Wort(string text, Brush farbe)
+        {
+            var t = Text(text, 11.5 * f, FontWeights.Bold, farbe);
+            t.Margin = new Thickness(0, 0, 4 * f, 0);
+            return t;
+        }
+        StackPanel Reihe(params UIElement[] teile)
+        {
+            var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 4) };
+            foreach (var t in teile) r.Children.Add(t);
+            return r;
+        }
+        UIElement[] Ziel(ItemSchritt s) => [Bildchen(s.Item.Bild, 22), Wort("→", Leise), Portraet(state, s.Unit, 22 * f)];
+
+        if (rat.Schritte.Count > 0)
+            return rat.Schritte.Take(3).Select(s => s.Status is { Zustand: ItemZustand.Bauen, Teile: { Count: 2 } t }
+                ? Reihe([Wort(Lang.T("Bauen", "Build", lang), Bauen), Bildchen(t[0], 18), Wort("+", Tinte), Bildchen(t[1], 18), Wort("=", Tinte), .. Ziel(s)])
+                : Reihe([Wort(Lang.T("Anlegen", "Equip", lang), Bauen), .. Ziel(s)]));
+        if (rat.Naechstes is not { } n) return [Reihe(Wort(Lang.T("Alle Items dieser Phase sitzen.", "All items for this phase are done.", lang), Haken))];
+        var fehlt = Wort(Lang.T("fehlt", "needs", lang), Tinte);
+        fehlt.Margin = new Thickness(10 * f, 0, 4 * f, 0);
+        return [Reihe([Wort(Lang.T("Als Nächstes", "Next", lang), Tinte), .. Ziel(n), fehlt, .. (n.Status.Teile ?? []).Select(t => Bildchen(t, 18))])];
     }
 
     public static TextBlock Text(string text, double size, FontWeight? weight = null, Brush? farbe = null) => new()

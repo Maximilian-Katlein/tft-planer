@@ -1,0 +1,301 @@
+import Foundation
+
+struct Traeger: Hashable {
+    var unit: String?
+    var sicher = false
+    let items: [String]
+    let unbekannt: Int
+    let balken: CGPoint
+    let bankplatz: Int?
+}
+
+struct ItemLage: Hashable {
+    var traeger: [Traeger] = []
+    var lager: [String] = []
+}
+
+enum ItemStatus: Hashable {
+    case da
+    case anderswo(String?)
+    case anlegen
+    case bauen(String, String)
+    case fehlt([String])
+    case ersetzt
+
+    var erledigt: Bool {
+        switch self {
+        case .da, .anderswo: true
+        default: false
+        }
+    }
+    var jetzt: Bool {
+        switch self {
+        case .anlegen, .bauen: true
+        default: false
+        }
+    }
+}
+
+struct ItemSchritt: Hashable {
+    let unit: UnitInfo
+    let item: ItemInfo
+    let status: ItemStatus
+}
+
+struct ItemRat: Hashable {
+    let kits: [Kit]
+    let status: [[ItemStatus]]
+    let schritte: [ItemSchritt]
+    let naechstes: ItemSchritt?
+    var fertig: Bool { status.allSatisfy { $0.allSatisfy { $0.erledigt || $0 == .ersetzt } } }
+}
+
+private func zaehlt(_ bild: String) -> String { ItemBuch.nach[bild]?.zaehltAls ?? bild }
+private func istKomponente(_ bild: String) -> Bool { ItemBuch.nach[bild]?.art == .komponente }
+
+extension Array where Element == String {
+    mutating func nimm(_ e: String) -> Bool {
+        guard let i = firstIndex(of: e) else { return false }
+        remove(at: i)
+        return true
+    }
+
+    func enthaelt(_ teil: [String]) -> Bool {
+        var rest = self
+        return teil.allSatisfy { rest.nimm($0) }
+    }
+}
+
+enum ItemPlaner {
+    private struct Ziel {
+        let kit, platz: Int
+        let item: ItemInfo
+    }
+
+    private static func ziele(_ kits: [Kit], _ reihenfolge: [ItemInfo]) -> [Ziel] {
+        var offen = reihenfolge.map(\.bild)
+        var mitRang: [(Int, Ziel)] = []
+        for (k, kit) in kits.enumerated() {
+            for (p, item) in kit.items.enumerated() {
+                let stelle = offen.firstIndex(of: item.bild)
+                if let stelle { offen[stelle] = "" }
+                mitRang.append((stelle ?? 100 + mitRang.count, Ziel(kit: k, platz: p, item: item)))
+            }
+        }
+        return mitRang.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
+    static func rat(kits: [Kit], reihenfolge: [ItemInfo], alternativen: [ItemAlternative] = [], lage: ItemLage) -> ItemRat {
+        var status = kits.map { $0.items.map { _ in ItemStatus.fehlt([]) } }
+        var frei = [Int](repeating: 3, count: kits.count)
+        var teile = [[String]](repeating: [], count: kits.count)
+        var uebrig: [(item: String, unit: String?)] = []
+        var vergeben = Set<Int>()
+        var ziel = kits.map(\.unit)
+
+        for (k, kit) in kits.enumerated() {
+            let eigene = lage.traeger.indices.filter { !vergeben.contains($0) && lage.traeger[$0].unit == kit.unit.bild }
+            guard let t = eigene.max(by: { lage.traeger[$0].items.count < lage.traeger[$1].items.count }) else { continue }
+            vergeben.insert(t)
+            var fertige = lage.traeger[t].items.filter { !istKomponente($0) }.map(zaehlt)
+            teile[k] = lage.traeger[t].items.filter(istKomponente)
+            frei[k] = max(0, 3 - fertige.count - lage.traeger[t].unbekannt)
+            for (p, item) in kit.items.enumerated() where fertige.nimm(item.bild) { status[k][p] = .da }
+            uebrig += fertige.map { ($0, kit.unit.name) }
+        }
+        let geplant = Set(kits.map(\.unit.bild))
+        for (k, kit) in kits.enumerated() where !lage.traeger.contains(where: { $0.unit == kit.unit.bild }) {
+            func treffer(_ i: Int) -> Int {
+                var plan = kit.items.map(\.bild)
+                return lage.traeger[i].items.filter { plan.nimm(zaehlt($0)) }.count
+            }
+            let vertreter = lage.traeger.indices.filter { !vergeben.contains($0) && !(lage.traeger[$0].unit.map(geplant.contains) ?? false) && treffer($0) > 0 }
+            guard let t = vertreter.max(by: { treffer($0) < treffer($1) }) else { continue }
+            let unit = lage.traeger[t].unit.flatMap { Daten.unit(fuer: $0) }
+            vergeben.insert(t)
+            var fertige = lage.traeger[t].items.filter { !istKomponente($0) }.map(zaehlt)
+            teile[k] = lage.traeger[t].items.filter(istKomponente)
+            frei[k] = max(0, 3 - fertige.count - lage.traeger[t].unbekannt)
+            if let unit { ziel[k] = unit }
+            for (p, item) in kit.items.enumerated() where fertige.nimm(item.bild) { status[k][p] = .anderswo(unit?.name) }
+            uebrig += fertige.map { ($0, unit?.name) }
+        }
+        for (i, t) in lage.traeger.enumerated() where !vergeben.contains(i) {
+            uebrig += t.items.filter { !istKomponente($0) }.map { (zaehlt($0), t.unit.flatMap { Daten.unit(fuer: $0)?.name }) }
+        }
+
+        let alle = ziele(kits, reihenfolge)
+        var fertigImLager = lage.lager.filter { !istKomponente($0) }.map(zaehlt)
+        var komponenten = lage.lager.filter(istKomponente)
+
+        for z in alle where !status[z.kit][z.platz].erledigt {
+            if let i = uebrig.firstIndex(where: { $0.item == z.item.bild }) {
+                status[z.kit][z.platz] = .anderswo(uebrig[i].unit)
+                uebrig.remove(at: i)
+            }
+        }
+        for z in alle where !status[z.kit][z.platz].erledigt {
+            guard frei[z.kit] > teile[z.kit].count, fertigImLager.nimm(z.item.bild) else { continue }
+            status[z.kit][z.platz] = .anlegen
+            frei[z.kit] -= 1
+        }
+        func offen(_ z: Ziel) -> Bool { status[z.kit][z.platz] == .fehlt([]) }
+        for z in alle where offen(z) {
+            guard frei[z.kit] > 0, let r = ItemBuch.rezept(z.item.bild), r.count == 2 else { continue }
+            if let dran = r.first(where: { teile[z.kit].contains($0) }) {
+                let zweites = r[0] == dran ? r[1] : r[0]
+                guard komponenten.nimm(zweites) else { continue }
+                _ = teile[z.kit].nimm(dran)
+                status[z.kit][z.platz] = .bauen(zweites, dran)
+            } else {
+                guard frei[z.kit] > teile[z.kit].count, komponenten.enthaelt(r) else { continue }
+                _ = komponenten.nimm(r[0])
+                _ = komponenten.nimm(r[1])
+                status[z.kit][z.platz] = .bauen(r[0], r[1])
+            }
+            frei[z.kit] -= 1
+        }
+        var extra: [ItemSchritt] = []
+        for a in alternativen {
+            guard let k = kits.firstIndex(where: { $0.unit.bild == a.unit.bild }) else { continue }
+            for item in a.items where frei[k] > teile[k].count && fertigImLager.nimm(item.bild) {
+                extra.append(ItemSchritt(unit: ziel[k], item: item, status: .anlegen))
+                frei[k] -= 1
+            }
+        }
+        for z in alle where offen(z) {
+            let r = ItemBuch.rezept(z.item.bild) ?? []
+            let dran = r.first { teile[z.kit].contains($0) }
+            guard frei[z.kit] > 0, dran != nil || frei[z.kit] > teile[z.kit].count else {
+                status[z.kit][z.platz] = .ersetzt
+                continue
+            }
+            frei[z.kit] -= 1
+            var fehlend = r
+            if let dran { _ = teile[z.kit].nimm(dran); _ = fehlend.nimm(dran) }
+            fehlend = fehlend.filter { !komponenten.nimm($0) }
+            status[z.kit][z.platz] = .fehlt(fehlend)
+        }
+
+        func schritt(_ z: Ziel) -> ItemSchritt { ItemSchritt(unit: ziel[z.kit], item: z.item, status: status[z.kit][z.platz]) }
+        let schritte = alle.filter { status[$0.kit][$0.platz].jetzt }.map(schritt) + extra
+        let naechstes = alle.first { if case .fehlt = status[$0.kit][$0.platz] { true } else { false } }.map(schritt)
+        return ItemRat(kits: kits, status: status, schritte: schritte, naechstes: naechstes)
+    }
+
+    static func rat(comp: Comp, phaseIndex: Int, lage: ItemLage) -> ItemRat {
+        let p = comp.phasen[min(max(0, phaseIndex), comp.phasen.count - 1)]
+        return rat(kits: p.halter ?? comp.items, reihenfolge: comp.itemplan?.reihenfolge ?? [], alternativen: comp.itemplan?.alternativen ?? [], lage: lage)
+    }
+
+    static func benenne(_ neu: [ItemTraeger], vorher: [Traeger], comp: Comp, phaseIndex: Int) -> [Traeger] {
+        var out = neu.map { Traeger(unit: nil, items: $0.items, unbekannt: $0.unbekannt, balken: $0.balken, bankplatz: $0.bankplatz) }
+        var alt = vorher.filter { $0.sicher }.sorted { $0.items.count > $1.items.count }
+        for i in out.indices.sorted(by: { out[$0].items.count > out[$1].items.count }) {
+            func passt(_ a: Traeger) -> Bool {
+                guard !a.items.isEmpty else { return false }
+                let fertige = a.items.filter { !istKomponente($0) }
+                return out[i].items == a.items || (!fertige.isEmpty && out[i].items.enthaelt(fertige))
+            }
+            let gleich = alt.firstIndex { $0.items == out[i].items && hypot($0.balken.x - out[i].balken.x, $0.balken.y - out[i].balken.y) < 12 }
+            guard let j = gleich ?? alt.firstIndex(where: passt) else { continue }
+            out[i].unit = alt[j].unit
+            out[i].sicher = true
+            alt.remove(at: j)
+        }
+
+        let phase = comp.phasen[min(max(0, phaseIndex), comp.phasen.count - 1)]
+        var plan: [Kit] = []
+        for k in (phase.halter ?? []) + comp.items + (comp.itemplan?.alternativen.map { Kit(unit: $0.unit, items: $0.items) } ?? []) {
+            plan.append(k)
+        }
+        while true {
+            let vergeben = Set(out.compactMap(\.unit))
+            var bester: (punkte: Int, i: Int, unit: String)?
+            for i in out.indices where out[i].unit == nil {
+                for k in plan where !vergeben.contains(k.unit.bild) {
+                    var rest = k.items.map(\.bild)
+                    let n = out[i].items.filter { rest.nimm(zaehlt($0)) }.count
+                    if n > (bester?.punkte ?? 0) { bester = (n, i, k.unit.bild) }
+                }
+            }
+            guard let b = bester else { return out }
+            out[b.i].unit = b.unit
+        }
+    }
+
+    static func bestaetige(_ lage: ItemLage, gefragt: [Traeger], namen: [BankPlatz?], bekannt: (String) -> String? = Bank.championKey) -> ItemLage {
+        var l = lage
+        for (g, n) in zip(gefragt, namen) {
+            guard let n, n.sicher >= 60, let k = bekannt(n.unit),
+                  let i = l.traeger.firstIndex(where: { !$0.sicher && $0.items == g.items && $0.balken == g.balken }) ?? l.traeger.firstIndex(where: { !$0.sicher && $0.items == g.items }) else { continue }
+            for j in l.traeger.indices where j != i && !l.traeger[j].sicher && l.traeger[j].unit == k { l.traeger[j].unit = nil }
+            l.traeger[i].unit = k
+            l.traeger[i].sicher = true
+        }
+        return l
+    }
+
+    static func zeilen(_ lage: ItemLage, rat: ItemRat) -> [String] {
+        func namen(_ i: [String]) -> String { i.map(ItemBuch.name).joined(separator: ", ") }
+        var z: [String] = []
+        if !lage.traeger.isEmpty {
+            z.append("Von der App gelesen, schon getragen: " + lage.traeger.map { t in
+                let wer = t.unit.flatMap { Daten.unit(fuer: $0)?.name ?? $0 } ?? "andere Unit"
+                return "\(wer)\(t.sicher || t.unit == nil ? "" : " (vermutet)")\(t.bankplatz.map { " auf Bankplatz \($0)" } ?? "") = \(namen(t.items))\(t.unbekannt > 0 ? " und \(t.unbekannt) weiteres" : "")"
+            }.joined(separator: "; ") + ". Diese Items sind fertig, fordere sie nicht noch einmal.")
+        }
+        z.append("Von der App gelesen, Item-Bank: \(lage.lager.isEmpty ? "leer" : namen(lage.lager)).")
+        if !rat.schritte.isEmpty {
+            z.append("Die App zeigt schon als nächste Bauschritte: \(rat.schritte.prefix(3).map { "\($0.item.name) auf \($0.unit.name)" }.joined(separator: "; ")).")
+        } else if let n = rat.naechstes, case .fehlt(let f) = n.status {
+            z.append("Laut Plan ist jetzt nichts baubar. Nächstes Item: \(n.item.name) auf \(n.unit.name), es fehlt \(namen(f)).")
+        }
+        return z
+    }
+
+    static func ueberholt(_ tipp: String, rat: ItemRat, lage: ItemLage) -> Bool {
+        let t = tipp.lowercased()
+        let genannt = ItemBuch.alle.filter { $0.art == .fertig && t.contains($0.name.lowercased()) }.map(\.bild)
+        guard !genannt.isEmpty else { return false }
+        let getragen = lage.traeger.flatMap(\.items).map(zaehlt)
+        let offen = Set(zip(rat.kits, rat.status).flatMap { k, s in zip(k.items, s).filter { !$0.1.erledigt && $0.1 != .ersetzt }.map(\.0.bild) })
+        return genannt.allSatisfy { getragen.contains($0) && !offen.contains($0) }
+    }
+}
+
+struct ItemGedaechtnis {
+    private(set) var lage = ItemLage()
+    private var wartend: [ItemTraeger]?
+    private var gelesen = false
+
+    var bekannt: ItemLage? { gelesen ? lage : nil }
+
+    var fraglich: [Traeger] {
+        Array(lage.traeger.filter { t in
+            !t.sicher && t.bankplatz == nil && wartend?.contains { $0.items == t.items && abs($0.balken.x - t.balken.x) < 4 && abs($0.balken.y - t.balken.y) < 4 } == true
+        }.prefix(8))
+    }
+
+    private static func ruht(_ a: [ItemTraeger], _ b: [ItemTraeger]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { $0.items == $1.items && abs($0.balken.x - $1.balken.x) < 4 && abs($0.balken.y - $1.balken.y) < 4 }
+    }
+
+    mutating func neu(_ s: ItemStand, comp: Comp, phaseIndex: Int) {
+        guard s.imSpiel else { wartend = nil; return }
+        gelesen = true
+        lage.lager = s.lager
+        guard !s.kampf else { wartend = nil; return }
+        func summe(_ t: [ItemTraeger]) -> Int { t.reduce(0) { $0 + $1.anzahl } }
+        let bisher = lage.traeger.reduce(0) { $0 + $1.items.count + $1.unbekannt }
+        let mehr = summe(s.traeger) >= bisher
+        let bestaetigt = s.balken >= 3 && wartend.map { Self.ruht($0, s.traeger) } == true
+        wartend = s.traeger
+        guard mehr || bestaetigt else { return }
+        lage.traeger = ItemPlaner.benenne(s.traeger, vorher: lage.traeger, comp: comp, phaseIndex: phaseIndex)
+    }
+
+    mutating func benannt(_ gefragt: [Traeger], _ namen: [BankPlatz?]) {
+        lage = ItemPlaner.bestaetige(lage, gefragt: gefragt, namen: namen)
+    }
+}

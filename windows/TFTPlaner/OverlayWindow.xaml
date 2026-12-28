@@ -50,6 +50,7 @@
                         <TextBlock x:Name="PlanPivotText" DockPanel.Dock="Right" FontSize="11" Foreground="#667080" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0"/>
                         <WrapPanel x:Name="PlanKitsPanel" Orientation="Horizontal"/>
                     </DockPanel>
+                    <WrapPanel x:Name="PlanBauPanel" Orientation="Horizontal" Margin="0,2,0,0"/>
                     <TextBlock x:Name="PlanItemText" FontSize="11.5" Foreground="#17202B" TextWrapping="Wrap" Margin="0,2,0,0"/>
                 </StackPanel>
             </DockPanel>

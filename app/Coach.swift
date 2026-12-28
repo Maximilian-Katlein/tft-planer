@@ -150,6 +150,9 @@ struct CoachAnfrage {
     var bank: BankBild? = nil
     var gekauft: Set<String> = []
     var wechsel: Wechsel? = nil
+    var itemLage: ItemLage? = nil
+    var gefragt: [Traeger] = []
+    var traegerBogen: CGImage? = nil
 }
 
 enum CliSuche {
@@ -255,8 +258,9 @@ actor ClaudeCoach {
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **\(antwortSprache)**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "empfehlung" beginnt mit dem nächsten Klick und nennt eine Goldgrenze oder ein Level als Stopp. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase. Fehlt eine Komponente, nimm eine genannte Alternative. Kennst du die Komponenten auf der Bank nicht sicher, nenne das nächste Item der Reihenfolge.
+        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
+        Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
         11. PIVOT stellt den ganzen Plan in der App sofort und bis zum Ende der Partie um. Prüfe ihn ab 2-5 in jeder Lage. Ja: Der Carry fehlt oder ist umkämpft, oder dir fehlen zu viele Kopien, und eine andere Comp passt besser zu den Units und Items, die du schon hast. Nein: Siegesserie mit starkem Board, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor.
         12. Kein halber Wechsel: Zielen deine Units oder Items auf eine andere als die gewählte Comp, ist die aktion PIVOT. Sonst rate nur zur gewählten Comp. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
@@ -275,6 +279,7 @@ actor ClaudeCoach {
           "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}],
           "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf \(antwortSprache)"}],
+          "traeger": ["Vayne 90", "Zac 85"],
           "pivot": {
             "empfohlen": true | false,
             "comp": "Exakter Name aus den Comps" oder null,
@@ -291,7 +296,7 @@ actor ClaudeCoach {
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
         - Beginnt sie mit LAGE, antworte sofort und nur mit den Feldern runde, level, gold, hp, aktion, kaufen, empfehlung als JSON. Bei aktion PIVOT nennt die empfehlung die Ziel-Comp. Jede LAGE wird neu bewertet, frühere Lagen sind nur Verlauf.
-        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
+        - Beginnt sie mit DETAILS, antworte nur mit den Feldern bank, verkaufen, traeger, items, board, aufstellung, pivot als JSON zur letzten LAGE, passend zu deiner empfehlung dort. pivot.empfohlen ist genau dann true, wenn deine aktion PIVOT war.
         """
     }
 
@@ -355,6 +360,7 @@ actor ClaudeCoach {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
         kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
+        if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
         let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
         if !regeln.isEmpty {
             kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
@@ -366,7 +372,11 @@ actor ClaudeCoach {
             guard let b = anfrage.bank else { return nil }
             let behalten = Self.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: rat, comps: plan.comps).sorted()
             guard let bogen = Bank.bogen(b.streifen, behalten: behalten) else { return nil }
-            return (bogen, Bank.hinweis(b.stand, geschuetzt: behalten.map { Daten.unit(fuer: $0)?.name ?? $0 }, gekauft: anfrage.gekauft))
+            var hinweis = Bank.hinweis(b.stand, geschuetzt: behalten.map { Daten.unit(fuer: $0)?.name ?? $0 }, gekauft: anfrage.gekauft)
+            if anfrage.traegerBogen != nil {
+                hinweis += "\nGanz unten stehen Ausschnitte von Units, die Items tragen: \(anfrage.gefragt.enumerated().map { "\(ItemLeser.buchstabe($0)) trägt \($1.items.map(ItemBuch.name).joined(separator: ", "))" }.joined(separator: "; ")). Nenne in \"traeger\" für jeden Buchstaben die Unit."
+            }
+            return (ItemLeser.untereinander(bogen, anfrage.traegerBogen) ?? bogen, hinweis)
         }
 
         let start = Date()

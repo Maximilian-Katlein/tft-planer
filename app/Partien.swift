@@ -105,7 +105,7 @@ enum PlatzLeser {
         do {
             partien = try JSONDecoder().decode([Partie].self, from: data)
         } catch {
-            try? FileManager.default.moveItem(at: datei, to: ordner.appending(path: "partien-defekt-\(Int(Date().timeIntervalSince1970)).json"))
+            try? FileManager.default.moveItem(at: datei, to: ordner.appending(path: "partien-defekt-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json"))
         }
     }
 

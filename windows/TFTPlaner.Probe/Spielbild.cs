@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria");
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null);
 
 public static class Zeichner
 {
@@ -72,19 +72,37 @@ public static class Zeichner
             g.Restore(alt);
             using var rand = new Pen(Color.FromArgb(230, 232, 240), 3);
             g.DrawEllipse(rand, x - r, y - r, r * 2, r * 2);
-            using var balken = new SolidBrush(Color.FromArgb(46, 204, 64));
-            g.FillRectangle(balken, x - 38, y - r - 20, 76, 9);
         }
 
+        void Leiste(string bild, float x, float y, float r)
+        {
+            using var balken = new SolidBrush(Color.FromArgb(46, 204, 64));
+            g.FillRectangle(balken, x - 38, y - r - 20, 76, 9);
+            var items = s.Items?.GetValueOrDefault(bild) ?? [];
+            for (int i = 0; i < items.Length; i++)
+                using (var p = Portraet(store, items[i])) if (p is not null) g.DrawImage(p, MathF.Round(x - 47) + i * 25.8f, MathF.Round(y - r - 9), 25, 25);
+        }
+
+        var figuren = new List<(string Bild, float X, float Y, float R)>();
         foreach (var h in s.Comp.CurrentLayout(s.Phase))
         {
             var p = trapez.HexCenter(h.Row, h.Col, feld);
-            Figur(h.Bild, (float)p.X, (float)p.Y - 14, 34);
+            figuren.Add((h.Bild, (float)p.X, (float)p.Y - 14, 34));
         }
         foreach (var (slot, bild) in s.Bank)
         {
             var p = TFTPlaner.Bank.Punkt(slot);
-            Figur(bild, (float)p.X * 1920, (float)p.Y * 1080, 38);
+            figuren.Add((bild, (float)p.X * 1920, (float)p.Y * 1080, 38));
+        }
+        foreach (var f in figuren) Figur(f.Bild, f.X, f.Y, f.R);
+        foreach (var f in figuren) Leiste(f.Bild, f.X, f.Y, f.R);
+
+        if (s.Lager is { } lager)
+        {
+            using var grund = new SolidBrush(Color.FromArgb(20, 22, 30));
+            g.FillRectangle(grund, 5, 250, 56, 560);
+            for (int i = 0; i < lager.Length; i++)
+                using (var p = Portraet(store, lager[i])) if (p is not null) g.DrawImage(p, 12, 263 + i * 54, 41, 41);
         }
 
         using (var leiste = new SolidBrush(Color.FromArgb(18, 32, 34)))
