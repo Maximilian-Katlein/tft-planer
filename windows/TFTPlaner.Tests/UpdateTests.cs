@@ -100,14 +100,40 @@ public sealed class UpdateTests : IDisposable
         string neu = Ordner("neu", "neu"), ziel = Ordner("App", "alt");
         File.WriteAllText(Path.Combine(ziel, "notiz.txt"), "meins");
         File.WriteAllText(Path.Combine(ziel, "Resources", "weg.webp"), "alt");
-        Assert.True(Updater.Tausche(neu + Path.DirectorySeparatorChar, ziel));
+        Assert.Null(Updater.Tausche(neu + Path.DirectorySeparatorChar, ziel));
         Assert.Equal("neu", File.ReadAllText(Path.Combine(ziel, Updater.Programm)));
         Assert.Equal("neu", File.ReadAllText(Path.Combine(ziel, "Resources", "img", "a.webp")));
         Assert.False(File.Exists(Path.Combine(ziel, "Resources", "weg.webp")));
         Assert.Equal("meins", File.ReadAllText(Path.Combine(ziel, "notiz.txt")));
         Assert.Equal(3, Directory.GetFileSystemEntries(ziel).Length);
         Directory.Delete(Path.Combine(neu, "Resources"), true);
-        Assert.False(Updater.Tausche(neu, ziel));
+        Assert.NotNull(Updater.Tausche(neu, ziel));
+    }
+
+    [Fact]
+    public async Task FailedInstallIsShownAtTheNextStart()
+    {
+        string ziel = Ordner("App", "alt"), ablage = Path.Combine(_platz, "ablage"), notiz = Updater.NotizDatei(ablage);
+        Directory.CreateDirectory(Path.Combine(_platz, "leer"));
+        Assert.Equal(1, Updater.Helfer(Path.Combine(_platz, "leer"), ziel, int.MaxValue, false, "0.6.1", notiz));
+        Assert.Equal("alt", File.ReadAllText(Path.Combine(ziel, Updater.Programm)));
+
+        var zip = Zip("neu");
+        var netz = new Netz(Json("v0.6.1", Hash(zip), zip.Length), zip);
+        var u = new Updater(new Version(0, 6, 0, 0), ziel, ablage, netz);
+        Assert.Equal(UpdatePhase.Fehler, u.Phase);
+        Assert.StartsWith("Patch 0.6.1 could not be installed: ", u.Fehler!.Text(AppLanguage.En));
+        await u.SucheAsync(vonHand: false);
+        Assert.Equal((UpdatePhase.Fehler, false), (u.Phase, u.Bereit));
+        await u.SucheAsync();
+        Assert.Equal((UpdatePhase.Bereit, true), (u.Phase, u.Bereit));
+        Assert.True(File.Exists(notiz));
+
+        Assert.Equal(0, Updater.Helfer(Ordner("neu", "neu"), ziel, int.MaxValue, false, "0.6.1", notiz));
+        Assert.False(File.Exists(notiz));
+        new UpdateNotiz("0.6.1", "x.", "x.").Schreibe(notiz);
+        Assert.Equal(UpdatePhase.Ruhe, new Updater(new Version(0, 6, 1, 0), ziel, ablage, netz).Phase);
+        Assert.False(File.Exists(notiz));
     }
 
     [Fact]
@@ -116,7 +142,8 @@ public sealed class UpdateTests : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         string neu = Ordner("neu", "neu"), ziel = Ordner("App", "alt");
         using (File.Open(Path.Combine(ziel, "Resources", "img", "a.webp"), FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.False(Updater.Tausche(neu, ziel));
+            Assert.Equal(1, Updater.Helfer(neu, ziel, int.MaxValue, false, "0.6.1", Path.Combine(_platz, "n.json")));
+        Assert.Equal("0.6.1", UpdateNotiz.Lies(Path.Combine(_platz, "n.json"))!.Patch);
         Assert.Equal("alt", File.ReadAllText(Path.Combine(ziel, Updater.Programm)));
         Assert.Equal("alt", File.ReadAllText(Path.Combine(ziel, "Resources", "img", "a.webp")));
     }

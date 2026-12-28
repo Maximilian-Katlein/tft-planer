@@ -20,6 +20,27 @@ public sealed class UpdateFehler(string de, string en) : Exception(en)
     public string Text(AppLanguage lang) => Lang.T(de, Message, lang);
 }
 
+public sealed record UpdateNotiz(string Patch, string De, string En)
+{
+    public UpdateFehler Fehler => new($"Patch {Patch} ließ sich nicht installieren: {De} Die bisherige Version läuft weiter.", $"Patch {Patch} could not be installed: {En} The previous version still works.");
+
+    public static UpdateNotiz? Lies(string datei)
+    {
+        try { return JsonSerializer.Deserialize<UpdateNotiz>(File.ReadAllText(datei)) is { Patch: not null, De: not null, En: not null } n ? n : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    public void Schreibe(string datei)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(datei)!);
+            File.WriteAllText(datei, JsonSerializer.Serialize(this));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}
+
 public sealed class Updater
 {
     public const string Paket = "TFT-Planer-win-x64.zip";
@@ -32,6 +53,8 @@ public sealed class Updater
     private readonly HttpClient _netz;
     private CancellationTokenSource? _arbeit;
     private string? _neu;
+    private readonly string _notiz;
+    private string? _gescheitert;
 
     public Updater(Version eigene, string ziel, string ablage, HttpMessageHandler? netz = null)
     {
@@ -40,10 +63,19 @@ public sealed class Updater
         _ablage = ablage;
         _netz = new HttpClient(netz ?? new HttpClientHandler()) { Timeout = TimeSpan.FromMinutes(20) };
         _netz.DefaultRequestHeaders.UserAgent.ParseAdd("TFT-Planer");
+        _notiz = NotizDatei(ablage);
+        if (UpdateNotiz.Lies(_notiz) is not { } n) return;
+        if (!Version.TryParse(n.Patch, out var patch) || patch <= Glatt(eigene)) { Loesche(_notiz); return; }
+        _gescheitert = n.Patch;
+        Fehler = n.Fehler;
+        Phase = UpdatePhase.Fehler;
     }
 
-    public static Updater FuerDieseApp() => new(typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0), AppContext.BaseDirectory,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TFT-Planer", "update"));
+    private static string StandardAblage => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TFT-Planer", "update");
+    private static Version DieseVersion => typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0);
+    private static Version Glatt(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
+    public static string NotizDatei(string ablage) => Path.TrimEndingDirectorySeparator(ablage) + "-fehler.json";
+    public static Updater FuerDieseApp() => new(DieseVersion, AppContext.BaseDirectory, StandardAblage);
 
     public Version Eigene { get; }
     public string Ziel { get; }
@@ -63,7 +95,7 @@ public sealed class Updater
         bool An(string name) => w.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
         if (An("draft") || An("prerelease")) return null;
         var m = Regex.Match(w.GetProperty("tag_name").GetString() ?? "", @"^v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})$");
-        if (!m.Success || Version.Parse(m.Groups[1].Value) is not { } version || version <= new Version(eigene.Major, eigene.Minor, Math.Max(0, eigene.Build))) return null;
+        if (!m.Success || Version.Parse(m.Groups[1].Value) is not { } version || version <= Glatt(eigene)) return null;
         foreach (var a in w.GetProperty("assets").EnumerateArray())
         {
             if (a.GetProperty("name").GetString() != Paket) continue;
@@ -75,7 +107,7 @@ public sealed class Updater
         return null;
     }
 
-    public async Task SucheAsync()
+    public async Task SucheAsync(bool vonHand = true)
     {
         if (Beschaeftigt || Bereit || !Moeglich) return;
         using var arbeit = _arbeit = new CancellationTokenSource();
@@ -86,6 +118,11 @@ public sealed class Updater
             {
                 Raeume();
                 Melde(UpdatePhase.Aktuell);
+                return;
+            }
+            if (patch.Text == _gescheitert && !vonHand)
+            {
+                Melde(UpdatePhase.Fehler);
                 return;
             }
             PatchText = patch.Text;
@@ -158,11 +195,17 @@ public sealed class Updater
         if (_neu is not { } neu) return;
         var start = new ProcessStartInfo(Path.Combine(neu, Programm)) { UseShellExecute = false, WorkingDirectory = _ablage };
         foreach (var a in new[] { "--tausche", Ziel, Environment.ProcessId.ToString(), neustart ? "start" : "ende" }) start.ArgumentList.Add(a);
-        Process.Start(start)?.Dispose();
         _neu = null;
+        try { Process.Start(start)?.Dispose(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { new UpdateNotiz(PatchText, Satz(e), Satz(e)).Schreibe(_notiz); }
     }
 
-    public static int Helfer(string neu, string ziel, int prozess, bool neustart)
+    private static string Satz(Exception e) => e.Message.TrimEnd('.', ' ') + ".";
+
+    public static int Helfer(string ziel, int prozess, bool neustart) =>
+        Helfer(AppContext.BaseDirectory, ziel, prozess, neustart, Glatt(DieseVersion).ToString(3), NotizDatei(StandardAblage));
+
+    public static int Helfer(string neu, string ziel, int prozess, bool neustart, string patch, string notiz)
     {
         try
         {
@@ -170,15 +213,17 @@ public sealed class Updater
             alt.WaitForExit(60_000);
         }
         catch (ArgumentException) { }
-        bool ok = Tausche(neu, ziel);
+        var fehler = Tausche(neu, ziel);
+        if (fehler is null) Loesche(notiz);
+        else (fehler is UpdateFehler u ? new UpdateNotiz(patch, u.Text(AppLanguage.De), u.Text(AppLanguage.En)) : new UpdateNotiz(patch, Satz(fehler), Satz(fehler))).Schreibe(notiz);
         if (neustart) Process.Start(new ProcessStartInfo(Path.Combine(ziel, Programm)) { UseShellExecute = false, WorkingDirectory = ziel })?.Dispose();
-        return ok ? 0 : 1;
+        return fehler is null ? 0 : 1;
     }
 
-    public static bool Tausche(string neu, string ziel)
+    public static Exception? Tausche(string neu, string ziel)
     {
         neu = Path.TrimEndingDirectorySeparator(neu);
-        if (!Vollstaendig(neu) || !File.Exists(Path.Combine(ziel, Programm))) return false;
+        if (!Vollstaendig(neu) || !File.Exists(Path.Combine(ziel, Programm))) return Unvollstaendig;
         string kommt = Path.Combine(ziel, ".neu"), geht = Path.Combine(ziel, ".alt");
         var fertig = new List<string>();
         try
@@ -204,15 +249,15 @@ public sealed class Updater
                     Loesche(Path.Combine(ziel, name));
                     Verschiebe(alt, Path.Combine(ziel, name));
                 }
-                catch (Exception x) when (x is IOException or UnauthorizedAccessException) { return false; }
+                catch (Exception x) when (x is IOException or UnauthorizedAccessException) { return x; }
             }
             Loesche(kommt);
             Loesche(geht);
-            return false;
+            return e;
         }
         Loesche(kommt);
         Loesche(geht);
-        return true;
+        return null;
     }
 
     private static void Kopiere(string von, string nach)

@@ -2,6 +2,12 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.6.1 (2026-12-29)
+
+### Fixed
+- `windows/setup.ps1` works in PowerShell 7 too. Before, it stopped while publishing the app.
+- If a patch cannot be installed, the app says so and why at the next start, keeps the old version and does not load the same patch again by itself. **Try again** repeats it.
+
 ## Patch 0.6.0 (2026-12-29)
 
 ### New
