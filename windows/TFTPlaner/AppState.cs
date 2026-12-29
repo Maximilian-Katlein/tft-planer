@@ -241,6 +241,9 @@ public sealed class AppState : INotifyPropertyChanged
         else if (Rat is { } r) Rat = r with { ShopVorher = _ratShop };
     }
 
+    public List<FreischaltTipp> Freischaltungen => StartLage is not null ? [] : Freischalt.Offen(Comp, PhaseIndex, OcrStand?.Level ?? (TeilRat ?? Rat)?.Level, Runde,
+        [.. _einkauf.Gesehen, .. (ItemLage?.Traeger ?? []).Where(t => t.Sicher).Select(t => t.Unit).OfType<string>(), .. ((TeilRat ?? Rat)?.Bank ?? []).OfType<BankPlatz>().Select(b => Store.FindUnit(b.Unit)?.Bild).OfType<string>()], _einkauf.Gekauft.ToList(), Store);
+
     public List<UnitInfo> Fehlt => (TeilRat ?? Rat) is { } r && OffenerPivot(r) is null
         ? Comp.Fehlend(r.Fehlt, OcrStand?.Level ?? r.Level, PhaseIndex, Store, _einkauf.Gekauft.Except(r.GekauftVorher).ToHashSet())
         : [];
@@ -752,7 +755,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private LiveRat Saeubere(LiveRat r)
     {
-        return AugmentPlaner.OhneWiderspruch(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
+        return AugmentPlaner.OhneWiderspruch(Freischalt.Saeubere(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Freischaltungen, Store), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
     }
 
     public List<StartPassung> Bindung => StartPlaner.Passung(Store.Plan.Comps, _einkauf.Gekauft.ToList(), [], StartPlaner.Komponenten(ItemLage, Store.Items), _augments.Genommen, Store.Strategie);
@@ -1381,7 +1384,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil, Freischaltungen);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));
@@ -1403,6 +1406,7 @@ public sealed class AppState : INotifyPropertyChanged
                     {
                         var geschuetzt = ClaudeCoach.Schutz(Comp, req.ActivePhaseIndex, result, Store.Plan.Comps);
                         if (req.Start is { } start) geschuetzt.UnionWith(StartPlaner.Schutz(start, Store.Plan.Comps));
+                        geschuetzt.UnionWith(Freischalt.Schutz(req.Gesperrt));
                         SetzeVerkauf(Bank.Pruefe(result.Verkaufen, result.Bank, gekauft, geschuetzt, stand, Store.ChampionKey), stand);
                         ZeigeVerkauf(stand);
                     }

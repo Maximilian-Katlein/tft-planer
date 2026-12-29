@@ -127,7 +127,7 @@ private struct KartenBild: View {
     }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/strategie.png")
 }
 
-@MainActor func pruefePlanbindung(_ soll: (Bool, String) -> Void, _ d: UserDefaults) {
+@MainActor func pruefePlanbindung(_ soll: (Bool, String) -> Void, _ d: UserDefaults, _ ordner: String) {
     let comps = Daten.plan.comps
     func comp(_ n: String) -> Int { comps.firstIndex { $0.name.contains(n) }! }
     let vayne = comp("Vayne"), qiyana = comp("Qiyana")
@@ -159,7 +159,7 @@ private struct KartenBild: View {
     let bow = "da_component_recurvebow", remover = "da_consumable_itemremover", reforger = "da_reforger"
     func t(_ u: String, _ i: [String], x: Double = 700) -> Traeger { Traeger(unit: u, sicher: true, items: i, unbekannt: 0, balken: CGPoint(x: x, y: 500), bankplatz: nil) }
     func tipps(_ l: ItemLage, _ gekauft: Set<String>) -> [WerkzeugTipp] {
-        ItemPlaner.werkzeuge(l, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: l), comp: comps[vayne], gekauft: gekauft, .de)
+        ItemPlaner.werkzeuge(l, rat: ItemPlaner.rat(comp: mitVayneAb41(comps[vayne]), phaseIndex: 3, lage: l), comp: comps[vayne], gekauft: gekauft, .de)
     }
     let frueh = ItemLage(traeger: [t("varus", ["da_guinsoosrageblade"])], lager: [remover, bow])
     let l1 = tipps(frueh, ["vayne"])
@@ -170,5 +170,56 @@ private struct KartenBild: View {
     soll(tipps(ItemLage(traeger: [t("vayne", ["da_guinsoosrageblade"])], lager: [reforger, remover]), ["vayne"]).isEmpty, "Passende Items bleiben, wo sie sind")
     let zeilen = ItemPlaner.zeilen(frueh, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: frueh), comp: comps[vayne]).joined(separator: "\n")
     soll(zeilen.contains("Item-Bank: Recurve Bow.") && zeilen.contains("Werkzeuge auf der Item-Bank: Item Remover."), "Werkzeuge stehen getrennt von den Komponenten")
+    pruefeFreischaltung(soll, comps[vayne], ordner)
     soll(ItemBuch.alle.filter { $0.art == .werkzeug }.count == 5 && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("17. Werkzeuge"), "Coach kennt Remover, Reforger und Duplicator")
+}
+
+func mitVayneAb41(_ c: Comp) -> Comp {
+    var c = c
+    c.phasen[3].halter = [c.phasen[4].halter![0], c.phasen[3].halter![1]]
+    return c
+}
+
+@MainActor private func pruefeFreischaltung(_ soll: (Bool, String) -> Void, _ vayne: Comp, _ ordner: String) {
+    let regeln = Freischalt.alle
+    soll(regeln.count == 28 && regeln.values.allSatisfy { r in (r.units + [r.unit]).allSatisfy { Daten.unitOderStart($0) != nil } }, "Bedingungen für 28 Units")
+    for c in Daten.standardPlan.comps {
+        for (i, p) in c.phasen.enumerated() {
+            for u in p.board where !c.phasen.prefix(i).contains(where: { $0.board.contains { $0.bild == u.bild } }) {
+                guard let r = regeln[u.bild], !r.units.isEmpty else { continue }
+                soll(c.phasen.prefix(i + 1).contains { v in
+                    let level = v.kurz.firstMatch(of: /Level ([0-9]+)/).flatMap { Int($0.1) } ?? 0
+                    let passend = v.board.filter { r.units.contains($0.bild) }
+                    return level >= r.level && (r.art == "anzahl" ? passend.count : passend.reduce(0) { $0 + ($1.kosten == 1 ? 2 : 1) }) >= r.ziel
+                }, "\(c.name) \(p.ab) schaltet \(u.name) vorher frei")
+            }
+        }
+    }
+    func offen(_ phase: Int, _ level: Int, _ runde: String, da: Set<String> = [], gekauft: Set<String> = []) -> [FreischaltTipp] {
+        Freischalt.offen(vayne, phaseIndex: phase, level: level, runde: Runde.lesen(runde), da: da, gekauft: gekauft)
+    }
+    let t = offen(2, 6, "3-5")
+    let v = t.first { $0.unit.bild == "vayne" }
+    soll(Set(t.map(\.unit.bild)) == ["vayne", "zac"] && Set(["olaf", "gnar", "varus"]).isSubset(of: Set(v?.helfer.map(\.bild) ?? [])), "Vayne und Zac werden rechtzeitig angekündigt")
+    soll(offen(0, 4, "2-1").isEmpty && offen(3, 7, "4-1", da: ["vayne"]).map(\.unit.bild) == ["zac"] && offen(4, 8, "4-2", gekauft: ["zac"]).map(\.unit.bild) == ["vayne"], "Gesehene und gekaufte Units gelten als frei")
+    soll(Set(["olaf", "gnar", "taric"]).isSubset(of: Freischalt.schutz(t)) && Freischalt.zeilen(t).contains { $0.hasPrefix("GESPERRT: Vayne") && $0.contains("zusammen 5 Sternen") && $0.contains("Olaf") }, "Coach erfährt Bedingung und nötige Units")
+    let rat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","kaufen":[],"ablauf":["SUCHEN Vayne","SUCHEN Taric 3"],"fehlt":["Vayne","Taric"],"empfehlung":"x"}"#, comps: Daten.plan.comps, dauerMs: 1)!
+    let sauber = Freischalt.saeubere(rat, offen(3, 7, "4-1"))
+    soll(sauber.ablauf == ["SUCHEN Taric 3"] && sauber.fehlt == ["Taric"], "Gesperrte Units werden nicht gesucht")
+    var e = Einkauf()
+    e.neu(["vayne", "olaf"])
+    e.neu(["gnar", "taric"])
+    soll(e.gesehen.contains("vayne") && !e.gekauft.contains("vayne"), "Shop-Gedächtnis merkt sich gesehene Units")
+    let block = ItemSperre.block(Daten.plan.comps)
+    soll(block.contains("FREISCHALTUNG") && block.contains("- Vayne: Level 7") && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("18. Freischaltung"), "Prompt kennt die Bedingungen")
+    soll(Freischalt.block(alleFuer: "19.3").contains("- Vayne: Level 7") && Freischalt.block(alleFuer: "20.1").isEmpty, "Bedingungen gelten nur in ihrem Set")
+
+    func karte(_ s: Sprache, _ breite: CGFloat, _ json: String) -> some View {
+        LiveFeedbackZeile(comp: vayne.fuer(s), rat: LiveRat.parsen(aus: json, comps: Daten.plan.comps), shopTreffer: [], ocrStand: HudStand(level: 6, gold: 34, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: s, fontSkala: 1.1, verfuegbareBreite: breite, gesperrt: offen(2, 6, "3-5", gekauft: ["olaf", "gnar", "taric"]))
+            .frame(width: breite).environment(\.overlayStil, OverlayStil(deckkraft: 0.95))
+    }
+    speichere(HStack(alignment: .top, spacing: 18) {
+        karte(.de, 427, #"{"aktion":"HALTEN","schritt":"Spare bis Level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Halte Olaf, Gnar und Camille für Vayne."}"#)
+        karte(.en, 620, #"{"aktion":"HALTEN","schritt":"Save for level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Keep Olaf, Gnar and Camille for Vayne."}"#)
+    }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/freischalten.png")
 }

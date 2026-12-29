@@ -174,6 +174,7 @@ struct CoachAnfrage {
     var bank: BankBild? = nil
     var gekauft: Set<String> = []
     var fehlt: [UnitInfo] = []
+    var gesperrt: [FreischaltTipp] = []
     var wechsel: Wechsel? = nil
     var itemLage: ItemLage? = nil
     var gefragt: [Traeger] = []
@@ -308,6 +309,7 @@ actor ClaudeCoach {
         15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
         16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Steht dazu BINDUNG in der Lage, bleibst du und spielst das Augment so gut es geht in deiner Comp. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
         17. Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
+        18. Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -413,7 +415,7 @@ actor ClaudeCoach {
         kontextZeilen += AugmentPlaner.zeilen(anfrage.augments, anfrage.augmentWahl, comp: comp, comps: plan.comps)
         if anfrage.start?.festgelegt != true, anfrage.rivalen?.rat != .wechseln, let b = Planbindung.zeile(anfrage.aktiveCompIndex, anfrage.bindung, plan.comps) { kontextZeilen.append(b) }
         if let r = anfrage.rivalen { kontextZeilen.append(r.zeile(comp, plan.comps)) }
-        if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) }
+        if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) + Freischalt.zeilen(anfrage.gesperrt) }
         if !offen {
             kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
             if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l), comp: comp) }
@@ -427,7 +429,7 @@ actor ClaudeCoach {
 
         let bankTeil: (LiveRat?) -> (bogen: CGImage, hinweis: String)? = { rat in
             guard let b = anfrage.bank else { return nil }
-            let behalten = Self.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: rat, comps: plan.comps).sorted()
+            let behalten = Self.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: rat, comps: plan.comps).union(Freischalt.schutz(anfrage.gesperrt)).sorted()
             guard let bogen = Bank.bogen(b.streifen, behalten: behalten) else { return nil }
             var hinweis = Bank.hinweis(b.stand, geschuetzt: behalten.map { Daten.unit(fuer: $0)?.name ?? $0 }, gekauft: anfrage.gekauft)
             if anfrage.traegerBogen != nil {
@@ -961,7 +963,7 @@ actor MetaResearchAgent {
         Du bist ein TFT-Meta-Research-Agent. Erzeuge aus den Live-Daten von \(quelle) (Patch \(patch)) für die \(anzahl) besten Comps je einen präzisen Spielplan, in der Reihenfolge der Liste. Der Spieler ist: \(rang.titel(.de)).\(pflicht.isEmpty ? "" : "\nDiese Comps sind Pflicht und müssen dabei sein: \(pflicht.joined(separator: ", ")).")
 
         GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
-        \(regeln.joined(separator: "\n"))
+        \(regeln.joined(separator: "\n"))\(Freischalt.block(alleFuer: patch))
 
         Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
         Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
@@ -992,6 +994,7 @@ actor MetaResearchAgent {
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
         Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
+        Ist eine Unit anfangs gesperrt (Liste FREISCHALTUNG oder Live-Daten), steht sie erst auf einem "board", nachdem ein früheres "board" auf dem verlangten Level die Bedingung erfüllt, und das "ziel" jener Phase nennt sie.
         Jede Comp hat höchstens eines von Red Buff, Morellonomicon und Sunfire Cape und mindestens eine Resistenz-Senkung passend zum Schaden: Last Whisper oder Evenshroud gegen Rüstung, Void Staff oder Ionic Spark gegen Magieresistenz.
         Erlaubte Items, exakt so geschrieben: \(kuerzel.joined(separator: ", ")).
         """

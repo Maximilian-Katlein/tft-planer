@@ -399,6 +399,7 @@ public static class ItemSperre
     {
         var units = comps.SelectMany(c => c.Board.Concat(c.Phasen.SelectMany(p => p.Board))).Select(u => u.Bild)
             .Concat(store.Strategie.Openers.Where(o => o.Stufe is "S" or "A" or "B").SelectMany(o => o.Halter.Keys)).Distinct().Where(store.Strategie.Items.ContainsKey);
-        return string.Join("\n", units.Select(u => $"- {store.UnitName(u)}: {store.Items.Namen(store.Strategie.Items[u].Take(7))}"));
+        return string.Join("\n", units.Select(u => $"- {store.UnitName(u)}: {store.Items.Namen(store.Strategie.Items[u].Take(7))}"))
+            + Freischalt.Block(comps.SelectMany(c => c.Board.Concat(c.Phasen.SelectMany(p => p.Board))).Select(u => u.Bild), store.Plan.Patch, store);
     }
 }

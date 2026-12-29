@@ -10,7 +10,14 @@ public sealed class ItemTests
     private const int Phase = 3;
 
     private static readonly DataStore Store = new(Path.Combine(AppContext.BaseDirectory, "Resources"), Path.Combine(Path.GetTempPath(), "tft-planer-items-" + Guid.NewGuid().ToString("N")));
-    private static readonly Comp Vayne = Store.Plan.Comps[2];
+    private static readonly Comp Vayne = MitVayneAb41(Store.Plan.Comps[2]);
+
+    internal static Comp MitVayneAb41(Comp c)
+    {
+        var phasen = c.Phasen.ToList();
+        phasen[3] = phasen[3] with { Halter = [new Kit(phasen[4].Halter![0].Unit, phasen[4].Halter![0].Items), phasen[3].Halter![1]] };
+        return c with { Phasen = phasen };
+    }
 
     private static Traeger T(string? unit, params string[] items) => new(unit, true, items, 0, 600, 500);
     private static ItemRat Rat(ItemLage lage, int phase = Phase) => ItemPlaner.Rat(Vayne, phase, lage, Store);

@@ -83,6 +83,7 @@ struct BankPlatz: Hashable {
 
 struct Einkauf {
     private(set) var gekauft: Set<String> = []
+    private(set) var gesehen: Set<String> = []
     private var shop: [String] = []
     private var zuletzt: [String] = []
 
@@ -94,6 +95,7 @@ struct Einkauf {
 
     mutating func neu(_ jetzt: [String]) {
         guard !jetzt.isEmpty, jetzt != shop else { return }
+        gesehen.formUnion(jetzt)
         let weg = Self.ohne(shop, jetzt), dazu = Self.ohne(jetzt, shop)
         shop = jetzt
         if dazu.isEmpty {

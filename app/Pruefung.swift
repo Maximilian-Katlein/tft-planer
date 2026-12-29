@@ -407,7 +407,7 @@ private func pruefeWissen(_ soll: (Bool, String) -> Void) {
 }
 
 private func pruefeItems(_ soll: (Bool, String) -> Void) {
-    let vayne = Daten.plan.comps[2]
+    let vayne = mitVayneAb41(Daten.plan.comps[2])
     let bow = "da_component_recurvebow", rod = "da_component_needlesslylargerod", cloak = "da_component_negatroncloak", glove = "da_component_sparringgloves", vest = "da_component_chainvest"
     let rage = "da_guinsoosrageblade", kraken = "da_krakensfury", lw = "da_lastwhisper", garg = "da_gargoylestoneplate", rot = "da_redbuff"
     func t(_ unit: String?, _ items: [String], x: Double = 600, sicher: Bool = true) -> Traeger { Traeger(unit: unit, sicher: sicher, items: items, unbekannt: 0, balken: CGPoint(x: x, y: 500), bankplatz: nil) }

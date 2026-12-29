@@ -1,7 +1,7 @@
 {
  "patch": "19.2b",
  "stand": "29.12.2026",
- "basis": "19.2b 29.12.2026 b",
+ "basis": "19.2b 29.12.2026 c",
  "quelle": "TFTAcademy",
  "comps": [
   {
@@ -2481,8 +2481,8 @@
        "name": "Taric",
        "bild": "taric",
        "kosten": 1,
-       "row": 1,
-       "col": 2,
+       "row": 0,
+       "col": 3,
        "rolle": "tank",
        "sterne": 2
       }
@@ -2583,8 +2583,8 @@
        "name": "Taric",
        "bild": "taric",
        "kosten": 1,
-       "row": 1,
-       "col": 2,
+       "row": 0,
+       "col": 4,
        "rolle": "tank",
        "sterne": 2
       },
@@ -2712,8 +2712,8 @@
        "name": "Taric",
        "bild": "taric",
        "kosten": 1,
-       "row": 1,
-       "col": 2,
+       "row": 0,
+       "col": 3,
        "rolle": "tank",
        "sterne": 2
       },
@@ -2721,8 +2721,8 @@
        "name": "Camille",
        "bild": "camille",
        "kosten": 2,
-       "row": 0,
-       "col": 3,
+       "row": 1,
+       "col": 2,
        "rolle": "tank",
        "sterne": 2
       },
@@ -2750,12 +2750,12 @@
      "ab": "4-1",
      "aktion": "Leveln",
      "kurz": "Level 7",
-     "ziel": "Level 7, Vayne und Zac freischalten",
+     "ziel": "Level 7 und einen Kampf so spielen: schaltet Vayne und Zac frei",
      "board": [
       {
-       "name": "Vayne",
-       "bild": "vayne",
-       "kosten": 4
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2
       },
       {
        "name": "Olaf",
@@ -2790,14 +2790,14 @@
      ],
      "en": {
       "kurz": "Level 7",
-      "ziel": "Level 7, unlock Vayne and Zac"
+      "ziel": "Reach level 7 and fight one round like this: unlocks Vayne and Zac"
      },
      "halter": [
       {
        "unit": {
-        "name": "Vayne",
-        "bild": "vayne",
-        "kosten": 4
+        "name": "Gnar",
+        "bild": "gnar",
+        "kosten": 1
        },
        "items": [
         {
@@ -2829,17 +2829,17 @@
       }
      ],
      "itemText": {
-      "de": "Vayne da? Gnar verkaufen, Items auf Vayne, dann einen neuen Gnar kaufen.",
-      "en": "Vayne found? Sell Gnar, move the items to Vayne, then buy a new Gnar."
+      "de": "Items bleiben auf Gnar, bis Vayne kommt. Dann Gnar verkaufen, Items auf Vayne.",
+      "en": "Keep items on Gnar until Vayne shows up. Then sell Gnar and move them to Vayne."
      },
      "aufstellung": [
       {
-       "name": "Vayne",
-       "bild": "vayne",
-       "kosten": 4,
-       "row": 3,
-       "col": 0,
-       "rolle": "carry",
+       "name": "Camille",
+       "bild": "camille",
+       "kosten": 2,
+       "row": 0,
+       "col": 4,
+       "rolle": "tank",
        "sterne": 2
       },
       {
@@ -2855,8 +2855,8 @@
        "name": "Taric",
        "bild": "taric",
        "kosten": 1,
-       "row": 1,
-       "col": 2,
+       "row": 0,
+       "col": 3,
        "rolle": "tank",
        "sterne": 2
       },
@@ -2873,8 +2873,8 @@
        "name": "Braum",
        "bild": "braum",
        "kosten": 3,
-       "row": 0,
-       "col": 3,
+       "row": 1,
+       "col": 2,
        "rolle": "tank",
        "sterne": 2
       },

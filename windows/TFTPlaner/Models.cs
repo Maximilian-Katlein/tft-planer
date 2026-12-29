@@ -840,6 +840,9 @@ public sealed class DataStore
     public string AlterPlanPath => Path.Combine(UserDataDir, "comps.alt.json");
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
+    private readonly (string Patch, IReadOnlyDictionary<string, Freischaltung> Regeln) _frei;
+    private static readonly IReadOnlyDictionary<string, Freischaltung> KeineFreischaltung = new Dictionary<string, Freischaltung>();
+    public IReadOnlyDictionary<string, Freischaltung> Freischaltungen(string patch) => patch.Split('.')[0] == _frei.Patch.Split('.')[0] ? _frei.Regeln : KeineFreischaltung;
     private readonly Dictionary<CoachStil, WissensBasis> _stile;
     public WissensBasis WissenFuer(CoachStil stil) => _stile[stil];
     public ItemBuch Items { get; }
@@ -858,6 +861,7 @@ public sealed class DataStore
         _stile = Enum.GetValues<CoachStil>().ToDictionary(s => s, s => StilWissen.Load(resourcesDir, s)?.Auf(Wissen) ?? Wissen);
         Items = ItemBuch.Load(resourcesDir);
         Strategie = StrategieBasis.Load(resourcesDir);
+        _frei = Freischalt.Lade(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         var bundlePath = Path.Combine(ResourcesDir, "comps.json");

@@ -428,6 +428,7 @@ enum ItemSperre {
             + b.openers.filter { "SAB".contains($0.stufe) }.flatMap { $0.halter.keys.sorted() }
         return units.filter { b.items[$0] != nil && gesehen.insert($0).inserted }
             .map { "- \(Daten.unitName($0)): \(b.items[$0]!.prefix(7).map(ItemBuch.name).joined(separator: ", "))" }.joined(separator: "\n")
+            + Freischalt.block(comps.flatMap { $0.board + $0.phasen.flatMap(\.board) }.map(\.bild), patch: Daten.plan.patch)
     }
 }
 

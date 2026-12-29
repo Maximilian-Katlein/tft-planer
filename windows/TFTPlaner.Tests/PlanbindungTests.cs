@@ -53,7 +53,7 @@ public sealed class PlanbindungTests
     private static Traeger T(string unit, params string[] items) => new(unit, true, items, 0, 700, 500);
 
     private static List<WerkzeugTipp> Tipps(ItemLage lage, params string[] gekauft) =>
-        ItemPlaner.Werkzeuge(lage, ItemPlaner.Rat(Comps[Vayne], 3, lage, Store), Comps[Vayne], gekauft.ToHashSet(), Store, AppLanguage.De);
+        ItemPlaner.Werkzeuge(lage, ItemPlaner.Rat(ItemTests.MitVayneAb41(Comps[Vayne]), 3, lage, Store), Comps[Vayne], gekauft.ToHashSet(), Store, AppLanguage.De);
 
     [Fact]
     public void RemoverAndReforgerAreUsedWithAReason()
