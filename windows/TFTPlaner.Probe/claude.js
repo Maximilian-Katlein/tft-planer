@@ -2,7 +2,7 @@ const fs = require('fs');
 const readline = require('readline');
 const log = process.env.PROBE_LOG;
 const antworten = {
-  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], schritt: 'Buy Olaf and Taric', ablauf: ['SPAREN 50', 'LEVEL 7 @4-1', 'SUCHEN Vayne'], empfehlung: 'Your streak pays for level 7.' },
+  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], schritt: 'Buy Olaf and Taric', ablauf: ['SPAREN 50', 'LEVEL 7 @4-1', 'SUCHEN Vayne', 'SUCHEN Camille'], empfehlung: 'Your streak pays for level 7.' },
   DETAILS: {
     bank: ['Olaf 92', null, 'Kennen 95', null, 'Lillia 90', null, null, null, null],
     verkaufen: [{ platz: 1, unit: 'Olaf', grund: 'x' }, { platz: 3, unit: 'Kennen', grund: 'reaches 50 gold' }, { platz: 5, unit: 'Lillia', grund: 'not in your comp' }],

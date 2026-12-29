@@ -157,7 +157,7 @@ struct LiveFeedbackZeile: View {
     private var optionen: [StartOption] { StartPlaner.optionen(start, rat, ohne: kaeufe, comps: Daten.plan.comps) }
     private var freieKaeufe: [String] { einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
     private var offen: [UnitInfo] { fehlt.filter { u in !gesperrt.contains { $0.unit.bild == u.bild } && !kaeufe.contains { $0.bild == u.bild } && !ablauf.contains { $0.art == .suchen && $0.unit?.bild == u.bild } } }
-    private var ablauf: [AblaufSchritt] { rat.flatMap { laedt && sofortTipp != nil ? nil : Bildsprache.offen($0, level: ocrStand?.level) } ?? [] }
+    private var ablauf: [AblaufSchritt] { rat.flatMap { laedt && sofortTipp != nil ? nil : Bildsprache.offen(Freischalt.saeubere($0, gesperrt), level: ocrStand?.level) } ?? [] }
     private var istFehler: Bool { fehler != nil && rat == nil }
 
     private var haupttext: String {

@@ -163,8 +163,8 @@ public static class Anweisung
         var einkauf = state.Einkaufsliste;
         var kaeufe = einkauf.Units;
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
-        var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(rat, hud?.Level, store);
         var gesperrt = state.Freischaltungen;
+        var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(Freischalt.Saeubere(rat, gesperrt, store), hud?.Level, store);
         var offen = start is null ? state.Fehlt.Where(u => gesperrt.All(g => g.Unit.Bild != u.Bild) && kaeufe.All(k => k.Bild != u.Bild) && ablauf.All(a => a.Art != AblaufArt.Suchen || a.Unit!.Bild != u.Bild)).ToList() : [];
 
         var augmentSchritt = AugmentPlaner.Schritt(state.AugmentWahl, lang);
