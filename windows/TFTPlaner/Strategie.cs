@@ -219,7 +219,7 @@ public static class AugmentPlaner
         var a = genommen.Last(g => g.Sicher && Zug(g.Info, comps[ziel], basis) < 0).Info;
         return rat with
         {
-            Aktion = LiveAktion.Halten, Pivot = new PivotHinweis(false, null, ""), PivotCompIndex = null,
+            Aktion = LiveAktion.Halten, Pivot = new PivotHinweis(false, null, ""), PivotCompIndex = null, Ablauf = [],
             Schritt = Lang.T("Bleib bei deiner Comp", "Stay on your comp", lang),
             Empfehlung = Lang.T($"{a.Name} passt nicht zu {comps[ziel].Name}. {a.Text.De}", $"{a.Name} does not fit {comps[ziel].For(AppLanguage.En).Name}. {a.Text.En}", lang)
         };
@@ -341,7 +341,7 @@ public static class ItemSperre
         || (comp.ItemPlan?.Alternativen ?? []).Any(a => a.Unit.Bild.Equals(unit, StringComparison.OrdinalIgnoreCase) && a.Items.Any(i => i.Bild == item))
         || basis.Openers.Any(o => o.Halter.TryGetValue(unit, out var h) && h.Contains(item));
 
-    private static IEnumerable<(string Was, int Ort, int Ende)> Orte(string text, IEnumerable<(string Name, string Was)> namen) =>
+    public static IEnumerable<(string Was, int Ort, int Ende)> Orte(string text, IEnumerable<(string Name, string Was)> namen) =>
         namen.OrderByDescending(n => n.Name.Length).SelectMany(n => Regex.Matches(text, $@"(?<!\w){Regex.Escape(n.Name)}(?!\w)", RegexOptions.IgnoreCase).Select(m => (n.Was, m.Index, m.Index + m.Length)));
 
     public static (string Unit, string Item)? Verstoss(string? text, Comp comp, DataStore store)

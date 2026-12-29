@@ -21,6 +21,7 @@ public partial class OverlayWindow : Window
     private Point _resizeStartScreen;
     private double _resizeStartW;
     private double _gesetztOben = double.NaN;
+    private bool _ausgewichen;
 
     public OverlayWindow(AppState state, OverlayTeil teil)
     {
@@ -86,7 +87,7 @@ public partial class OverlayWindow : Window
     }
 
     private void Sichere() =>
-        _state.SaveOverlayBounds(Teil, Left, Math.Abs(Top - _gesetztOben) < 1 ? _state.OverlayLage(Teil).Y : Top, Width, Height);
+        _state.SaveOverlayBounds(Teil, Left, !_ausgewichen && Math.Abs(Top - _gesetztOben) < 1 ? _state.OverlayLage(Teil).Y : Top, Width, Height);
 
     public void SyncBounds()
     {
@@ -103,23 +104,31 @@ public partial class OverlayWindow : Window
         RenderState();
     }
 
-    private (double Oben, double Unten) Schirm()
+    public Lage Rechteck => new(Left, Top, Width, Height);
+
+    private Lage Schirm()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return (0, SystemParameters.PrimaryScreenHeight);
+        if (hwnd == IntPtr.Zero) return new(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
         var s = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
-        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleY;
-        return (s.Top / dpi, s.Bottom / dpi);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return new(s.Left / dpi.DpiScaleX, s.Top / dpi.DpiScaleY, s.Width / dpi.DpiScaleX, s.Height / dpi.DpiScaleY);
     }
 
-    private void PasseHoeheAn(double inhalt, (double Oben, double Unten) schirm)
+    private void PasseHoeheAn(double inhalt, Lage schirm)
     {
         _syncingBounds = true;
         try
         {
             Height = Math.Clamp(Math.Ceiling(inhalt), Fensterlage.HoeheMin, Fensterlage.HoeheMax);
-            _gesetztOben = Fensterlage.Oberkante(_state.OverlayLage(Teil).Y, Height, schirm.Oben, schirm.Unten);
-            Top = _gesetztOben;
+            var ort = _state.OverlayLage(Teil);
+            var ziel = new Lage(ort.X, Fensterlage.Oberkante(ort.Y, Height, schirm.Y, schirm.Unten), Width, Height);
+            var frei = Teil == OverlayTeil.Plan && _state.CoachRechteck is { } coach ? Fensterlage.Ausweichen(ziel, coach, schirm) : ziel;
+            if ((frei != ziel || _ausgewichen) && Mouse.LeftButton == MouseButtonState.Pressed) return;
+            if (frei != ziel || _ausgewichen) Left = frei.X;
+            _ausgewichen = frei != ziel;
+            _gesetztOben = frei.Y;
+            Top = frei.Y;
         }
         finally
         {
@@ -164,7 +173,7 @@ public partial class OverlayWindow : Window
         var stil = new OverlayStil(_state.Deckkraft);
         bool narrow = _state.Schmal;
         var schirm = Schirm();
-        double platz = schirm.Unten - schirm.Oben;
+        double platz = schirm.H;
         if (Teil == OverlayTeil.Coach)
         {
             LiveCard.Background = stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true);

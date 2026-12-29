@@ -2,13 +2,13 @@ const fs = require('fs');
 const readline = require('readline');
 const log = process.env.PROBE_LOG;
 const antworten = {
-  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], schritt: 'Buy Olaf and Taric', empfehlung: 'Then stop at 50 gold and level to 7 at 4-1.' },
+  LAGE: { runde: '3-2', level: 6, gold: 54, hp: 74, aktion: 'KAUFEN', kaufen: ['Olaf', 'Taric'], schritt: 'Buy Olaf and Taric', ablauf: ['SPAREN 50', 'LEVEL 7 @4-1', 'SUCHEN Vayne'], empfehlung: 'Your streak pays for level 7.' },
   DETAILS: {
     bank: ['Olaf 92', null, 'Kennen 95', null, 'Lillia 90', null, null, null, null],
     verkaufen: [{ platz: 1, unit: 'Olaf', grund: 'x' }, { platz: 3, unit: 'Kennen', grund: 'reaches 50 gold' }, { platz: 5, unit: 'Lillia', grund: 'not in your comp' }],
     traeger: ['Gnar 90', 'Taric 90'],
     fehlt: ['Camille', 'Gragas'],
-    items: 'Recurve Bow first, build Guinsoo\'s Rageblade on Gnar.', board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
+    items: "Last Whisper on Gnar; keep Tear of the Goddess", board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   }
 };
@@ -41,8 +41,12 @@ readline.createInterface({ input: process.stdin }).on('line', zeile => {
     bilder.forEach(b => fs.writeFileSync(`${log}-${art}.jpg`, b));
   }
   const frueh = art === 'LAGE' && text.includes('FRÜHPHASE:');
+  const marke = `${log}-frueh`;
+  if (art === 'LAGE' && log) fs.writeFileSync(marke, frueh ? '1' : '');
+  if (art === 'DETAILS' && log && fs.existsSync(marke) && fs.readFileSync(marke, 'utf8') === '1')
+    antworten.DETAILS = { ...antworten.DETAILS, items: 'keep Recurve Bow', board: 'Kennen in front, next to Gnar.' };
   const antwort = art === 'ANALYSE' ? analyse : art === 'TRAINING' ? training : art === 'SPAEHER' ? JSON.stringify(spaeher)
-    : JSON.stringify(frueh ? { ...antworten.LAGE, runde: '2-1', level: 4, gold: 12, hp: 100, kaufen: ['Kennen'], schritt: 'Buy Kennen', empfehlung: 'Kennen completes your pair. Then field everything.', start: { tempo: 'STARK', comp: process.env.PROBE_COMP } } : antworten[art] || {});
+    : JSON.stringify(frueh ? { ...antworten.LAGE, runde: '2-1', level: 4, gold: 12, hp: 100, kaufen: ['Kennen'], schritt: 'Buy Kennen', ablauf: ['STELLEN Kennen', 'SPAREN 10'], empfehlung: 'Kennen completes your pair.', start: { tempo: 'STARK', comp: process.env.PROBE_COMP } } : antworten[art] || {});
   setTimeout(() => {
   for (let i = 0; i < antwort.length; i += 40)
     console.log(JSON.stringify({ type: 'stream_event', event: { delta: { type: 'text_delta', text: antwort.slice(i, i + 40) } } }));

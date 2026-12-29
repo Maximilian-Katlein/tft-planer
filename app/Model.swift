@@ -408,6 +408,7 @@ struct LiveRat: Hashable {
     var gekauftVorher: Set<String> = []
     var start: StartUrteil? = nil
     var shopVorher: Set<String>? = nil
+    var ablauf: [String] = []
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -520,7 +521,8 @@ struct LiveRat: Hashable {
             traeger: (raw["traeger"] as? [Any])?.map { ($0 as? String).map(BankPlatz.init) } ?? [],
             fehlt: ((raw["fehlt"] as? [Any]) ?? []).compactMap { $0 as? String },
             schritt: (raw["schritt"] as? String).flatMap(kurzerSchritt),
-            start: start
+            start: start,
+            ablauf: ((raw["ablauf"] as? [Any]) ?? []).compactMap { $0 as? String }
         )
     }
 
@@ -550,7 +552,8 @@ struct LiveRat: Hashable {
             fehlt: vorher?.fehlt ?? [],
             schritt: schritt,
             gekauftVorher: vorher?.gekauftVorher ?? [],
-            start: vorher?.start
+            start: vorher?.start,
+            ablauf: fertigeListe("ablauf", in: text)
         )
     }
 

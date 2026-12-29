@@ -709,8 +709,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func richteAus(_ teil: OverlayTeil) {
         guard let p = leisten[teil] else { return }
         let anker = gespeichert(teil.schluessel, p.frame)
-        let neu = Fensterlage.wachsend(anker, breite: schmal ? min(anker.width, 520 * max(1, skala)) : anker.width, hoehe: inhaltHoehe[teil] ?? p.frame.height, auf: schirmFuer(anker))
-        guard neu != p.frame else { return }
+        defer { if teil == .coach { richteAus(.plan) } }
+        let ziel = Fensterlage.wachsend(anker, breite: schmal ? min(anker.width, 520 * max(1, skala)) : anker.width, hoehe: inhaltHoehe[teil] ?? p.frame.height, auf: schirmFuer(anker))
+        let coach = teil == .plan ? leisten[.coach].flatMap { $0.isVisible ? $0.frame : nil } : nil
+        let neu = coach.map { Fensterlage.ausweichen(ziel, $0, auf: schirmFuer(anker)) } ?? ziel
+        guard neu != p.frame, neu == ziel || NSEvent.pressedMouseButtons == 0 else { return }
         passeGroesseAn = true
         p.setFrame(neu, display: true)
         passeGroesseAn = false
@@ -755,7 +758,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         coach.setFrameOrigin(NSPoint(x: c.minX, y: schirmUnten + 10))
         skala = 1.6
         setze()
-        soll(coach.frame.minY == schirmUnten, "Am unteren Rand weicht das Fenster nach oben aus")
+        soll(coach.frame.minY == schirmUnten && !plan.frame.intersects(coach.frame), "Am unteren Rand weicht das Fenster nach oben aus")
         skala = 1.1
         setze()
         soll(coach.frame.minY == schirmUnten + 10, "Danach steht es wieder an seinem Platz")
@@ -1804,7 +1807,7 @@ func itemTest(_ argumente: [String]) -> Never {
                     print("  Schritte: \(r.schritte.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" }) · nächstes \(r.naechstes.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" } ?? "-")")
                     if let b = ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt), let p = NSBitmapImageRep(cgImage: b).representation(using: .png, properties: [:]) { try? p.write(to: URL(filePath: bildPfad + "-traeger.png")) }
                 }
-                print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
+                print("  ablauf: \(rat.ablauf) offen: \(Bildsprache.offen(rat, level: nil).map { $0.text(.de) }) bilder: \(Bildsprache.items(rat.itemsTipp) != nil)\n  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
             }
         } catch {
             print("FEHLER:", error.localizedDescription)

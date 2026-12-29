@@ -1244,6 +1244,8 @@ public sealed class AppState : INotifyPropertyChanged
         }
     }
 
+    public Lage? CoachRechteck => _leisten.FirstOrDefault(w => w.Teil == OverlayTeil.Coach && w.IsVisible)?.Rechteck;
+
     private void SyncLeisten() { foreach (var w in _leisten) w.SyncBounds(); }
 
     private void VersteckeLeisten() { foreach (var w in _leisten) w.Hide(); }
@@ -1257,6 +1259,7 @@ public sealed class AppState : INotifyPropertyChanged
             w.Show();
             w.ApplyInteraction();
         }
+        foreach (var w in _leisten.Where(w => w.Teil == OverlayTeil.Plan)) w.RenderState();
     }
 
     public Lage OverlayLage(OverlayTeil teil)

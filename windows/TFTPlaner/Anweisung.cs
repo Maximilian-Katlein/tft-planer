@@ -19,6 +19,7 @@ public sealed class OverlayStil(double deckkraft)
     public bool Hell => Deckkraft < 0.6;
     public Brush Text => Hell ? Brushes.White : Kachel.Tinte;
     public Brush Zweit => Hell ? Brushes.White : Kachel.Fest(92, 105, 122);
+    public Brush Grau { get; } = Kachel.Fest(92, 105, 122);
     public Brush Gruen { get; } = Kachel.Fest(26, 122, 66);
     public Brush Rot { get; } = Kachel.Fest(204, 13, 26);
     public Brush Blau { get; } = Kachel.Fest(28, 94, 209);
@@ -39,7 +40,7 @@ public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738",
-        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734";
+        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -64,6 +65,88 @@ public static class Anweisung
         return r;
     }
 
+    private static Border Bildchen(AppState state, string bild, double g) => new()
+    {
+        Width = g, Height = g, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 5, 0), Background = Kachel.Bild(state, bild), ToolTip = state.Store.Items.Name(bild)
+    };
+
+    private static TextBlock Pfeil(double groesse, OverlayStil stil) => Wort("→", groesse, FontWeights.Bold, stil.Zweit);
+
+    private static WrapPanel Ablauf(AppState state, IReadOnlyList<AblaufSchritt> schritte, double f, OverlayStil stil)
+    {
+        var reihe = new WrapPanel();
+        for (int i = 0; i < schritte.Count; i++)
+        {
+            var s = schritte[i];
+            var (zeichen, farbe) = s.Art switch
+            {
+                AblaufArt.Kaufen => (Wagen, stil.Gruen),
+                AblaufArt.Stellen => (Brett, stil.Gruen),
+                AblaufArt.Rollen => (Rollen, new SolidColorBrush(LiveAktion.Rollen.Color())),
+                AblaufArt.Level => (Hoch, new SolidColorBrush(LiveAktion.Leveln.Color())),
+                AblaufArt.Sparen => (Geld, stil.Grau),
+                AblaufArt.Verkaufen => (Minus, stil.Rot),
+                AblaufArt.Scouten => (Blick, stil.Violett),
+                _ => (Lupe, stil.Violett)
+            };
+            var links = Reihe(Zeichen(zeichen, 15 * f, Brushes.White));
+            if (s.Unit is null && s.Zahl is int n)
+            {
+                var zahl = Wort($"{n}", 18 * f, FontWeights.ExtraBold, Brushes.White);
+                zahl.Margin = new Thickness(4 * f, 0, 0, 0);
+                links.Children.Add(zahl);
+            }
+            double r = 7;
+            var kachel = Reihe(new Border { Background = farbe, Height = 34 * f, Padding = new Thickness(8 * f, 0, 8 * f, 0), CornerRadius = s.Unit is null ? new CornerRadius(r) : new CornerRadius(r, 0, 0, r), Child = links });
+            if (s.Unit is { } u) kachel.Children.Add(new Border { Width = 34 * f, Height = 34 * f, CornerRadius = new CornerRadius(0, r, r, 0), Background = Kachel.Bild(state, u.Bild) });
+            kachel.HorizontalAlignment = HorizontalAlignment.Left;
+            var worte = Wort(s.Text(state.Language), 12.5 * f, FontWeights.SemiBold, stil.Text);
+            worte.Margin = new Thickness(0, 2 * f, 0, 0);
+            var spalte = new StackPanel();
+            spalte.Children.Add(kachel);
+            spalte.Children.Add(worte);
+            var teil = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8 * f, 5 * f) };
+            if (i > 0 && (s.Art != schritte[i - 1].Art || s.Runde != schritte[i - 1].Runde))
+            {
+                var pfeil = Pfeil(17 * f, stil);
+                pfeil.VerticalAlignment = VerticalAlignment.Top;
+                pfeil.Margin = new Thickness(0, 5 * f, 8 * f, 0);
+                teil.Children.Add(pfeil);
+            }
+            teil.Children.Add(spalte);
+            reihe.Children.Add(teil);
+        }
+        return reihe;
+    }
+
+    private static WrapPanel ItemReihe(AppState state, IEnumerable<ItemZeichen> zeichen, double f, OverlayStil stil)
+    {
+        var reihe = new WrapPanel();
+        foreach (var z in zeichen)
+        {
+            var teil = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16 * f, 4 * f) };
+            void Mit(TextBlock t)
+            {
+                t.Margin = new Thickness(0, 0, 5, 0);
+                teil.Children.Add(t);
+            }
+            for (int i = 0; i < z.Teile.Count; i++)
+            {
+                if (i > 0) Mit(Wort("+", 14 * f, FontWeights.Bold, stil.Text));
+                teil.Children.Add(Bildchen(state, z.Teile[i], 26 * f));
+            }
+            if (z.Teile.Count > 0) Mit(Pfeil(15 * f, stil));
+            teil.Children.Add(Bildchen(state, z.Item, 34 * f));
+            if (z.Unit is { } u)
+            {
+                Mit(Pfeil(15 * f, stil));
+                teil.Children.Add(Kachel.Portraet(state, u, 34 * f));
+            }
+            reihe.Children.Add(teil);
+        }
+        return reihe;
+    }
+
     public static UIElement Karte(AppState state, double breite, double f, OverlayStil stil)
     {
         var lang = state.Language;
@@ -80,7 +163,8 @@ public static class Anweisung
         var einkauf = state.Einkaufsliste;
         var kaeufe = einkauf.Units;
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
-        var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList() : [];
+        var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(rat, hud?.Level, store);
+        var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild) && ablauf.All(a => a.Art != AblaufArt.Suchen || a.Unit!.Bild != u.Bild)).ToList() : [];
 
         var augmentSchritt = AugmentPlaner.Schritt(state.AugmentWahl, lang);
         Brush farbe = augmentSchritt is not null ? stil.Violett : new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
@@ -286,7 +370,8 @@ public static class Anweisung
             foreach (var o in optionen) reihe.Children.Add(Unit(o.Unit, o.Text(store.Plan.Comps, lang)));
             Dazu(Punkt(Wagen, Lang.T("Hält Comps offen", "Keeps comps open", lang), stil.Blau, reihe));
         }
-        Dazu(Wort(text.Length == 0 ? " " : text, 16 * f, FontWeights.SemiBold, textFarbe, umbruch: true));
+        if (ablauf.Count > 0) Dazu(Ablauf(state, ablauf, f, stil));
+        Dazu(Wort(text.Length == 0 ? " " : text, (ablauf.Count > 0 ? 14 : 16) * f, ablauf.Count > 0 ? FontWeights.Medium : FontWeights.SemiBold, textFarbe, umbruch: true));
         FrameworkElement? fehlt = null, verkauf = null;
         if (offen.Count > 0)
         {
@@ -308,6 +393,13 @@ public static class Anweisung
                 var reihe = new DockPanel { Margin = new Thickness(0, 0, 0, 4 * f) };
                 DockPanel.SetDock(kreis, Dock.Left);
                 reihe.Children.Add(kreis);
+                if (store.UnitOderStart(v.Unit) is { } vu)
+                {
+                    var bild = Kachel.Portraet(state, vu, 28 * f);
+                    bild.Margin = new Thickness(0, 0, 7 * f, 0);
+                    DockPanel.SetDock(bild, Dock.Left);
+                    reihe.Children.Add(bild);
+                }
                 reihe.Children.Add(tb);
                 liste.Children.Add(reihe);
             }
@@ -328,14 +420,34 @@ public static class Anweisung
             if (fehlt is not null) Dazu(fehlt);
             if (verkauf is not null) Dazu(verkauf);
         }
-        foreach (var w in state.Werkzeuge) Hinweis(store.Items.Name(w.Bild), w.Text, stil.Blau);
+        foreach (var w in state.Werkzeuge)
+        {
+            var zeile = new DockPanel();
+            var bild = Bildchen(state, w.Bild, 28 * f);
+            bild.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(bild, Dock.Left);
+            zeile.Children.Add(bild);
+            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13.5 * f, Foreground = stil.Text, Margin = new Thickness(3 * f, 0, 0, 0) };
+            tb.Inlines.Add(new Run(store.Items.Name(w.Bild) + ": ") { FontWeight = FontWeights.Bold, Foreground = stil.Schrift(stil.Blau) });
+            tb.Inlines.Add(new Run(w.Text));
+            zeile.Children.Add(tb);
+            Dazu(zeile, 5);
+        }
         if (rat is not null && tipp is null)
         {
             var items = rat.ItemsTipp;
             if (items is not null && state.ItemRat is { } ir && state.ItemLage is { } lage && ItemPlaner.Ueberholt(items, ir, lage, store.Items)) items = null;
-            Hinweis("Items", items, stil.Blau);
+            if (Bildsprache.Items(items, store) is { } zeichnung)
+            {
+                var bilder = new WrapPanel();
+                void Daneben(FrameworkElement p) { p.Margin = new Thickness(0, 0, 16 * f, 0); bilder.Children.Add(p); }
+                if (zeichnung.Where(z => !z.Halten).ToList() is { Count: > 0 } bauen) Daneben(Punkt(Bauen, Lang.T("Bauen", "Build", lang), stil.Blau, ItemReihe(state, bauen, f, stil)));
+                if (zeichnung.Where(z => z.Halten).ToList() is { Count: > 0 } halten) Daneben(Punkt(Halt, Lang.T("Aufheben", "Keep", lang), stil.Grau, ItemReihe(state, halten, f, stil)));
+                Dazu(bilder);
+            }
+            else Hinweis("Items", items, stil.Blau);
             Hinweis("Board", rat.BoardTipp, stil.Orange);
-            Hinweis(pivot ? "Pivot" : Lang.T("Einschätzung", "Note", lang), rat.Pivot.Grund, pivot ? stil.Rot : stil.Zweit);
+            if (pivot) Hinweis("Pivot", rat.Pivot.Grund, stil.Rot);
         }
         if (!laedt) Dazu(Wort(rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Ctrl+Alt+F" : "Ctrl+Alt+F", 11 * f, FontWeights.Normal, stil.Zweit), 7);
         return karte;

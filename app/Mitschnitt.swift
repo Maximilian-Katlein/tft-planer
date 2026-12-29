@@ -186,7 +186,7 @@ struct Bestaetigt {
             $0.comp = CompKopf(comp)
             $0.hp = r.hp ?? $0.hp
             $0.fehlt = r.fehlt
-            $0.raete.append(RatNotiz(aktion: r.aktion.rawValue, schritt: r.schritt, empfehlung: r.empfehlung, kaufen: r.kaufen, pivot: r.pivot.empfohlen ? r.pivot.comp : nil, gold: r.gold, level: r.level))
+            $0.raete.append(RatNotiz(aktion: r.aktion.rawValue, schritt: r.schritt, empfehlung: Bildsprache.notiz(r), kaufen: r.kaufen, pivot: r.pivot.empfohlen ? r.pivot.comp : nil, gold: r.gold, level: r.level))
         }
     }
 

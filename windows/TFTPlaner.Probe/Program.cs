@@ -414,6 +414,7 @@ public static class Program
 
             Soll(await WarteAsync(() => state.Verkauf.Count == 2 && state.VerkaufSichtbar.Count == 2, 30), $"Coach antwortet, Verkaufsmarken: {string.Join(", ", state.Verkauf.Select(v => $"{v.Platz} {v.Unit}"))}");
             Soll(state.Rat is { Schritt: "Buy Olaf and Taric" } && state.Fehlt.Count > 0, $"Empfehlung in {state.Rat?.DauerMs} ms, Fehler: {state.CoachFehler ?? "keiner"}");
+            Soll(Bildsprache.Offen(state.Rat!, 6, store).Count == 3 && Bildsprache.Items(state.Rat!.ItemsTipp, store) is { Count: 2 }, "Ablauf und Items kommen als Bilder an");
             Soll(state.Einkaufsliste is { VomCoach: true } e && e.Units.Select(u => u.Bild).SequenceEqual(["olaf", "taric"]), $"Kaufen zeigt nur die Units des Coachs: {string.Join(", ", state.Einkaufsliste.Units.Select(u => u.Name))}, im Shop {string.Join(", ", state.OcrStand?.ShopAlle ?? [])}");
             var protokoll = File.Exists(Path.Combine(arbeit, "claude.log")) ? File.ReadAllText(Path.Combine(arbeit, "claude.log")) : "";
             Soll(protokoll.Contains("Belegt sind genau die Pl\u00e4tze 1, 3, 5."), "Bankbild und belegte Plätze kommen beim Coach an");
@@ -451,7 +452,7 @@ public static class Program
             Soll(!coach.IsVisible && plan.IsVisible, "Ohne Live-Feedback bleibt nur der Plan");
             state.LiveAktiv = true;
             await RuheAsync();
-            Soll(coach.IsVisible && plan.IsVisible, "Mit Live-Feedback kommt der Coach zur\u00fcck");
+            Soll(coach.IsVisible && plan.IsVisible && !coach.Rechteck.Schneidet(plan.Rechteck), "Mit Live-Feedback kommt der Coach zur\u00fcck, der Plan weicht aus");
             var (hoch, oben) = (coach.Height, coach.Top);
             state.Skala = 1.6;
             await RuheAsync();

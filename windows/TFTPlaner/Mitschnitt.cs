@@ -181,7 +181,7 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
             Comp = CompKopf.Von(comp),
             Hp = r.Hp ?? n.Hp,
             Fehlt = [.. r.Fehlt],
-            Raete = [.. n.Raete, new RatNotiz(r.Aktion.ToString().ToUpperInvariant(), r.Schritt, r.Empfehlung, [.. r.Kaufen], r.Pivot.Empfohlen ? r.Pivot.Comp : null, r.Gold, r.Level)]
+            Raete = [.. n.Raete, new RatNotiz(r.Aktion.ToString().ToUpperInvariant(), r.Schritt, Bildsprache.Notiz(r, store), [.. r.Kaufen], r.Pivot.Empfohlen ? r.Pivot.Comp : null, r.Gold, r.Level)]
         });
     }
 

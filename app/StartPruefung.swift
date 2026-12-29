@@ -102,10 +102,10 @@ import SwiftUI
     }.padding(18).background(grund), ordner + "/start-de.png")
     func en(_ j: String) -> LiveRat { LiveRat.parsen(aus: j, comps: comps)! }
     speichere(HStack(alignment: .top, spacing: 18) {
-        karte(en(#"{"aktion":"KAUFEN","level":4,"gold":12,"hp":100,"kaufen":["Kennen"],"schritt":"Buy Kennen","empfehlung":"Kennen completes your pair. Then field everything.","start":{"tempo":"STARK","comp":null}}"#), HudStand(level: 4, gold: 12, shopNamen: []), q, nil, .en, 0.95)
-        karte(en(#"{"aktion":"HALTEN","level":4,"gold":17,"hp":94,"kaufen":[],"schritt":"Wait for 20 gold","empfehlung":"Nothing in this shop makes a pair. Hold Ziggs and field everything you own.","start":{"tempo":"SPAREN","comp":null}}"#), HudStand(level: 4, gold: 17, shopNamen: []), leer, nil, .en, 0.95)
-        karte(en(#"{"aktion":"ROLLEN","level":5,"gold":42,"hp":71,"kaufen":["Qiyana"],"schritt":"Roll to 30 gold","empfehlung":"Your Qiyana copies come first. Go back to saving after that."}"#), HudStand(level: 5, gold: 42, shopNamen: []), nil, vorn, .en, 0.95)
-    }.padding(18).background(grund), ordner + "/start-en.png")
+        karte(en(#"{"aktion":"KAUFEN","level":4,"gold":12,"hp":100,"kaufen":["Kennen"],"schritt":"Buy Kennen","ablauf":["STELLEN Kennen","SPAREN 10"],"empfehlung":"Kennen completes your pair.","start":{"tempo":"STARK","comp":null}}"#), HudStand(level: 4, gold: 12, shopNamen: []), q, nil, .en, 0.95)
+        karte(en(#"{"aktion":"HALTEN","level":4,"gold":17,"hp":94,"kaufen":[],"schritt":"Wait for 20 gold","ablauf":["LEVEL 5 @2-5"],"empfehlung":"Nothing in this shop makes a pair. Hold Ziggs.","start":{"tempo":"SPAREN","comp":null}}"#), HudStand(level: 4, gold: 17, shopNamen: []), leer, nil, .en, 0.95)
+        karte(en(#"{"aktion":"ROLLEN","level":5,"gold":42,"hp":71,"kaufen":["Qiyana"],"schritt":"Roll to 30 gold","ablauf":["SUCHEN Qiyana 3","SPAREN 50"],"empfehlung":"Your copies come first."}"#), HudStand(level: 5, gold: 42, shopNamen: []), nil, vorn, .en, 0.95)
+    }.padding(18).background(grund), ordner + "/start-en.png", skala: 2)
 }
 
 @MainActor func spaeherTest(_ pfad: String, _ nr: Int) -> Never {
