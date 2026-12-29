@@ -51,7 +51,7 @@
  },
  {
   "bild": "da_artifact_cappajuice",
-  "name": "Cappajuice",
+  "name": "Cappa Juice",
   "art": "artefakt"
  },
  {
@@ -61,7 +61,7 @@
  },
  {
   "bild": "da_artifact_deathsdefiance",
-  "name": "Deathsdefiance",
+  "name": "Death's Defiance",
   "art": "artefakt"
  },
  {
@@ -471,7 +471,7 @@
  },
  {
   "bild": "da_illbeats19_emblem",
-  "name": "Illbeats Emblem",
+  "name": "IllBeats Emblem",
   "art": "emblem"
  },
  {
@@ -596,7 +596,7 @@
  },
  {
   "bild": "da_mosher19_emblem",
-  "name": "Mosher Emblem",
+  "name": "Slayer Emblem",
   "art": "emblem"
  },
  {
@@ -853,7 +853,7 @@
  },
  {
   "bild": "da_virtuosos19_emblem",
-  "name": "Virtuosos Emblem",
+  "name": "Classical Emblem",
   "art": "emblem"
  },
  {
@@ -895,5 +895,30 @@
   "bild": "da_zzrotportal",
   "name": "Zz'Rot Portal",
   "art": "fertig"
+ },
+ {
+  "bild": "da_consumable_itemremover",
+  "name": "Item Remover",
+  "art": "werkzeug"
+ },
+ {
+  "bild": "da_reforger",
+  "name": "Reforger",
+  "art": "werkzeug"
+ },
+ {
+  "bild": "da_consumable_goldenitemremover",
+  "name": "Golden Item Remover",
+  "art": "werkzeug"
+ },
+ {
+  "bild": "da_consumable_championduplicator",
+  "name": "Champion Duplicator",
+  "art": "werkzeug"
+ },
+ {
+  "bild": "da_consumable_lesserchampionduplicator",
+  "name": "Lesser Champion Duplicator",
+  "art": "werkzeug"
  }
 ]

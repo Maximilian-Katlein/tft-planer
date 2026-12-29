@@ -103,6 +103,7 @@ struct LiveFeedbackZeile: View {
     var verkauf: [Verkauf] = []
     var gewechselt = false
     var itemRat: ItemRat? = nil
+    var werkzeuge: [WerkzeugTipp] = []
     var itemLage: ItemLage? = nil
     var fehlt: [UnitInfo] = []
     var start: StartLage? = nil
@@ -259,6 +260,7 @@ struct LiveFeedbackZeile: View {
                 fehltPunkt(f)
                 verkaufPunkt(f)
             }
+            ForEach(werkzeuge, id: \.self) { hinweis(ItemBuch.name($0.bild), $0.text, stil.blau, f) }
             if let rat, !(laedt && sofortTipp != nil) {
                 VStack(alignment: .leading, spacing: 5 * f) {
                     if let itemsTipp { hinweis("Items", itemsTipp, stil.blau, f) }

@@ -179,7 +179,9 @@ public sealed class Updater
         await Task.Run(() => ZipFile.ExtractToDirectory(zip, ordner), ct);
         File.Delete(zip);
         var neu = Path.Combine(ordner, "TFT-Planer");
-        return Vollstaendig(neu) ? neu : throw Unvollstaendig;
+        if (!Vollstaendig(neu)) throw Unvollstaendig;
+        File.WriteAllText(Marke(_ablage), p.Text);
+        return neu;
     }
 
     private void Raeume()
@@ -188,16 +190,48 @@ public sealed class Updater
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    private static string Marke(string ablage) => Path.Combine(ablage, "geladen.txt");
+
+    public static string? Geladen(string ablage, Version eigene)
+    {
+        try
+        {
+            var text = File.ReadAllText(Marke(ablage)).Trim();
+            if (!Version.TryParse(text, out var patch) || patch <= Glatt(eigene) || UpdateNotiz.Lies(NotizDatei(ablage))?.Patch == text) return null;
+            var neu = Path.Combine(ablage, text, "TFT-Planer");
+            return Vollstaendig(neu) ? neu : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static bool StarteGeladenen()
+    {
+        var u = FuerDieseApp();
+        if (!u.Moeglich || Geladen(u._ablage, u.Eigene) is not { } neu) return false;
+        u.PatchText = File.ReadAllText(Marke(u._ablage)).Trim();
+        u._neu = neu;
+        return u.Einspielen(true);
+    }
+
     private static bool Vollstaendig(string ordner) => File.Exists(Path.Combine(ordner, Programm)) && Directory.Exists(Path.Combine(ordner, "Resources"));
 
-    public void Einspielen(bool neustart)
+    public bool Einspielen(bool neustart)
     {
-        if (_neu is not { } neu) return;
+        if (_neu is not { } neu) return false;
         var start = new ProcessStartInfo(Path.Combine(neu, Programm)) { UseShellExecute = false, WorkingDirectory = _ablage };
         foreach (var a in new[] { "--tausche", Ziel, Environment.ProcessId.ToString(), neustart ? "start" : "ende" }) start.ArgumentList.Add(a);
         _neu = null;
-        try { Process.Start(start)?.Dispose(); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { new UpdateNotiz(PatchText, Satz(e), Satz(e)).Schreibe(_notiz); }
+        Loesche(Marke(_ablage));
+        try
+        {
+            Process.Start(start)?.Dispose();
+            return true;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+        {
+            new UpdateNotiz(PatchText, Satz(e), Satz(e)).Schreibe(_notiz);
+            return false;
+        }
     }
 
     private static string Satz(Exception e) => e.Message.TrimEnd('.', ' ') + ".";

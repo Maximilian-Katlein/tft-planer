@@ -42,6 +42,10 @@ struct ItemSchritt: Hashable {
     let status: ItemStatus
 }
 
+struct WerkzeugTipp: Hashable {
+    let bild, text: String
+}
+
 struct ItemRat: Hashable {
     let kits: [Kit]
     let status: [[ItemStatus]]
@@ -51,6 +55,7 @@ struct ItemRat: Hashable {
 }
 
 private func zaehlt(_ bild: String) -> String { ItemBuch.nach[bild]?.zaehltAls ?? bild }
+private func istWerkzeug(_ bild: String) -> Bool { ItemBuch.nach[bild]?.art == .werkzeug }
 private func istKomponente(_ bild: String) -> Bool { ItemBuch.nach[bild]?.art == .komponente }
 
 extension Array where Element == String {
@@ -236,16 +241,46 @@ enum ItemPlaner {
         return l
     }
 
+    static func werkzeuge(_ lage: ItemLage, rat: ItemRat, comp: Comp, gekauft: Set<String>, _ s: Sprache) -> [WerkzeugTipp] {
+        var tipps: [WerkzeugTipp] = []
+        let carries = Set(comp.items.map(\.unit.bild))
+        if let remover = ["da_consumable_goldenitemremover", "da_consumable_itemremover"].first(where: lage.lager.contains) {
+            for (k, kit) in rat.kits.enumerated() where carries.contains(kit.unit.bild) && (gekauft.contains(kit.unit.bild) || lage.traeger.contains { $0.unit == kit.unit.bild }) {
+                var je: [String: [String]] = [:]
+                for (p, status) in rat.status[k].enumerated() {
+                    if case .anderswo(let wer?) = status, wer != kit.unit.name { je[wer, default: []].append(kit.items[p].name) }
+                }
+                guard let (wer, items) = je.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }) else { continue }
+                let was = items.joined(separator: ", ")
+                tipps.append(WerkzeugTipp(bild: remover, text: L("Auf \(wer), dann \(was) auf \(kit.unit.name). Brauchst du \(wer) nicht mehr, verkaufe die Unit.", "Use it on \(wer), then put \(was) on \(kit.unit.name). If you no longer need \(wer), sell the unit instead.", s)))
+                break
+            }
+        }
+        if lage.lager.contains("da_reforger") {
+            let plan = Set((comp.items + comp.phasen.flatMap { $0.halter ?? [] }).flatMap(\.items).map(\.bild) + (comp.itemplan?.alternativen ?? []).flatMap(\.items).map(\.bild))
+            for t in lage.traeger where t.sicher && t.unbekannt == 0 {
+                let fertige = t.items.filter { !istKomponente($0) }
+                guard let unit = t.unit, !fertige.isEmpty, fertige.allSatisfy({ !plan.contains(zaehlt($0)) && !ItemSperre.erlaubt(unit, zaehlt($0), comp) }) else { continue }
+                let was = t.items.map(ItemBuch.name).joined(separator: ", ")
+                tipps.append(WerkzeugTipp(bild: "da_reforger", text: L("Auf \(Daten.unitName(unit)): \(was) hilft deinem Plan nicht. Du bekommst dafür zufällig andere Items gleicher Art.", "Use it on \(Daten.unitName(unit)): \(was) does not help your plan. You get random other items of the same kind.", s)))
+                break
+            }
+        }
+        return tipps
+    }
+
     static func zeilen(_ lage: ItemLage, rat: ItemRat) -> [String] {
         func namen(_ i: [String]) -> String { i.map(ItemBuch.name).joined(separator: ", ") }
         var z: [String] = []
+        let teile = lage.lager.filter { !istWerkzeug($0) }, geraete = lage.lager.filter(istWerkzeug)
         if !lage.traeger.isEmpty {
             z.append("Von der App gelesen, schon getragen: " + lage.traeger.map { t in
                 let wer = t.unit.flatMap { Daten.unit(fuer: $0)?.name ?? $0 } ?? "andere Unit"
                 return "\(wer)\(t.sicher || t.unit == nil ? "" : " (vermutet)")\(t.bankplatz.map { " auf Bankplatz \($0)" } ?? "") = \(namen(t.items))\(t.unbekannt > 0 ? " und \(t.unbekannt) weiteres" : "")"
             }.joined(separator: "; ") + ". Diese Items sind fertig, fordere sie nicht noch einmal.")
         }
-        z.append("Von der App gelesen, Item-Bank: \(lage.lager.isEmpty ? "leer" : namen(lage.lager)).")
+        z.append("Von der App gelesen, Item-Bank: \(teile.isEmpty ? "leer" : namen(teile)).")
+        if !geraete.isEmpty { z.append("Werkzeuge auf der Item-Bank: \(namen(geraete)).") }
         if !rat.schritte.isEmpty {
             z.append("Die App zeigt schon als nächste Bauschritte: \(rat.schritte.prefix(3).map { "\($0.item.name) auf \($0.unit.name)" }.joined(separator: "; ")).")
         } else if let n = rat.naechstes, case .fehlt(let f) = n.status {

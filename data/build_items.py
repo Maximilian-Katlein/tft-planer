@@ -1,10 +1,14 @@
-import json, os, re, urllib.request
+import io, json, os, re, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+
+from PIL import Image
 
 H = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(H, "..", "app", "Resources")
 BASE = "https://tft.build"
 NAMEN = "https://raw.communitydragon.org/latest/cdragon/tft/en_us.json"
+CDRAGON = "https://raw.communitydragon.org/latest/game/"
+WERKZEUGE = ["DA_Consumable_ItemRemover", "DA_Reforger", "DA_Consumable_GoldenItemRemover", "DA_Consumable_ChampionDuplicator", "DA_Consumable_LesserChampionDuplicator"]
 SONDER = {
     "da_component_spatula": "Spatula", "da_component_fryingpan": "Frying Pan",
     "da_demonvision19_emblem": "Demon Vision Emblem", "da_ionicspark19_emblem": "Ionic Spark Emblem", "da_kda19_emblem": "K/DA Emblem",
@@ -59,5 +63,11 @@ for k in sorted(quellen):
     if a == "fertig" and r and len(r["composition"]) == 2: e["aus"] = sorted(c.lower() for c in r["composition"])
     if a == "radiant" and stamm in quellen: e["stamm"] = stamm
     items.append(e)
+for w in WERKZEUGE:
+    r, k = roh[w.lower()], w.lower()
+    ziel = os.path.join(RES, "img", k + ".webp")
+    if not os.path.exists(ziel):
+        Image.open(io.BytesIO(get(CDRAGON + r["icon"]))).convert("RGBA").resize((128, 128), Image.LANCZOS).save(ziel, "WEBP", quality=90)
+    items.append({"bild": k, "name": r["name"], "art": "werkzeug"})
 json.dump(items, open(os.path.join(RES, "items.json"), "w"), ensure_ascii=False, indent=1)
 print(len(items), "Items,", sum("aus" in i for i in items), "Rezepte")

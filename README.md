@@ -33,16 +33,14 @@ What is new in each version is in the [changelog](CHANGELOG.md).
 ## Screenshots
 
 ### In game
-Screenshots from a real match with the overlay of the current version drawn on top. The advice is the live coach's own answer to each screenshot. Player names are blurred.
+The overlay in the simulated match that tests every version: coach card, plan, board hexes and sell markers.
+![Coach card, plan, board hexes and sell markers over a simulated match](docs/windows-in-game.jpg)
 
-Round 3-7: buy Vi for a fourth Juggernaut, save the rest. The red spotlights mark bench units the plan does not need.
-![Overlay in round 3-7 with plan, coach advice, board hexes and three sell markers](docs/match-early.jpg)
+The card on an augment round, in the first rounds and later in the game:
 
-Round 4-7, after the pivot from Draven to Vayne: the plan, the board hexes and the sell markers all follow the new comp.
-![Overlay in round 4-7 after switching to Juggernaut Vayne](docs/match-pivot.jpg)
-
-Round 6-1: 106 gold in the bank, so go to level 9.
-![Overlay in round 6-1 with the final board plan](docs/match-late.jpg)
+| Augments | Start | Mid game |
+|---|---|---|
+| ![Take Investment Strategy, reroll the other two](docs/card-augment.png) | ![Buy Kennen, play your strongest board](docs/card-start.png) | ![Buy Olaf and Taric, sell Kennen and Lillia](docs/card-midgame.png) |
 
 ### Comps
 | Windows | macOS |
@@ -50,16 +48,10 @@ Round 6-1: 106 gold in the bank, so go to level 9.
 | ![Comps on Windows](docs/windows-comps.png) | ![Comps on macOS](docs/app-window.png) |
 
 ### Match history (sample data)
-| Windows | macOS |
-|---|---|
-| ![Match history on Windows](docs/windows-history.png) | ![Match history on macOS](docs/mac-history.png) |
+![Match history on Windows](docs/windows-history.png)
 
 ### Training (sample data)
 ![Training page with personal instructions for the coach](docs/training.png)
-
-### Overlay layouts
-Wide with advice, wide with a pivot alert, and narrow as a sidebar.
-![Overlay layouts](docs/overlay-states.png)
 
 ### Account and Meta Agent
 ![Account and Meta Agent window](docs/windows-account.png)
@@ -100,7 +92,7 @@ You need macOS 14 or newer on Apple Silicon, and TFT installed. There is no read
 
 ## Updates
 
-TFT-Planer updates itself from 0.6.0 on. It looks for a new patch on GitHub when you start it and every six hours, but never while the overlay runs. The patch is installed when you close the app, or right away with **Install patch** at the bottom left. Switch it off there with **Update automatically**.
+TFT-Planer updates itself from 0.6.0 on. It looks for a new patch on GitHub when you start it and every 30 minutes, but never during a match. On the Mac it also waits until the overlay is closed. The patch is installed when you close the app, or right away with **Install patch** at the bottom left. **Check again** searches at any time. If the computer shuts down first, Windows installs the loaded patch at the next start. Switch updates off there with **Update automatically**.
 
 On Windows the app downloads the ready-made package and checks its checksum. On the Mac it downloads the source of the release and builds it on your computer, which needs the command line tools from step 1 and takes a minute or two.
 
@@ -156,10 +148,12 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **A Coach That Learns Your Habits:** After every 5 reviewed matches the same model writes up to a few instructions for the live coach, based on mistakes that keep coming back. Each one shows its evidence and can be switched off on the **Training** page.
 - **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 hex layouts based on [TFTAcademy](https://tftacademy.com/tierlist/comps) and `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
-- **Pivots That Stick:** When the coach recommends a pivot, the whole plan switches to the new comp (board hexes, items, shop highlights, sell markers) and stays there for the rest of the match. The overlay shows when you switched and from which comp, and one hotkey takes it back. A new match starts with your original comp again.
+- **No Random Pivots:** The app compares what your units, components and augments already say for your comp and for the new one. If the new comp is not clearly better, the coach has to recommend it in two or three rounds before anything changes.
+- **Pivots That Stick:** When a pivot is confirmed, the whole plan switches to the new comp (board hexes, items, shop highlights, sell markers) and stays there for the rest of the match. The overlay shows when you switched and from which comp, and one hotkey takes it back. A new match starts with your original comp again.
 - **Sell Marker on the Bench:** Each round the coach compares your bench with the portraits of the units your plan still needs and puts a red spotlight on the units you no longer need. Units that your comp still uses are never marked, the marker disappears as soon as the unit leaves its spot, and nothing is marked when the app is not sure which unit it sees.
 - **Item Plan for Every Phase:** Each comp comes with a build order, carousel components, alternatives and the unit that holds the items until the carry arrives. The coach uses the same plan.
 - **Knows What Your Champions Already Wear:** The app reads the items on your board, bench and item bench straight from the game image, about every four seconds and without an AI call. Items a champion already carries get a green check mark, items you can build right now an orange ring, and the line below shows the next step, for example which two components make Last Whisper for Vayne. The coach gets the same list, so it no longer asks for an item that is already on the unit.
+- **Item Remover, Reforger, Champion Duplicator:** The app looks for these tools on the item bench. The card says which unit to use the Item Remover or the Reforger on and why, or to sell the unit instead.
 - **Rank Setting:** Pick your rank, from unranked to Master and above. It changes the order and average place of the comps and which strategy rules the coach follows.
 - **Clear Next Step, Readable Size:** The next click stands on top in large type with its own colour and icon (Buy, Roll, Level, Hold, Pivot). Units to buy, units still missing from your target board and units to sell follow with portraits. **Overlay text size** scales from 75 to 200 percent, **Background** goes from solid to fully see-through.
 - **Missing-Unit Reminder:** From stage 3 on the coach compares your board with the target board for your level and keeps naming the unit you still lack until you buy it.

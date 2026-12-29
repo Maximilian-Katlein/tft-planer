@@ -12,6 +12,11 @@ public partial class App : System.Windows.Application
             Shutdown(Updater.Helfer(ziel, id, danach == "start"));
             return;
         }
+        if (AppSettings.Load().AutoUpdate && Updater.StarteGeladenen())
+        {
+            Shutdown();
+            return;
+        }
         new MainWindow().Show();
     }
 }

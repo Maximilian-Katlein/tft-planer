@@ -22,6 +22,7 @@ public sealed class ItemBuch(List<ItemEintrag> alle)
     public string Name(string bild) => _nach.GetValueOrDefault(bild)?.Name ?? bild;
     public string Namen(IEnumerable<string> bilder) => string.Join(", ", bilder.Select(Name));
     public string ZaehltAls(string bild) => _nach.GetValueOrDefault(bild)?.Stamm ?? bild;
+    public bool IstWerkzeug(string bild) => _nach.GetValueOrDefault(bild)?.Art == "werkzeug";
     public bool IstKomponente(string bild) => _nach.GetValueOrDefault(bild)?.Art == "komponente";
 
     public static ItemBuch Load(string resourcesDir)
@@ -43,7 +44,7 @@ public sealed class ItemLeser
     private const int Breite = 1920, Hoehe = 1080, Kante = 22, Grob = 11;
     private const double Mindest = 0.70, MindestLager = 0.80;
 
-    private sealed record Muster(string Bild, float[] Fein, float[] Farbe, float[] Klein);
+    private sealed record Muster(string Bild, bool Werkzeug, float[] Fein, float[] Farbe, float[] Klein);
     private readonly record struct Fund(string Bild, double Wert, double X, double Y);
 
     private readonly List<Muster> _muster = [];
@@ -94,7 +95,7 @@ public sealed class ItemLeser
                 var px = Pixel.Aus(gleich);
                 var roh = px.Feld(6, 6, 120, Kante)!;
                 if (Genormt(roh) is { } f && Genormt(roh, true) is { } farbe && Genormt(px.Feld(6, 6, 120, Grob)!) is { } k)
-                    _muster.Add(new Muster(e.Bild, f, farbe, k));
+                    _muster.Add(new Muster(e.Bild, e.Art == "werkzeug", f, farbe, k));
             }
         }
     }
@@ -125,7 +126,7 @@ public sealed class ItemLeser
         return s;
     }
 
-    private Fund? Suche(Pixel px, double x, double y, double seite, int spiel)
+    private Fund? Suche(Pixel px, double x, double y, double seite, int spiel, bool lager = false)
     {
         var kandidaten = new List<(float Wert, Muster M, double X, double Y)>();
         for (int dy = -spiel; dy <= spiel; dy++)
@@ -133,7 +134,7 @@ public sealed class ItemLeser
             {
                 if (px.Feld(x + dx, y + dy, seite, Grob) is not { } roh || Genormt(roh) is not { } f) continue;
                 foreach (var m in _muster)
-                    if (Gleich(f, m.Klein) is > 0.45f and var w) kandidaten.Add((w, m, x + dx, y + dy));
+                    if ((lager || !m.Werkzeug) && Gleich(f, m.Klein) is > 0.45f and var w) kandidaten.Add((w, m, x + dx, y + dy));
             }
         Fund? bester = null;
         foreach (var k in kandidaten.OrderByDescending(k => k.Wert).Take(24))
@@ -240,7 +241,7 @@ public sealed class ItemLeser
         var lager = new List<string>();
         for (int spalte = 0; spalte < 2; spalte++)
             for (int reihe = 0; reihe < 10; reihe++)
-                if (Suche(px, 32.5 + 57.0 * spalte - 18.5, 283.5 + 54.0 * reihe - 18.5, 37, 4) is { Wert: >= MindestLager } f) lager.Add(f.Bild);
+                if (Suche(px, 32.5 + 57.0 * spalte - 18.5, 283.5 + 54.0 * reihe - 18.5, 37, 4, true) is { Wert: >= MindestLager } f) lager.Add(f.Bild);
         return new ItemStand(traeger, lager, kampf, gruene.Count);
     }
 

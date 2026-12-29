@@ -126,3 +126,49 @@ private struct KartenBild: View {
         karte(.de, [], genommen[0], er, #"{"aktion":"KAUFEN","kaufen":["Ekko"],"schritt":"Kaufe Ekko","empfehlung":"Ekko macht die Frontline voll. Danach sparst du auf 50 Gold."}"#)
     }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/strategie.png")
 }
+
+@MainActor func pruefePlanbindung(_ soll: (Bool, String) -> Void, _ d: UserDefaults) {
+    let comps = Daten.plan.comps
+    func comp(_ n: String) -> Int { comps.firstIndex { $0.name.contains(n) }! }
+    let vayne = comp("Vayne"), qiyana = comp("Qiyana")
+    func passung(_ units: Set<String>) -> [StartPassung] { StartPlaner.passung(comps, gekauft: units, shop: [], komponenten: []) }
+    let start = passung(Set(comps[vayne].phasen[0].board.map(\.bild) + ["vayne"]))
+    soll(Planbindung.gebunden(vayne, start) && Planbindung.noetig(qiyana, jetzt: vayne, start, festgelegt: false, rivale: false) == 3, "Guter Start: eine Coach-Meinung stellt nichts um")
+    soll(Planbindung.noetig(vayne, jetzt: qiyana, start, festgelegt: false, rivale: false) == 1, "Klar bessere Comp stellt sofort um")
+    soll(Planbindung.noetig(qiyana, jetzt: vayne, [], festgelegt: false, rivale: false) == 2 && Planbindung.noetig(vayne, jetzt: qiyana, start, festgelegt: true, rivale: false) == 2, "Ohne Belege oder bei eigener Wahl braucht es zwei Runden")
+    soll(Planbindung.noetig(qiyana, jetzt: vayne, start, festgelegt: true, rivale: true) == 1, "Rivale mit mehr Kopien stellt sofort um")
+    soll(Planbindung.zeile(vayne, start, comps)?.contains("Bleib dabei") == true && Planbindung.zeile(qiyana, start, comps) == nil && Planbindung.zeile(vayne, [], comps) == nil, "Coach erfährt die Bindung nur, wenn sie trägt")
+
+    var stimmen = PlanStimmen()
+    stimmen.merke(1, "3-1"); stimmen.merke(1, "3-1")
+    soll(stimmen.mit(1, "3-1") == 1 && stimmen.mit(1, "3-2") == 2 && stimmen.mit(2, "3-2") == 1, "Mehrere Antworten in einer Runde zählen einmal")
+    stimmen.merke(nil, "3-2")
+    soll(stimmen.mit(1, "3-3") == 1, "Eine Antwort ohne Pivot setzt zurück")
+
+    let z = Zustand(d: d, schluesselbund: nil)
+    z.uebernehme(Runde(stage: 1, round: 1))
+    z.waehle(vayne)
+    z.uebernehme(Runde(stage: 3, round: 5))
+    let rat = LiveRat.parsen(aus: #"{"aktion":"PIVOT","kaufen":["Qiyana"],"empfehlung":"Pivot to \#(comps[qiyana].name) now.","pivot":{"empfohlen":true,"comp":null,"grund":"x"}}"#, comps: comps, dauerMs: 1)!
+    let erst = z.pruefePlan(rat, zaehle: true)
+    soll(erst.aktion == .halten && !erst.pivot.empfohlen && erst.pivotCompIndex == nil && erst.kaufen.isEmpty && !z.uebernimmPivot(erst) && z.compIndex == vayne, "Erster Pivot-Rat: Plan bleibt stehen")
+    z.uebernehme(Runde(stage: 3, round: 6))
+    let dann = z.pruefePlan(rat, zaehle: true)
+    soll(z.uebernimmPivot(dann) && z.compIndex == qiyana, "Bestätigter Pivot wird durchgezogen")
+
+    let bow = "da_component_recurvebow", remover = "da_consumable_itemremover", reforger = "da_reforger"
+    func t(_ u: String, _ i: [String], x: Double = 700) -> Traeger { Traeger(unit: u, sicher: true, items: i, unbekannt: 0, balken: CGPoint(x: x, y: 500), bankplatz: nil) }
+    func tipps(_ l: ItemLage, _ gekauft: Set<String>) -> [WerkzeugTipp] {
+        ItemPlaner.werkzeuge(l, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: l), comp: comps[vayne], gekauft: gekauft, .de)
+    }
+    let frueh = ItemLage(traeger: [t("varus", ["da_guinsoosrageblade"])], lager: [remover, bow])
+    let l1 = tipps(frueh, ["vayne"])
+    soll(l1.count == 1 && l1[0].bild == remover && l1[0].text.hasPrefix("Auf Varus, dann Guinsoo's Rageblade auf Vayne"), "Item Remover holt die Items zum Carry: \(l1.map(\.text))")
+    soll(tipps(frueh, []).isEmpty, "Ohne Carry bleibt der Remover liegen")
+    let falsch = ItemLage(traeger: [t("vayne", ["da_hextechgunblade"])], lager: [reforger])
+    soll(tipps(falsch, ["vayne"]).first?.bild == reforger, "Reforger für ein falsches Item")
+    soll(tipps(ItemLage(traeger: [t("vayne", ["da_guinsoosrageblade"])], lager: [reforger, remover]), ["vayne"]).isEmpty, "Passende Items bleiben, wo sie sind")
+    let zeilen = ItemPlaner.zeilen(frueh, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: frueh)).joined(separator: "\n")
+    soll(zeilen.contains("Item-Bank: Recurve Bow.") && zeilen.contains("Werkzeuge auf der Item-Bank: Item Remover."), "Werkzeuge stehen getrennt von den Komponenten")
+    soll(ItemBuch.alle.filter { $0.art == .werkzeug }.count == 5 && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("17. Werkzeuge"), "Coach kennt Remover, Reforger und Duplicator")
+}

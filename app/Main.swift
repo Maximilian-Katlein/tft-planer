@@ -138,6 +138,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var sichtungen: [Sichtung] = []
     private var compFest = false
     private var startStimme: Int?
+    private var planStimmen = PlanStimmen()
     @Published private(set) var augments = AugmentGedaechtnis()
     private var augmentFlaeche: CGRect? { didSet { if augmentFlaeche != oldValue { achteAufKlick() } } }
     private var klickSchleife: Task<Void, Never>?
@@ -161,6 +162,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     var itemRat: ItemRat? {
         guard !vonHand, startLage?.festgelegt != false, let itemLage else { return nil }
         return ItemPlaner.rat(comp: comp, phaseIndex: phase, lage: itemLage)
+    }
+    var werkzeuge: [WerkzeugTipp] {
+        guard let itemLage, let itemRat else { return [] }
+        return ItemPlaner.werkzeuge(itemLage, rat: itemRat, comp: comp, gekauft: einkauf.gekauft, sprache)
     }
     var fehlt: [UnitInfo] {
         guard let r = teilRat ?? rat, pivotZiel(r) == nil else { return [] }
@@ -338,6 +343,21 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         AugmentPlaner.ohneWiderspruch(ItemSperre.saeubere(r, comp, itemLage, sprache), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
     }
 
+    var bindung: [StartPassung] {
+        StartPlaner.passung(Daten.plan.comps, gekauft: einkauf.gekauft, shop: [], komponenten: StartPlaner.komponenten(itemLage), augments: augments.genommen)
+    }
+
+    func pruefePlan(_ r: LiveRat, zaehle: Bool) -> LiveRat {
+        guard startLage == nil, let runde else { return r }
+        let ziel = pivotZiel(r)
+        let bisher = planStimmen
+        if zaehle { planStimmen.merke(ziel, runde.text) }
+        guard let ziel else { return r }
+        let b = bindung
+        let noetig = Planbindung.noetig(ziel, jetzt: compIndex, b, festgelegt: compFest, rivale: rivalenWarnung?.rat == .wechseln)
+        return bisher.mit(ziel, runde.text) >= noetig ? r : Planbindung.halte(r, jetzt: compIndex, ziel: ziel, b, Daten.plan.comps, sprache)
+    }
+
     func klickeAugment(x: Double, y: Double) { augments.klick(x: x, y: y) }
 
     func augmentWeiter() {
@@ -347,7 +367,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func augmentsGeaendert(gewaehlt: Bool) {
         pruefeStart()
         guard gewaehlt else { return }
-        if wechsel == nil, let l = startLage, !l.festgelegt, let ziel = AugmentPlaner.folge(augments.genommen, Daten.plan.comps, l.passung, aktuell: compIndex) {
+        if wechsel == nil, let l = startLage, !l.festgelegt, let ziel = AugmentPlaner.folge(augments.genommen, Daten.plan.comps, l.passung, aktuell: compIndex),
+           !Planbindung.gebunden(compIndex, bindung) || Planbindung.klarBesser(ziel, als: compIndex, bindung) {
             stelleUm(auf: ziel)
             d.set(ziel, forKey: "comp")
         }
@@ -380,6 +401,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let sicher = StartPlaner.traegt(ziel, l) || startStimme == ziel
         startStimme = ziel
         guard sicher, ziel != compIndex else { return false }
+        if Planbindung.gebunden(compIndex, bindung), !Planbindung.klarBesser(ziel, als: compIndex, bindung) { return false }
         stelleUm(auf: ziel)
         d.set(ziel, forKey: "comp")
         return true
@@ -410,6 +432,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func vergissPartie() {
         compFest = false
         startStimme = nil
+        planStimmen = PlanStimmen()
         startLage = nil
         sichtungen = []
         gespaeht = nil
@@ -439,6 +462,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func stelleUm(auf ziel: Int) {
+        planStimmen = PlanStimmen()
         let ab = Runde.ausPhase(comp.phasen[min(phase, comp.phasen.count - 1)].ab) ?? Runde(stage: 2, round: 1)
         let stand = vonHand ? ab : (runde ?? ab)
         compIndex = ziel
@@ -870,7 +894,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     func bewacheUpdates() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(updateGesucht == nil ? 10 : 60))
-            guard autoUpdate, !laeuft, !partien.laeuft, !analysen.beschaeftigt, updateGesucht.map({ Date().timeIntervalSince($0) > 6 * 3600 }) ?? true else { continue }
+            guard autoUpdate, !laeuft, !partien.laeuft, !analysen.beschaeftigt, updateGesucht.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true else { continue }
             updateGesucht = Date()
             update.suche(vonHand: false)
         }
@@ -1221,18 +1245,19 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     start: startLage,
                     rivalen: rivalenWarnung,
                     augments: augments.genommen,
-                    augmentWahl: augmentWahl
+                    augmentWahl: augmentWahl,
+                    bindung: bindung
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
                         guard lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp else { return }
-                        var teil = self.saeubere(teil)
+                        var teil = self.pruefePlan(self.saeubere(teil), zaehle: false)
                         teil.shopVorher = self.ratShop
                         self.teilRat = teil
                     }
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
-                ergebnis = saeubere(ergebnis)
+                ergebnis = pruefePlan(saeubere(ergebnis), zaehle: true)
                 ergebnis.gekauftVorher = anfrage.gekauft
                 ergebnis.shopVorher = ratShop
                 sofortTipp = nil

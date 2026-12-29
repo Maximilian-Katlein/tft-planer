@@ -2,6 +2,20 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.9.0 (2026-12-29)
+
+### New
+- **Item Remover, Reforger and Champion Duplicator.** The app looks for them on your item bench and tells the coach. The card says when to use an Item Remover to move items to your carry, and when a Reforger is worth it. It also says when selling the unit is the better way.
+
+### Fixed
+- **No more random pivots.** A single coach answer no longer throws away a good start. The app compares the units, components and augments you already have for both comps. If they do not clearly favor the new comp, the pivot has to be confirmed in a second or third round. A rival who is ahead on your reroll comp still counts at once, and `Ctrl+Alt+P` (`⌃⌥P` on the Mac) works as before.
+- **Updates arrive sooner.** The app looks for a patch every 30 minutes instead of every six hours, on Windows also between matches while the overlay is open. **Check again** is always there. If Windows shuts down before a downloaded patch was installed, the next start installs it.
+- New screenshots in the README.
+
+### Good to know
+- Your current version still has the old search. Close and reopen the app, wait until the patch is loaded, then close it once more.
+- Of these tools, only the Champion Duplicator has been recognised in pictures from real matches so far. Item Remover and Reforger still need that test.
+
 ## Patch 0.8.0 (2026-12-29)
 
 ### New

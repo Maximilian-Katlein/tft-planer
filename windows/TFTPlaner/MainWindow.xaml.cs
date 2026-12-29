@@ -114,13 +114,14 @@ public partial class MainWindow : Window
             UpdatePhase.Aktuell => Lang.T("Die App ist aktuell", "The app is up to date", lang),
             UpdatePhase.Laedt => Lang.T($"Patch {u.PatchText} wird geladen: {u.Prozent} %", $"Downloading patch {u.PatchText}: {u.Prozent}%", lang),
             UpdatePhase.Fehler => u.Fehler?.Text(lang) ?? "",
-            _ => ""
+            _ => u.Moeglich ? "" : Lang.T("Diese Kopie kann sich nicht selbst aktualisieren. Lade die ZIP-Datei von GitHub.", "This copy cannot update itself. Download the ZIP file from GitHub.", lang)
         };
         UpdateText.Visibility = UpdateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        UpdateBtn.Visibility = u.Moeglich && !u.Beschaeftigt && u.Phase != UpdatePhase.Aktuell ? Visibility.Visible : Visibility.Collapsed;
-        UpdateBtn.IsEnabled = !u.Bereit || !_state.Laeuft && !_state.Partien.Laeuft;
+        UpdateBtn.Visibility = u.Moeglich && !u.Beschaeftigt ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBtn.IsEnabled = !u.Bereit || !_state.Partien.Laeuft;
         UpdateBtn.Content = u.Bereit ? Lang.T($"Patch {u.PatchText} installieren", $"Install patch {u.PatchText}", lang)
             : u.Phase == UpdatePhase.Fehler ? Lang.T("Erneut versuchen", "Try again", lang)
+            : u.Phase == UpdatePhase.Aktuell ? Lang.T("Erneut suchen", "Check again", lang)
             : Lang.T("Nach Updates suchen", "Check for updates", lang);
         UpdateBtn.Style = u.Bereit && TryFindResource("Haupt") is Style haupt ? haupt : null;
         if (UpdateBtn.Style is null) UpdateBtn.ClearValue(StyleProperty);

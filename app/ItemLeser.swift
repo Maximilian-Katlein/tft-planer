@@ -3,7 +3,7 @@ import Accelerate
 import CoreText
 
 struct ItemEintrag: Codable, Hashable {
-    enum Art: String, Codable { case komponente, fertig, radiant, artefakt, emblem }
+    enum Art: String, Codable { case komponente, fertig, radiant, artefakt, emblem, werkzeug }
     let bild, name: String
     let art: Art
     var aus: [String]? = nil
@@ -42,6 +42,7 @@ enum ItemLeser {
 
     private struct Muster {
         let bild: String
+        let werkzeug: Bool
         let fein, farbe, klein: [Float]
     }
 
@@ -118,17 +119,17 @@ enum ItemLeser {
         let rand = 6.0
         guard let roh = px.feld(x: rand, y: rand, seite: 120, punkte: kante), let f = genormt(roh), let c = genormt(roh, jeFarbe: true),
               let k = px.feld(x: rand, y: rand, seite: 120, punkte: grob).flatMap({ genormt($0) }) else { return nil }
-        return Muster(bild: e.bild, fein: f, farbe: c, klein: k)
+        return Muster(bild: e.bild, werkzeug: e.art == .werkzeug, fein: f, farbe: c, klein: k)
     }
 
     struct Fund { let bild: String; let wert: Double; let x, y: Double }
 
-    private static func suche(_ px: Pixel, x: Double, y: Double, seite: Double, spiel: Int) -> Fund? {
+    private static func suche(_ px: Pixel, x: Double, y: Double, seite: Double, spiel: Int, lager: Bool = false) -> Fund? {
         var kandidaten: [(Float, Int, Double, Double)] = []
         for dy in -spiel...spiel { for dx in -spiel...spiel {
             let xx = x + Double(dx), yy = y + Double(dy)
             guard let f = px.feld(x: xx, y: yy, seite: seite, punkte: grob).flatMap({ genormt($0) }) else { continue }
-            for (i, m) in muster.enumerated() {
+            for (i, m) in muster.enumerated() where lager || !m.werkzeug {
                 let w = gleich(f, m.klein)
                 if w > 0.45 { kandidaten.append((w, i, xx, yy)) }
             }
@@ -272,7 +273,7 @@ enum ItemLeser {
         for spalte in 0..<2 {
             for reihe in 0..<10 {
                 let mx = 32.5 + 57.0 * Double(spalte), my = 283.5 + 54.0 * Double(reihe)
-                let f = suche(px, x: mx - 18.5, y: my - 18.5, seite: 37, spiel: 4)
+                let f = suche(px, x: mx - 18.5, y: my - 18.5, seite: 37, spiel: 4, lager: true)
                 if let f, f.wert > 0.4 { melde?("  Lager \(spalte + 1)/\(reihe + 1): \(f.bild) \(String(format: "%.2f", f.wert))") }
                 if let f, f.wert >= mindestLager { lager.append(f.bild); zeige?(CGRect(x: f.x, y: f.y, width: 37, height: 37), f.bild, f.wert) }
             }

@@ -216,7 +216,9 @@ struct UpdateZeile: View {
             case .gescheitert(let v):
                 Text(L("Patch \(v) ließ sich nicht installieren, der App-Ordner ließ sich nicht ändern. Die bisherige Version läuft weiter.", "Patch \(v) could not be installed because the app folder could not be changed. The previous version still works.", s)).foregroundStyle(.red)
                 Button(L("Erneut versuchen", "Try again", s)) { update.suche() }.buttonStyle(.link)
-            case .aktuell: Text(L("Die App ist aktuell", "The app is up to date", s)).foregroundStyle(.secondary)
+            case .aktuell:
+                Text(L("Die App ist aktuell", "The app is up to date", s)).foregroundStyle(.secondary)
+                Button(L("Erneut suchen", "Check again", s)) { update.suche() }.buttonStyle(.link)
             case .ruhe: Button(L("Nach Updates suchen", "Check for updates", s)) { update.suche() }.buttonStyle(.link)
             }
         }.font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
