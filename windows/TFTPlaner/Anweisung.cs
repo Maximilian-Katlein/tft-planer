@@ -328,6 +328,7 @@ public static class Anweisung
             if (fehlt is not null) Dazu(fehlt);
             if (verkauf is not null) Dazu(verkauf);
         }
+        foreach (var w in state.Werkzeuge) Hinweis(store.Items.Name(w.Bild), w.Text, stil.Blau);
         if (rat is not null && tipp is null)
         {
             var items = rat.ItemsTipp;

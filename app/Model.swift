@@ -392,11 +392,11 @@ struct LiveRat: Hashable {
     let level: Int?
     let gold: Int?
     let hp: Int?
-    let kaufen: [String]
+    var kaufen: [String]
     var empfehlung: String
     var itemsTipp: String?
-    let boardTipp: String?
-    let aufstellung: [HexPlatz]
+    var boardTipp: String?
+    var aufstellung: [HexPlatz]
     var pivot: PivotHinweis
     var pivotCompIndex: Int?
     let dauerMs: Int?

@@ -21,6 +21,7 @@ public sealed class AppState : INotifyPropertyChanged
     private bool _compFest;
     private int _partie;
     private int? _startStimme;
+    private PlanStimmen _planStimmen = new();
     private (Runde Runde, int Zahl, DateTime Zeit)? _gespaeht;
     private readonly MetaResearchAgent _metaAgent = new();
     private readonly Dispatcher _dispatcher;
@@ -543,6 +544,8 @@ public sealed class AppState : INotifyPropertyChanged
     public ItemLage? ItemLage => _gedaechtnis.Bekannt;
     public ItemRat? ItemRat => VonHand || StartLage is { Festgelegt: false } || ItemLage is not { } lage ? null : ItemPlaner.Rat(Comp, PhaseIndex, lage, Store);
 
+    public IReadOnlyList<WerkzeugTipp> Werkzeuge => ItemLage is { } lage && ItemRat is { } rat ? ItemPlaner.Werkzeuge(lage, rat, Comp, _einkauf.Gekauft, Store, Language) : [];
+
     public void MerkeItems(ItemStand? stand)
     {
         if (stand is null) return;
@@ -717,7 +720,12 @@ public sealed class AppState : INotifyPropertyChanged
         while (!_ende.IsCancellationRequested)
         {
             try { await Task.Delay(TimeSpan.FromSeconds(_updateGesucht is null ? 10 : 60), _ende.Token); } catch (OperationCanceledException) { return; }
-            if (!AutoUpdate || Laeuft || Partien.Laeuft || _updateGesucht is { } z && DateTime.Now - z < TimeSpan.FromHours(6)) continue;
+            if (Partien.Laeuft)
+            {
+                if (Update.Beschaeftigt) { Update.Unterbrich(); _updateGesucht = null; }
+                continue;
+            }
+            if (!AutoUpdate || _updateGesucht is { } z && DateTime.Now - z < TimeSpan.FromMinutes(30)) continue;
             _updateGesucht = DateTime.Now;
             await Update.SucheAsync(vonHand: false);
         }
@@ -765,6 +773,26 @@ public sealed class AppState : INotifyPropertyChanged
         return AugmentPlaner.OhneWiderspruch(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
     }
 
+    public List<StartPassung> Bindung => StartPlaner.Passung(Store.Plan.Comps, _einkauf.Gekauft.ToList(), [], StartPlaner.Komponenten(ItemLage, Store.Items), _augments.Genommen, Store.Strategie);
+
+    private bool Bleibt(int ziel)
+    {
+        var bindung = Bindung;
+        return Planbindung.Gebunden(CompIndex, bindung) && !Planbindung.KlarBesser(ziel, CompIndex, bindung);
+    }
+
+    private LiveRat PruefePlan(LiveRat rat, bool zaehle)
+    {
+        if (_startLage is not null || Runde is not { } runde) return rat;
+        var ziel = PivotVerlauf.Ziel(rat, CompIndex, Store.Plan.Comps.Count);
+        int stimmen = ziel is int z ? _planStimmen.Mit(z, runde.Text) : 0;
+        if (zaehle) _planStimmen.Merke(ziel, runde.Text);
+        if (ziel is not int neu) return rat;
+        var bindung = Bindung;
+        return stimmen >= Planbindung.Noetig(neu, CompIndex, bindung, _compFest, RivalenWarnung?.Rat == RivalenRat.Wechseln)
+            ? rat : Planbindung.Halte(rat, CompIndex, neu, bindung, Store.Plan.Comps, Store, Language);
+    }
+
     public void MerkeAugments(Runde runde, IReadOnlyList<AugmentKarte> karten)
     {
         int vorher = _augments.Genommen.Count;
@@ -780,7 +808,7 @@ public sealed class AppState : INotifyPropertyChanged
     private void AugmentsGeaendert(bool gewaehlt)
     {
         PruefeStart();
-        if (gewaehlt && Wechsel is null && _startLage is { Festgelegt: false } l && AugmentPlaner.Folge(_augments.Genommen, Store.Plan.Comps, l.Passung, CompIndex, Store.Strategie) is int ziel)
+        if (gewaehlt && Wechsel is null && _startLage is { Festgelegt: false } l && AugmentPlaner.Folge(_augments.Genommen, Store.Plan.Comps, l.Passung, CompIndex, Store.Strategie) is int ziel && !Bleibt(ziel))
         {
             StelleUm(ziel);
             Settings.CompIndex = CompIndex;
@@ -819,7 +847,7 @@ public sealed class AppState : INotifyPropertyChanged
         if (AugmentPlaner.Gesperrt(Augments, Store.Plan.Comps, CompIndex, Store.Strategie).Contains(ziel)) return false;
         bool sicher = StartPlaner.Traegt(ziel, lage) || _startStimme == ziel;
         _startStimme = ziel;
-        if (!sicher || ziel == CompIndex) return false;
+        if (!sicher || ziel == CompIndex || Bleibt(ziel)) return false;
         StelleUm(ziel);
         Settings.CompIndex = CompIndex;
         Settings.Save();
@@ -876,6 +904,7 @@ public sealed class AppState : INotifyPropertyChanged
     {
         _compFest = false;
         _startStimme = null;
+        _planStimmen = new();
         _startLage = null;
         _sichtungen = [];
         _augments = new();
@@ -924,6 +953,7 @@ public sealed class AppState : INotifyPropertyChanged
 
     private void StelleUm(int ziel)
     {
+        _planStimmen = new();
         var ab = Runde.FromPhase(CurrentPhase.Ab) ?? new Runde(2, 1);
         var stand = VonHand ? ab : (Runde ?? ab);
         CompIndex = ziel;
@@ -1114,7 +1144,6 @@ public sealed class AppState : INotifyPropertyChanged
     public void Start()
     {
         if (Wechsel is { } w && !w.Gilt(Store.Plan.Comps.Count)) NeuePartie();
-        if (Update.Beschaeftigt) { Update.Unterbrich(); _updateGesucht = null; }
         EnsureWindows();
         Runde = null;
         VonHand = false;
@@ -1367,15 +1396,15 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
-                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = Saeubere(teil) with { ShopVorher = _ratShop }; }));
+                    teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));
 
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current()) return;
-                    result = Saeubere(result);
+                    result = PruefePlan(Saeubere(result), true);
                     SofortTipp = null;
                     Rat = result with { GekauftVorher = gekauft, ShopVorher = _ratShop };
                     TeilRat = null;

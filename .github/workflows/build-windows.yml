@@ -106,6 +106,26 @@ jobs:
           if (-not $neu) { throw 'The app did not restart' }
           Stop-Process $neu
 
+      - name: Install a downloaded patch at the next start
+        shell: pwsh
+        run: |
+          $ablage = "$env:LOCALAPPDATA\TFT-Planer\update"
+          Remove-Item $ablage -Recurse -Force -ErrorAction SilentlyContinue
+          dotnet publish windows/TFTPlaner/TFTPlaner.csproj -c Release -r win-x64 --self-contained true '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:Version=99.0.0' -o "$ablage\99.0.0\TFT-Planer"
+          if ($LASTEXITCODE -ne 0) { throw 'The newer build failed' }
+          Set-Content "$ablage\geladen.txt" '99.0.0'
+          Copy-Item dist/TFT-Planer-win-x64 'mein ordner' -Recurse
+          $exe = Join-Path (Resolve-Path 'mein ordner').Path 'TFT-Planer.exe'
+          Start-Process $exe
+          foreach ($i in 1..30) {
+            Start-Sleep 2
+            $neu = Get-Process TFT-Planer -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 }
+            if ($neu -and (Get-Item $exe).VersionInfo.ProductVersion -like '99.0.0*') { break }
+          }
+          if ((Get-Item $exe).VersionInfo.ProductVersion -notlike '99.0.0*') { throw 'The downloaded patch was not installed' }
+          if (-not $neu) { throw 'The updated app did not open' }
+          Stop-Process $neu
+
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:

@@ -19,6 +19,8 @@ public sealed record ItemStatus(ItemZustand Zustand, IReadOnlyList<string>? Teil
 
 public sealed record ItemSchritt(UnitInfo Unit, ItemInfo Item, ItemStatus Status);
 
+public sealed record WerkzeugTipp(string Bild, string Text);
+
 public sealed record ItemRat(IReadOnlyList<Kit> Kits, ItemStatus[][] Status, IReadOnlyList<ItemSchritt> Schritte, ItemSchritt? Naechstes)
 {
     public bool Fertig => Status.All(k => k.All(s => s.Erledigt || s.Zustand == ItemZustand.Ersetzt));
@@ -228,15 +230,52 @@ public static class ItemPlaner
         return lage with { Traeger = l };
     }
 
+    public static List<WerkzeugTipp> Werkzeuge(ItemLage lage, ItemRat rat, Comp comp, IReadOnlySet<string> gekauft, DataStore store, AppLanguage lang)
+    {
+        var buch = store.Items;
+        var tipps = new List<WerkzeugTipp>();
+        var carries = comp.Items.Select(k => k.Unit.Bild).ToHashSet();
+        if (new[] { "da_consumable_goldenitemremover", "da_consumable_itemremover" }.FirstOrDefault(lage.Lager.Contains) is { } remover)
+            for (int k = 0; k < rat.Kits.Count; k++)
+            {
+                var kit = rat.Kits[k];
+                if (!carries.Contains(kit.Unit.Bild) || !gekauft.Contains(kit.Unit.Bild) && lage.Traeger.All(t => t.Unit != kit.Unit.Bild)) continue;
+                var je = rat.Status[k].Select((s, p) => (s, p)).Where(x => x.s is { Zustand: ItemZustand.Anderswo, Unit: { } wer } && wer != kit.Unit.Name)
+                    .GroupBy(x => x.s.Unit!, x => kit.Items[x.p].Name).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault();
+                if (je is null) continue;
+                var was = string.Join(", ", je);
+                tipps.Add(new(remover, Lang.T($"Auf {je.Key}, dann {was} auf {kit.Unit.Name}. Brauchst du {je.Key} nicht mehr, verkaufe die Unit.",
+                    $"Use it on {je.Key}, then put {was} on {kit.Unit.Name}. If you no longer need {je.Key}, sell the unit instead.", lang)));
+                break;
+            }
+        if (lage.Lager.Contains("da_reforger"))
+        {
+            var plan = comp.Items.Concat(comp.Phasen.SelectMany(p => p.Halter ?? [])).SelectMany(k => k.Items)
+                .Concat((comp.ItemPlan?.Alternativen ?? []).SelectMany(a => a.Items)).Select(i => i.Bild).ToHashSet();
+            foreach (var t in lage.Traeger.Where(t => t.Sicher && t.Unbekannt == 0))
+            {
+                var fertige = t.Items.Where(i => !buch.IstKomponente(i)).Select(buch.ZaehltAls).ToList();
+                if (t.Unit is not { } unit || fertige.Count == 0 || fertige.Any(i => plan.Contains(i) || ItemSperre.Erlaubt(unit, i, comp, store.Strategie))) continue;
+                tipps.Add(new("da_reforger", Lang.T($"Auf {store.UnitName(unit)}: {buch.Namen(t.Items)} hilft deinem Plan nicht. Du bekommst dafür zufällig andere Items gleicher Art.",
+                    $"Use it on {store.UnitName(unit)}: {buch.Namen(t.Items)} does not help your plan. You get random other items of the same kind.", lang)));
+                break;
+            }
+        }
+        return tipps;
+    }
+
     public static IEnumerable<string> Zeilen(ItemLage lage, ItemRat rat, DataStore store)
     {
         var buch = store.Items;
+        var teile = lage.Lager.Where(i => !buch.IstWerkzeug(i)).ToList();
+        var geraete = lage.Lager.Where(buch.IstWerkzeug).ToList();
         string Einer(Traeger t) =>
             (t.Unit is { } u ? store.FindUnit(u)?.Name ?? u : "andere Unit") + (t.Sicher || t.Unit is null ? "" : " (vermutet)")
             + (t.Bankplatz is int b ? $" auf Bankplatz {b}" : "") + $" = {buch.Namen(t.Items)}" + (t.Unbekannt > 0 ? $" und {t.Unbekannt} weiteres" : "");
         if (lage.Traeger.Count > 0)
             yield return $"Von der App gelesen, schon getragen: {string.Join("; ", lage.Traeger.Select(Einer))}. Diese Items sind fertig, fordere sie nicht noch einmal.";
-        yield return $"Von der App gelesen, Item-Bank: {(lage.Lager.Count == 0 ? "leer" : buch.Namen(lage.Lager))}.";
+        yield return $"Von der App gelesen, Item-Bank: {(teile.Count == 0 ? "leer" : buch.Namen(teile))}.";
+        if (geraete.Count > 0) yield return $"Werkzeuge auf der Item-Bank: {buch.Namen(geraete)}.";
         if (rat.Schritte.Count > 0)
             yield return $"Die App zeigt schon als nächste Bauschritte: {string.Join("; ", rat.Schritte.Take(3).Select(s => $"{s.Item.Name} auf {s.Unit.Name}"))}.";
         else if (rat.Naechstes is { } n)

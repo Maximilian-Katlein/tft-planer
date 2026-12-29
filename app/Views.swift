@@ -401,6 +401,7 @@ struct OverlayFenster: View {
             verkauf: z.verkauf,
             gewechselt: z.wechsel != nil && z.rat?.pivotCompIndex == z.compIndex,
             itemRat: z.itemRat,
+            werkzeuge: z.werkzeuge,
             itemLage: z.itemLage,
             fehlt: z.startLage == nil ? z.fehlt : [],
             start: z.startLage,

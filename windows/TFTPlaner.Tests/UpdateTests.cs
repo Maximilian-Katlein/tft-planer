@@ -70,6 +70,22 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadedPatchIsInstalledAtTheNextStart()
+    {
+        var zip = Zip("neu");
+        var ablage = Path.Combine(_platz, "ablage");
+        Assert.Null(Updater.Geladen(ablage, new Version(0, 6, 0)));
+        await new Updater(new Version(0, 6, 0), Ordner("App", "alt"), ablage, new Netz(Json("v0.6.1", Hash(zip), zip.Length), zip)).SucheAsync();
+        Assert.Equal(Path.Combine(ablage, "0.6.1", "TFT-Planer"), Updater.Geladen(ablage, new Version(0, 6, 0)));
+        Assert.Null(Updater.Geladen(ablage, new Version(0, 6, 1, 0)));
+        new UpdateNotiz("0.6.1", "x", "x").Schreibe(Updater.NotizDatei(ablage));
+        Assert.Null(Updater.Geladen(ablage, new Version(0, 6, 0)));
+        File.Delete(Updater.NotizDatei(ablage));
+        File.Delete(Path.Combine(ablage, "0.6.1", "TFT-Planer", Updater.Programm));
+        Assert.Null(Updater.Geladen(ablage, new Version(0, 6, 0)));
+    }
+
+    [Fact]
     public async Task WrongChecksumOrSizeIsRefused()
     {
         var zip = Zip("neu");
