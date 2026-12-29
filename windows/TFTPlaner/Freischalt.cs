@@ -17,7 +17,26 @@ public sealed record Freischaltung(
     public string Text(AppLanguage lang) => Lang.T(De, En, lang);
 }
 
-public sealed record FreischaltTipp(UnitInfo Unit, Freischaltung Regel, IReadOnlyList<UnitInfo> Helfer, IReadOnlyCollection<string> Da);
+public sealed record FreischaltTipp(UnitInfo Unit, Freischaltung Regel, IReadOnlyList<UnitInfo> Helfer, IReadOnlyCollection<string> Da, TraitPlan? Traits = null)
+{
+    public string Text(AppLanguage lang, DataStore store)
+    {
+        if (Traits is not { } t) return Regel.Text(lang);
+        var raus = string.Join(", ", (t.Weg?.Raus ?? []).Select(store.UnitName));
+        return Regel.Text(lang) + (raus.Length == 0 ? "" : Lang.T($". Nur für diesen Kampf raus: {raus}", $". Bench for that fight only: {raus}", lang))
+            + Lang.T(". Mit Emblem reicht oft eine Unit.", ". With an emblem, one unit is often enough.", lang);
+    }
+
+    public string Zeile(DataStore store)
+    {
+        if (Traits is not { } t) return "";
+        string Namen(IEnumerable<string> units) => string.Join(", ", units.Select(store.UnitName));
+        var z = $" Gezählt werden nur Traits, die mehrere Champions haben. Das Endboard ohne {Unit.Name} hat {t.Aktiv.Count} davon aktiv: {string.Join(", ", t.Aktiv)}.";
+        if (t.Fast.Count > 0) z += $" Eine Unit fehlt zu: {string.Join("; ", t.Fast.Select(l => $"{l.Trait} ({Namen(l.Units)})"))}.";
+        if (t.Weg is { } w) z += $" Weg ohne Emblem für genau einen Kampf auf Level {Regel.Level}: {Namen(w.Rein)} rein{(w.Raus.Count == 0 ? "" : $", {Namen(w.Raus)} raus")}.";
+        return z + " Zähle zuerst die aktiven Traits links im Bild: Ein Emblem bringt oft einen davon. Fehlt nur noch einer, nimm die billigste Unit, die ihn aktiv macht, nicht die stärkere.";
+    }
+}
 
 public static class Freischalt
 {
@@ -44,10 +63,17 @@ public static class Freischalt
             foreach (var u in comp.Phasen[i].Board)
             {
                 if (!regeln.TryGetValue(u.Bild, out var r) || da.Contains(u.Bild) || gekauft.Contains(u.Bild) || !gesehen.Add(u.Bild)) continue;
-                if (r.Units.Count == 0 && i > jetzt && r.Bis is null) continue;
+                bool traits = r.Art == "traits";
+                if (traits && (level ?? 0) < r.Level - 1) continue;
+                if (!traits && r.Units.Count == 0 && i > jetzt && r.Bis is null) continue;
                 if (runde is not null && Runde.Parse(r.Bis) is { } bis && runde.CompareTo(bis) > 0) continue;
                 if (r.Level > 0 && (level ?? 0) < r.Level - 1 && !(runde is not null && runde.CompareTo(new Runde(3, 5)) >= 0)) continue;
-                aus.Add(new FreischaltTipp(u, r, Helfer(r, comp, jetzt, gekauft, store), gekauft));
+                if (traits)
+                {
+                    var plan = store.Traits.Plan(comp, u.Bild, r.Ziel, r.Level, regeln.Keys.ToHashSet(), gekauft, store);
+                    aus.Add(new FreischaltTipp(u, r, (plan.Weg?.Rein ?? []).Select(store.UnitOderStart).OfType<UnitInfo>().ToList(), gekauft, plan));
+                }
+                else aus.Add(new FreischaltTipp(u, r, Helfer(r, comp, jetzt, gekauft, store), gekauft));
             }
         return aus;
     }
@@ -71,9 +97,9 @@ public static class Freischalt
 
     public static HashSet<string> Schutz(IEnumerable<FreischaltTipp>? tipps) => (tipps ?? []).SelectMany(t => t.Helfer).Select(u => u.Bild).ToHashSet();
 
-    public static IEnumerable<string> Zeilen(IEnumerable<FreischaltTipp>? tipps) => (tipps ?? []).Select(t =>
+    public static IEnumerable<string> Zeilen(IEnumerable<FreischaltTipp>? tipps, DataStore store) => (tipps ?? []).Select(t =>
         $"GESPERRT: {t.Unit.Name} war noch nie im Shop und ist wahrscheinlich nicht freigeschaltet. Bedingung: {t.Regel.De}."
-        + (t.Helfer.Count == 0 ? "" : $" Dafür behalten und zusammen aufstellen: {string.Join(", ", t.Helfer.Select(u => u.Name))}.")
+        + (t.Traits is not null ? t.Zeile(store) : t.Helfer.Count == 0 ? "" : $" Dafür behalten und zusammen aufstellen: {string.Join(", ", t.Helfer.Select(u => u.Name))}.")
         + $" Das hat Vorrang vor dem Rollen nach {t.Unit.Name}. Steht {t.Unit.Name} schon auf Board oder Bank, ist das erledigt.");
 
     public static string Block(IEnumerable<string> units, string patch, DataStore store)

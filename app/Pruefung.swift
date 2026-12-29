@@ -185,11 +185,11 @@ private func phase(_ ab: String) -> Phase {
     soll(s.ohne.allSatisfy(ids.contains) && !solo.regeln.contains { s.ohne.contains($0.id) }, "Abgeschaltete Regeln gibt es und fehlen im Stil")
     let profi = ids.filter { $0.hasPrefix("profi-") }
     soll(profi.count >= 10 && profi.isSubset(of: Set(s.ohne)), "Regeln der vier Spieler nur im normalen Coach")
-    soll(Set(solo.regeln.map(\.id)).count == solo.regeln.count && s.regeln.allSatisfy { $0.zeitlos == true && $0.quelle?.contains("youtube.com/watch") == true }, "Stilregeln eindeutig, mit Beleg")
+    soll(Set(solo.regeln.map(\.id)).count == solo.regeln.count && s.regeln.allSatisfy { $0.id.hasPrefix("coach-") ? $0.quelle?.hasPrefix("Coaching-Partie") == true : $0.zeitlos == true && $0.quelle?.contains("youtube.com/watch") == true }, "Stilregeln eindeutig, mit Beleg")
     soll(solo.starter?.count == normal.starter?.count && solo.passend(zu: "99.1").denkweise?.isEmpty == false, "Eröffnungen und Denkweise bleiben")
     let a = ClaudeCoach.baueSitzungsPrompt(plan: plan), b = ClaudeCoach.baueSitzungsPrompt(plan: plan, stil: .sologesang)
     soll(!a.contains("SPIELWEISE") && b.contains("SPIELWEISE") && !b.contains("Standard ist Fast 8"), "Denkweise nur im gewählten Coach")
-    soll(b.contains("ITEMS JE CHAMPION") && b.contains("17. Werkzeuge") && b.count - a.count < 2600, "Item-Liste bleibt, Anweisung wächst kaum")
+    soll(b.contains("ITEMS JE CHAMPION") && b.contains("17. Werkzeuge") && b.count - a.count < 2800, "Item-Liste bleibt, Anweisung wächst kaum")
     for c in plan.comps {
         for stage in 1...7 { for runde in [1, 2, 5] { for (level, gold, hp) in [(3, 12, 95), (6, 52, 60), (7, 30, 38), (8, 70, 14)] {
             let lage = SpielLage(runde: Runde(stage: stage, round: runde), level: level, gold: gold, hp: hp, comp: c)

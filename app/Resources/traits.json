@@ -1,0 +1,390 @@
+{
+ "patch": "19",
+ "quelle": "https://raw.communitydragon.org/latest/cdragon/tft/en_us.json",
+ "traits": {
+  "Arcanist": 2,
+  "Beach Pop": 3,
+  "Bodyguard": 2,
+  "Choreographer": 2,
+  "Classical": 2,
+  "Collab": 3,
+  "EDM": 2,
+  "Encore": 2,
+  "Frontman": 2,
+  "Gu Feng": 2,
+  "Heartsteel": 1,
+  "Hitmaker": 2,
+  "Hyperpop": 2,
+  "Illbeats": 2,
+  "Ionic Spark": 3,
+  "Jazz": 2,
+  "Juggernaut": 2,
+  "K/DA": 3,
+  "Manager": 2,
+  "Pentakill": 3,
+  "Prodigy": 2,
+  "R&B": 1,
+  "Renegade": 2,
+  "Rock": 3,
+  "Slayer": 2,
+  "Swiftstriker": 2,
+  "Trickshot": 2,
+  "True Damage": 3
+ },
+ "units": {
+  "ahri": [
+   "Choreographer",
+   "K/DA"
+  ],
+  "akali_truedamage": [
+   "True Damage"
+  ],
+  "alistar": [],
+  "alune": [
+   "Heartsteel",
+   "Manager",
+   "Prodigy"
+  ],
+  "amumu": [],
+  "annie": [
+   "Arcanist",
+   "Ionic Spark",
+   "Juggernaut"
+  ],
+  "aphelios": [
+   "Heartsteel"
+  ],
+  "ashe": [
+   "Beach Pop",
+   "Swiftstriker"
+  ],
+  "aurora": [
+   "Ionic Spark",
+   "Renegade"
+  ],
+  "bard": [
+   "Jazz",
+   "Swiftstriker"
+  ],
+  "baronnashor": [],
+  "braum": [
+   "Illbeats",
+   "Juggernaut"
+  ],
+  "briar": [
+   "Ionic Spark",
+   "Slayer"
+  ],
+  "camille": [
+   "Rock",
+   "Slayer"
+  ],
+  "draven": [
+   "Illbeats",
+   "Trickshot"
+  ],
+  "drmundo": [
+   "Manager"
+  ],
+  "ekko": [
+   "Juggernaut",
+   "Prodigy",
+   "True Damage"
+  ],
+  "elise": [
+   "Frontman",
+   "Ionic Spark"
+  ],
+  "evelynn": [
+   "K/DA",
+   "Renegade"
+  ],
+  "ezreal": [
+   "Encore",
+   "Heartsteel"
+  ],
+  "galio": [
+   "Frontman",
+   "Jazz"
+  ],
+  "garen": [
+   "Choreographer"
+  ],
+  "gnar": [
+   "Pentakill",
+   "Trickshot"
+  ],
+  "gragas": [
+   "Juggernaut",
+   "K/DA"
+  ],
+  "graves": [
+   "Beach Pop",
+   "Renegade"
+  ],
+  "gwen": [
+   "Ionic Spark"
+  ],
+  "illaoi": [
+   "Frontman",
+   "Illbeats"
+  ],
+  "janna": [
+   "Gu Feng",
+   "Prodigy"
+  ],
+  "jax": [
+   "Bodyguard",
+   "EDM",
+   "Swiftstriker"
+  ],
+  "jhin": [
+   "Classical",
+   "Encore"
+  ],
+  "jinx": [
+   "Hitmaker",
+   "Ionic Spark"
+  ],
+  "kaisa": [
+   "K/DA",
+   "Trickshot"
+  ],
+  "karthus": [
+   "Arcanist",
+   "Pentakill"
+  ],
+  "katarina": [
+   "Classical",
+   "Slayer"
+  ],
+  "kayle": [
+   "Pentakill",
+   "Swiftstriker"
+  ],
+  "kayn": [
+   "Heartsteel",
+   "Slayer"
+  ],
+  "kennen": [
+   "Bodyguard",
+   "True Damage"
+  ],
+  "kobuko": [
+   "Frontman",
+   "Hyperpop"
+  ],
+  "ksante": [
+   "Bodyguard",
+   "Heartsteel"
+  ],
+  "leesin": [
+   "Gu Feng"
+  ],
+  "leona": [
+   "Bodyguard",
+   "K/DA",
+   "Manager"
+  ],
+  "lillia": [
+   "Bodyguard",
+   "K/DA"
+  ],
+  "locke": [
+   "Rock",
+   "Swiftstriker"
+  ],
+  "lucian": [
+   "Encore",
+   "Hitmaker",
+   "Jazz"
+  ],
+  "lulu": [
+   "Choreographer",
+   "Hyperpop"
+  ],
+  "lux": [
+   "Ionic Spark",
+   "Prodigy"
+  ],
+  "malzahar": [
+   "Prodigy"
+  ],
+  "mel": [
+   "Arcanist",
+   "R&B"
+  ],
+  "missfortune": [
+   "Hitmaker"
+  ],
+  "mordekaiser": [
+   "Pentakill"
+  ],
+  "nasus": [
+   "Bodyguard",
+   "Classical"
+  ],
+  "neeko": [
+   "Encore",
+   "K/DA",
+   "Prodigy"
+  ],
+  "nidalee": [
+   "Choreographer"
+  ],
+  "nunu": [
+   "Frontman"
+  ],
+  "olaf": [
+   "Juggernaut",
+   "Pentakill",
+   "Rock"
+  ],
+  "pyke": [
+   "Renegade",
+   "Rock"
+  ],
+  "qiyana": [
+   "Renegade",
+   "True Damage"
+  ],
+  "rakan": [
+   "Choreographer"
+  ],
+  "rell": [
+   "R&B"
+  ],
+  "renataglasc": [
+   "Choreographer",
+   "Classical"
+  ],
+  "renekton": [
+   "Beach Pop",
+   "Frontman"
+  ],
+  "samira": [
+   "Classical",
+   "Renegade",
+   "Trickshot"
+  ],
+  "senna": [
+   "Hitmaker",
+   "True Damage"
+  ],
+  "seraphine": [],
+  "sett": [
+   "Frontman",
+   "Heartsteel"
+  ],
+  "shyvana": [
+   "Frontman",
+   "Ionic Spark"
+  ],
+  "smeech": [
+   "Jazz",
+   "Slayer"
+  ],
+  "sona": [
+   "Collab"
+  ],
+  "swain": [
+   "Arcanist",
+   "Frontman",
+   "Rock"
+  ],
+  "syndra": [
+   "Beach Pop",
+   "Choreographer"
+  ],
+  "taliyah": [
+   "Beach Pop",
+   "Encore"
+  ],
+  "taric": [
+   "Beach Pop",
+   "Juggernaut"
+  ],
+  "teemo": [
+   "Hyperpop"
+  ],
+  "thresh": [
+   "Classical",
+   "Frontman"
+  ],
+  "tibbers": [
+   "Bodyguard",
+   "Ionic Spark"
+  ],
+  "tristana": [
+   "Hitmaker",
+   "Hyperpop"
+  ],
+  "twistedfate": [
+   "Trickshot"
+  ],
+  "varus": [
+   "Encore",
+   "Rock"
+  ],
+  "vayne": [
+   "Rock",
+   "Trickshot"
+  ],
+  "vi": [
+   "EDM",
+   "Juggernaut"
+  ],
+  "viego": [
+   "Choreographer",
+   "Pentakill",
+   "Slayer"
+  ],
+  "vladimir": [
+   "Arcanist",
+   "Classical"
+  ],
+  "wukong": [
+   "Gu Feng"
+  ],
+  "xayah": [
+   "Gu Feng",
+   "Hitmaker"
+  ],
+  "yasuo": [
+   "Slayer",
+   "True Damage"
+  ],
+  "yone": [
+   "Heartsteel",
+   "Slayer"
+  ],
+  "yorick": [
+   "Juggernaut",
+   "Pentakill"
+  ],
+  "yunara": [
+   "Ionic Spark",
+   "Swiftstriker"
+  ],
+  "yuumi": [
+   "Encore",
+   "Illbeats"
+  ],
+  "zac": [
+   "Beach Pop",
+   "Juggernaut"
+  ],
+  "zeri": [
+   "Swiftstriker"
+  ],
+  "ziggs": [
+   "Arcanist",
+   "Hyperpop",
+   "Swiftstriker"
+  ],
+  "zoe": [
+   "Arcanist",
+   "Beach Pop"
+  ]
+ }
+}

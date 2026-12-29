@@ -846,6 +846,7 @@ public sealed class DataStore
     private readonly Dictionary<CoachStil, WissensBasis> _stile;
     public WissensBasis WissenFuer(CoachStil stil) => _stile[stil];
     public ItemBuch Items { get; }
+    public TraitBuch Traits { get; }
     public StrategieBasis Strategie { get; }
     public ItemLeser ItemLeser => _itemLeser.Value;
     public string ResourcesDir { get; }
@@ -862,6 +863,7 @@ public sealed class DataStore
         Items = ItemBuch.Load(resourcesDir);
         Strategie = StrategieBasis.Load(resourcesDir);
         _frei = Freischalt.Lade(resourcesDir);
+        Traits = TraitBuch.Lade(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         var bundlePath = Path.Combine(ResourcesDir, "comps.json");

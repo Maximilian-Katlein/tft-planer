@@ -2,6 +2,18 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.16.0 (2026-12-29)
+
+### New
+- **The Sologesang coach learned from a coached game.** 17 new rules come from what an experienced player explained live during a match, for example when to sell, when to push to level 9, which component to take for Ahri, where to put Zoe and Smeech, and that only the main tank stands in the very first row. The normal coach does not use these rules, so you can still compare the two.
+- **Both coaches now understand how Smeech is unlocked.** The app counts the active traits of your end board and shows from level 8 on which units bring it to nine for one fight, and which ones to bench for it. The coach now takes the unit that completes the missing trait instead of the stronger one.
+- The coach knows which traits are one unit short on your board and that an emblem often fills one of the gaps.
+- The coach knows that Annie burns and wounds enemies herself, so an antiheal item can wait while she is on the board.
+
+### Good to know
+- The Ahri end board has seven active traits without Smeech. Without an emblem you need to swap units for one fight, with a fitting emblem one extra unit is enough.
+- Trait data comes from the public game files for Set 19.
+
 ## Patch 0.15.0 (2026-12-29)
 
 ### New

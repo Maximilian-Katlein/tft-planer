@@ -207,6 +207,16 @@ func mitVayneAb41(_ c: Comp) -> Comp {
     let rat = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","kaufen":[],"ablauf":["SUCHEN Vayne","SUCHEN Taric 3"],"fehlt":["Vayne","Taric"],"empfehlung":"x"}"#, comps: Daten.plan.comps, dauerMs: 1)!
     let sauber = Freischalt.saeubere(rat, offen(3, 7, "4-1"))
     soll(sauber.ablauf == ["SUCHEN Taric 3"] && sauber.fehlt == ["Taric"], "Gesperrte Units werden nicht gesucht")
+    for c in Daten.standardPlan.comps where c.board.contains(where: { $0.bild == "smeech" }) {
+        func bei(_ level: Int, _ da: Set<String> = []) -> FreischaltTipp? {
+            Freischalt.offen(c, phaseIndex: c.phasen.count - 1, level: level, runde: Runde(stage: 5, round: 5), da: da, gekauft: []).first { $0.unit.bild == "smeech" }
+        }
+        let tipp = bei(8), weg = tipp?.traits?.weg
+        let board = c.board.map(\.bild).filter { $0 != "smeech" && Traits.buch.units[$0] != nil && weg?.raus.contains($0) == false } + (weg?.rein ?? [])
+        soll(bei(7) == nil && bei(9, ["smeech"]) == nil && board.count == 9 && Traits.aktiv(board).count >= 9 && weg?.rein.allSatisfy { regeln[$0] == nil } == true, "\(c.name): Weg zu neun Traits: \(weg?.raus ?? []) raus, \(weg?.rein ?? []) rein")
+        soll(tipp.map { Freischalt.zeilen([$0]).first?.contains("hat \($0.traits!.aktiv.count) davon aktiv") == true && $0.text(.en).contains("emblem") } == true, "Coach und Karte nennen den Weg: \(tipp.map { Freischalt.zeilen([$0]) } ?? [])")
+    }
+    soll(Traits.aktiv(["ksante", "leona", "leona"]) == ["Bodyguard", "Heartsteel"] && Traits.buch.units["garen"] == ["Choreographer"], "Einzigartige Traits zählen nicht")
     var e = Einkauf()
     e.neu(["vayne", "olaf"])
     e.neu(["gnar", "taric"])
@@ -222,6 +232,10 @@ func mitVayneAb41(_ c: Comp) -> Comp {
     speichere(HStack(alignment: .top, spacing: 18) {
         karte(.de, 427, #"{"aktion":"HALTEN","schritt":"Spare bis Level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Halte Olaf, Gnar und Camille für Vayne."}"#)
         karte(.en, 620, #"{"aktion":"HALTEN","schritt":"Save for level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Keep Olaf, Gnar and Camille for Vayne."}"#)
+        if let ahri = Daten.standardPlan.comps.first(where: { $0.name.hasPrefix("Ahri") }) {
+            LiveFeedbackZeile(comp: ahri, rat: LiveRat.parsen(aus: #"{"aktion":"LEVELN","schritt":"Level 9 kaufen","ablauf":["LEVEL 9"],"empfehlung":"Der neunte Trait schaltet Smeech frei."}"#, comps: Daten.plan.comps), shopTreffer: [], ocrStand: HudStand(level: 8, gold: 60, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .de, fontSkala: 1.1, verfuegbareBreite: 427, gesperrt: Freischalt.offen(ahri, phaseIndex: ahri.phasen.count - 1, level: 8, runde: Runde(stage: 5, round: 1), da: [], gekauft: ["neeko"]))
+                .frame(width: 427).environment(\.overlayStil, OverlayStil(deckkraft: 0.95))
+        }
     }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/freischalten.png")
 }
 

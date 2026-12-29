@@ -17,6 +17,24 @@ struct FreischaltTipp: Hashable {
     let regel: Freischaltung
     let helfer: [UnitInfo]
     let da: Set<String>
+    var traits: TraitPlan? = nil
+
+    func text(_ s: Sprache) -> String {
+        guard let t = traits else { return regel.text(s) }
+        let raus = (t.weg?.raus ?? []).map(Daten.unitName)
+        return regel.text(s) + (raus.isEmpty ? "" : L(". Nur für diesen Kampf raus: \(raus.joined(separator: ", "))", ". Bench for that fight only: \(raus.joined(separator: ", "))", s))
+            + L(". Mit Emblem reicht oft eine Unit.", ". With an emblem, one unit is often enough.", s)
+    }
+
+    var zeile: String {
+        guard let t = traits else { return "" }
+        var z = " Gezählt werden nur Traits, die mehrere Champions haben. Das Endboard ohne \(unit.name) hat \(t.aktiv.count) davon aktiv: \(t.aktiv.joined(separator: ", "))."
+        if !t.fast.isEmpty { z += " Eine Unit fehlt zu: \(t.fast.map { "\($0.trait) (\($0.units.map(Daten.unitName).joined(separator: ", ")))" }.joined(separator: "; "))." }
+        if let w = t.weg {
+            z += " Weg ohne Emblem für genau einen Kampf auf Level \(regel.level): \(w.rein.map(Daten.unitName).joined(separator: ", ")) rein\(w.raus.isEmpty ? "" : ", \(w.raus.map(Daten.unitName).joined(separator: ", ")) raus")."
+        }
+        return z + " Zähle zuerst die aktiven Traits links im Bild: Ein Emblem bringt oft einen davon. Fehlt nur noch einer, nimm die billigste Unit, die ihn aktiv macht, nicht die stärkere."
+    }
 }
 
 enum Freischalt {
@@ -38,9 +56,15 @@ enum Freischalt {
         var gesehen = Set<String>()
         return comp.phasen.enumerated().dropFirst(jetzt).prefix(3).flatMap { i, p in p.board.map { (i, $0) } }.compactMap { i, u in
             guard let r = alle[u.bild], !da.contains(u.bild), !gekauft.contains(u.bild), gesehen.insert(u.bild).inserted else { return nil }
-            if r.units.isEmpty, i > jetzt, r.bis == nil { return nil }
+            let traits = r.art == "traits"
+            if traits, (level ?? 0) < r.level - 1 { return nil }
+            if !traits, r.units.isEmpty, i > jetzt, r.bis == nil { return nil }
             if let runde, let bis = r.bis.flatMap(Runde.lesen), runde > bis { return nil }
             guard r.level == 0 || (level ?? 0) >= r.level - 1 || runde.map({ $0 >= Runde(stage: 3, round: 5) }) == true else { return nil }
+            if traits {
+                let plan = Traits.plan(comp, ohne: u.bild, ziel: r.ziel, plaetze: r.level, gesperrt: Set(alle.keys), gekauft: gekauft)
+                return FreischaltTipp(unit: u, regel: r, helfer: (plan.weg?.rein ?? []).compactMap(Daten.unitOderStart), da: gekauft, traits: plan)
+            }
             return FreischaltTipp(unit: u, regel: r, helfer: helfer(r, comp, jetzt, gekauft), da: gekauft)
         }
     }
@@ -67,7 +91,7 @@ enum Freischalt {
     static func zeilen(_ tipps: [FreischaltTipp]) -> [String] {
         tipps.map { t in
             var z = "GESPERRT: \(t.unit.name) war noch nie im Shop und ist wahrscheinlich nicht freigeschaltet. Bedingung: \(t.regel.de)."
-            if !t.helfer.isEmpty { z += " Dafür behalten und zusammen aufstellen: \(t.helfer.map(\.name).joined(separator: ", "))." }
+            if t.traits != nil { z += t.zeile } else if !t.helfer.isEmpty { z += " Dafür behalten und zusammen aufstellen: \(t.helfer.map(\.name).joined(separator: ", "))." }
             return z + " Das hat Vorrang vor dem Rollen nach \(t.unit.name). Steht \(t.unit.name) schon auf Board oder Bank, ist das erledigt."
         }
     }
@@ -116,7 +140,7 @@ struct FreischaltPunkt: View {
                             if !t.helfer.isEmpty { Image(systemName: "arrow.right").font(.system(size: 14 * f, weight: .bold)).foregroundStyle(stil.zweit).frame(height: 34 * f).modifier(Lesbar(stil: stil)) }
                             UnitMarke(unit: t.unit, f: f)
                         }
-                        Text(t.regel.text(sprache)).font(.system(size: 13.5 * f, weight: .semibold)).foregroundStyle(stil.text).fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
+                        Text(t.text(sprache)).font(.system(size: 13.5 * f, weight: .semibold)).foregroundStyle(stil.text).fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
                     }
                 }
             }
