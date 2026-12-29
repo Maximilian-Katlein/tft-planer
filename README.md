@@ -26,7 +26,7 @@ In the first rounds it finds the comp your start fits and tells you when to buy 
 
 ![Match review with timeline, mistakes and the round they happened in](docs/match-review.png)
 
-After the match an AI reviews the recording and names your mistakes (Windows, sample data from a simulated match). Every 5 matches the live coach gets instructions made for you.
+After the match an AI reviews the recording and names your mistakes (Windows, sample data from a simulated match).
 
 What is new in each version is in the [changelog](CHANGELOG.md).
 
@@ -50,8 +50,8 @@ The card on an augment round, in the first rounds and later in the game:
 ### Match history (sample data)
 ![Match history on Windows](docs/windows-history.png)
 
-### Training (sample data)
-![Training page with personal instructions for the coach](docs/training.png)
+### Reviews (sample data)
+![Reviews page with the last match and the most common mistakes](docs/reviews.png)
 
 ### Account and Meta Agent
 ![Account and Meta Agent window](docs/windows-account.png)
@@ -116,7 +116,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
 4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
 5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
-6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it. The review starts by itself, and the **Training** tab shows what the coach has learned about you.
+6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it. The review starts by itself, and the **Reviews** tab shows your last match and the mistakes you make most often.
 
 ## Troubleshooting
 
@@ -142,10 +142,11 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Whole Opening Boards:** The app knows 32 openers with their item holders and the comps they lead to. When your units fit one, the card shows the whole board: what you have, what is missing and who holds which item.
 - **Augments Steer the Comp:** On 2-1, 3-2 and 4-2 the app reads the augments on screen, rates them for your comp and says which one to take, which to reroll and why. It remembers the one you clicked. Investment Strategy, for example, moves the search to a reroll comp, and the coach no longer switches to a comp that the augment hurts. If the app got the wrong one, press `Ctrl+Alt+A` (`⌃⌥A`). The ratings cover 362 augments and are based on the tier lists of [TFTAcademy](https://tftacademy.com/tierlist/augments).
 - **Only Items That Fit:** Every champion has a list of items that work on it. Advice such as Hextech Gunblade on Vayne is removed and replaced by the best item you can build.
+- **One Anti-Heal, One Resistance Cut:** Red Buff, Morellonomicon and Sunfire Cape do the same job, so the app plans only one of them. It also makes sure your team gets armor or magic resist reduction that fits your damage, on a carry or on a tank.
+- **Gargoyle Placement:** The Gargoyle Stoneplate holder stands in the middle of the front row, where most enemies target it.
 - **Rival Warning for Reroll Comps:** From 2-5 to 5-1 the app looks at the board during fights and searches it for the core units of your reroll comp. If the opponent collects the same units, the card says who is ahead and whether to roll now, switch or hold your copies. It only knows the opponents you have fought in the last seven rounds, and it can miss a unit in a crowded fight.
 - **Match Recording:** Records the TFT window with the game's sound while the overlay runs. The coach overlay and other windows are not in it. Videos stay on your computer, the newest 5 are kept (1 to 20, or switched off), and nothing is recorded with less than 10 GB of free space.
-- **Automatic Match Review:** After each match a high-reasoning model gets your rounds, gold, level, health, items, the coach's advice and still pictures from the recording. It names your mistakes with round, reason and the better play. Click one to jump to that moment in the video. The still pictures go to the AI provider you chose, the video does not. Switch off **Review games automatically** on the **Training** page to save tokens. You can still start the review of a single match by hand.
-- **A Coach That Learns Your Habits:** After every 5 reviewed matches the same model writes up to a few instructions for the live coach, based on mistakes that keep coming back. Each one shows its evidence and can be switched off on the **Training** page.
+- **Automatic Match Review:** After each match a high-reasoning model gets your rounds, gold, level, health, items, the coach's advice and still pictures from the recording. It names your mistakes with round, reason and the better play. Click one to jump to that moment in the video. The still pictures go to the AI provider you chose, the video does not. Switch off **Review games automatically** on the **Reviews** page to save tokens. You can still start the review of a single match by hand.
 - **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 hex layouts based on [TFTAcademy](https://tftacademy.com/tierlist/comps) and `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
 - **No Random Pivots:** The app compares what your units, components and augments already say for your comp and for the new one. If the new comp is not clearly better, the coach has to recommend it in two or three rounds before anything changes.

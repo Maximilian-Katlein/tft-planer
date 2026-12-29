@@ -38,58 +38,24 @@ public sealed record Staerke(string? Runde, Zweisprachig Text);
 
 public sealed record PartieAnalyse(string Id, DateTime Zeit, Zweisprachig Fazit, Zweisprachig Fokus, List<Staerke> Staerken, List<Fehler> Fehler);
 
-public sealed record PersoenlicheAnweisung(string Id, FehlerArt Art, Urheber Urheber, string? Ab, string? Bis, Bereich? Level, Bereich? Gold, Bereich? Hp,
-    Zweisprachig Text, Zweisprachig Grund, List<string> Belege, bool Aktiv = true)
-{
-    public Regel Regel() => new(Id, Art.Key(), 3, Text.De, Text.En, Ab, Bis, Level, Gold, Hp);
-
-    public string Bedingung(AppLanguage l)
-    {
-        string? Spanne(string name, Bereich? b) => (b?.Von, b?.Bis) switch
-        {
-            (int v, int w) => v == w ? $"{name} {v}" : Lang.T($"{name} {v} bis {w}", $"{name} {v} to {w}", l),
-            (int v, null) => Lang.T($"{name} ab {v}", $"{name} {v} or more", l),
-            (null, int w) => Lang.T($"{name} bis {w}", $"{name} up to {w}", l),
-            _ => null
-        };
-        var runden = (Ab, Bis) switch
-        {
-            ({ } a, { } b) => a == b ? a : Lang.T($"{a} bis {b}", $"{a} to {b}", l),
-            ({ } a, null) => Lang.T($"ab {a}", $"from {a}", l),
-            (null, { } b) => Lang.T($"bis {b}", $"until {b}", l),
-            _ => null
-        };
-        var teile = new[] { runden, Spanne("Level", Level), Spanne("Gold", Gold), Spanne("HP", Hp) }.OfType<string>().ToList();
-        return teile.Count == 0 ? Lang.T("Immer", "Always", l) : string.Join(", ", teile);
-    }
-}
-
-public sealed record Training(DateTime Zeit, List<PersoenlicheAnweisung> Anweisungen, List<string> Ausgewertet);
-
-public sealed record AnalyseAkte(List<PartieAnalyse> Analysen, Training? Training = null);
+public sealed record AnalyseAkte(List<PartieAnalyse> Analysen);
 
 public sealed record ArtBilanz(FehlerArt Art, int Jetzt, int Vorher);
 
 public sealed class AnalyseSpeicher
 {
     public const int Takt = 5;
-    public const string TrainingId = "training";
     private readonly string _ordner;
     private readonly Dictionary<string, (int Zahl, DateTime Zuletzt)> _versuche = [];
     private string? _laufend;
-    private bool _trainiert;
 
     public event Action? Geaendert;
     public AnalyseAkte Akte { get; private set; } = new([]);
     public Dictionary<string, string> Fehler { get; } = [];
     public string? Laufend { get => _laufend; set { _laufend = value; Geaendert?.Invoke(); } }
-    public bool Trainiert { get => _trainiert; set { _trainiert = value; Geaendert?.Invoke(); } }
 
     private string Datei => Path.Combine(_ordner, "analysen.json");
-    public bool Beschaeftigt => Laufend is not null || Trainiert;
-    public List<PartieAnalyse> Neue => Akte.Analysen.Where(a => Akte.Training?.Ausgewertet.Contains(a.Id) != true).ToList();
-    public bool TrainingFaellig => Neue.Count >= Takt;
-    public IReadOnlyList<PersoenlicheAnweisung> Anweisungen => Akte.Training?.Anweisungen ?? [];
+    public bool Beschaeftigt => Laufend is not null;
 
     public AnalyseSpeicher(string ordner)
     {
@@ -98,8 +64,7 @@ public sealed class AnalyseSpeicher
         try
         {
             var a = JsonSerializer.Deserialize<AnalyseAkte>(File.ReadAllText(Datei));
-            if (a?.Analysen is null || a.Analysen.Any(x => x is not { Id: not null, Fazit: not null, Fokus: not null, Fehler: not null, Staerken: not null })
-                || a.Training is { } t && (t.Anweisungen is null || t.Ausgewertet is null || t.Anweisungen.Any(x => x is not { Id: not null, Text: not null, Grund: not null, Belege: not null }))) throw new JsonException();
+            if (a?.Analysen is null || a.Analysen.Any(x => x is not { Id: not null, Fazit: not null, Fokus: not null, Fehler: not null, Staerken: not null })) throw new JsonException();
             Akte = a;
         }
         catch (JsonException)
@@ -117,29 +82,6 @@ public sealed class AnalyseSpeicher
         Fertig(a.Id);
         Sichern();
     }
-
-    public void Merke(IEnumerable<PersoenlicheAnweisung> neu, IEnumerable<PartieAnalyse> aus)
-    {
-        var abgeschaltet = Anweisungen.Where(a => !a.Aktiv).Select(a => a.Id).ToHashSet();
-        Akte = Akte with
-        {
-            Training = new Training(DateTime.Now, neu.Select(a => a with { Aktiv = !abgeschaltet.Contains(a.Id) }).ToList(),
-                [.. (Akte.Training?.Ausgewertet ?? []).Union(aus.Select(a => a.Id))])
-        };
-        Fertig(TrainingId);
-        Sichern();
-    }
-
-    private void SetzeAnweisungen(List<PersoenlicheAnweisung> neu)
-    {
-        if (Akte.Training is not { } t) return;
-        Akte = Akte with { Training = t with { Anweisungen = neu } };
-        Sichern();
-    }
-
-    public void Schalte(string id, bool an) => SetzeAnweisungen(Anweisungen.Select(a => a.Id == id ? a with { Aktiv = an } : a).ToList());
-
-    public void VergissAnweisungen() => SetzeAnweisungen([]);
 
     public void Loesche(string id)
     {
@@ -347,98 +289,6 @@ public static class Auswertung
         return new PartieAnalyse(partie, DateTime.Now, fazit, fokus, staerken.Take(2).ToList(), fehler.Take(5).ToList());
     }
 
-    public static string TrainingPrompt(string patch, WissensBasis wissen, Rang rang) =>
-        $$$"""
-        Du bist der Trainer hinter einem TFT-Live-Coach. Der Live-Coach gibt dem Spieler in jeder Runde innerhalb von drei Sekunden einen Rat. Du liest die Analysen der letzten Partien, findest die Fehler, die sich wiederholen, und schreibst dem Live-Coach dafür persönliche Anweisungen. Rang des Spielers: {{{rang.Title(AppLanguage.De)}}}.
-
-        MASSSTAB, Regeln mit Kennung (Patch {{{patch}}}):
-        {{{Regeln(wissen.ForPlan(patch), rang)}}}
-
-        ARBEITSWEISE:
-        1. Eine Anweisung braucht dasselbe Muster in mindestens 2 Partien. Ein Fehler aus nur einer Partie ist Zufall und bekommt keine Anweisung.
-        2. Schreib höchstens 6 Anweisungen, die teuersten und häufigsten zuerst. Wenige klare Anweisungen wirken besser als viele.
-        3. Jede Anweisung richtet sich an den Live-Coach und sagt, was er in dieser Lage früher, deutlicher oder anders sagen soll, mit Runde, Level oder Goldgrenze. Sie wiederholt keine allgemeine Regel, sondern passt sie auf die Gewohnheit dieses Spielers an.
-        4. urheber "spieler": Der Spieler macht den Fehler trotz oder ohne Rat. urheber "coach": Der Rat des Coaches war mehrfach falsch, zu spät oder unvollständig.
-        5. Widersprich nie den Regeln. Überleben geht vor Zinsen.
-        6. Schränke jede Anweisung mit ab, bis, level, gold und hp auf die Lage ein, in der der Fehler passiert. Nicht nötige Grenzen sind null.
-        7. Bisherige Anweisungen: Behalte eine mit derselben id, wenn der Fehler noch vorkommt, und schärfe sie, wenn sie nicht gewirkt hat. Lass sie weg, wenn der Fehler in den neuen Partien nicht mehr auftritt.
-        8. Findest du kein Muster, gib eine leere Liste zurück.
-        9. Texte sind kurze, direkte Sätze ohne Gedankenstriche, auf Deutsch und auf natürlichem Englisch.
-
-        ANTWORTFORMAT, ausschließlich ein valides JSON-Objekt ohne Markdown:
-        {
-          "anweisungen": [{
-            "id": "kurze-kennung",
-            "art": "{{{Arten}}}",
-            "urheber": "spieler | coach",
-            "ab": "3-2" oder null, "bis": "4-1" oder null,
-            "level": {"von": 6, "bis": 7} oder null, "gold": {"von": 50, "bis": null} oder null, "hp": {"von": null, "bis": 50} oder null,
-            "text": {"de": "höchstens 170 Zeichen: Anweisung an den Coach", "en": "..."},
-            "grund": {"de": "höchstens 150 Zeichen in der Du-Form an den Spieler: welche Gewohnheit dahintersteht", "en": "..."},
-            "belege": ["P1", "P3"]
-          }]
-        }
-        """;
-
-    public static string TrainingText(IReadOnlyList<PartieAnalyse> analysen, IReadOnlyList<Partie> partien, Func<string, Mitschnitt?> mitschnitt, IReadOnlyList<PersoenlicheAnweisung> bisher, IReadOnlySet<string> neue)
-    {
-        var z = new List<string>();
-        if (bisher.Count > 0)
-            z.Add("BISHERIGE ANWEISUNGEN:\n" + string.Join("\n", bisher.Select(a => $"- {a.Id} ({a.Art.Key()}, {a.Urheber.ToString().ToLowerInvariant()}, {a.Bedingung(AppLanguage.De)}{(a.Aktiv ? "" : ", vom Spieler abgeschaltet")}): {a.Text.De}")));
-        for (int i = 0; i < analysen.Count; i++)
-        {
-            var a = analysen[i];
-            var p = partien.FirstOrDefault(x => x.Id == a.Id);
-            var (ja, von) = mitschnitt(a.Id)?.Gefolgt() ?? (0, 0);
-            z.Add($"P{i + 1}{(neue.Contains(a.Id) ? " (neu)" : " (schon früher ausgewertet)")}: {(p?.Platz is int n ? $"Platz {n}" : "Platz unbekannt")}, {(p is null ? "?" : string.Join(" → ", p.Comps.Select(c => c.Name)))}{(von > 0 ? $", Coach-Rat befolgt {ja} von {von}" : "")}\nFazit: {a.Fazit.De}\n"
-                + string.Join("\n", a.Fehler.Select(f => $"- {f.Runde} [{f.Art.Key()}, Schwere {f.Schwere}, {f.Urheber.ToString().ToLowerInvariant()}{(f.Regel is { } r ? $", Regel {r}" : "")}] {f.Was.De} Besser: {f.Besser.De}")));
-        }
-        return string.Join("\n\n", z);
-    }
-
-    public static List<PersoenlicheAnweisung>? LiesTraining(string antwort, IReadOnlyList<PartieAnalyse> analysen)
-    {
-        using var d = Objekt(antwort);
-        if (d is null || Liste(d.RootElement, "anweisungen") is not { } roh) return null;
-        static bool Spanne(JsonElement a, string k, int min, int max, out Bereich? b)
-        {
-            b = null;
-            if (Feld(a, k) is not { ValueKind: JsonValueKind.Object } o) return true;
-            int? von = LiveRat.ReadInt(o, "von"), bis = LiveRat.ReadInt(o, "bis");
-            if (von is null && bis is null) return true;
-            if ((von ?? min) > (bis ?? max) || von < min || von > max || bis < min || bis > max) return false;
-            b = new Bereich(von, bis);
-            return true;
-        }
-        var alle = new List<PersoenlicheAnweisung>();
-        foreach (var a in roh)
-        {
-            if (Wert<FehlerArt>(Str(a, "art")) is not { } art || Zwei(a, "text", 220) is not { } text || Zwei(a, "grund", 200) is not { } grund) continue;
-            if (!Spanne(a, "level", 1, 11, out var level) || !Spanne(a, "gold", 0, 200, out var gold) || !Spanne(a, "hp", 0, 100, out var hp)) continue;
-            var belege = (Liste(a, "belege") ?? []).Where(b => b.ValueKind == JsonValueKind.String)
-                .Select(b => int.TryParse(string.Concat(b.GetString()!.SkipWhile(c => !char.IsDigit(c))), out int n) && n >= 1 && n <= analysen.Count ? analysen[n - 1].Id : null)
-                .OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
-            if (belege.Count < 2) continue;
-            Runde? ab = Runde.Parse(Str(a, "ab")), bis = Runde.Parse(Str(a, "bis"));
-            if (ab is not null && bis is not null && ab.CompareTo(bis) > 0) continue;
-            var id = string.Concat((Str(a, "id") ?? "").ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c == '-').Take(40));
-            if (id.Length == 0 || alle.Exists(x => x.Id == id)) continue;
-            alle.Add(new PersoenlicheAnweisung(id, art, Wert<Urheber>(Str(a, "urheber")) ?? Urheber.Spieler, ab?.Text, bis?.Text, level, gold, hp, text, grund, belege));
-        }
-        return alle.Take(6).ToList();
-    }
-
-    public static string Profil(IReadOnlyList<PersoenlicheAnweisung> a) => a.Count == 0 ? "" :
-        $"""
-        SPIELERPROFIL (wiederkehrende Fehler aus den letzten Partien dieses Spielers und Korrekturen an deinem eigenen Rat):
-        {string.Join("\n", a.Select(x => $"- [{x.Bedingung(AppLanguage.De)}] {x.Text.De}"))}
-        Nennt die Lage "Persönlich", trifft einer dieser Punkte jetzt zu. Richte schritt und empfehlung dann so aus, dass der Fehler nicht wieder passiert, ohne ihn dem Spieler vorzuhalten. Das Bild, Überleben, Grundwissen und Antwortformat gehen vor.
-
-        """;
-
-    public static List<PersoenlicheAnweisung> Passend(IReadOnlyList<PersoenlicheAnweisung> a, SpielLage lage) =>
-        a.Select(x => (Anweisung: x, Punkte: Wissen.Score(x.Regel(), lage, certainOnly: true))).Where(x => x.Punkte is not null)
-            .OrderByDescending(x => x.Punkte).Take(2).Select(x => x.Anweisung).ToList();
 }
 
 public sealed class AnalyseAgent
@@ -453,9 +303,4 @@ public sealed class AnalyseAgent
         return Auswertung.LiesPartie(antwort, p.Id, m, wissen) ?? throw CoachException.Unreadable(antwort);
     }
 
-    public async Task<List<PersoenlicheAnweisung>> TrainiereAsync(IReadOnlyList<PartieAnalyse> analysen, string text, string patch, WissensBasis wissen, AboAnbieter anbieter, string apiKey, Rang rang)
-    {
-        var antwort = await _ki.DenkeNachAsync(anbieter, apiKey, Auswertung.TrainingPrompt(patch, wissen, rang), text, []);
-        return Auswertung.LiesTraining(antwort, analysen) ?? throw CoachException.Unreadable(antwort);
-    }
 }

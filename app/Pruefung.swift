@@ -447,6 +447,23 @@ private func pruefeItems(_ soll: (Bool, String) -> Void) {
     let r12 = rat(phase, ItemLage(traeger: [t("vayne", [rage])], lager: ["da_giantslayer"]))
     soll(r12.schritte.map(\.item.bild) == ["da_giantslayer"] && r12.schritte.first?.unit.bild == "vayne", "Fertige Alternative wird angelegt")
 
+    let belt = "da_component_giantsbelt", sonne = "da_sunfirecape", morello = "da_morellonomicon", garMitWest = ItemLage(traeger: [t("vayne", [rot]), t("zac", [garg], x: 800)], lager: [belt, vest])
+    let r13 = rat(4, garMitWest)
+    soll(!r13.schritte.contains { $0.item.bild == sonne } && r13.status.flatMap { $0 }.contains(.ersetzt), "Zweites Antiheal wird nicht gebaut")
+    soll(rat(4, ItemLage(traeger: [t("zac", [garg])], lager: [belt, vest])).schritte.contains { $0.item.bild == sonne }, "Erstes Antiheal wird gebaut")
+    soll(rat(4, ItemLage(traeger: [t("katarina", [rot]), t("zac", [garg], x: 800)], lager: [belt, vest])).schritte.contains { $0.item.bild == sonne }, "Antiheal auf einer Unit außerhalb des Zielboards zählt nicht")
+    soll(ItemSperre.verstoss("Baue Sunfire Cape auf Zac.", vayne, garMitWest)?.item == sonne && ItemSperre.verstoss("Baue Sunfire Cape auf Zac.", vayne, ItemLage()) == nil, "Rat zu einem zweiten Antiheal wird gesperrt")
+    soll(ItemSperre.verstoss("Kein Sunfire Cape, Red Buff reicht.", vayne, garMitWest) == nil && ItemSperre.verstoss("Sunfire Cape auf Zac lassen.", vayne, ItemLage(traeger: [t("zac", [sonne])])) == nil, "Hinweis auf das vorhandene Antiheal bleibt")
+    soll(Daten.standardPlan.comps.allSatisfy { c in c.phasen.map { $0.halter ?? c.items }.allSatisfy { $0.flatMap(\.items).filter { Antiheal.ist($0.bild) }.count <= 1 } }, "Kein Plan enthält zwei Antiheal-Items")
+    let hinten = [HexPlatz(name: "Zac", bild: "zac", kosten: 1, row: 1, col: 0, rolle: "tank"), HexPlatz(name: "Olaf", bild: "olaf", kosten: 1, row: 0, col: 3, rolle: "tank"), HexPlatz(name: "Taric", bild: "taric", kosten: 1, row: 0, col: 2, rolle: "tank"), HexPlatz(name: "Yorick", bild: "yorick", kosten: 1, row: 0, col: 4, rolle: "tank")]
+    let vorn = Stellung.richte(hinten, garMitWest)
+    soll(vorn[0].row == 0 && vorn[0].col == 3 && vorn[1].row == 1 && vorn[1].col == 0 && Stellung.richte(hinten, nil) == hinten && Stellung.richte(vorn, garMitWest) == vorn, "Gargoyle-Träger steht vorne in der Mitte")
+    let texte = ItemPlaner.zeilen(garMitWest, rat: r13, comp: vayne).joined(separator: "\n")
+    soll(texte.contains("Antiheal ist im Team: Red Buff auf Vayne") && texte.contains("Gargoyle Stoneplate trägt: Zac") && texte.contains("Resistenz-Senkung fehlt noch. Zu dieser Comp passt: Last Whisper (Recurve Bow + Sparring Gloves) oder Evenshroud (Giant's Belt + Negatron Cloak). Falsche Schadensart, nicht dafür bauen: Void Staff und Ionic Spark."), "Coach erfährt Antiheal, Senkung und Gargoyle")
+    soll(ItemPlaner.zeilen(ItemLage(traeger: [t("taric", ["da_evenshroud"])]), rat: r13, comp: vayne).contains { $0 == "Resistenz-Senkung ist im Team: Evenshroud auf Taric." }, "Senkung auf dem Tank zählt")
+    soll(Senkung.zeile(ItemLage(lager: ["da_lastwhisper"]), vayne) == "Resistenz-Senkung liegt fertig auf der Item-Bank: Last Whisper. Jetzt anlegen.", "Fertige Senkung auf der Bank wird erkannt")
+    soll(Daten.standardPlan.comps.map { Senkung.passend($0).count } == [2, 4, 2, 2, 2, 2], "Senkung passt zum Schaden der Comp")
+
     var g = ItemGedaechtnis()
     func neu(_ s: ItemStand) { g.neu(s, comp: vayne, phaseIndex: phase) }
     let voll = ItemStand(traeger: [roh([rage, lw]), roh([garg], x: 800)], lager: [bow], balken: 8)
@@ -472,7 +489,7 @@ private func pruefeItems(_ soll: (Bool, String) -> Void) {
 
     let l = ItemLage(traeger: [t("vayne", [rage, kraken, lw])])
     soll(ItemPlaner.ueberholt("Build Last Whisper on Vayne now", rat: rat(phase, l), lage: l) && !ItemPlaner.ueberholt("Slam Bramble Vest on Taric", rat: rat(phase, l), lage: l), "Überholter Item-Tipp wird ausgeblendet")
-    soll(ItemPlaner.zeilen(l, rat: rat(phase, l)).joined().contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper"), "Coach erfährt die getragenen Items")
+    soll(ItemPlaner.zeilen(l, rat: rat(phase, l), comp: vayne).joined().contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper"), "Coach erfährt die getragenen Items")
 }
 
 private func pruefeZielboard(_ soll: (Bool, String) -> Void) {

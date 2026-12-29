@@ -60,15 +60,6 @@ import SwiftUI
     ```
     """
 
-    static let training = """
-    {"anweisungen":[
-     {"id":"rollen-unter-50","art":"rollen","urheber":"spieler","ab":"4-1","bis":"5-1","level":null,"gold":{"von":50,"bis":null},"hp":{"von":null,"bis":50},"text":{"de":"Sag klar, dass er jetzt bis 20 Gold rollt. Nenne die HP und die Unit, die er sucht.","en":"Tell them to roll down to 20 gold now. Name their HP and the unit they need."},"grund":{"de":"Du hältst dein Gold fest, wenn deine HP fallen.","en":"You hold on to your gold while your health drops."},"belege":["P1","P2","P3"]},
-     {"id":"level-6","art":"level","urheber":"spieler","ab":"3-2","bis":"3-3","level":{"von":null,"bis":5},"gold":null,"hp":null,"text":{"de":"Level 6 ist der erste Klick dieser Runde, vor jedem Kauf.","en":"Level 6 is the first click of this round, before any purchase."},"grund":{"de":"Du levelst in Stage 3 eine bis zwei Runden zu spät.","en":"You level one or two rounds late in stage 3."},"belege":["P1","P2"]},
-     {"id":"komponenten","art":"items","urheber":"coach","ab":"3-5","bis":"4-5","level":null,"gold":null,"hp":null,"text":{"de":"Liegen drei oder mehr Komponenten auf der Item-Bank, nenne im Feld items ein Item, das er sofort baut.","en":"With three or more components on the item bench, name one item to build right now."},"grund":{"de":"Der Coach hat ungenutzte Komponenten mehrfach übersehen.","en":"The coach overlooked unused components several times."},"belege":["P2","P3"]},
-     {"id":"nur-einmal","art":"items","text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1"]},
-     {"id":"verdreht","art":"level","ab":"5-1","bis":"3-1","text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1","P2"]},
-     {"id":"unsinn","art":"level","level":{"von":40,"bis":50},"text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1","P2"]}]}
-    """
 }
 
 @MainActor func pruefeAnalyse(_ soll: (Bool, String) -> Void, _ d: UserDefaults, _ vorschau: CGImage, _ ordner: String) {
@@ -115,37 +106,19 @@ import SwiftUI
     soll(an.faellig(partien, rek)?.id == ids[1], "Fehlschlag wartet zehn Minuten")
     let a = Auswertung.liesPartie(Uebungspartie.antwort, partie: ids[0], mitschnitt: m)
     soll(a?.fehler.map(\.runde) == ["4-5", "3-2", "4-1"] && a?.fehler[0].regel == nil && a?.fehler[1].regel == "lv6" && a?.fehler[2].urheber == .coach, "Analyse: erfundene Runden, Arten und Regeln fallen weg")
-    soll(Auswertung.liesPartie("Sorry, no", partie: "x", mitschnitt: m) == nil && Auswertung.liesTraining("{}", analysen: []) == nil, "Unlesbare Antwort wird nicht gespeichert")
+    soll(Auswertung.liesPartie("Sorry, no", partie: "x", mitschnitt: m) == nil, "Unlesbare Antwort wird nicht gespeichert")
 
-    for id in ids { if let x = Auswertung.liesPartie(Uebungspartie.antwort, partie: id, mitschnitt: m) { soll(an.trainingFaellig == false, "Anpassung wartet auf fünf Partien"); an.merke(x) } }
-    soll(an.trainingFaellig && an.faellig(partien, rek) == nil, "Nach fünf Analysen ist die Anpassung fällig")
-    let alle = an.akte.analysen
-    let neu = Auswertung.liesTraining(Uebungspartie.training, analysen: alle)!
-    soll(neu.map(\.id) == ["rollen-unter-50", "level-6", "komponenten"], "Anweisungen ohne Beleg oder mit falscher Lage fallen weg")
-    an.merke(neu, aus: alle)
-    z.uebernimmAnweisungen()
-    soll(!an.trainingFaellig && z.persoenlich.count == 3 && AnalyseSpeicher(ordner: platz).anweisungen == neu, "Anweisungen gespeichert und beim Coach")
-    let lage = SpielLage(runde: Runde(stage: 4, round: 2), level: 7, gold: 66, hp: 38, comp: comp)
-    soll(Auswertung.passend(neu, lage).map(\.id) == ["rollen-unter-50", "komponenten"], "Nur passende Anweisungen in der Lage")
-    soll(Auswertung.passend(neu, SpielLage(runde: Runde(stage: 4, round: 2), level: 7, gold: nil, hp: nil, comp: comp)).map(\.id) == ["komponenten"], "Ohne gelesene HP keine HP-Anweisung")
-    let ohne = ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan), mit = ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan, persoenlich: neu)
-    soll(!ohne.contains("SPIELERPROFIL") && mit.contains("SPIELERPROFIL") && mit.count - ohne.count < 1600, "Coach bekommt das Spielerprofil, \(mit.count - ohne.count) Zeichen")
-    an.schalte("level-6", false)
-    z.uebernimmAnweisungen()
-    an.merke(neu, aus: alle)
-    soll(z.persoenlich.count == 2 && an.anweisungen.first { $0.id == "level-6" }?.aktiv == false, "Abgeschaltete Anweisung bleibt abgeschaltet")
-    an.schalte("level-6", true)
-    z.anweisungenAktiv = false
-    soll(z.persoenlich.isEmpty, "Schalter nimmt alle Anweisungen heraus")
-    z.anweisungenAktiv = true
+    for id in ids { if let x = Auswertung.liesPartie(Uebungspartie.antwort, partie: id, mitschnitt: m) { an.merke(x) } }
+    soll(an.akte.analysen.count == 5 && an.faellig(partien, rek) == nil, "Alle fünf Partien sind ausgewertet")
+    soll(!ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("SPIELERPROFIL"), "Der Coach nutzt nur das mitgelieferte Wissen")
     soll(ClaudeCoach.claudeArgumente(systemPrompt: "", modell: .opus, teilweise: false, gruendlich: true).contains("high") && !ClaudeCoach.claudeArgumente(systemPrompt: "", modell: .sonnet, teilweise: true).contains("high"), "Analyse denkt gründlich, Live-Coach bleibt schnell")
 
     let gefilmt = Uebungspartie.filme(m, ordner: z.film.ordner, bild: vorschau)
     rek.ersetze(gefilmt)
     for s in Sprache.allCases {
         z.sprache = s
-        z.seite = .training
-        fotografiere(Hauptfenster(z: z), Hauptfenster.groesse, ordner + "/training-\(s.rawValue).png")
+        z.seite = .analyse
+        fotografiere(Hauptfenster(z: z), Hauptfenster.groesse, ordner + "/analysen-\(s.rawValue).png")
         z.seite = .partien
         fotografiere(Hauptfenster(z: z), Hauptfenster.groesse, ordner + "/verlauf-analyse-\(s.rawValue).png")
         fotografiere(PartieAnsicht(z: z, speicher: partien, analysen: an, partie: partien.partien[0]), NSSize(width: 1080, height: 760), ordner + "/analyse-\(s.rawValue).png")
@@ -314,10 +287,6 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
             let e = JSONEncoder()
             e.outputFormatting = [.prettyPrinted, .sortedKeys]
             print(String(data: try e.encode(l[0]), encoding: .utf8)!)
-            let t = Date()
-            let a = try await agent.trainiere(l, text: Auswertung.trainingText(l, partien: partien.partien, mitschnitte: Dictionary(uniqueKeysWithValues: zwei.map { ($0.id, rek.lade($0.id)!) }), bisher: [], neue: Set(l.map(\.id))), patch: Daten.plan.patch, anbieter: .claude, apiKey: "", rang: .ohne)
-            print("Training in \(Int(Date().timeIntervalSince(t)))s")
-            print(String(data: try e.encode(a), encoding: .utf8)!)
             exit(0)
         } catch { print("FEHLER: \(error)"); exit(1) }
     }

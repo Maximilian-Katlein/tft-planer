@@ -344,7 +344,13 @@ public static class ItemSperre
     public static IEnumerable<(string Was, int Ort, int Ende)> Orte(string text, IEnumerable<(string Name, string Was)> namen) =>
         namen.OrderByDescending(n => n.Name.Length).SelectMany(n => Regex.Matches(text, $@"(?<!\w){Regex.Escape(n.Name)}(?!\w)", RegexOptions.IgnoreCase).Select(m => (n.Was, m.Index, m.Index + m.Length)));
 
-    public static (string Unit, string Item)? Verstoss(string? text, Comp comp, DataStore store)
+    private static readonly Regex Verneint = new(@"\b(kein\w*|nicht|statt\w*|reicht|no|not|don't|never|instead|skip|enough|without|ohne)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static bool ZuViel(string item, string satz, ItemLage? lage, Comp comp, ItemBuch buch) =>
+        lage is not null && Antiheal.Ist(item, buch) && Antiheal.Da(lage, comp, buch)
+        && !lage.Traeger.SelectMany(t => t.Items).Concat(lage.Lager).Any(i => buch.ZaehltAls(i) == item) && !Verneint.IsMatch(satz);
+
+    public static (string Unit, string Item)? Verstoss(string? text, Comp comp, DataStore store, ItemLage? lage = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         var units = Orte(text, store.Strategie.Items.Keys.Select(k => (store.UnitName(k), k))).ToList();
@@ -353,17 +359,20 @@ public static class ItemSperre
             var satz = text.IndexOfAny(['.', ';', '!'], ende) is var e && e < 0 ? text.Length : e;
             var traeger = units.Where(u => u.Ort >= ende && u.Ort < satz).OrderBy(u => u.Ort).Select(u => u.Was).FirstOrDefault()
                 ?? units.Where(u => u.Ende <= ort && text.IndexOfAny(['.', ';', '!'], u.Ende, ort - u.Ende) < 0).OrderByDescending(u => u.Ort).Select(u => u.Was).FirstOrDefault();
+            int anfang = ort == 0 ? 0 : text.LastIndexOfAny(['.', ';', '!'], ort - 1) + 1;
+            if (ZuViel(item, text[anfang..satz], lage, comp, store.Items)) return (traeger ?? "", item);
             if (traeger is not null && !Erlaubt(traeger, store.Items.ZaehltAls(item), comp, store.Strategie)) return (traeger, item);
         }
         return null;
     }
 
-    private static string? Ersatz(string unit, ItemLage? lage, DataStore store, AppLanguage lang)
+    private static string? Ersatz(string unit, Comp comp, ItemLage? lage, DataStore store, AppLanguage lang)
     {
         if (lage is null) return null;
         var teile = lage.Lager.Where(store.Items.IstKomponente).ToList();
         foreach (var item in store.Strategie.Items.GetValueOrDefault(unit) ?? [])
         {
+            if (Antiheal.Ist(item, store.Items) && Antiheal.Da(lage, comp, store.Items)) continue;
             if (lage.Traeger.Any(t => t.Unit == unit && (t.Items.Select(store.Items.ZaehltAls).Contains(item) || t.Items.Count + t.Unbekannt >= 3))) continue;
             var rest = teile.ToList();
             if (store.Items.Rezept(item) is { Count: 2 } r && r.All(rest.Remove))
@@ -375,15 +384,15 @@ public static class ItemSperre
     public static LiveRat Saeubere(LiveRat rat, Comp comp, ItemLage? lage, DataStore store, AppLanguage lang)
     {
         string? tipp = rat.ItemsTipp;
-        if (Verstoss(tipp, comp, store) is { } v) tipp = Ersatz(v.Unit, lage, store, lang);
+        if (Verstoss(tipp, comp, store, lage) is { } v) tipp = Ersatz(v.Unit, comp, lage, store, lang);
         var empfehlung = rat.Empfehlung;
-        if (Verstoss(empfehlung, comp, store) is { } w)
+        if (Verstoss(empfehlung, comp, store, lage) is { } w)
         {
-            empfehlung = string.Join(" ", Regex.Split(empfehlung, @"(?<=[.!;])\s+").Where(s => Verstoss(s, comp, store) is null));
+            empfehlung = string.Join(" ", Regex.Split(empfehlung, @"(?<=[.!;])\s+").Where(s => Verstoss(s, comp, store, lage) is null));
             if (empfehlung.Length == 0)
-                empfehlung = Ersatz(w.Unit, lage, store, lang) ?? Lang.T("Behalte die Komponenten für die Items aus dem Plan.", "Keep the components for the items in your plan.", lang);
+                empfehlung = Ersatz(w.Unit, comp, lage, store, lang) ?? Lang.T("Behalte die Komponenten für die Items aus dem Plan.", "Keep the components for the items in your plan.", lang);
         }
-        return rat with { ItemsTipp = tipp, Empfehlung = empfehlung, Schritt = Verstoss(rat.Schritt, comp, store) is null ? rat.Schritt : null };
+        return rat with { ItemsTipp = tipp, Empfehlung = empfehlung, Schritt = Verstoss(rat.Schritt, comp, store, lage) is null ? rat.Schritt : null, Aufstellung = Stellung.Richte(rat.Aufstellung, lage, store.Items) };
     }
 
     public static string Block(IReadOnlyList<Comp> comps, DataStore store)

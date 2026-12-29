@@ -1004,7 +1004,6 @@ public sealed class AppSettings
     public bool CompSuche { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
     public List<string> FesteComps { get; set; } = [.. Akademie.Standard];
-    public bool AnweisungenAktiv { get; set; } = true;
     public bool VideoAktiv { get; set; } = true;
     public int VideosFuer { get; set; } = 5;
     public bool? BoardManuell { get; set; }

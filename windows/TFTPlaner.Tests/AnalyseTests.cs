@@ -88,7 +88,7 @@ public sealed class AnalyseTests : IDisposable
     }
 
     [Fact]
-    public void AnalyseUndTraining()
+    public void JedePartieWirdEinmalAusgewertet()
     {
         var an = new AnalyseSpeicher(_platz);
         var m = Letzter;
@@ -104,32 +104,12 @@ public sealed class AnalyseTests : IDisposable
         Assert.Equal("lv6", a.Fehler[1].Regel);
         Assert.Equal(Urheber.Coach, a.Fehler[2].Urheber);
         Assert.Null(Auswertung.LiesPartie("Sorry, no", "x", m, _store.Wissen));
-        Assert.Null(Auswertung.LiesTraining("{}", []));
 
         foreach (var id in _ids)
-        {
-            Assert.False(an.TrainingFaellig);
             an.Merke(Auswertung.LiesPartie(Uebungspartie.Antwort, id, m, _store.Wissen)!);
-        }
-        Assert.True(an.TrainingFaellig);
+        Assert.Equal(5, an.Akte.Analysen.Count);
+        Assert.DoesNotContain("SPIELERPROFIL", ClaudeCoach.BuildSessionPrompt(_store.Plan, AppLanguage.De, null));
         Assert.Null(an.Faellig(_partien, _rek));
-        var alle = an.Akte.Analysen;
-        var neu = Auswertung.LiesTraining(Uebungspartie.Training, alle)!;
-        Assert.Equal(["rollen-unter-50", "level-6", "komponenten"], neu.Select(x => x.Id));
-        an.Merke(neu, alle);
-        Assert.False(an.TrainingFaellig);
-        Assert.Equal(neu.Select(x => x.Id), new AnalyseSpeicher(_platz).Anweisungen.Select(x => x.Id));
-        var lage = SpielLage.For(new Runde(4, 2), 7, 66, 38, Comp);
-        Assert.Equal(["rollen-unter-50", "komponenten"], Auswertung.Passend(neu, lage).Select(x => x.Id));
-        Assert.Equal(["komponenten"], Auswertung.Passend(neu, SpielLage.For(new Runde(4, 2), 7, null, null, Comp)).Select(x => x.Id));
-        var ohne = ClaudeCoach.BuildSessionPrompt(_store.Plan, AppLanguage.De, null);
-        var mit = ClaudeCoach.BuildSessionPrompt(_store.Plan, AppLanguage.De, null, persoenlich: neu);
-        Assert.DoesNotContain("SPIELERPROFIL", ohne);
-        Assert.Contains("SPIELERPROFIL", mit);
-        Assert.True(mit.Length - ohne.Length < 1600, $"{mit.Length - ohne.Length}");
-        an.Schalte("level-6", false);
-        an.Merke(neu, alle);
-        Assert.False(an.Anweisungen.First(x => x.Id == "level-6").Aktiv);
         Assert.Contains("high", string.Join(" ", CliHelper.ClaudeArgs(CoachModell.Opus, "s.txt", false, true)));
         Assert.DoesNotContain("high", CliHelper.ClaudeArgs(CoachModell.Sonnet, "s.txt", true));
     }

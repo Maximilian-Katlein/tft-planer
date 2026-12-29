@@ -7,7 +7,7 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
-public enum Seite { Comps, Partien, Training }
+public enum Seite { Comps, Partien, Analyse }
 
 public sealed class AppState : INotifyPropertyChanged
 {
@@ -96,7 +96,6 @@ public sealed class AppState : INotifyPropertyChanged
     public AnalyseSpeicher Analysen { get; }
     public FilmRekorder Film { get; }
     private bool _bewacht;
-    public IReadOnlyList<PersoenlicheAnweisung> Persoenlich { get; private set; } = [];
     private readonly AnalyseAgent _analyseAgent = new();
     private readonly CancellationTokenSource _ende = new();
 
@@ -113,7 +112,6 @@ public sealed class AppState : INotifyPropertyChanged
         Film.Geaendert += () => OnPropertyChanged(nameof(Film));
         Rekorder.BeiSchluss = Film.Beende;
         Update.Geaendert += () => dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(Update)));
-        if (settings.AnweisungenAktiv) Persoenlich = Analysen.Anweisungen.Where(a => a.Aktiv).ToList();
         ScreenService = screenService;
         Settings = settings;
         _dispatcher = dispatcher;
@@ -332,12 +330,6 @@ public sealed class AppState : INotifyPropertyChanged
         set { if (Settings.AnalyseAktiv == value) return; Settings.AnalyseAktiv = value; if (value) Settings.AnalyseAb = DateTime.Now; Settings.Save(); OnPropertyChanged(nameof(Analysen)); }
     }
 
-    public bool AnweisungenAktiv
-    {
-        get => Settings.AnweisungenAktiv;
-        set { if (Settings.AnweisungenAktiv == value) return; Settings.AnweisungenAktiv = value; Settings.Save(); UebernimmAnweisungen(); OnPropertyChanged(nameof(Analysen)); }
-    }
-
     public bool VideoAktiv
     {
         get => Settings.VideoAktiv;
@@ -369,14 +361,6 @@ public sealed class AppState : INotifyPropertyChanged
         if (await Film.PflegeAsync(fenster, prozess, Language) is { } teil) Rekorder.Film(teil);
     }
 
-    public void UebernimmAnweisungen()
-    {
-        List<PersoenlicheAnweisung> neu = AnweisungenAktiv ? Analysen.Anweisungen.Where(a => a.Aktiv).ToList() : [];
-        if (neu.SequenceEqual(Persoenlich)) return;
-        Persoenlich = neu;
-        WarmCoach();
-    }
-
     public void BeendePartie()
     {
         Partien.Beenden();
@@ -403,12 +387,8 @@ public sealed class AppState : INotifyPropertyChanged
         _bewacht = true;
         while (!_ende.IsCancellationRequested)
         {
-            if (AnalyseAktiv && !Partien.Laeuft && !Analysen.Beschaeftigt && IsProviderReady(Provider))
-            {
-                if (Analysen.Faellig(Partien, Rekorder, ab: Settings.AnalyseAb) is { } p) await AnalysiereAsync(p);
-                else if (Analysen.TrainingFaellig && Analysen.Darf(AnalyseSpeicher.TrainingId)) await TrainiereAsync();
-            }
-            if (!Partien.Laeuft) UebernimmAnweisungen();
+            if (AnalyseAktiv && !Partien.Laeuft && !Analysen.Beschaeftigt && IsProviderReady(Provider)
+                && Analysen.Faellig(Partien, Rekorder, ab: Settings.AnalyseAb) is { } p) await AnalysiereAsync(p);
             try { await Task.Delay(takt ?? TimeSpan.FromSeconds(15), _ende.Token); } catch (OperationCanceledException) { return; }
         }
     }
@@ -425,21 +405,6 @@ public sealed class AppState : INotifyPropertyChanged
         }
         catch (Exception e) { Analysen.Gescheitert(p.Id, CoachException.Describe(e, Language)); }
         finally { Analysen.Laufend = null; }
-    }
-
-    public async Task TrainiereAsync()
-    {
-        if (Analysen.Beschaeftigt || Analysen.Akte.Analysen.Count == 0) return;
-        Analysen.Trainiert = true;
-        try
-        {
-            var alle = Analysen.Akte.Analysen.OrderBy(a => a.Zeit).TakeLast(AnalyseSpeicher.Takt * 2).ToList();
-            var text = Auswertung.TrainingText(alle, Partien.Partien, Rekorder.Lade, Analysen.Anweisungen, Analysen.Neue.Select(a => a.Id).ToHashSet());
-            var (patch, wissen, anbieter, key, rang) = (Store.Plan.Patch, Store.Wissen, Provider, ApiKey, Rang);
-            Analysen.Merke(await Task.Run(() => _analyseAgent.TrainiereAsync(alle, text, patch, wissen, anbieter, key, rang)), alle);
-        }
-        catch (Exception e) { Analysen.Gescheitert(AnalyseSpeicher.TrainingId, CoachException.Describe(e, Language)); }
-        finally { Analysen.Trainiert = false; }
     }
 
     public Seite Seite { get => _seite; set => Set(ref _seite, value); }
@@ -1200,8 +1165,8 @@ public sealed class AppState : INotifyPropertyChanged
     private void WarmCoach()
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
-        var (model, plan, lang, wissen, rang, persoenlich) = (Modell, Store.Plan, Language, CoachWissen, Rang, Persoenlich);
-        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, persoenlich, ItemSperre.Block(plan.Comps, Store)));
+        var (model, plan, lang, wissen, rang) = (Modell, Store.Plan, Language, CoachWissen, Rang);
+        _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, ItemSperre.Block(plan.Comps, Store)));
     }
 
     public void Stop()
@@ -1416,7 +1381,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));

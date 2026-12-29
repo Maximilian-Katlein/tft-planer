@@ -274,39 +274,30 @@ struct VideoZeile: View {
     }
 }
 
-struct TrainingSeite: View {
+struct AnalyseSeite: View {
     @ObservedObject var z: Zustand
     @ObservedObject var analysen: AnalyseSpeicher
     @State private var offen: Partie?
 
     var body: some View {
         let s = z.sprache
-        let neue = min(analysen.neue.count, AnalyseSpeicher.takt)
         VStack(alignment: .leading, spacing: 22) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Training").font(.system(size: 26, weight: .bold))
+                Text(L("Analyse", "Reviews", s)).font(.system(size: 26, weight: .bold))
                 Spacer()
                 Toggle(L("Partien automatisch analysieren", "Review games automatically", s), isOn: $z.analyseAktiv)
-                Toggle(L("Coach nutzt die Anweisungen", "Coach uses the instructions", s), isOn: $z.anweisungenAktiv).padding(.leading, 14)
             }.toggleStyle(.switch).controlSize(.small).font(.system(size: 13))
             VideoZeile(z: z, film: z.film)
-            HStack(spacing: 8) {
-                ForEach(0..<AnalyseSpeicher.takt, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 3).fill(i < neue ? akzent : Color(red: 0.89, green: 0.91, blue: 0.94)).frame(width: 40, height: 9)
+            if let stand = stand(s) {
+                HStack(spacing: 8) {
+                    Text(stand).font(.system(size: 14, weight: .medium))
+                    if analysen.beschaeftigt { ProgressView().controlSize(.small) }
                 }
-                Text(stand(neue, s)).font(.system(size: 14, weight: .medium)).padding(.leading, 8)
-                if analysen.beschaeftigt { ProgressView().controlSize(.small) }
-                Spacer()
-                Button(L("Jetzt auswerten", "Update now", s)) { Task { await z.trainiere(); z.uebernimmAnweisungen() } }
-                    .disabled(analysen.akte.analysen.count < 2 || analysen.beschaeftigt || z.partien.laeuft || !z.anbieterBereit(z.anbieter))
-                if !analysen.anweisungen.isEmpty { Button(L("Alle löschen", "Remove all", s)) { analysen.vergissAnweisungen(); z.uebernimmAnweisungen() } }
             }
-            if let f = analysen.fehler[AnalyseSpeicher.trainingId] { Text(f).font(.system(size: 13)).foregroundStyle(fehlerFarbe) }
             HStack(alignment: .top, spacing: 40) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
                         letzteAnalyse(s)
-                        anweisungen(s)
                     }
                 }
                 if !analysen.bilanz.isEmpty { bilanz(s).frame(width: 290) }
@@ -336,34 +327,10 @@ struct TrainingSeite: View {
         }
     }
 
-    private func stand(_ neue: Int, _ s: Sprache) -> String {
-        if analysen.trainiert { return L("Der Coach wird angepasst", "Tuning the coach", s) }
+    private func stand(_ s: Sprache) -> String? {
         if analysen.laufend != nil { return L("Letzte Partie wird analysiert", "Reviewing your last game", s) }
         if !z.analyseAktiv { return L("Automatische Analyse ist aus", "Automatic review is off", s) }
-        return L("\(neue) von \(AnalyseSpeicher.takt) Partien bis zur nächsten Anpassung", "\(neue) of \(AnalyseSpeicher.takt) games until the next update", s)
-    }
-
-    private func anweisungen(_ s: Sprache) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text(L("Darauf achtet dein Coach", "What your coach watches for", s)).font(.system(size: 17, weight: .bold))
-            if analysen.anweisungen.isEmpty {
-                Text(analysen.akte.training == nil
-                     ? L("Nach \(AnalyseSpeicher.takt) analysierten Partien stehen hier deine wiederkehrenden Fehler und was der Coach dagegen sagt.", "After \(AnalyseSpeicher.takt) reviewed games, your recurring mistakes and what the coach does about them show up here.", s)
-                     : L("Zurzeit gibt es keine persönlichen Anweisungen.", "There are no personal instructions right now.", s))
-                    .font(.system(size: 15)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(analysen.anweisungen) { a in
-                HStack(alignment: .top, spacing: 14) {
-                    Toggle("", isOn: Binding(get: { a.aktiv }, set: { analysen.schalte(a.id, $0); z.uebernimmAnweisungen() })).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                        .accessibilityLabel(a.text.text(s))
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(a.text.text(s)).font(.system(size: 15, weight: .semibold))
-                        Text(a.grund.text(s)).font(.system(size: 14))
-                        Text("\(a.bedingung(s))  ·  \(a.art.titel(s))  ·  \(L("aus \(a.belege.count) Partien", "from \(a.belege.count) games", s))\(a.urheber == .coach ? L("  ·  Korrektur am Coach", "  ·  coach correction", s) : "")").font(.system(size: 13)).foregroundStyle(.secondary)
-                    }.fixedSize(horizontal: false, vertical: true).opacity(a.aktiv ? 1 : 0.45)
-                }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        return analysen.akte.analysen.isEmpty ? L("Nach deiner nächsten Partie steht hier die Analyse.", "Your review shows up here after your next game.", s) : nil
     }
 
     private func bilanz(_ s: Sprache) -> some View {

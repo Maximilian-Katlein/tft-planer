@@ -365,7 +365,16 @@ enum ItemSperre {
 
     private static let itemNamen = ItemBuch.alle.filter { $0.art == .fertig }.map { (name: $0.name, was: $0.bild) }
 
-    static func verstoss(_ text: String?, _ comp: Comp) -> (unit: String, item: String)? {
+    private static let verneint = try! NSRegularExpression(pattern: #"\b(kein\w*|nicht|statt\w*|reicht|no|not|don't|never|instead|skip|enough|without|ohne)\b"#, options: .caseInsensitive)
+
+    private static func zuViel(_ item: String, _ satz: Substring, _ lage: ItemLage?, _ comp: Comp) -> Bool {
+        guard let lage, Antiheal.ist(item), Antiheal.da(lage, comp) else { return false }
+        let vorhanden = (lage.traeger.flatMap(\.items) + lage.lager).contains { (ItemBuch.nach[$0]?.zaehltAls ?? $0) == item }
+        let s = String(satz)
+        return !vorhanden && verneint.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) == nil
+    }
+
+    static func verstoss(_ text: String?, _ comp: Comp, _ lage: ItemLage? = nil) -> (unit: String, item: String)? {
         guard let text, !text.isEmpty else { return nil }
         let ende: Set<Character> = [".", ";", "!"]
         let units = orte(text, StrategieBasis.basis.items.keys.map { (name: Daten.unitName($0), was: $0) }).sorted { $0.ort.lowerBound < $1.ort.lowerBound }
@@ -373,15 +382,18 @@ enum ItemSperre {
             let satz = text[i.ort.upperBound...].firstIndex(where: ende.contains) ?? text.endIndex
             let danach = units.first { $0.ort.lowerBound >= i.ort.upperBound && $0.ort.lowerBound < satz }
             let davor = units.last { $0.ort.upperBound <= i.ort.lowerBound && !text[$0.ort.upperBound..<i.ort.lowerBound].contains(where: ende.contains) }
+            let anfang = text[..<i.ort.lowerBound].lastIndex(where: ende.contains).map(text.index(after:)) ?? text.startIndex
+            if zuViel(i.was, text[anfang..<satz], lage, comp) { return ((danach ?? davor)?.was ?? "", i.was) }
             if let t = danach ?? davor, !erlaubt(t.was, ItemBuch.nach[i.was]?.zaehltAls ?? i.was, comp) { return (t.was, i.was) }
         }
         return nil
     }
 
-    private static func ersatz(_ unit: String, _ lage: ItemLage?, _ s: Sprache) -> String? {
+    private static func ersatz(_ unit: String, _ comp: Comp, _ lage: ItemLage?, _ s: Sprache) -> String? {
         guard let lage else { return nil }
         let teile = lage.lager.filter { ItemBuch.nach[$0]?.art == .komponente }
         for item in StrategieBasis.basis.items[unit] ?? [] {
+            if Antiheal.ist(item), Antiheal.da(lage, comp) { continue }
             if lage.traeger.contains(where: { t in t.unit == unit && (t.items.contains { ItemBuch.nach[$0]?.zaehltAls == item } || t.items.count + t.unbekannt >= 3) }) { continue }
             guard let r = ItemBuch.rezept(item), r.count == 2, teile.enthaelt(r) else { continue }
             let namen = r.map(ItemBuch.name).joined(separator: ", ")
@@ -392,8 +404,9 @@ enum ItemSperre {
 
     static func saeubere(_ rat: LiveRat, _ comp: Comp, _ lage: ItemLage?, _ s: Sprache) -> LiveRat {
         var r = rat
-        if let v = verstoss(rat.itemsTipp, comp) { r.itemsTipp = ersatz(v.unit, lage, s) }
-        if let v = verstoss(rat.empfehlung, comp) {
+        if let v = verstoss(rat.itemsTipp, comp, lage) { r.itemsTipp = ersatz(v.unit, comp, lage, s) }
+        r.aufstellung = Stellung.richte(r.aufstellung, lage)
+        if let v = verstoss(rat.empfehlung, comp, lage) {
             var saetze: [String] = [], satz = ""
             for (i, z) in rat.empfehlung.enumerated() {
                 satz.append(z)
@@ -401,10 +414,10 @@ enum ItemSperre {
                 if ".!;".contains(z), naechstes == nil || naechstes == " " { saetze.append(satz); satz = "" }
             }
             saetze.append(satz)
-            let rest = saetze.filter { verstoss($0, comp) == nil }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
-            r.empfehlung = rest.isEmpty ? ersatz(v.unit, lage, s) ?? L("Behalte die Komponenten für die Items aus dem Plan.", "Keep the components for the items in your plan.", s) : rest
+            let rest = saetze.filter { verstoss($0, comp, lage) == nil }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+            r.empfehlung = rest.isEmpty ? ersatz(v.unit, comp, lage, s) ?? L("Behalte die Komponenten für die Items aus dem Plan.", "Keep the components for the items in your plan.", s) : rest
         }
-        if verstoss(rat.schritt, comp) != nil { r.schritt = nil }
+        if verstoss(rat.schritt, comp, lage) != nil { r.schritt = nil }
         return r
     }
 

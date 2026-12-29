@@ -168,7 +168,7 @@ private struct KartenBild: View {
     let falsch = ItemLage(traeger: [t("vayne", ["da_hextechgunblade"])], lager: [reforger])
     soll(tipps(falsch, ["vayne"]).first?.bild == reforger, "Reforger für ein falsches Item")
     soll(tipps(ItemLage(traeger: [t("vayne", ["da_guinsoosrageblade"])], lager: [reforger, remover]), ["vayne"]).isEmpty, "Passende Items bleiben, wo sie sind")
-    let zeilen = ItemPlaner.zeilen(frueh, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: frueh)).joined(separator: "\n")
+    let zeilen = ItemPlaner.zeilen(frueh, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: frueh), comp: comps[vayne]).joined(separator: "\n")
     soll(zeilen.contains("Item-Bank: Recurve Bow.") && zeilen.contains("Werkzeuge auf der Item-Bank: Item Remover."), "Werkzeuge stehen getrennt von den Komponenten")
     soll(ItemBuch.alle.filter { $0.art == .werkzeug }.count == 5 && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("17. Werkzeuge"), "Coach kennt Remover, Reforger und Duplicator")
 }

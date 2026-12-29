@@ -2,6 +2,22 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.13.0 (2026-12-29)
+
+### New
+- **One anti-heal, not two.** Red Buff, Morellonomicon and Sunfire Cape apply the same healing reduction, and it does not stack. Once your team has one of them, the app stops asking for a second and suggests another item that fits the champion, if you have the components. If the AI still recommends a second one, the app removes that advice.
+- **A resistance cut in every game.** The coach now checks every round whether your team can lower armor or magic resist, depending on the damage your comp deals. Last Whisper and Void Staff go on a damage dealer, Evenshroud and Ionic Spark on a tank. If your comp has no such item planned and you hold the components, the app shows which one to build and who gets it.
+- **Gargoyle Stoneplate in the right spot.** It gets stronger with every enemy that targets the holder. The coach places the holder in the middle of the front row and keeps other tanks to the side or one row behind. If the AI places the holder further back, the app corrects it.
+
+### Changed
+- **The coach no longer writes its own instructions after every 5 games.** It uses only the knowledge that ships with the app. The review after each match stays, and the **Training** page is now called **Reviews**.
+- The Swiftstriker Kayle plan had two anti-heal items. Mel now gets Adaptive Helm instead of Morellonomicon.
+- Ending a loss streak early no longer applies when a trait pays you for losses.
+
+### Good to know
+- All of this works with both coaches.
+- If you changed the comps with the Meta Agent, this patch loads the new built-in comps once. Your old list is kept as `comps.alt.json`.
+
 ## Patch 0.12.0 (2026-12-29)
 
 ### New

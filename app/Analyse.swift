@@ -46,53 +46,8 @@ struct PartieAnalyse: Codable, Hashable, Identifiable {
     let fehler: [Fehler]
 }
 
-struct Anweisung: Codable, Hashable, Identifiable {
-    let id: String
-    let art: FehlerArt
-    let urheber: Urheber
-    let ab: String?
-    let bis: String?
-    let level: Bereich?
-    let gold: Bereich?
-    let hp: Bereich?
-    let text: Zweisprachig
-    let grund: Zweisprachig
-    let belege: [String]
-    var aktiv = true
-
-    var regel: Regel {
-        Regel(id: id, thema: art.rawValue, ab: ab, bis: bis, level: level, gold: gold, hp: hp, stil: nil, units: nil, prio: 3, sofort: nil, de: text.de, en: text.en, quelle: nil, patch: nil)
-    }
-
-    func bedingung(_ s: Sprache) -> String {
-        func spanne(_ name: String, _ b: Bereich?) -> String? {
-            switch (b?.von, b?.bis) {
-            case let (v?, w?): v == w ? "\(name) \(v)" : L("\(name) \(v) bis \(w)", "\(name) \(v) to \(w)", s)
-            case let (v?, nil): L("\(name) ab \(v)", "\(name) \(v) or more", s)
-            case let (nil, w?): L("\(name) bis \(w)", "\(name) up to \(w)", s)
-            default: nil
-            }
-        }
-        let runden: String? = switch (ab, bis) {
-        case let (a?, b?): a == b ? a : L("\(a) bis \(b)", "\(a) to \(b)", s)
-        case let (a?, nil): L("ab \(a)", "from \(a)", s)
-        case let (nil, b?): L("bis \(b)", "until \(b)", s)
-        default: nil
-        }
-        let teile = [runden, spanne("Level", level), spanne("Gold", gold), spanne("HP", hp)].compactMap { $0 }
-        return teile.isEmpty ? L("Immer", "Always", s) : teile.joined(separator: ", ")
-    }
-}
-
-struct Training: Codable, Hashable {
-    var zeit: Date
-    var anweisungen: [Anweisung]
-    var ausgewertet: [String]
-}
-
 struct AnalyseAkte: Codable {
     var analysen: [PartieAnalyse] = []
-    var training: Training?
 }
 
 struct ArtBilanz: Hashable, Identifiable {
@@ -106,11 +61,9 @@ struct ArtBilanz: Hashable, Identifiable {
     static let takt = 5
     @Published private(set) var akte = AnalyseAkte()
     @Published var laufend: String?
-    @Published var trainiert = false
     @Published var fehler: [String: String] = [:]
     private var versuche: [String: (zahl: Int, zuletzt: Date)] = [:]
     let ordner: URL
-    static let trainingId = "training"
 
     init(ordner: URL) {
         self.ordner = ordner
@@ -123,10 +76,7 @@ struct ArtBilanz: Hashable, Identifiable {
     }
 
     private var datei: URL { ordner.appending(path: "analysen.json") }
-    var beschaeftigt: Bool { laufend != nil || trainiert }
-    var neue: [PartieAnalyse] { akte.analysen.filter { a in !(akte.training?.ausgewertet.contains(a.id) ?? false) } }
-    var trainingFaellig: Bool { neue.count >= Self.takt }
-    var anweisungen: [Anweisung] { akte.training?.anweisungen ?? [] }
+    var beschaeftigt: Bool { laufend != nil }
 
     func analyse(_ id: String) -> PartieAnalyse? { akte.analysen.first { $0.id == id } }
 
@@ -134,30 +84,6 @@ struct ArtBilanz: Hashable, Identifiable {
         akte.analysen.removeAll { $0.id == a.id }
         akte.analysen.append(a)
         fertig(a.id)
-        sichern()
-    }
-
-    func merke(_ t: [Anweisung], aus analysen: [PartieAnalyse]) {
-        let aus = Set(anweisungen.filter { !$0.aktiv }.map(\.id))
-        let neu = t.map { a in
-            var a = a
-            a.aktiv = !aus.contains(a.id)
-            return a
-        }
-        let bisher = akte.training?.ausgewertet ?? []
-        akte.training = Training(zeit: Date(), anweisungen: neu, ausgewertet: bisher + analysen.map(\.id).filter { !bisher.contains($0) })
-        fertig(Self.trainingId)
-        sichern()
-    }
-
-    func schalte(_ id: String, _ an: Bool) {
-        guard let i = akte.training?.anweisungen.firstIndex(where: { $0.id == id }) else { return }
-        akte.training?.anweisungen[i].aktiv = an
-        sichern()
-    }
-
-    func vergissAnweisungen() {
-        akte.training?.anweisungen = []
         sichern()
     }
 
@@ -306,90 +232,6 @@ enum Auswertung {
         return PartieAnalyse(id: partie, zeit: jetzt, fazit: fazit, fokus: fokus, staerken: Array(staerken.prefix(2)), fehler: Array(fehler.prefix(5)))
     }
 
-    static func trainingPrompt(patch: String, wissen basis: WissensBasis = Wissen.basis, rang: Rang) -> String {
-        """
-        Du bist der Trainer hinter einem TFT-Live-Coach. Der Live-Coach gibt dem Spieler in jeder Runde innerhalb von drei Sekunden einen Rat. Du liest die Analysen der letzten Partien, findest die Fehler, die sich wiederholen, und schreibst dem Live-Coach dafür persönliche Anweisungen. Rang des Spielers: \(rang.titel(.de)).
-
-        MASSSTAB, Regeln mit Kennung (Patch \(patch)):
-        \(regeln(basis.passend(zu: patch), rang))
-
-        ARBEITSWEISE:
-        1. Eine Anweisung braucht dasselbe Muster in mindestens 2 Partien. Ein Fehler aus nur einer Partie ist Zufall und bekommt keine Anweisung.
-        2. Schreib höchstens 6 Anweisungen, die teuersten und häufigsten zuerst. Wenige klare Anweisungen wirken besser als viele.
-        3. Jede Anweisung richtet sich an den Live-Coach und sagt, was er in dieser Lage früher, deutlicher oder anders sagen soll, mit Runde, Level oder Goldgrenze. Sie wiederholt keine allgemeine Regel, sondern passt sie auf die Gewohnheit dieses Spielers an.
-        4. urheber "spieler": Der Spieler macht den Fehler trotz oder ohne Rat. urheber "coach": Der Rat des Coaches war mehrfach falsch, zu spät oder unvollständig.
-        5. Widersprich nie den Regeln. Überleben geht vor Zinsen.
-        6. Schränke jede Anweisung mit ab, bis, level, gold und hp auf die Lage ein, in der der Fehler passiert. Nicht nötige Grenzen sind null.
-        7. Bisherige Anweisungen: Behalte eine mit derselben id, wenn der Fehler noch vorkommt, und schärfe sie, wenn sie nicht gewirkt hat. Lass sie weg, wenn der Fehler in den neuen Partien nicht mehr auftritt.
-        8. Findest du kein Muster, gib eine leere Liste zurück.
-        9. Texte sind kurze, direkte Sätze ohne Gedankenstriche, auf Deutsch und auf natürlichem Englisch.
-
-        ANTWORTFORMAT, ausschließlich ein valides JSON-Objekt ohne Markdown:
-        {
-          "anweisungen": [{
-            "id": "kurze-kennung",
-            "art": "\(FehlerArt.allCases.map(\.rawValue).joined(separator: " | "))",
-            "urheber": "spieler | coach",
-            "ab": "3-2" oder null, "bis": "4-1" oder null,
-            "level": {"von": 6, "bis": 7} oder null, "gold": {"von": 50, "bis": null} oder null, "hp": {"von": null, "bis": 50} oder null,
-            "text": {"de": "höchstens 170 Zeichen: Anweisung an den Coach", "en": "..."},
-            "grund": {"de": "höchstens 150 Zeichen in der Du-Form an den Spieler: welche Gewohnheit dahintersteht", "en": "..."},
-            "belege": ["P1", "P3"]
-          }]
-        }
-        """
-    }
-
-    static func trainingText(_ analysen: [PartieAnalyse], partien: [Partie], mitschnitte: [String: Mitschnitt], bisher: [Anweisung], neue: Set<String>) -> String {
-        var z: [String] = []
-        if !bisher.isEmpty {
-            z.append("BISHERIGE ANWEISUNGEN:\n" + bisher.map { "- \($0.id) (\($0.art.rawValue), \($0.urheber.rawValue), \($0.bedingung(.de))\($0.aktiv ? "" : ", vom Spieler abgeschaltet")): \($0.text.de)" }.joined(separator: "\n"))
-        }
-        for (i, a) in analysen.enumerated() {
-            let p = partien.first { $0.id == a.id }
-            let g = mitschnitte[a.id]?.gefolgt
-            z.append("P\(i + 1)\(neue.contains(a.id) ? " (neu)" : " (schon früher ausgewertet)"): \(p?.platz.map { "Platz \($0)" } ?? "Platz unbekannt"), \(p?.comps.map(\.name).joined(separator: " → ") ?? "?")\(g.map { $0.von > 0 ? ", Coach-Rat befolgt \($0.ja) von \($0.von)" : "" } ?? "")\nFazit: \(a.fazit.de)\n" + a.fehler.map { "- \($0.runde) [\($0.art.rawValue), Schwere \($0.schwere), \($0.urheber.rawValue)\($0.regel.map { ", Regel \($0)" } ?? "")] \($0.was.de) Besser: \($0.besser.de)" }.joined(separator: "\n"))
-        }
-        return z.joined(separator: "\n\n")
-    }
-
-    static func liesTraining(_ antwort: String, analysen: [PartieAnalyse]) -> [Anweisung]? {
-        guard let o = objekt(antwort), let roh = o["anweisungen"] as? [[String: Any]] else { return nil }
-        func bereich(_ w: Any?, _ g: ClosedRange<Int>) -> Bereich?? {
-            guard let b = w as? [String: Any] else { return .some(nil) }
-            let von = LiveRat.ganzzahl(b["von"]), bis = LiveRat.ganzzahl(b["bis"])
-            if von == nil && bis == nil { return .some(nil) }
-            guard (von ?? g.lowerBound) <= (bis ?? g.upperBound), von.map(g.contains) ?? true, bis.map(g.contains) ?? true else { return nil }
-            return Bereich(von: von, bis: bis)
-        }
-        var ids = Set<String>()
-        let alle = roh.compactMap { a -> Anweisung? in
-            guard let art = (a["art"] as? String).flatMap(FehlerArt.init(rawValue:)), let text = zwei(a["text"], 220), let grund = zwei(a["grund"], 200),
-                  let level = bereich(a["level"], 1...11), let gold = bereich(a["gold"], 0...200), let hp = bereich(a["hp"], 0...100) else { return nil }
-            let belege = Set(((a["belege"] as? [String]) ?? []).compactMap { b in Int(b.drop { !$0.isNumber }).flatMap { analysen.indices.contains($0 - 1) ? analysen[$0 - 1].id : nil } })
-            guard belege.count >= 2 else { return nil }
-            let ab = (a["ab"] as? String).flatMap(Runde.lesen), bis = (a["bis"] as? String).flatMap(Runde.lesen)
-            if let ab, let bis, ab > bis { return nil }
-            let id = String(((a["id"] as? String) ?? "").lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(40))
-            guard !id.isEmpty, ids.insert(id).inserted else { return nil }
-            return Anweisung(id: id, art: art, urheber: (a["urheber"] as? String).flatMap(Urheber.init(rawValue:)) ?? .spieler, ab: ab?.text, bis: bis?.text, level: level, gold: gold, hp: hp, text: text, grund: grund, belege: belege.sorted())
-        }
-        return Array(alle.prefix(6))
-    }
-
-    static func profil(_ a: [Anweisung]) -> String {
-        guard !a.isEmpty else { return "" }
-        return """
-        SPIELERPROFIL (wiederkehrende Fehler aus den letzten Partien dieses Spielers und Korrekturen an deinem eigenen Rat):
-        \(a.map { "- [\($0.bedingung(.de))] \($0.text.de)" }.joined(separator: "\n"))
-        Nennt die Lage "Persönlich", trifft einer dieser Punkte jetzt zu. Richte schritt und empfehlung dann so aus, dass der Fehler nicht wieder passiert, ohne ihn dem Spieler vorzuhalten. Das Bild, Überleben, Grundwissen und Antwortformat gehen vor.
-
-        """
-    }
-
-    static func passend(_ a: [Anweisung], _ lage: SpielLage) -> [Anweisung] {
-        a.compactMap { x in Wissen.punkte(x.regel, lage, nurSicher: true).map { (x, $0) } }.sorted { $0.1 > $1.1 }.prefix(2).map(\.0)
-    }
 }
 
 actor AnalyseAgent {
@@ -401,9 +243,4 @@ actor AnalyseAgent {
         return a
     }
 
-    func trainiere(_ analysen: [PartieAnalyse], text: String, patch: String, anbieter: AboAnbieter, apiKey: String, rang: Rang) async throws -> [Anweisung] {
-        let antwort = try await ki.denkeNach(anbieter: anbieter, apiKey: apiKey, systemPrompt: Auswertung.trainingPrompt(patch: patch, rang: rang), userPrompt: text, jpegs: [])
-        guard let a = Auswertung.liesTraining(antwort, analysen: analysen) else { throw CoachFehler.antwortUnlesbar(antwort) }
-        return a
-    }
 }

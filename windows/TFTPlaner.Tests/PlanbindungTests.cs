@@ -64,7 +64,7 @@ public sealed class PlanbindungTests
         Assert.Empty(Tipps(frueh));
         Assert.Equal(reforger, Assert.Single(Tipps(new([T("vayne", "da_hextechgunblade")], [reforger]), "vayne")).Bild);
         Assert.Empty(Tipps(new([T("vayne", "da_guinsoosrageblade")], [reforger, remover]), "vayne"));
-        var zeilen = string.Join("\n", ItemPlaner.Zeilen(frueh, ItemPlaner.Rat(Comps[Vayne], 3, frueh, Store), Store));
+        var zeilen = string.Join("\n", ItemPlaner.Zeilen(frueh, ItemPlaner.Rat(Comps[Vayne], 3, frueh, Store), Store, Comps[Vayne]));
         Assert.Contains("Item-Bank: Recurve Bow.", zeilen);
         Assert.Contains("Werkzeuge auf der Item-Bank: Item Remover.", zeilen);
         Assert.Equal(5, Store.Items.Alle.Count(i => i.Art == "werkzeug"));

@@ -1,7 +1,7 @@
 {
  "patch": "19.2b",
  "stand": "29.12.2026",
- "basis": "19.2b 29.12.2026",
+ "basis": "19.2b 29.12.2026 b",
  "quelle": "TFTAcademy",
  "comps": [
   {
@@ -4388,8 +4388,8 @@
        "bild": "da_spearofshojin"
       },
       {
-       "name": "Morellonomicon",
-       "bild": "da_morellonomicon"
+       "name": "Adaptive Helm",
+       "bild": "da_adaptivehelm"
       }
      ]
     }
@@ -5277,8 +5277,8 @@
          "bild": "da_spearofshojin"
         },
         {
-         "name": "Morellonomicon",
-         "bild": "da_morellonomicon"
+         "name": "Adaptive Helm",
+         "bild": "da_adaptivehelm"
         }
        ]
       }

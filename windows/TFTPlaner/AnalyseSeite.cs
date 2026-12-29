@@ -12,13 +12,13 @@ using Orientation = System.Windows.Controls.Orientation;
 
 namespace TFTPlaner;
 
-public sealed class TrainingView : DockPanel
+public sealed class AnalyseSeite : DockPanel
 {
     private static readonly int[] Behalten = [1, 3, 5, 10, 20];
     private readonly AppState _state;
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
-    public TrainingView(AppState state)
+    public AnalyseSeite(AppState state)
     {
         _state = state;
         Margin = new Thickness(24);
@@ -63,45 +63,19 @@ public sealed class TrainingView : DockPanel
         var kopf = new DockPanel();
         var schalter = new StackPanel { Orientation = Orientation.Horizontal };
         schalter.Children.Add(Schalter(Lang.T("Partien automatisch analysieren", "Review games automatically", lang), _state.AnalyseAktiv, v => _state.AnalyseAktiv = v));
-        var nutzt = Schalter(Lang.T("Coach nutzt die Anweisungen", "Coach uses the instructions", lang), _state.AnweisungenAktiv, v => _state.AnweisungenAktiv = v);
-        nutzt.Margin = new Thickness(20, 0, 0, 0);
-        schalter.Children.Add(nutzt);
         SetDock(schalter, Dock.Right);
         kopf.Children.Add(schalter);
-        kopf.Children.Add(Kachel.Text("Training", 26, FontWeights.Bold));
+        kopf.Children.Add(Kachel.Text(Lang.T("Analyse", "Reviews", lang), 26, FontWeights.Bold));
         Oben(kopf);
         Oben(VideoZeile(lang));
 
-        int neue = Math.Min(an.Neue.Count, AnalyseSpeicher.Takt);
-        var fortschritt = new DockPanel { LastChildFill = false };
-        for (int i = 0; i < AnalyseSpeicher.Takt; i++)
-            fortschritt.Children.Add(new Border { Width = 40, Height = 9, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 0), Background = i < neue ? Farben.Akzent : Kachel.Fest(227, 232, 240) });
-        var stand = Kachel.Text(Stand(neue, lang), 14, FontWeights.Medium);
-        stand.Margin = new Thickness(8, 0, 10, 0);
-        fortschritt.Children.Add(stand);
-        if (an.Beschaeftigt) fortschritt.Children.Add(new System.Windows.Controls.ProgressBar { IsIndeterminate = true, Width = 50, Height = 6 });
-        if (an.Anweisungen.Count > 0)
+        if (Stand(lang) is { } stand)
         {
-            var weg = new Button { Content = Lang.T("Alle löschen", "Remove all", lang), Margin = new Thickness(8, 0, 0, 0) };
-            weg.Click += (_, _) =>
-            {
-                an.VergissAnweisungen();
-                _state.UebernimmAnweisungen();
-            };
-            SetDock(weg, Dock.Right);
-            fortschritt.Children.Add(weg);
+            var zeile = new StackPanel { Orientation = Orientation.Horizontal };
+            zeile.Children.Add(Kachel.Text(stand, 14, FontWeights.Medium));
+            if (an.Beschaeftigt) zeile.Children.Add(new System.Windows.Controls.ProgressBar { IsIndeterminate = true, Width = 50, Height = 6, Margin = new Thickness(10, 0, 0, 0) });
+            Oben(zeile);
         }
-        var jetzt = new Button { Content = Lang.T("Jetzt auswerten", "Update now", lang) };
-        jetzt.IsEnabled = an.Akte.Analysen.Count >= 2 && !an.Beschaeftigt && !_state.Partien.Laeuft && _state.IsProviderReady(_state.Provider);
-        jetzt.Click += async (_, _) =>
-        {
-            await _state.TrainiereAsync();
-            _state.UebernimmAnweisungen();
-        };
-        SetDock(jetzt, Dock.Right);
-        fortschritt.Children.Add(jetzt);
-        Oben(fortschritt);
-        if (an.Fehler.TryGetValue(AnalyseSpeicher.TrainingId, out var fehler)) Oben(Satz(fehler, 13, farbe: Farben.Fehler));
 
         var bilanz = an.Bilanz();
         if (bilanz.Count > 0)
@@ -111,9 +85,9 @@ public sealed class TrainingView : DockPanel
             SetDock(rechts, Dock.Right);
             Children.Add(rechts);
         }
-        var inhalt = Anweisungen(lang);
+        var inhalt = new StackPanel();
         if (an.Akte.Analysen.MaxBy(a => a.Zeit) is { } letzte && _state.Partien.Partien.FirstOrDefault(p => p.Id == letzte.Id) is { } partie)
-            inhalt.Children.Insert(0, LetzteAnalyse(letzte, partie, lang));
+            inhalt.Children.Add(LetzteAnalyse(letzte, partie, lang));
         _scroll.Content = inhalt;
         Children.Add(_scroll);
         _scroll.ScrollToVerticalOffset(stelle);
@@ -160,12 +134,11 @@ public sealed class TrainingView : DockPanel
         return reihe;
     }
 
-    private string Stand(int neue, AppLanguage lang)
+    private string? Stand(AppLanguage lang)
     {
-        if (_state.Analysen.Trainiert) return Lang.T("Der Coach wird angepasst", "Tuning the coach", lang);
         if (_state.Analysen.Laufend is not null) return Lang.T("Letzte Partie wird analysiert", "Reviewing your last game", lang);
         if (!_state.AnalyseAktiv) return Lang.T("Automatische Analyse ist aus", "Automatic review is off", lang);
-        return Lang.T($"{neue} von {AnalyseSpeicher.Takt} Partien bis zur nächsten Anpassung", $"{neue} of {AnalyseSpeicher.Takt} games until the next update", lang);
+        return _state.Analysen.Akte.Analysen.Count > 0 ? null : Lang.T("Nach deiner nächsten Partie steht hier die Analyse.", "Your review shows up here after your next game.", lang);
     }
 
     private StackPanel LetzteAnalyse(PartieAnalyse a, Partie p, AppLanguage lang)
@@ -192,40 +165,6 @@ public sealed class TrainingView : DockPanel
         }
         feld.Children.Add(Satz(Lang.T("Nächstes Mal: ", "Next time: ", lang) + a.Fokus.Text(lang), 14, FontWeights.Medium, Farben.Leben, 12));
         return feld;
-    }
-
-    private StackPanel Anweisungen(AppLanguage lang)
-    {
-        var an = _state.Analysen;
-        var liste = new StackPanel();
-        liste.Children.Add(Satz(Lang.T("Darauf achtet dein Coach", "What your coach watches for", lang), 17, FontWeights.Bold));
-        if (an.Anweisungen.Count == 0)
-            liste.Children.Add(Satz(an.Akte.Training is null
-                ? Lang.T($"Nach {AnalyseSpeicher.Takt} analysierten Partien stehen hier deine wiederkehrenden Fehler und was der Coach dagegen sagt.", $"After {AnalyseSpeicher.Takt} reviewed games, your recurring mistakes and what the coach does about them show up here.", lang)
-                : Lang.T("Zurzeit gibt es keine persönlichen Anweisungen.", "There are no personal instructions right now.", lang), 15, farbe: Kachel.Leise, abstand: 18));
-        foreach (var a in an.Anweisungen)
-        {
-            var reihe = new DockPanel { Margin = new Thickness(0, 18, 0, 0) };
-            var wahl = Schalter("", a.Aktiv, v =>
-            {
-                an.Schalte(a.Id, v);
-                _state.UebernimmAnweisungen();
-            });
-            wahl.VerticalAlignment = VerticalAlignment.Top;
-            wahl.Margin = new Thickness(0, 0, 8, 0);
-            System.Windows.Automation.AutomationProperties.SetName(wahl, a.Text.Text(lang));
-            DockPanel.SetDock(wahl, Dock.Left);
-            reihe.Children.Add(wahl);
-            var texte = new StackPanel { Opacity = a.Aktiv ? 1 : 0.45 };
-            texte.Children.Add(Satz(a.Text.Text(lang), 15, FontWeights.SemiBold));
-            texte.Children.Add(Satz(a.Grund.Text(lang), 14, abstand: 5));
-            var meta = $"{a.Bedingung(lang)}  ·  {a.Art.Title(lang)}  ·  {Lang.T($"aus {a.Belege.Count} Partien", $"from {a.Belege.Count} games", lang)}";
-            if (a.Urheber == Urheber.Coach) meta += Lang.T("  ·  Korrektur am Coach", "  ·  coach correction", lang);
-            texte.Children.Add(Satz(meta, 13, farbe: Kachel.Leise, abstand: 5));
-            reihe.Children.Add(texte);
-            liste.Children.Add(reihe);
-        }
-        return liste;
     }
 
     private static StackPanel Bilanz(List<ArtBilanz> bilanz, AppLanguage lang)
