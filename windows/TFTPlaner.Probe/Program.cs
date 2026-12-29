@@ -402,7 +402,7 @@ public static class Program
 
             Soll(await WarteAsync(() => state.Verkauf.Count == 2 && state.VerkaufSichtbar.Count == 2, 30), $"Coach antwortet, Verkaufsmarken: {string.Join(", ", state.Verkauf.Select(v => $"{v.Platz} {v.Unit}"))}");
             Soll(state.Rat is { Schritt: "Buy Olaf and Taric" } && state.Fehlt.Count > 0, $"Empfehlung in {state.Rat?.DauerMs} ms, Fehler: {state.CoachFehler ?? "keiner"}");
-            Soll(Bildsprache.Offen(state.Rat!, 6, store).Count == 3 && Bildsprache.Items(state.Rat!.ItemsTipp, store) is { Count: 2 }, "Ablauf und Items kommen als Bilder an");
+            Soll(Bildsprache.Offen(state.Rat!, 6, store) is { Count: 3 } offen && offen.All(a => a.Unit?.Bild != "vayne") && Bildsprache.Items(state.Rat!.ItemsTipp, store) is { Count: 2 }, "Ablauf und Items kommen als Bilder an");
             Soll(state.Einkaufsliste is { VomCoach: true } e && e.Units.Select(u => u.Bild).SequenceEqual(["olaf", "taric"]), $"Kaufen zeigt nur die Units des Coachs: {string.Join(", ", state.Einkaufsliste.Units.Select(u => u.Name))}, im Shop {string.Join(", ", state.OcrStand?.ShopAlle ?? [])}");
             var protokoll = File.Exists(Path.Combine(arbeit, "claude.log")) ? File.ReadAllText(Path.Combine(arbeit, "claude.log")) : "";
             Soll(protokoll.Contains("Belegt sind genau die Pl\u00e4tze 1, 3, 5."), "Bankbild und belegte Plätze kommen beim Coach an");
@@ -580,6 +580,17 @@ public static class Program
             var log = Path.Combine(arbeit, "claude.log");
             state.TriggerLiveAnalysis("Probe");
             Soll(await WarteAsync(() => !state.CoachLaedt, 30) && File.ReadAllText(log).Contains("RIVALEN: Ein Gegner spielt auch "), "Coach bekommt den Rivalen in der Lage");
+            state.CompIndex = vayne;
+            state.TriggerLiveAnalysis("Probe");
+            Soll(await WarteAsync(() => !state.CoachLaedt && state.Verkauf.All(v => v.Unit != "Olaf"), 30), "Units fürs Freischalten werden nicht verkauft");
+            Soll(state.Freischaltungen.Any(t => t.Unit.Bild == "zac"), $"Freischaltung steht an: {state.Runde?.Text}, {string.Join(", ", state.Freischaltungen.Select(t => t.Unit.Name))}");
+            foreach (var (sprache, datei, titel) in new[] { (AppLanguage.De, "pruef-freischalten.png", "Freischalten"), (AppLanguage.En, "unlock-en.png", "Unlock") })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                Soll(Texte(coach).Contains(titel), $"Freischalt-Karte sichtbar: {titel}");
+                Schreibe(AufSpiel(Render(coach, 2)), Path.Combine(ziel, datei));
+            }
             if (File.Exists($"{log}-SPAEHER.jpg")) File.Copy($"{log}-SPAEHER.jpg", Path.Combine(ziel, "pruef-spaeherbild.jpg"), true);
         }
         finally

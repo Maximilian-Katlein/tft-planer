@@ -2,6 +2,21 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.14.0 (2026-12-29)
+
+### New
+- **The coach now gets your champions unlocked.** Vayne, Zac, Kayle, Yasuo and 24 others start locked and only enter the shop after you meet a condition. From about 3-5 on, the card shows which champion of your plan is still locked, which units you need for it and what to do, for example "Reach level 7 and fight a round with 5 total stars across different Rock or Trickshot champions". The section disappears once the champion shows up in your shop.
+- The app no longer marks units for sale while you need them for an unlock, and it no longer tells you to roll for a champion that is still locked.
+- The coach knows the conditions of all 28 champions and says what is still missing on your board.
+
+### Fixed
+- **The Juggernaut Vayne plan made Vayne impossible to unlock.** Its level 7 board dropped Camille and Varus and already contained Vayne. The board now has Olaf, Gnar and Camille for Vayne plus five Beach Pop and Juggernaut champions for Zac, so one fight at level 7 unlocks both.
+- A Gargoyle Stoneplate holder now stands in the front row in every built-in plan.
+
+### Good to know
+- This works with both coaches. The conditions come from Riot's public game data for Set 19.
+- If you changed the comps with the Meta Agent, this patch loads the new built-in comps once. Your old list is kept as `comps.alt.json`.
+
 ## Patch 0.13.0 (2026-12-29)
 
 ### New

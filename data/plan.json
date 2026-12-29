@@ -738,9 +738,9 @@
     "ab": "4-1",
     "aktion": "Leveln",
     "kurz": "Level 7",
-    "ziel": "Level 7, Vayne und Zac freischalten",
+    "ziel": "Level 7 und einen Kampf so spielen: schaltet Vayne und Zac frei",
     "board": [
-     "Vayne",
+     "Camille",
      "Olaf",
      "Taric",
      "Gnar",
@@ -750,11 +750,11 @@
     ],
     "en": {
      "kurz": "Level 7",
-     "ziel": "Level 7, unlock Vayne and Zac"
+     "ziel": "Reach level 7 and fight one round like this: unlocks Vayne and Zac"
     },
     "halter": [
      {
-      "unit": "Vayne",
+      "unit": "Gnar",
       "items": [
        "Guinsoo's Rageblade",
        "Kraken's Fury",
@@ -769,8 +769,8 @@
      }
     ],
     "itemText": {
-     "de": "Vayne da? Gnar verkaufen, Items auf Vayne, dann einen neuen Gnar kaufen.",
-     "en": "Vayne found? Sell Gnar, move the items to Vayne, then buy a new Gnar."
+     "de": "Items bleiben auf Gnar, bis Vayne kommt. Dann Gnar verkaufen, Items auf Vayne.",
+     "en": "Keep items on Gnar until Vayne shows up. Then sell Gnar and move them to Vayne."
     }
    },
    {

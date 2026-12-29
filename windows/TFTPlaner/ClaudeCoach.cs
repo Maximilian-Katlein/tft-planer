@@ -32,7 +32,8 @@ public sealed record CoachRequest(
     IReadOnlyList<GewaehltesAugment>? Augments = null,
     IReadOnlyList<AugmentUrteil>? AugmentWahl = null,
     IReadOnlyList<StartPassung>? Bindung = null,
-    CoachStil Stil = CoachStil.Normal);
+    CoachStil Stil = CoachStil.Normal,
+    IReadOnlyList<FreischaltTipp>? Gesperrt = null);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -250,10 +251,11 @@ public sealed class ClaudeCoach
         return s;
     }
 
-    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null, StartLage? start = null)
+    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null, StartLage? start = null, IReadOnlyList<FreischaltTipp>? gesperrt = null)
     {
         var schutz = Schutz(comp, phase, rat, store.Plan.Comps);
         if (start is not null) schutz.UnionWith(StartPlaner.Schutz(start, store.Plan.Comps));
+        schutz.UnionWith(Freischalt.Schutz(gesperrt));
         var behalten = schutz.Order(StringComparer.Ordinal).ToList();
         var namen = behalten.Select(k => store.FindUnit(k)?.Name ?? k).ToList();
         var bogen = TFTPlaner.Bank.Bogen(bank.Streifen, behalten.Select(store.ImagePath).ToList());
@@ -354,6 +356,7 @@ public sealed class ClaudeCoach
         15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
         16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Steht dazu BINDUNG in der Lage, bleibst du und spielst das Augment so gut es geht in deiner Comp. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
         17. Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
+        18. Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -391,7 +394,7 @@ public sealed class ClaudeCoach
         var systemPrompt = BuildSystemPrompt(plan, request.Language, store.WissenFuer(request.Stil), request.Rang, ItemSperre.Block(plan.Comps, store));
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
-            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start);
+            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start, request.Gesperrt);
         (string Jpeg, string Hinweis)? BankJpeg(LiveRat rat)
         {
             if (BankTeil(rat) is not { } t) return null;
@@ -463,6 +466,7 @@ public sealed class ClaudeCoach
         if (!offen)
         {
             contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));
+            contextLines.AddRange(Freischalt.Zeilen(request.Gesperrt));
             contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
             if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store, comp));
         }
@@ -855,7 +859,7 @@ public sealed class MetaResearchAgent
             $"[{idx}] slug={r.Slug} | {r.Title} | avg={(r.Avg.Length > 0 ? r.Avg : "unbekannt")}{r.Zusatz} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
 
         var items = KnownItems(rawComps.SelectMany(r => r.Kits), store.Plan);
-        var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal), quelle, rawComps.Where(r => r.Quelle is not null && fest.Contains(r.Quelle)).Select(r => r.Slug).ToList());
+        var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal), quelle, rawComps.Where(r => r.Quelle is not null && fest.Contains(r.Quelle)).Select(r => r.Slug).ToList(), Freischalt.BlockFuer(patch, store));
 
         var answer = await _coach.RunTextPromptAsync(provider, model, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
         var json = LiveRat.ExtractJsonObject(answer) ?? throw CoachException.Unreadable(answer);
@@ -934,7 +938,7 @@ public sealed class MetaResearchAgent
         return all.DistinctBy(i => Key(i.Name)).ToDictionary(i => Key(i.Name));
     }
 
-    public static string BuildMetaPrompt(string patch, WissensBasis wissen, Rang rang, IEnumerable<string> itemNames, string quelle = "TFTAcademy", IReadOnlyCollection<string>? pflicht = null)
+    public static string BuildMetaPrompt(string patch, WissensBasis wissen, Rang rang, IEnumerable<string> itemNames, string quelle = "TFTAcademy", IReadOnlyCollection<string>? pflicht = null, string freischaltung = "")
     {
         var timeless = wissen.OnlyTimeless().ForRank(rang);
         var regeln = string.Join("\n", timeless.Grundlagen.Select(g => $"- {g.De}").Concat(timeless.Regeln.Select(r =>
@@ -946,7 +950,7 @@ public sealed class MetaResearchAgent
         Du bist ein TFT-Meta-Research-Agent. Erzeuge aus den Live-Daten von {{quelle}} (Patch {{patch}}) für die {{Anzahl}} besten Comps je einen präzisen Spielplan, in der Reihenfolge der Liste. Der Spieler ist: {{rang.Title(AppLanguage.De)}}.{{(pflicht is { Count: > 0 } ? $"\nDiese Comps sind Pflicht und müssen dabei sein: {string.Join(", ", pflicht)}." : "")}}
 
         GEPRÜFTES WISSEN, DAS UNABHÄNGIG VON SET UND PATCH GILT:
-        {{regeln}}
+        {{regeln}}{{freischaltung}}
 
         Baue Level-Zeitpunkte, Rollen, Sparen, Item-Halter und Pivots nach diesen Regeln. Champions, Traits, Kosten, Werte und Items kommen nur aus den Live-Daten. Widersprechen sich beide, gelten die Live-Daten.
         Den Stil bestimmen Kosten und Sternziel der Carries, beide stehen je Unit in den Live-Daten: Carry mit 1 Kosten auf 3 Sterne = Reroll auf Level 5, mit 2 Kosten auf 3 Sterne = Reroll auf Level 6, mit 3 Kosten auf 3 Sterne = Reroll auf Level 7, Carry mit 4 oder 5 Kosten = Fast 8. Bei Reroll bleibst du auf diesem Level, rollst über 50 Gold, bis Carry und Tank 3 Sterne haben, und levelst erst danach.
@@ -977,6 +981,7 @@ public sealed class MetaResearchAgent
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
         Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
+        Ist eine Unit anfangs gesperrt (Liste FREISCHALTUNG oder Live-Daten), steht sie erst auf einem "board", nachdem ein früheres "board" auf dem verlangten Level die Bedingung erfüllt, und das "ziel" jener Phase nennt sie.
         Jede Comp hat höchstens eines von Red Buff, Morellonomicon und Sunfire Cape und mindestens eine Resistenz-Senkung passend zum Schaden: Last Whisper oder Evenshroud gegen Rüstung, Void Staff oder Ionic Spark gegen Magieresistenz.
         Erlaubte Items, exakt so geschrieben: {{string.Join(", ", itemNames)}}.
         """;

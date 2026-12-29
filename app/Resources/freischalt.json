@@ -1,0 +1,343 @@
+{
+ "patch": "19.2",
+ "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+ "units": [
+  {
+   "unit": "alistar",
+   "level": 7,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Chain Vest oder ein Item daraus auf einem Caster oder Marksman, dann ein Kampf",
+   "en": "Chain Vest or an item built from it on a Caster or Marksman, then fight a round"
+  },
+  {
+   "unit": "alune",
+   "level": 7,
+   "art": "anzahl",
+   "ziel": 4,
+   "units": [
+    "kayn",
+    "neeko",
+    "sett",
+    "ezreal",
+    "lux",
+    "ekko",
+    "ksante",
+    "malzahar",
+    "yone",
+    "aphelios",
+    "janna"
+   ],
+   "de": "Level 7 und ein Kampf mit 4 verschiedenen Heartsteel- oder Prodigy-Champions",
+   "en": "Reach level 7 and fight a round with 4 different Heartsteel or Prodigy champions"
+  },
+  {
+   "unit": "aphelios",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Alune oder Yone mit zwei Sternen im Kampf",
+   "en": "Fight a round with a 2-star Alune or Yone"
+  },
+  {
+   "unit": "ashe",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Beach-Pop-Champion mit zwei Items im Kampf",
+   "en": "Fight a round with two items on a Beach Pop champion"
+  },
+  {
+   "unit": "evelynn",
+   "level": 0,
+   "art": "anzahl",
+   "ziel": 3,
+   "units": [
+    "lillia",
+    "neeko",
+    "gragas",
+    "qiyana",
+    "samira",
+    "kaisa",
+    "ahri",
+    "aurora",
+    "graves",
+    "leona",
+    "pyke"
+   ],
+   "de": "Ein Kampf mit 3 verschiedenen K/DA- oder Renegade-Champions",
+   "en": "Fight a round with 3 different K/DA or Renegade champions"
+  },
+  {
+   "unit": "gwen",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Ionic-Spark-Fans 250-mal jubeln lassen",
+   "en": "Make the Ionic Spark fans cheer 250 times"
+  },
+  {
+   "unit": "janna",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Mit Xayah auf dem Board 25 Zinsen verdienen",
+   "en": "Earn 25 interest while fielding Xayah"
+  },
+  {
+   "unit": "jinx",
+   "level": 7,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Drei Items auf einem Ionic-Spark- oder Hitmaker-Champion, dann ein Kampf",
+   "en": "Three items on an Ionic Spark or Hitmaker champion, then fight a round"
+  },
+  {
+   "unit": "kayle",
+   "level": 7,
+   "art": "anzahl",
+   "ziel": 4,
+   "units": [
+    "gnar",
+    "olaf",
+    "yunara",
+    "ziggs",
+    "ashe",
+    "jax",
+    "karthus",
+    "bard",
+    "viego",
+    "locke",
+    "yorick",
+    "mordekaiser",
+    "zeri"
+   ],
+   "de": "Level 7 und ein Kampf mit 4 verschiedenen Pentakill- oder Swiftstriker-Champions",
+   "en": "Reach level 7 and fight a round with 4 different Pentakill or Swiftstriker champions"
+  },
+  {
+   "unit": "kobuko",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Ziggs mit zwei Sternen und einem Item im Kampf",
+   "en": "Fight a round with a 2-star Ziggs holding an item"
+  },
+  {
+   "unit": "leesin",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Mit Xayah auf dem Board 40 Spielerschaden machen",
+   "en": "Deal 40 player damage while fielding Xayah"
+  },
+  {
+   "unit": "lulu",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Hyperpop aktiv: 10 Fähigkeiten von Hyperpop-Champions",
+   "en": "Hyperpop champions cast 10 times with the trait active"
+  },
+  {
+   "unit": "mordekaiser",
+   "level": 0,
+   "art": "sterne",
+   "ziel": 9,
+   "units": [
+    "gnar",
+    "olaf",
+    "karthus",
+    "viego",
+    "kayle",
+    "yorick"
+   ],
+   "de": "Ein Kampf mit zusammen 9 Sternen aus verschiedenen Pentakill-Champions",
+   "en": "Fight a round with 9 total stars across different Pentakill champions"
+  },
+  {
+   "unit": "pyke",
+   "level": 7,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Einen Kampf mit 85 Gold oder mehr beenden",
+   "en": "End a combat with 85 or more gold"
+  },
+  {
+   "unit": "rakan",
+   "level": 8,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Auf Level 8 vier Siege oder drei Niederlagen in Folge",
+   "en": "Win 4 or lose 3 combats in a row at level 8"
+  },
+  {
+   "unit": "samira",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Zwei Items auf einem Classical-, Renegade- oder Trickshot-Champion, dann ein Kampf",
+   "en": "Two items on a Classical, Renegade or Trickshot champion, then fight a round"
+  },
+  {
+   "unit": "seraphine",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Vor dem Karussell in Stage 2 viermal rollen",
+   "en": "Reroll 4 times before the Stage 2 carousel",
+   "bis": "2-3"
+  },
+  {
+   "unit": "smeech",
+   "level": 9,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Neun nicht einzigartige Traits aktiv, dann ein Kampf",
+   "en": "Nine non-unique traits active, then fight a round"
+  },
+  {
+   "unit": "sona",
+   "level": 10,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Collab-Champions 20-mal inspirieren lassen",
+   "en": "Collab champions get inspired 20 times in player combat"
+  },
+  {
+   "unit": "taliyah",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Je ein Champion jeder Kostenstufe startet auf einem Beach-Pop-Feld",
+   "en": "A champion of each cost starts on a Beach Pop hex"
+  },
+  {
+   "unit": "teemo",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "900 Hyperpop-Hype sammeln",
+   "en": "Collect 900 Hyperpop Hype"
+  },
+  {
+   "unit": "thresh",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Gegner 275 Sekunden mit Classical fesseln",
+   "en": "Captivate enemies for 275 seconds with Classical"
+  },
+  {
+   "unit": "tristana",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Fünf Kills mit aktivem Hyperpop",
+   "en": "Get 5 kills with Hyperpop active"
+  },
+  {
+   "unit": "vayne",
+   "level": 7,
+   "art": "sterne",
+   "ziel": 5,
+   "units": [
+    "gnar",
+    "olaf",
+    "varus",
+    "camille",
+    "samira",
+    "draven",
+    "kaisa",
+    "swain",
+    "locke",
+    "pyke",
+    "twistedfate"
+   ],
+   "de": "Level 7 und ein Kampf mit zusammen 5 Sternen aus verschiedenen Rock- oder Trickshot-Champions",
+   "en": "Reach level 7 and fight a round with 5 total stars across different Rock or Trickshot champions"
+  },
+  {
+   "unit": "vladimir",
+   "level": 8,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Nur ein Champion in den beiden vorderen Reihen, dann ein Kampf",
+   "en": "Only 1 champion in the two front rows, then fight a round"
+  },
+  {
+   "unit": "wukong",
+   "level": 0,
+   "art": "text",
+   "ziel": 0,
+   "units": [],
+   "de": "Mit Xayah auf dem Board 25.000 Schaden machen",
+   "en": "Allies deal 25,000 damage while fielding Xayah"
+  },
+  {
+   "unit": "yasuo",
+   "level": 7,
+   "art": "sterne",
+   "ziel": 6,
+   "units": [
+    "katarina",
+    "kayn",
+    "kennen",
+    "camille",
+    "qiyana",
+    "briar",
+    "ekko",
+    "senna",
+    "viego",
+    "yone",
+    "smeech"
+   ],
+   "de": "Level 7 und ein Kampf mit zusammen 6 Sternen aus verschiedenen True Damage- oder Slayer-Champions",
+   "en": "Reach level 7 and fight a round with 6 total stars across different True Damage or Slayer champions"
+  },
+  {
+   "unit": "zac",
+   "level": 7,
+   "art": "anzahl",
+   "ziel": 5,
+   "units": [
+    "olaf",
+    "taric",
+    "zoe",
+    "annie",
+    "ashe",
+    "gragas",
+    "renekton",
+    "braum",
+    "ekko",
+    "syndra",
+    "graves",
+    "yorick",
+    "taliyah",
+    "vi"
+   ],
+   "de": "Level 7 und ein Kampf mit 5 verschiedenen Beach Pop- oder Juggernaut-Champions",
+   "en": "Reach level 7 and fight a round with 5 different Beach Pop or Juggernaut champions"
+  }
+ ]
+}

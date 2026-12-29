@@ -166,6 +166,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard let itemLage, let itemRat else { return [] }
         return ItemPlaner.werkzeuge(itemLage, rat: itemRat, comp: comp, gekauft: einkauf.gekauft, sprache)
     }
+    var freischaltungen: [FreischaltTipp] {
+        guard startLage == nil else { return [] }
+        let r = teilRat ?? rat
+        let traeger = (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit) + (r?.bank ?? []).compactMap { $0.flatMap { Daten.unit(fuer: $0.unit)?.bild } }
+        return Freischalt.offen(comp, phaseIndex: phase, level: ocrStand?.level ?? r?.level, runde: runde, da: einkauf.gesehen.union(traeger), gekauft: einkauf.gekauft)
+    }
     var fehlt: [UnitInfo] {
         guard let r = teilRat ?? rat, pivotZiel(r) == nil else { return [] }
         return comp.fehlend(r.fehlt, level: ocrStand?.level ?? r.level, phaseIndex: phase, gekauft: einkauf.gekauft.subtracting(r.gekauftVorher))
@@ -338,7 +344,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func saeubere(_ r: LiveRat) -> LiveRat {
-        AugmentPlaner.ohneWiderspruch(ItemSperre.saeubere(r, comp, itemLage, sprache), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
+        AugmentPlaner.ohneWiderspruch(Freischalt.saeubere(ItemSperre.saeubere(r, comp, itemLage, sprache), freischaltungen), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
     }
 
     var bindung: [StartPassung] {
@@ -1214,6 +1220,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     bank: bank,
                     gekauft: einkauf.gekauft,
                     fehlt: fehlt,
+                    gesperrt: freischaltungen,
                     wechsel: wechsel,
                     itemLage: itemLage,
                     gefragt: gefragt,
@@ -1243,7 +1250,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
                 if let bank {
-                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps).union(anfrage.start.map { StartPlaner.schutz($0, comps: Daten.plan.comps) } ?? [])
+                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps).union(anfrage.start.map { StartPlaner.schutz($0, comps: Daten.plan.comps) } ?? []).union(Freischalt.schutz(anfrage.gesperrt))
                     setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: anfrage.gekauft, geschuetzt: schutz, stand: bank.stand), vorlage: bank.stand)
                 }
                 letzteHp = ergebnis.hp ?? letzteHp
@@ -1752,7 +1759,8 @@ func itemTest(_ argumente: [String]) -> Never {
                 let gefragt = Array((gedaechtnis.bekannt?.traeger ?? []).filter { $0.bankplatz == nil }.prefix(8))
                 let anfrage = CoachAnfrage(
                     bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
-                    verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt,
+                    verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft,
+                    gesperrt: argumente.contains("--start") ? [] : Freischalt.offen(Daten.plan.comps[compNr], phaseIndex: phase, level: hud.level, runde: runde, da: Set((wert("--gesehen") ?? "").split(separator: ",").map(String.init)), gekauft: gekauft), wechsel: gewechselt,
                     itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
                     start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil, augments: genommen) : nil,
                     augments: genommen, augmentWahl: AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: [], aktuell: compNr, fest: true),

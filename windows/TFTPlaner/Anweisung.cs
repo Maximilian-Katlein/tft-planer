@@ -39,7 +39,7 @@ public sealed class OverlayStil(double deckkraft)
 public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-    private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738",
+    private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Schloss = "\uE785", Uhr = "\uE916", Minus = "\uE738",
         Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2";
 
     private static string Symbol(LiveAktion a) => a switch
@@ -163,8 +163,9 @@ public static class Anweisung
         var einkauf = state.Einkaufsliste;
         var kaeufe = einkauf.Units;
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
-        var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(rat, hud?.Level, store);
-        var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild) && ablauf.All(a => a.Art != AblaufArt.Suchen || a.Unit!.Bild != u.Bild)).ToList() : [];
+        var gesperrt = state.Freischaltungen;
+        var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(Freischalt.Saeubere(rat, gesperrt, store), hud?.Level, store);
+        var offen = start is null ? state.Fehlt.Where(u => gesperrt.All(g => g.Unit.Bild != u.Bild) && kaeufe.All(k => k.Bild != u.Bild) && ablauf.All(a => a.Art != AblaufArt.Suchen || a.Unit!.Bild != u.Bild)).ToList() : [];
 
         var augmentSchritt = AugmentPlaner.Schritt(state.AugmentWahl, lang);
         Brush farbe = augmentSchritt is not null ? stil.Violett : new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
@@ -369,6 +370,44 @@ public static class Anweisung
             var reihe = new WrapPanel();
             foreach (var o in optionen) reihe.Children.Add(Unit(o.Unit, o.Text(store.Plan.Comps, lang)));
             Dazu(Punkt(Wagen, Lang.T("Hält Comps offen", "Keeps comps open", lang), stil.Blau, reihe));
+        }
+        if (gesperrt.Count > 0)
+        {
+            var spalte = new StackPanel();
+            foreach (var t in gesperrt)
+            {
+                var reihe = new WrapPanel();
+                foreach (var u in t.Helfer)
+                {
+                    var feld = new Grid { Margin = new Thickness(0, 0, 8 * f, 6 * f), ToolTip = u.Name };
+                    feld.Children.Add(Kachel.Portraet(state, u, 34 * f));
+                    if (t.Da.Contains(u.Bild))
+                    {
+                        var haken = Wort("✓", 11 * f, FontWeights.Bold, Brushes.White);
+                        haken.HorizontalAlignment = HorizontalAlignment.Center;
+                        haken.VerticalAlignment = VerticalAlignment.Center;
+                        feld.Children.Add(new Border
+                        {
+                            Width = 16 * f, Height = 16 * f, CornerRadius = new CornerRadius(8 * f), Background = stil.Gruen, Child = haken,
+                            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -5 * f, -5 * f)
+                        });
+                    }
+                    reihe.Children.Add(feld);
+                }
+                if (t.Helfer.Count > 0)
+                {
+                    var pfeil = Wort("→", 17 * f, FontWeights.Bold, stil.Zweit);
+                    pfeil.VerticalAlignment = VerticalAlignment.Center;
+                    pfeil.Margin = new Thickness(3 * f, 0, 7 * f, 4 * f);
+                    reihe.Children.Add(pfeil);
+                }
+                reihe.Children.Add(Unit(t.Unit, null));
+                spalte.Children.Add(reihe);
+                var satz = Wort(t.Regel.Text(lang), 13.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true);
+                satz.Margin = new Thickness(0, 0, 0, 6 * f);
+                spalte.Children.Add(satz);
+            }
+            Dazu(Punkt(Schloss, Lang.T("Freischalten", "Unlock", lang), stil.Orange, spalte));
         }
         if (ablauf.Count > 0) Dazu(Ablauf(state, ablauf, f, stil));
         Dazu(Wort(text.Length == 0 ? " " : text, (ablauf.Count > 0 ? 14 : 16) * f, ablauf.Count > 0 ? FontWeights.Medium : FontWeights.SemiBold, textFarbe, umbruch: true));

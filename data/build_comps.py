@@ -87,6 +87,19 @@ def parse_hex_positions(t):
 def all_kits(c):
     return c["items"] + c["itemplan"]["alternativen"] + [h for p in c["phasen"] for h in p["halter"]]
 
+def gargoyle_vorne(plaetze, halter):
+    traeger = {h["unit"]["bild"] for h in halter if any(i["bild"] == "da_gargoylestoneplate" for i in h["items"])}
+    for u in [p for p in plaetze if p["bild"] in traeger and p["row"] > 0]:
+        belegt = {p["col"]: p for p in plaetze if p["row"] == 0}
+        frei = [c for c in (3, 2, 4) if c not in belegt]
+        if frei:
+            u["row"], u["col"] = 0, frei[0]
+            continue
+        weg = next((belegt[c] for c in (3, 2, 4) if belegt[c]["bild"] not in traeger), None)
+        if weg:
+            weg["row"], weg["col"], u["row"], u["col"] = u["row"], u["col"], 0, weg["col"]
+    return plaetze
+
 def fallback_positions(board_names, known_pos, carry_keys, tank_keys):
     """Assign clean Challenger-rule positions for early/mid phase units not on final board."""
     used = set()
@@ -152,7 +165,7 @@ for c in PLAN:
         p_copy = dict(p)
         p_copy["board"] = [unit(n) for n in p["board"]]
         p_copy["halter"] = [kit(h) for h in p["halter"]]
-        p_copy["aufstellung"] = fallback_positions(p["board"], hex_pos, carry_keys, tank_keys)
+        p_copy["aufstellung"] = gargoyle_vorne(fallback_positions(p["board"], hex_pos, carry_keys, tank_keys), p_copy["halter"] or [kit(h) for h in c["items"]])
         phasen_out.append(p_copy)
     comps.append({"name": c["name"], "stil": c["stil"], "start": c["start"], "pivot": c["pivot"], "pivotKurz": c["pivotKurz"], "pivotZu": c["pivotZu"],
         "schnitt": stat[1] if stat else "", "code": code(c["board"]), "board": [unit(n) for n in c["board"]],

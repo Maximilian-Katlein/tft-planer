@@ -65,6 +65,7 @@ public sealed class Einkauf
     private List<string> _zuletzt = [];
 
     public IReadOnlySet<string> Gekauft => _gekauft;
+    public HashSet<string> Gesehen { get; } = [];
 
     private static List<string> Ohne(List<string> a, List<string> b)
     {
@@ -77,6 +78,7 @@ public sealed class Einkauf
     {
         var jetzt = namen.Order(StringComparer.Ordinal).ToList();
         if (jetzt.Count == 0 || jetzt.SequenceEqual(_shop)) return;
+        Gesehen.UnionWith(jetzt);
         var weg = Ohne(_shop, jetzt);
         var dazu = Ohne(jetzt, _shop);
         _shop = jetzt;

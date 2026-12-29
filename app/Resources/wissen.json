@@ -1096,6 +1096,21 @@
    "patch": "19.2b"
   },
   {
+   "id": "vayne-frei",
+   "thema": "comp",
+   "ab": "3-5",
+   "bis": "4-2",
+   "units": [
+    "vayne"
+   ],
+   "prio": 3,
+   "sofort": false,
+   "de": "Vayne erscheint erst nach einem Kampf auf Level 7 mit zusammen fünf Sternen aus verschiedenen Rock- oder Trickshot-Champions. Olaf, Gnar und Varus bis dahin behalten.",
+   "en": "Vayne only appears after a level 7 fight with five total stars across different Rock or Trickshot champions. Keep Olaf, Gnar and Varus until then.",
+   "quelle": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-unlockable.json",
+   "patch": "19.2b"
+  },
+  {
    "id": "vayne-zac",
    "thema": "comp",
    "ab": "3-5",
