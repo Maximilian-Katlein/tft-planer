@@ -85,7 +85,8 @@ public sealed class Updater
     public UpdateFehler? Fehler { get; private set; }
     public bool Bereit => _neu is not null;
     public bool Beschaeftigt => Phase is UpdatePhase.Sucht or UpdatePhase.Laedt;
-    public bool Moeglich => File.Exists(Path.Combine(Ziel, Programm)) && !File.Exists(Path.Combine(Ziel, "TFT-Planer.dll"));
+    public bool Eigenbau => File.Exists(Path.Combine(Ziel, "TFT-Planer.dll"));
+    public bool Moeglich => File.Exists(Path.Combine(Ziel, Programm)) && !Eigenbau;
     public event Action? Geaendert;
 
     public static Patch? Lies(string json, Version eigene)

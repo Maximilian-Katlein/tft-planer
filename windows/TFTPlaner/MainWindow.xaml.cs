@@ -114,7 +114,7 @@ public partial class MainWindow : Window
             UpdatePhase.Aktuell => Lang.T("Die App ist aktuell", "The app is up to date", lang),
             UpdatePhase.Laedt => Lang.T($"Patch {u.PatchText} wird geladen: {u.Prozent} %", $"Downloading patch {u.PatchText}: {u.Prozent}%", lang),
             UpdatePhase.Fehler => u.Fehler?.Text(lang) ?? "",
-            _ => u.Moeglich ? "" : Lang.T("Diese Kopie kann sich nicht selbst aktualisieren. Lade die ZIP-Datei von GitHub.", "This copy cannot update itself. Download the ZIP file from GitHub.", lang)
+            _ => u.Moeglich || u.Eigenbau ? "" : Lang.T("Diese Kopie kann sich nicht selbst aktualisieren. Lade die ZIP-Datei von GitHub.", "This copy cannot update itself. Download the ZIP file from GitHub.", lang)
         };
         UpdateText.Visibility = UpdateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateBtn.Visibility = u.Moeglich && !u.Beschaeftigt ? Visibility.Visible : Visibility.Collapsed;
