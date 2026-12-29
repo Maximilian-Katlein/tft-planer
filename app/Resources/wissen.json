@@ -177,7 +177,8 @@
    "en": "On a Stage 2 win streak, buy level 6 already at 3-1.",
    "quelle": "https://bunnymuffins.lol/meta/",
    "patch": "19.2b",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "sieg"
   },
   {
    "id": "lv8-kritisch",
@@ -738,7 +739,8 @@
    "en": "End a loss streak by 3-5 at the latest and stabilise the board.",
    "quelle": "https://bunnymuffins.lol/openers/",
    "patch": "19.2",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "niederlage"
   },
   {
    "id": "rivale-reroll",
@@ -1138,7 +1140,8 @@
    "de": "Vayne braucht einen gesunden Start. Aus einer Niederlagenserie heraus nicht auf sie setzen.",
    "en": "Vayne needs a healthy start. Do not commit to her from a loss streak.",
    "quelle": "https://www.pivottft.com/comps/trickshot-vayne/",
-   "patch": "19.2b"
+   "patch": "19.2b",
+   "serie": "niederlage"
   },
   {
    "id": "rang-ohne",
@@ -1627,7 +1630,8 @@
     }
    ],
    "patch": "19",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "niederlage"
   },
   {
    "id": "profi-dreistern",

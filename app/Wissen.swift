@@ -25,6 +25,7 @@ struct Regel: Codable, Hashable {
     let patch: String?
     var rang: [String]? = nil
     var zeitlos: Bool? = nil
+    var serie: Flamme? = nil
 
     func text(_ s: Sprache) -> String { s == .en ? en : de }
 }
@@ -70,9 +71,11 @@ struct SpielLage: Hashable {
     var stil: String
     var units: Set<String>
     var rang: Rang
+    var serie: Serie?
 
-    init(runde: Runde?, level: Int?, gold: Int?, hp: Int?, comp: Comp, rang: Rang = .ohne) {
+    init(runde: Runde?, level: Int?, gold: Int?, hp: Int?, comp: Comp, rang: Rang = .ohne, serie: Serie? = nil) {
         self.rang = rang
+        self.serie = serie
         self.runde = runde
         self.level = level
         self.gold = gold
@@ -119,6 +122,12 @@ enum Wissen {
             case .none: if nurSicher { return nil }; punkte -= 4
             case .some(true): if bereich != nil { punkte += 5 }
             }
+        }
+        if let art = r.serie {
+            if let s = l.serie {
+                guard s.laeuft, s.flamme == art else { return nil }
+                punkte += 10
+            } else if nurSicher { return nil }
         }
         if let stil = r.stil, !stil.isEmpty {
             guard stil.contains(where: { $0 == l.stil || (l.stil.hasPrefix($0) && !$0.isEmpty) }) else { return nil }

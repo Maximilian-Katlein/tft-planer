@@ -153,6 +153,20 @@ public sealed class ScreenService
         return level is not null && gold is not null ? new(hud, ShopStellen, true) : Lesung<HudStand>.Unsicher(hud);
     }
 
+    public async Task<Serie?> RecognizeStreakAsync(DrawingBitmap bmp, Pixelbild bild, NormRect? teil = null)
+    {
+        if (SerieLeser.Finde(bild, teil) is not { } ort) return null;
+        var feld = DrawingRectangle.Intersect(new((int)(ort.Zahl.X * bmp.Width), (int)(ort.Zahl.Y * bmp.Height), (int)Math.Ceiling(ort.Zahl.W * bmp.Width), (int)Math.Ceiling(ort.Zahl.H * bmp.Height)), new(0, 0, bmp.Width, bmp.Height));
+        if (feld.Width < 8 || feld.Height < 8) return null;
+        foreach (double ziel in new[] { 52.0, 80, 36 })
+        {
+            using var gross = Feldbild(bmp, feld, ziel / feld.Height);
+            var text = string.Join(" ", (await RecognizeLinesAsync(gross, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
+            if (SerieLeser.Serie(ort.Flamme, SerieLeser.Zahl(text)) is { } serie) return serie;
+        }
+        return null;
+    }
+
     public async Task<List<AugmentKarte>> RecognizeAugmentsAsync(DrawingRectangle spiel, StrategieBasis basis)
     {
         using var bild = CaptureRegion(AugmentFeld(spiel));

@@ -2,6 +2,17 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.15.0 (2026-12-29)
+
+### New
+- **The coach reads your streak.** The app now reads the flame next to your gold: red is a win streak, blue is a loss streak, grey means none. It also reads the number beside it.
+- **The advice follows the streak.** Rules for win streaks only reach the coach while the flame is red, rules for ending a loss streak only while it is blue. A single win or loss does not count as a streak yet. The coach is told the exact value instead of guessing it from the picture.
+- The card shows the flame and the number in its header, next to level, gold and health.
+- The streak at the start of each round goes into the match review.
+
+### Good to know
+- This works with both coaches. While the game dims the bar with level and gold, the app keeps the last value it read.
+
 ## Patch 0.14.0 (2026-12-29)
 
 ### New

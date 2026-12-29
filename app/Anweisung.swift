@@ -108,6 +108,7 @@ struct LiveFeedbackZeile: View {
     var itemLage: ItemLage? = nil
     var fehlt: [UnitInfo] = []
     var gesperrt: [FreischaltTipp] = []
+    var serie: Serie? = nil
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
     var liste: Einkaufsliste? = nil
@@ -202,6 +203,7 @@ struct LiveFeedbackZeile: View {
             if let stand {
                 Text(stand).font(.system(size: 12.5 * f, weight: .semibold).monospacedDigit()).lineLimit(1).fixedSize()
             }
+            if let serie { SerieMarke(serie: serie, sprache: sprache, f: f) }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12 * f).padding(.vertical, 8 * f)

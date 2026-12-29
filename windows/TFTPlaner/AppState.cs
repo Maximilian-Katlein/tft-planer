@@ -66,6 +66,8 @@ public sealed class AppState : INotifyPropertyChanged
     private Rectangle? _spiel;
     private NormRect? _spielFlaeche;
     private Einkauf _einkauf = new();
+    private Serie? _serie;
+    private DateTime _serieGeprueft;
     private ItemGedaechtnis _gedaechtnis;
     private string _itemSchluessel = "";
     private AugmentGedaechtnis _augments = new();
@@ -457,6 +459,7 @@ public sealed class AppState : INotifyPropertyChanged
     public string MetaStatus { get => _metaStatus; private set => Set(ref _metaStatus, value); }
 
     public List<UnitInfo> ShopTreffer { get => _shopTreffer; private set { if (Set(ref _shopTreffer, value)) RefreshOverlays(); } }
+    public Serie? Serie { get => _serie; private set { if (Set(ref _serie, value)) RefreshOverlays(); } }
     public HudStand? OcrStand { get => _ocrStand; private set { if (Set(ref _ocrStand, value)) RefreshOverlays(); } }
     public LiveRat? Rat { get => _rat; private set { if (Set(ref _rat, value)) RefreshOverlays(); } }
     public LiveRat? TeilRat { get => _teilRat; private set { if (Set(ref _teilRat, value)) RefreshOverlays(); } }
@@ -975,6 +978,13 @@ public sealed class AppState : INotifyPropertyChanged
         RefreshOverlays();
     }
 
+    private void MerkeSerie(Serie? neu)
+    {
+        if (neu is null) return;
+        Serie = neu;
+        Rekorder.Serie(neu);
+    }
+
     private void NeuePartie()
     {
         if (Wechsel is { } w && w.Anfang >= 0 && w.Anfang < Store.Plan.Comps.Count) CompIndex = w.Anfang;
@@ -982,6 +992,7 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        Serie = null;
         VergissItems();
         VergissPartie();
         Rat = null;
@@ -1140,6 +1151,7 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        Serie = null;
         VergissItems();
         VergissPartie();
         _spiel = null;
@@ -1302,13 +1314,23 @@ public sealed class AppState : INotifyPropertyChanged
                     if (LiveAktiv)
                     {
                         HudStand hud;
+                        Serie? serie = null;
                         using (var strip = ScreenService.CaptureShopStrip(game ?? ScreenService.ActiveScreen(region).Bounds))
+                        {
                             hud = await _shopLeser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store));
+                            if ((hud.Level is not null || hud.Gold is not null) && DateTime.Now - _serieGeprueft > TimeSpan.FromSeconds(5))
+                            {
+                                using var farbig = ScreenService.ToImage(strip);
+                                serie = await ScreenService.RecognizeStreakAsync(strip, farbig, SerieLeser.Streifen);
+                                if (serie is not null) _serieGeprueft = DateTime.Now;
+                            }
+                        }
                         if (ct.IsCancellationRequested) return;
                         await _dispatcher.InvokeAsync(() =>
                         {
                             _einkauf.Neu(hud.ShopAlle);
                             Rekorder.Hud(hud);
+                            MerkeSerie(serie);
                             MerkeRatShop(hud.ShopAlle);
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
@@ -1355,7 +1377,7 @@ public sealed class AppState : INotifyPropertyChanged
         CoachLaedt = true;
         Status = Lang.T($"Live-Coach ({Provider.Short()}) prüft ({reason})…", $"Live Coach ({Provider.Short()}) checking ({reason})…", Language);
         if (Runde is not null && Rat?.Runde != Runde.Text)
-            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), CoachWissen.ForPlan(Store.Plan.Patch).ForRank(Rang))?.Text(Language);
+            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp, Serie), CoachWissen.ForPlan(Store.Plan.Patch).ForRank(Rang))?.Text(Language);
 
         bool Current() => run == _coachRun && CompIndex == targetComp;
 
@@ -1367,6 +1389,7 @@ public sealed class AppState : INotifyPropertyChanged
                 string jpgB64;
                 using var bild = await GameWindow.CaptureForCoachAsync(region, ScreenService);
                 using var img = ScreenService.ToImage(bild.Bild);
+                var serie = await ScreenService.RecognizeStreakAsync(bild.Bild, img);
                 jpgB64 = Convert.ToBase64String(ScreenService.EncodeJpeg(img));
                 var aufnahme = Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height));
                 using var streifen = aufnahme?.Streifen;
@@ -1382,9 +1405,10 @@ public sealed class AppState : INotifyPropertyChanged
                     _ratShop = [.. OcrStand?.ShopAlle ?? []];
                     _ratShopOffen = true;
                     MerkeItems(items);
+                    if (OcrStand is not null) MerkeSerie(serie);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil, Freischaltungen);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil, Freischaltungen, Serie);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));

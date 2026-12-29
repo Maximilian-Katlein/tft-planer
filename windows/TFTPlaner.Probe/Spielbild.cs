@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null);
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4);
 
 public static class Zeichner
 {
@@ -160,6 +160,12 @@ public static class Zeichner
         Text($"Lvl. {s.Level}", 274, 903, 24, creme, schriftart: s.Schrift);
         Text("8/36", 404, 903, 18, Color.FromArgb(190, 205, 205));
         Text($"{s.Gold}", 947, 908, 25, creme, schriftart: s.Schrift);
+        using (var schild = new SolidBrush(Color.FromArgb(30, 26, 30)))
+            g.FillPolygon(schild, new PointF[] { new(1100, 874), new(1164, 874), new(1181, 891), new(1164, 908), new(1100, 908) });
+        using (var kreis = new SolidBrush(Color.FromArgb(10, 16, 20))) g.FillEllipse(kreis, 1098, 874, 34, 34);
+        using (var glut = new SolidBrush(s.Serie == 0 ? Color.FromArgb(205, 205, 205) : s.Serie > 0 ? Color.FromArgb(236, 104, 72) : Color.FromArgb(84, 150, 205)))
+            g.FillPolygon(glut, new PointF[] { new(1116, 880), new(1123, 890), new(1122, 898), new(1115, 902), new(1108, 898), new(1107, 890), new(1111, 886), new(1113, 889) });
+        Text($"{Math.Abs(s.Serie)}", 1149, 891, 22, creme, true, s.Schrift);
         for (int i = 0; i < s.Shop.Length; i++)
         {
             float x = 480 + i * 205;

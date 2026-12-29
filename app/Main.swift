@@ -104,6 +104,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var ratShop = Set<String>()
     private var ratShopOffen = false
     @Published var ocrStand: HudStand?
+    @Published private(set) var serie: Serie?
+    private var serieGeprueft = Date.distantPast
     @Published var rat: LiveRat?
     @Published var teilRat: LiveRat?
     @Published var sofortTipp: String?
@@ -493,6 +495,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         return true
     }
 
+    func merkeSerie(_ neu: Serie?) {
+        guard let neu else { return }
+        if neu != serie { serie = neu }
+        rekorder.serie(neu)
+    }
+
     private func neuePartie() {
         if let w = wechsel, Daten.plan.comps.indices.contains(w.anfang) { compIndex = w.anfang }
         wechsel = nil
@@ -500,6 +508,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serie = nil
         gedaechtnis = ItemGedaechtnis()
         rat = nil
         vergissPartie()
@@ -986,6 +995,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serie = nil
         gedaechtnis = ItemGedaechtnis()
         vergissPartie()
         loescheVerkauf()
@@ -1073,7 +1083,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     if liveAktiv {
                         let shopBild = try await shopStreifen()
                         let hud = await shopLeser.lies(shopBild, HudScanner.lese)
+                        let neueSerie = (hud.level == nil && hud.gold == nil) || Date().timeIntervalSince(serieGeprueft) < 5 ? nil : await Task.detached(priority: .utility) { SerieLeser.lies(shopBild, teil: SerieLeser.streifen) }.value
                         if Task.isCancelled { return }
+                        if let neueSerie { merkeSerie(neueSerie); serieGeprueft = Date() }
                         einkauf.neu(hud.shopAlle)
                         rekorder.hud(hud)
                         merkeRatShop(hud.shopAlle)
@@ -1201,6 +1213,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 await liesItems(bild, .userInitiated)
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 let gefragt = gedaechtnis.fraglich
+                let neueSerie = await Task.detached(priority: .userInitiated) { SerieLeser.lies(bild) }.value
+                guard lauf == coachLauf, compIndex == zielComp else { return }
+                if ocrStand != nil { merkeSerie(neueSerie) }
                 ratShop = Set(ocrStand?.shopAlle ?? [])
                 ratShopOffen = true
                 let anfrage = CoachAnfrage(
@@ -1221,6 +1236,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     gekauft: einkauf.gekauft,
                     fehlt: fehlt,
                     gesperrt: freischaltungen,
+                    serie: serie,
                     wechsel: wechsel,
                     itemLage: itemLage,
                     gefragt: gefragt,
@@ -1280,7 +1296,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func zeigeSofortTipp() {
         if let alt = rat?.runde, alt == runde?.text { return }
         guard let runde else { return }
-        let lage = SpielLage(runde: runde, level: ocrStand?.level, gold: ocrStand?.gold, hp: letzteHp, comp: comp, rang: rang)
+        let lage = SpielLage(runde: runde, level: ocrStand?.level, gold: ocrStand?.gold, hp: letzteHp, comp: comp, rang: rang, serie: serie)
         sofortTipp = Wissen.sofortRegel(lage, aus: Wissen.basis(fuer: coachStil).passend(zu: Daten.plan.patch))?.text(sprache)
     }
 
@@ -1326,7 +1342,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func shopStreifen() async throws -> CGImage {
-        try await ausschnitt(CGRect(x: 0.08, y: 0.74, width: 0.84, height: 0.26), maxBreite: 1800, maxHoehe: 600).0
+        try await ausschnitt(SerieLeser.streifen, maxBreite: 1800, maxHoehe: 600).0
     }
 
     private func ausschnitt(_ teil: CGRect, maxBreite: Double, maxHoehe: Double) async throws -> (CGImage, CGRect) {
@@ -1760,7 +1776,7 @@ func itemTest(_ argumente: [String]) -> Never {
                 let anfrage = CoachAnfrage(
                     bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
                     verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft,
-                    gesperrt: argumente.contains("--start") ? [] : Freischalt.offen(Daten.plan.comps[compNr], phaseIndex: phase, level: hud.level, runde: runde, da: Set((wert("--gesehen") ?? "").split(separator: ",").map(String.init)), gekauft: gekauft), wechsel: gewechselt,
+                    gesperrt: argumente.contains("--start") ? [] : Freischalt.offen(Daten.plan.comps[compNr], phaseIndex: phase, level: hud.level, runde: runde, da: Set((wert("--gesehen") ?? "").split(separator: ",").map(String.init)), gekauft: gekauft), serie: SerieLeser.lies(cgBild), wechsel: gewechselt,
                     itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
                     start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil, augments: genommen) : nil,
                     augments: genommen, augmentWahl: AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: [], aktuell: compNr, fest: true),

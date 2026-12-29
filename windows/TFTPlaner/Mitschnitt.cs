@@ -19,6 +19,7 @@ public sealed record RundenNotiz
     public int? LevelStart { get; init; }
     public int? Level { get; init; }
     public int? Hp { get; init; }
+    public int? Serie { get; init; }
     public int Rolls { get; init; }
     public bool ShopGelesen { get; init; }
     public List<string> Gekauft { get; init; } = [];
@@ -58,6 +59,7 @@ public sealed record RundenNotiz
         LevelStart = LevelStart ?? neu.LevelStart,
         Level = neu.Level ?? Level,
         Hp = neu.Hp ?? Hp,
+        Serie = Serie ?? neu.Serie,
         Rolls = Rolls + neu.Rolls,
         ShopGelesen = ShopGelesen || neu.ShopGelesen,
         Gekauft = [.. Gekauft.Union(neu.Gekauft)],
@@ -161,6 +163,11 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         _shop = [.. h.ShopAlle];
         var namen = _kauf.Gekauft.Select(Name).Order(StringComparer.Ordinal).ToList();
         Aendere(r => r with { ShopGelesen = true, Gekauft = [.. r.Gekauft.Union(namen)], Rolls = r.Rolls + (gerollt ? 1 : 0) });
+    }
+
+    public void Serie(Serie s)
+    {
+        if (_runden.LastOrDefault() is { Serie: null }) Aendere(r => r with { Serie = s.Wert });
     }
 
     public void Items(ItemLage? l)

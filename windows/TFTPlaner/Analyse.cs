@@ -163,6 +163,7 @@ public static class Auswertung
             _ => $"{b ?? a}"
         };
         var t = new List<string> { $"{n.Id()} | {n.Comp.Name}", $"Level {Spanne(n.LevelStart, n.Level)}", $"Gold {Spanne(n.GoldStart, n.GoldEnde)}", $"HP {n.Hp?.ToString() ?? "?"}" };
+        if (n.Serie is int serie && Math.Abs(serie) >= 2) t.Add(serie > 0 ? $"Siegesserie {serie}" : $"Niederlagenserie {-serie}");
         if (n.ShopGelesen) t.Add($"Rolls {n.Rolls}");
         if (n.Gekauft.Count > 0) t.Add($"gekauft {string.Join(", ", n.Gekauft)}");
         if (n.Traeger.Count > 0) t.Add("Items " + string.Join("; ", n.Traeger.Select(x => $"{x.Unit ?? "?"}: {string.Join("+", x.Items)}")));

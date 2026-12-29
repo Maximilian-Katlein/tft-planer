@@ -405,6 +405,7 @@ struct OverlayFenster: View {
             itemLage: z.itemLage,
             fehlt: z.startLage == nil ? z.fehlt : [],
             gesperrt: z.freischaltungen,
+            serie: z.serie,
             start: z.startLage,
             rivalen: z.rivalenWarnung,
             liste: z.einkaufsliste,
