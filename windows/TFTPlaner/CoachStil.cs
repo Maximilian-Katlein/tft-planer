@@ -13,8 +13,8 @@ public static class CoachStilExtensions
     public static string Title(this CoachStil s) => s == CoachStil.Sologesang ? "Sologesang" : "Normal";
 
     public static string Hinweis(this CoachStil s, AppLanguage lang) => s == CoachStil.Sologesang
-        ? Lang.T("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos. Kein offizielles Angebot von Sologesang.",
-            "Thinks and decides in Sologesang's play style, based on his public videos. Not an official Sologesang product.", lang)
+        ? Lang.T("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos, dazu Tipps aus einer Coaching-Partie. Kein offizielles Angebot von Sologesang.",
+            "Thinks and decides in Sologesang's play style, based on his public videos, plus tips from a coached game. Not an official Sologesang product.", lang)
         : Lang.T("Der bisherige Coach mit dem Standardplan.", "The regular coach with the standard plan.", lang);
 }
 

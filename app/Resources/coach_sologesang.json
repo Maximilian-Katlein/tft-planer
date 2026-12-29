@@ -73,6 +73,11 @@
    "quelle": "https://www.youtube.com/watch?v=Rax6geajjkI&t=1185s"
   },
   {
+   "de": "Stellung und Übergang entscheiden Runden. Prüf vor jedem Kampf, wen dein Carry zuerst trifft, und gib neuen Units sofort ihre Items.",
+   "en": "Positioning and transitions decide rounds. Before each fight check whom your carry hits first, and give new units their items at once.",
+   "quelle": "Coaching-Partie 29.12.2026, 21:56"
+  },
+  {
    "de": "Die empfehlung zeigt dieses Denken: Sie nennt den Zweck der Ausgabe oder des Sparens und, wo ein zweiter Weg offen ist, die Bedingung mit Runde: wenn A bis dahin, sonst B.",
    "en": "The advice shows this thinking: it names the purpose of spending or saving and, where a second path is open, the condition with a round: if A by then, otherwise B.",
    "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=10020s"
@@ -823,6 +828,267 @@
    "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=1217s",
    "patch": "19",
    "zeitlos": true
+  },
+  {
+   "id": "coach-verkauf",
+   "thema": "eco",
+   "ab": "2-2",
+   "bis": "3-7",
+   "prio": 3,
+   "de": "Erst nach dem Kampf verkaufen: Nach einem Sieg alles halten, nach einer Niederlage überzählige Units für die Zinsstufe abgeben.",
+   "en": "Sell only after the fight: after a win keep everything, after a loss sell spare units to reach the next interest step.",
+   "quelle": "Coaching-Partie 29.12.2026, 06:42",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "coach-paar-pve",
+   "thema": "stellung",
+   "ab": "1-2",
+   "bis": "1-4",
+   "prio": 2,
+   "de": "In den ersten Runden gegen Monster darf ein Paar zusammen aufs Board, solange Platz ist.",
+   "en": "In the opening monster rounds a pair can stand on the board together while there is room.",
+   "quelle": "Coaching-Partie 29.12.2026, 03:22",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "coach-nashor",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "4-4",
+   "prio": 2,
+   "de": "Nashor's Tooth bringt mit kritischen Treffern doppelt so viel Mana: zusammen mit Jeweled Gauntlet auf denselben Magier.",
+   "en": "Nashor's Tooth gives twice the mana on critical strikes: pair it with Jeweled Gauntlet on the same caster.",
+   "quelle": "Coaching-Partie 29.12.2026, 07:48",
+   "patch": "19",
+   "zeitlos": false
+  },
+  {
+   "id": "coach-zoe",
+   "thema": "stellung",
+   "ab": "2-1",
+   "bis": "3-7",
+   "prio": 3,
+   "de": "Zoe zielt auf den am weitesten entfernten Gegner und trifft den ersten auf dem Weg. Stell sie so, dass der Weg zum Carry frei ist.",
+   "en": "Zoe aims at the farthest enemy and hits the first one on the way. Place her with a clear line to the carry.",
+   "quelle": "Coaching-Partie 29.12.2026, 08:40",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri"
+   ]
+  },
+  {
+   "id": "coach-annie",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "3-7",
+   "prio": 2,
+   "de": "Steht Annie auf dem Board, sind Verbrennung und Antiheal da. Erst ein Schadens- oder Tank-Item bauen.",
+   "en": "With Annie on the board, burn and antiheal are covered. Build a damage or tank item first.",
+   "quelle": "Coaching-Partie 29.12.2026, 10:50",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri"
+   ]
+  },
+  {
+   "id": "coach-ahri-aurora",
+   "thema": "comp",
+   "ab": "2-5",
+   "bis": "4-1",
+   "prio": 2,
+   "de": "AP-Items und Ahri oder Aurora möglich: Ahri nehmen. Aurora braucht viele Tränen und ein passendes Augment.",
+   "en": "AP items with Ahri or Aurora open: take Ahri. Aurora needs many Tears and a fitting augment.",
+   "quelle": "Coaching-Partie 29.12.2026, 10:10",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri",
+    "aurora"
+   ]
+  },
+  {
+   "id": "coach-ahri-traene",
+   "thema": "karussell",
+   "ab": "3-3",
+   "bis": "3-4",
+   "prio": 5,
+   "de": "Karussell: Fehlt Ahri noch Spear of Shojin, geht die Träne vor. Mehr Mana heißt mehr Zauber.",
+   "en": "Carousel: if Ahri still lacks Spear of Shojin, the Tear comes first. More mana means more casts.",
+   "quelle": "Coaching-Partie 29.12.2026, 15:27",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri"
+   ]
+  },
+  {
+   "id": "coach-shred-reicht",
+   "thema": "items",
+   "ab": "3-5",
+   "bis": "6-7",
+   "prio": 3,
+   "de": "Ionic Spark steht: kein Void Staff mehr dazu. Die nächsten Teile gehen in Krit und Schaden für den Carry.",
+   "en": "Ionic Spark is built: no Void Staff on top. The next components go into crit and damage for the carry.",
+   "quelle": "Coaching-Partie 29.12.2026, 19:16",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri"
+   ]
+  },
+  {
+   "id": "coach-teile-warten",
+   "thema": "items",
+   "ab": "4-1",
+   "bis": "4-1",
+   "prio": 4,
+   "de": "Das Augment kommt nächste Runde: Komponenten ohne klares Ziel so lange halten. Es kann entscheiden, was du baust.",
+   "en": "The augment comes next round: hold components without a clear use until then. It can decide what you build.",
+   "quelle": "Coaching-Partie 29.12.2026, 19:51",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "coach-aug-reihe",
+   "thema": "augment",
+   "ab": "2-1",
+   "bis": "4-2",
+   "prio": 2,
+   "de": "Augments: Die schwächste Karte zuerst neu rollen, eine gute nie anfassen.",
+   "en": "Augments: reroll the weakest card first and never touch a good one.",
+   "quelle": "Coaching-Partie 29.12.2026, 03:57",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "coach-langsam-leveln",
+   "thema": "tempo",
+   "ab": "3-3",
+   "bis": "4-1",
+   "prio": 3,
+   "de": "Über 50 Gold Stück für Stück in XP stecken, die 50 bleiben stehen.",
+   "en": "Put gold above 50 into XP bit by bit and keep the 50.",
+   "quelle": "Coaching-Partie 29.12.2026, 16:01",
+   "patch": "19",
+   "zeitlos": true,
+   "stil": [
+    "fast"
+   ],
+   "gold": {
+    "von": 50
+   },
+   "level": {
+    "von": 6,
+    "bis": 7
+   },
+   "hp": {
+    "von": 65
+   }
+  },
+  {
+   "id": "coach-nach-karussell",
+   "thema": "rollen",
+   "ab": "4-2",
+   "bis": "4-4",
+   "prio": 3,
+   "de": "Gesund auf Stage 4: bis zum Karussell leveln, danach auf Level 8 alles in den Rolldown stecken.",
+   "en": "Healthy in stage 4: level until the carousel, then put everything into the roll down on level 8.",
+   "quelle": "Coaching-Partie 29.12.2026, 21:04",
+   "patch": "19",
+   "zeitlos": true,
+   "stil": [
+    "fast"
+   ],
+   "hp": {
+    "von": 50
+   },
+   "gold": {
+    "von": 30
+   }
+  },
+  {
+   "id": "coach-tankitems",
+   "thema": "items",
+   "ab": "4-1",
+   "bis": "5-1",
+   "prio": 3,
+   "de": "Garen fehlt noch: Tank-Items schon auf den besten Tank legen, der da ist, und später umsetzen.",
+   "en": "Garen is still missing: put the tank items on the best tank you have and move them later.",
+   "quelle": "Coaching-Partie 29.12.2026, 21:04",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "garen"
+   ]
+  },
+  {
+   "id": "coach-neun",
+   "thema": "tempo",
+   "ab": "4-5",
+   "bis": "5-7",
+   "prio": 5,
+   "de": "Das Board gewinnt klar und die Schlüssel-Units haben zwei Sterne: weiter auf Level 9. Überzählige Kopien verkaufen, wenn das Gold knapp fehlt.",
+   "en": "The board wins clearly and the key units are two-star: go on to level 9. Sell spare copies if you are just short.",
+   "quelle": "Coaching-Partie 29.12.2026, 25:06",
+   "patch": "19",
+   "zeitlos": true,
+   "stil": [
+    "fast"
+   ],
+   "hp": {
+    "von": 50
+   },
+   "level": {
+    "von": 8,
+    "bis": 8
+   }
+  },
+  {
+   "id": "coach-ein-tank",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 3,
+   "de": "Nur der Haupttank ganz vorne, die anderen Tanks eine Reihe dahinter. Fällt er zu schnell, einen zweiten nach vorne ziehen.",
+   "en": "Only the main tank in the first row, the other tanks one row behind. If he falls too fast, move a second one up.",
+   "quelle": "Coaching-Partie 29.12.2026, 25:35",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "coach-smeech-frei",
+   "thema": "comp",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 5,
+   "de": "Für Smeech zählt der neunte aktive Trait: lieber eine billige Unit, die ihn schließt, als eine stärkere ohne neuen Trait.",
+   "en": "For Smeech the ninth active trait counts: take a cheap unit that completes it over a stronger one without a new trait.",
+   "quelle": "Coaching-Partie 29.12.2026, 28:05",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "smeech"
+   ]
+  },
+  {
+   "id": "coach-smeech-seite",
+   "thema": "stellung",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 5,
+   "de": "Smeech auf dieselbe Seite wie Ahri stellen, damit beide denselben Gegner angreifen.",
+   "en": "Place Smeech on the same side as Ahri so both attack the same enemy.",
+   "quelle": "Coaching-Partie 29.12.2026, 33:14",
+   "patch": "19",
+   "zeitlos": false,
+   "units": [
+    "ahri"
+   ]
   }
  ]
 }

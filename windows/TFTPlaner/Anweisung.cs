@@ -415,7 +415,7 @@ public static class Anweisung
                 }
                 reihe.Children.Add(Unit(t.Unit, null));
                 spalte.Children.Add(reihe);
-                var satz = Wort(t.Regel.Text(lang), 13.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true);
+                var satz = Wort(t.Text(lang, store), 13.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true);
                 satz.Margin = new Thickness(0, 0, 0, 6 * f);
                 spalte.Children.Add(satz);
             }

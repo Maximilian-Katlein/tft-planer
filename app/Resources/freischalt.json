@@ -204,8 +204,8 @@
   {
    "unit": "smeech",
    "level": 9,
-   "art": "text",
-   "ziel": 0,
+   "art": "traits",
+   "ziel": 9,
    "units": [],
    "de": "Neun nicht einzigartige Traits aktiv, dann ein Kampf",
    "en": "Nine non-unique traits active, then fight a round"

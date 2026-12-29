@@ -8,8 +8,8 @@ enum CoachStil: String, CaseIterable, Identifiable, Codable {
 
     func hinweis(_ s: Sprache) -> String {
         self == .sologesang
-            ? L("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos. Kein offizielles Angebot von Sologesang.",
-                "Thinks and decides in Sologesang's play style, based on his public videos. Not an official Sologesang product.", s)
+            ? L("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos, dazu Tipps aus einer Coaching-Partie. Kein offizielles Angebot von Sologesang.",
+                "Thinks and decides in Sologesang's play style, based on his public videos, plus tips from a coached game. Not an official Sologesang product.", s)
             : L("Der bisherige Coach mit dem Standardplan.", "The regular coach with the standard plan.", s)
     }
 }

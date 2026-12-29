@@ -45,10 +45,49 @@ public sealed class FreischaltTests
         Assert.Empty(Offen(0, 4, "2-1"));
         Assert.Equal(["zac"], Offen(3, 7, "4-1", da: ["vayne"]).Select(t => t.Unit.Bild));
         Assert.Equal(["vayne"], Offen(4, 8, "4-2", gekauft: ["zac"]).Select(t => t.Unit.Bild));
-        var zeile = Freischalt.Zeilen(tipps).First(z => z.StartsWith("GESPERRT: Vayne"));
+        var zeile = Freischalt.Zeilen(tipps, Store).First(z => z.StartsWith("GESPERRT: Vayne"));
         Assert.Contains("Level 7", zeile);
         Assert.Contains("zusammen 5 Sternen", zeile);
         Assert.Contains("Olaf", zeile);
+    }
+
+    [Fact]
+    public void TraitsAreCountedWithoutUniqueOnes()
+    {
+        var t = Store.Traits;
+        Assert.Equal(["Choreographer", "K/DA"], t.Units["ahri"]);
+        Assert.Equal(["Choreographer"], t.Units["garen"]);
+        Assert.Equal(["Bodyguard", "Heartsteel"], t.Aktiv(["ksante", "leona", "leona"]));
+        Assert.All(Store.Plan.Comps.SelectMany(c => c.Board).Where(u => u.Kosten > 0), u => Assert.True(t.Units.ContainsKey(u.Bild), u.Name));
+        Assert.Empty(TraitBuch.Lade(Path.GetTempPath()).Units);
+    }
+
+    [Fact]
+    public void SmeechGetsAWayToNineTraits()
+    {
+        var regeln = Store.Freischaltungen(Store.Plan.Patch);
+        foreach (var c in Store.Plan.Comps.Where(c => c.Board.Any(u => u.Bild == "smeech")))
+        {
+            List<FreischaltTipp> Bei(int level, string runde, params string[] da) => Freischalt.Offen(c, c.Phasen.Count - 1, level, Runde.Parse(runde), da, [], Store);
+            Assert.DoesNotContain(Bei(7, "5-1"), t => t.Unit.Bild == "smeech");
+            Assert.DoesNotContain(Bei(9, "5-5", "smeech"), t => t.Unit.Bild == "smeech");
+            var tipp = Bei(8, "5-1").Single(t => t.Unit.Bild == "smeech");
+            var weg = tipp.Traits!.Weg!;
+            var board = c.Board.Select(u => u.Bild).Where(u => u != "smeech" && Store.Traits.Units.ContainsKey(u)).Except(weg.Raus).Concat(weg.Rein).ToList();
+            Assert.Equal(9, board.Count);
+            Assert.True(Store.Traits.Aktiv(board).Count >= 9);
+            Assert.All(weg.Rein, u => Assert.False(regeln.ContainsKey(u)));
+            Assert.DoesNotContain("ahri", weg.Raus);
+            Assert.Equal(weg.Rein, tipp.Helfer.Select(u => u.Bild));
+            var zeile = Freischalt.Zeilen([tipp], Store).Single();
+            Assert.Contains($"hat {tipp.Traits.Aktiv.Count} davon aktiv", zeile);
+            Assert.Contains("Emblem", tipp.Text(AppLanguage.De, Store));
+        }
+        var ahri = Store.Plan.Comps.First(c => c.Name.StartsWith("Ahri", StringComparison.Ordinal));
+        var plan = Freischalt.Offen(ahri, ahri.Phasen.Count - 1, 9, Runde.Parse("5-5"), [], [], Store).Single(t => t.Unit.Bild == "smeech").Traits!;
+        Assert.Equal(7, plan.Aktiv.Count);
+        Assert.Contains(plan.Fast, l => l.Trait == "K/DA" && l.Units.Contains("lillia"));
+        Assert.Equal(["galio", "lucian"], plan.Weg!.Raus.Order());
     }
 
     [Fact]

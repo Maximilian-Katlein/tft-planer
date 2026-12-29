@@ -29,7 +29,13 @@ public class CoachStilTests
         Assert.True(profi.Count >= 10);
         Assert.All(profi, id => Assert.Contains(id, stil.Ohne));
         Assert.Equal(solo.Regeln.Count, solo.Regeln.Select(r => r.Id).Distinct().Count());
-        Assert.All(stil.Regeln, r => { Assert.True(r.Zeitlos); Assert.Contains("youtube.com/watch", r.Quelle); });
+        Assert.All(stil.Regeln, r =>
+        {
+            if (r.Id.StartsWith("coach-", StringComparison.Ordinal)) { Assert.StartsWith("Coaching-Partie", r.Quelle); return; }
+            Assert.True(r.Zeitlos);
+            Assert.Contains("youtube.com/watch", r.Quelle);
+        });
+        Assert.True(stil.Regeln.Count(r => r.Id.StartsWith("coach-", StringComparison.Ordinal)) >= 15);
         Assert.Equal(store.Wissen.Starter!.Count, solo.Starter!.Count);
         Assert.NotEmpty(solo.ForPlan("99.1").ForRank(Rang.Ohne).Denkweise);
     }
@@ -45,7 +51,7 @@ public class CoachStilTests
         Assert.Contains("SPIELWEISE", b);
         Assert.DoesNotContain("Standard ist Fast 8", b);
         Assert.Contains("ITEMS JE CHAMPION", b);
-        Assert.InRange(b.Length - a.Length, 1, 2600);
+        Assert.InRange(b.Length - a.Length, 1, 2800);
     }
 
     [Fact]
@@ -61,6 +67,21 @@ public class CoachStilTests
                     Assert.Contains(r, x => x.Id.StartsWith("solo-", StringComparison.Ordinal));
                     Assert.InRange(r.Count, 1, 10);
                 }
+    }
+
+    [Theory]
+    [InlineData("3-6", 6, 58, 70, "coach-langsam-leveln")]
+    [InlineData("4-1", 7, 40, 70, "coach-teile-warten")]
+    [InlineData("4-6", 8, 40, 70, "coach-neun")]
+    [InlineData("5-5", 9, 30, 60, "coach-smeech-seite")]
+    [InlineData("5-5", 9, 30, 60, "coach-smeech-frei")]
+    [InlineData("3-3", 6, 40, 70, "coach-ahri-traene")]
+    public void TipsFromTheCoachedGameArriveInTime(string runde, int level, int gold, int hp, string id)
+    {
+        var store = new DataStore(Path.Combine(AppContext.BaseDirectory, "Resources"), Path.Combine(Path.GetTempPath(), $"tft-{Guid.NewGuid():N}"));
+        var lage = SpielLage.For(Runde.Parse(runde)!, level, gold, hp, store.Plan.Comps.First(c => c.Name.StartsWith("Ahri", StringComparison.Ordinal)));
+        Assert.Contains(Wissen.Select(lage, store.WissenFuer(CoachStil.Sologesang)), r => r.Id == id);
+        Assert.DoesNotContain(store.Wissen.Regeln, r => r.Id == id);
     }
 
     [Fact]
