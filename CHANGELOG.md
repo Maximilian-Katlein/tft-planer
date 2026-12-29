@@ -8,6 +8,9 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Advice in pictures.** The coach card draws the next steps as icons with arrows, for example roll, find Mel, save to 50, level 9. Items show both components, the finished item and the unit that gets it. Components to keep have their own row, and units to sell show their portrait next to the bench slot.
 - **Much less text.** Below the pictures there is only the reason or a condition. The extra note that the comp is fine is gone.
 
+### Fixed
+- The plan window moves aside when the coach card grows, and returns to its place afterwards.
+
 ### Good to know
 - Works with both coaches and takes as long as before.
 - If the app cannot turn an item tip into a picture without losing something, the tip stays text.

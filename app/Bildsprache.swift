@@ -203,7 +203,7 @@ struct ItemBilder: View {
 
     var body: some View {
         let bauen = zeichen.filter { !$0.halten }, halten = zeichen.filter(\.halten)
-        VStack(alignment: .leading, spacing: 8 * f) {
+        FlowLayout(spacing: 22 * f, lineSpacing: 8 * f) {
             if !bauen.isEmpty { Punkt(symbol: "hammer.fill", titel: L("Bauen", "Build", sprache), farbe: stil.blau, f: f) { reihe(bauen) } }
             if !halten.isEmpty { Punkt(symbol: "hand.raised.fill", titel: L("Aufheben", "Keep", sprache), farbe: stil.grau, f: f) { reihe(halten) } }
         }

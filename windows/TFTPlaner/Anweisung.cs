@@ -439,8 +439,11 @@ public static class Anweisung
             if (items is not null && state.ItemRat is { } ir && state.ItemLage is { } lage && ItemPlaner.Ueberholt(items, ir, lage, store.Items)) items = null;
             if (Bildsprache.Items(items, store) is { } zeichnung)
             {
-                if (zeichnung.Where(z => !z.Halten).ToList() is { Count: > 0 } bauen) Dazu(Punkt(Bauen, Lang.T("Bauen", "Build", lang), stil.Blau, ItemReihe(state, bauen, f, stil)));
-                if (zeichnung.Where(z => z.Halten).ToList() is { Count: > 0 } halten) Dazu(Punkt(Halt, Lang.T("Aufheben", "Keep", lang), stil.Grau, ItemReihe(state, halten, f, stil)));
+                var bilder = new WrapPanel();
+                void Daneben(FrameworkElement p) { p.Margin = new Thickness(0, 0, 16 * f, 0); bilder.Children.Add(p); }
+                if (zeichnung.Where(z => !z.Halten).ToList() is { Count: > 0 } bauen) Daneben(Punkt(Bauen, Lang.T("Bauen", "Build", lang), stil.Blau, ItemReihe(state, bauen, f, stil)));
+                if (zeichnung.Where(z => z.Halten).ToList() is { Count: > 0 } halten) Daneben(Punkt(Halt, Lang.T("Aufheben", "Keep", lang), stil.Grau, ItemReihe(state, halten, f, stil)));
+                Dazu(bilder);
             }
             else Hinweis("Items", items, stil.Blau);
             Hinweis("Board", rat.BoardTipp, stil.Orange);

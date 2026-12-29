@@ -41,6 +41,10 @@ readline.createInterface({ input: process.stdin }).on('line', zeile => {
     bilder.forEach(b => fs.writeFileSync(`${log}-${art}.jpg`, b));
   }
   const frueh = art === 'LAGE' && text.includes('FRÜHPHASE:');
+  const marke = `${log}-frueh`;
+  if (art === 'LAGE' && log) fs.writeFileSync(marke, frueh ? '1' : '');
+  if (art === 'DETAILS' && log && fs.existsSync(marke) && fs.readFileSync(marke, 'utf8') === '1')
+    antworten.DETAILS = { ...antworten.DETAILS, items: 'keep Recurve Bow', board: 'Kennen in front, next to Gnar.' };
   const antwort = art === 'ANALYSE' ? analyse : art === 'TRAINING' ? training : art === 'SPAEHER' ? JSON.stringify(spaeher)
     : JSON.stringify(frueh ? { ...antworten.LAGE, runde: '2-1', level: 4, gold: 12, hp: 100, kaufen: ['Kennen'], schritt: 'Buy Kennen', ablauf: ['STELLEN Kennen', 'SPAREN 10'], empfehlung: 'Kennen completes your pair.', start: { tempo: 'STARK', comp: process.env.PROBE_COMP } } : antworten[art] || {});
   setTimeout(() => {

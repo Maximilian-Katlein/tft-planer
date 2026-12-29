@@ -583,4 +583,7 @@ func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
         karte(a, 427, 1.1, 0)
         karte(b, 760, 1.4, 0.75)
     }.padding(20).background(grund), ordner + "/anweisung.png")
+    let vayne = comps.first { $0.name.contains("Vayne") }!.fuer(.en)
+    let bild = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","level":8,"gold":38,"hp":66,"kaufen":[],"schritt":"Roll to 20 gold","ablauf":["SUCHEN Vayne 2","SPAREN 50","LEVEL 9 @5-5"],"empfehlung":"Two-star Vayne wins your next fights.","items":"Kraken's Fury auf Vayne","board":"","pivot":{"empfohlen":false,"comp":null,"grund":""}}"#, comps: comps)!
+    speichere(LiveFeedbackZeile(comp: vayne, rat: bild, shopTreffer: [], ocrStand: HudStand(level: 8, gold: 38, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: .en, fontSkala: 1.1, verfuegbareBreite: 620, verkauf: [], fehlt: []).frame(width: 620).environment(\.overlayStil, OverlayStil(deckkraft: 1)), ordner + "/karte-en.png", skala: 3)
 }
