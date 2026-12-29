@@ -92,6 +92,17 @@ enum HudScanner {
         return Lesung(wert: hud, stellen: stellen + [namen], sicher: true)
     }
 
+    static func zeilen(_ bild: CGImage) -> [HudZeile] {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: bild).perform([req])
+        return (req.results ?? []).compactMap { o in
+            o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
+        }
+    }
+
     private static let namen = CGRect(x: 0.19, y: 0.82, width: 0.66, height: 0.18)
 
     static func stelle(_ box: CGRect) -> CGRect {
@@ -170,6 +181,8 @@ struct CoachAnfrage {
     var persoenlich: [Anweisung] = []
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
+    var augments: [GewaehltesAugment] = []
+    var augmentWahl: [AugmentUrteil] = []
 }
 
 enum CliSuche {
@@ -227,7 +240,9 @@ actor ClaudeCoach {
     static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne, persoenlich: [Anweisung] = []) -> String {
         let wissen = basis.passend(zu: plan.patch)
         let grundlagen = wissen.grundlagen(fuer: rang).map { "- \($0.de)" }.joined(separator: "\n")
-        let wissensBlock = grundlagen.isEmpty ? "" : "GRUNDWISSEN (Stand \(wissen.stand), Patch \(wissen.patch)):\n\(grundlagen)\n"
+        let itemBlock = ItemSperre.block(plan.comps)
+        let wissensBlock = (grundlagen.isEmpty ? "" : "GRUNDWISSEN (Stand \(wissen.stand), Patch \(wissen.patch)):\n\(grundlagen)\n")
+            + (itemBlock.isEmpty ? "" : "\nITEMS JE CHAMPION (nur diese, beste zuerst; alles andere ist falsch):\n\(itemBlock)\n")
         let antwortSprache = sprache == .en ? "English" : "Deutsch"
         let keinBoardText = sprache == .en ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt."
         let compTexte = plan.comps.enumerated().map { idx, c -> String in
@@ -275,7 +290,7 @@ actor ClaudeCoach {
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **\(antwortSprache)**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "empfehlung" sagt, wie es danach weitergeht. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
+        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
@@ -284,8 +299,10 @@ actor ClaudeCoach {
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, nennt die empfehlung die wichtigste mit Namen und wie sie kommt: im Shop kaufen, bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
         14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null.
         "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
+        Steht ERÖFFNUNG in der Lage, ist das ein ganzes Startboard, das zusammen funktioniert: Kaufe zuerst, was dort fehlt, und halte seine Units. Zwei Sterne gehen vor Traits. Lege Items auf den genannten Träger. Weiche nur ab, wenn das Bild ein stärkeres Board zeigt.
         "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Ist start.comp null und passen zwei Comps etwa gleich gut, nenne Kernunits beider aus dem Shop, die wichtigste zuerst, soweit Gold und Bank reichen. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
         15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
+        16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -387,6 +404,7 @@ actor ClaudeCoach {
             kontextZeilen.append("Vorherige Runden: \(anfrage.verlauf.joined(separator: " -> "))")
         }
         if let s = anfrage.start { kontextZeilen += StartPlaner.zeilen(s, comps: plan.comps) }
+        kontextZeilen += AugmentPlaner.zeilen(anfrage.augments, anfrage.augmentWahl, comp: comp, comps: plan.comps)
         if let r = anfrage.rivalen { kontextZeilen.append(r.zeile(comp, plan.comps)) }
         if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) }
         if !offen {

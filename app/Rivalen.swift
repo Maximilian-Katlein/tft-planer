@@ -23,7 +23,7 @@ struct RivalenWarnung: Hashable {
     let runde: Runde
     let eigene: Int
     let fremde: Int
-    let ziel: Int
+    var ziel: Int
 
     private func liste(_ s: Sprache) -> String {
         units.map { u in "\(Daten.unit(fuer: u.unit)?.name ?? u.unit) \(String(repeating: "★", count: u.sterne))" }.joined(separator: ", ")

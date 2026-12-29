@@ -833,6 +833,7 @@ public sealed class DataStore
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
     public ItemBuch Items { get; }
+    public StrategieBasis Strategie { get; }
     public ItemLeser ItemLeser => _itemLeser.Value;
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
@@ -845,6 +846,7 @@ public sealed class DataStore
         _champions = new(() => LoadChampionIds().Keys.Append("akali").ToHashSet(StringComparer.OrdinalIgnoreCase));
         Wissen = WissensBasis.Load(resourcesDir);
         Items = ItemBuch.Load(resourcesDir);
+        Strategie = StrategieBasis.Load(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         var bundlePath = Path.Combine(ResourcesDir, "comps.json");
@@ -926,6 +928,11 @@ public sealed class DataStore
         var compact = norm.Replace(" ", "");
         return byKey.TryGetValue(compact, out var u2) ? u2 : null;
     }
+
+    public string UnitName(string key) => FindUnit(key)?.Name ?? Strategie.Units.GetValueOrDefault(key)?.Name ?? key;
+
+    public UnitInfo? UnitOderStart(string key) =>
+        FindUnit(key) ?? (Strategie.Units.TryGetValue(key, out var u) ? new UnitInfo(u.Name, key, u.Kosten) : null);
 
     public string ImagePath(string key)
     {

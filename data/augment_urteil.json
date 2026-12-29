@@ -1,0 +1,5079 @@
+[
+ {
+  "key": "DA_PandorasItemsIIPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Teile auf der Bank lassen, bis sie passen, dann perfekte Items bauen.",
+  "en": "Leave items on the bench until they fit, then build your ideal set."
+ },
+ {
+  "key": "DA_ExpectedUnexpectedness",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Flexibel bleiben und den Plan erst nach den Würfen festlegen.",
+  "en": "Stay flexible and pick your plan once you see what the dice give."
+ },
+ {
+  "key": "DA_Swiftstriker19_DeathByAThousandCuts",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ashe-lulu"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Swiftstriker früh und dauerhaft auf dem Feld",
+   "en": "Swiftstrikers on board early and every round"
+  },
+  "de": "Sofort Swiftstriker spielen und Angriffe sammeln, Amboss für den Carry nutzen.",
+  "en": "Field Swiftstrikers right away, stack attacks, use the anvils on your carry."
+ },
+ {
+  "key": "DA_Choreographer19_DanceParty",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Starkes Board, das Kämpfe gewinnt",
+   "en": "A strong board that wins fights"
+  },
+  "de": "Mehrere Choreographer aufstellen, Kämpfe gewinnen und das Gold ins Leveln stecken.",
+  "en": "Field several Choreographers, keep winning and turn the gold into levels."
+ },
+ {
+  "key": "DA_DemonVision19_Deathbringer",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Rock ab Stage 2 durchgehend spielen",
+   "en": "Play Rock nonstop from stage 2"
+  },
+  "de": "Rock sofort aufstellen und das Idol über viele Kills groß machen.",
+  "en": "Put Rock in at once and grow the Idol through as many kills as you can."
+ },
+ {
+  "key": "DA_DemonVision19_RockAllNite",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Rock als Haupttrait und ein zähes Idol",
+   "en": "Rock as main trait and a sturdy Idol"
+  },
+  "de": "Rock ausbauen und das Idol lange am Leben halten, damit die Carrys wachsen.",
+  "en": "Go deep into Rock and keep the Idol alive so your carries scale."
+ },
+ {
+  "key": "DA_Heavenscale19_TheImmortalJourney",
+  "art": "hero",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-gu-feng"
+  ],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Xayah mit Shojin als Carry einplanen und das Gold für schnelles Leveln nutzen.",
+  "en": "Plan around Xayah with Shojin and use the gold to level quickly."
+ },
+ {
+  "key": "DA_19_ArcanistCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "AP Carry, der Jeweled Gauntlet nutzt",
+   "en": "An AP carry that wants Jeweled Gauntlet"
+  },
+  "de": "Früh Arcanist spielen und das Gauntlet für den späteren AP Carry parken.",
+  "en": "Open with Arcanists and hold the Gauntlet for your later AP carry."
+ },
+ {
+  "key": "DA_19_ChoreographerCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Choreographer früh aktivieren und den Helm auf einen Caster legen.",
+  "en": "Turn on Choreographer early and put the Helm on a caster."
+ },
+ {
+  "key": "DA_19_DemonVisionCrown",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Rock Champions in den ersten Shops",
+   "en": "Enough Rock units in your early shops"
+  },
+  "de": "Auf hohes Rock spielen und mit Hand of Justice auf dem Carry Leben sparen.",
+  "en": "Aim for high Rock and save HP with Hand of Justice on your carry."
+ },
+ {
+  "key": "DA_19_HeartsteelCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-punch-line-sett"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Heartsteel früh aktiv",
+   "en": "Heartsteel active early"
+  },
+  "de": "Heartsteel direkt starten, K'Sante tankt mit Steadfast Heart.",
+  "en": "Start Heartsteel right away with K'Sante tanking on Steadfast Heart."
+ },
+ {
+  "key": "DA_19_HitmakerCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AD Carry für Infinity Edge",
+   "en": "An AD carry for Infinity Edge"
+  },
+  "de": "Senna oder Lucian trägt das Edge, bis der teure AD Carry da ist.",
+  "en": "Let Senna or Lucian hold the Edge until your expensive AD carry arrives."
+ },
+ {
+  "key": "DA_19_IllBeatsCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-draven-viego",
+   "set-19-ad-juggs-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Draven früh als Carry spielen und mit dem Schwert sein erstes Item bauen.",
+  "en": "Carry with Draven early and turn the sword into his first item."
+ },
+ {
+  "key": "DA_19_IonicSparkCrown",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-bite-marks-elise"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mit Elise und Annie stabil starten, dann auf 8 die teuren Carrys suchen.",
+  "en": "Open with Elise and Annie, then look for the big carries on level 8."
+ },
+ {
+  "key": "DA_19_JazzCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spazz",
+   "set-19-sad-sax",
+   "set-19-jhin-flex"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Viele verschiedene Traits im Endboard",
+   "en": "Many different traits in the final board"
+  },
+  "de": "Galio mit Visage nach vorn und das Board mit vielen kleinen Traits füllen.",
+  "en": "Put Visage on Galio and fill the board with lots of small traits."
+ },
+ {
+  "key": "DA_19_KDACrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-firestarter",
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frühe K/DA Champions",
+   "en": "Early K/DA units"
+  },
+  "de": "K/DA ab Stage 2 spielen und den Stab in ein AP Item stecken.",
+  "en": "Run K/DA from stage 2 and build the rod into an AP item."
+ },
+ {
+  "key": "DA_19_ManagerCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Leona passt ohnehin in dein Board",
+   "en": "Leona already fits your board"
+  },
+  "de": "Leona als Tank einbauen und das Emblem auf einen festen Platz im Board legen.",
+  "en": "Slot Leona in as a tank and put the emblem on a unit you will keep."
+ },
+ {
+  "key": "DA_19_MosherCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-slayer-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Nahkampf Carry für Titan's Resolve",
+   "en": "A melee carry for Titan's Resolve"
+  },
+  "de": "Camille hält Titan's, bis Viego als Carry übernimmt.",
+  "en": "Camille holds Titan's until Viego takes over as carry."
+ },
+ {
+  "key": "DA_19_OceanSongCrown",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Früh Beach Pop aufbauen, Leben halten und auf 8 das Endboard suchen.",
+  "en": "Build Beach Pop early, protect your HP and finish the board on 8."
+ },
+ {
+  "key": "DA_19_PentakillCrown",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-pentakayle",
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mit Gnar Tempo machen und auf 8 das Board um Kayle bauen.",
+  "en": "Use Gnar for early tempo, then build around Kayle on level 8."
+ },
+ {
+  "key": "DA_19_RenegadeCrown",
+  "art": "emblem",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-graves-juggs"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Qiyana früh auf 2 Sterne bringen, Hand of Justice drauf und auf 3 rollen.",
+  "en": "Hit 2 star Qiyana early, give her Hand of Justice and roll for 3 stars."
+ },
+ {
+  "key": "DA_19_SwiftstrikerCrown",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-swiftstriker-graves",
+   "set-19-graves-juggs",
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Swiftstriker früh spielen und auf 8 einen starken Carry fürs Emblem holen.",
+  "en": "Play Swiftstriker early and find a strong emblem carry on level 8."
+ },
+ {
+  "key": "DA_19_TrueDamageCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-sad-senna",
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Senna mit Infinity Edge tragen lassen, dann Senna Reroll oder Cashout wählen.",
+  "en": "Carry with Infinity Edge Senna, then pick Senna reroll or the cashout."
+ },
+ {
+  "key": "DA_19_VirtuososCrown",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Classical Kern oder ein Carry fürs Emblem",
+   "en": "A Classical core or a carry for the emblem"
+  },
+  "de": "Nasus mit Stoneplate vorne parken und in Ruhe den Carry suchen.",
+  "en": "Park Nasus up front with Stoneplate and take your time finding a carry."
+ },
+ {
+  "key": "DA_TrueDamage19_PainIntoPassion",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-gu-damage",
+   "set-19-sad-senna"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "True Damage ab Stage 2 durchgehend aktiv",
+   "en": "True Damage active from stage 2 onward"
+  },
+  "de": "Bei Niederlagen B-Side für Gold, zum Stabilisieren auf A-Side setzen.",
+  "en": "Use the B-Side for gold while losing, the A-Side when you want to fight."
+ },
+ {
+  "key": "DA_19_ArcanistCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-jugg-karthus"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AP Board mit Platz für Swain oder Karthus",
+   "en": "An AP board with room for Swain or Karthus"
+  },
+  "de": "Nur mit AP Plan nehmen, Swain nach vorn und Karthus nach hinten stellen.",
+  "en": "Take it only when going AP, with Swain in front and Karthus behind."
+ },
+ {
+  "key": "DA_19_ChoreographerCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Garen in die Front stellen und das Emblem einem Champion im Endboard geben.",
+  "en": "Put Garen in front and give the emblem to a unit from your final board."
+ },
+ {
+  "key": "DA_19_DemonVisionCirclet",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere Rock Champions",
+   "en": "Several Rock units already"
+  },
+  "de": "Swain dazustellen, Rock erweitern und zügig auf 8 gehen.",
+  "en": "Add Swain, extend Rock and move to level 8 at a good pace."
+ },
+ {
+  "key": "DA_19_HeartsteelCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-punch-line-sett",
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Heartsteel schon im Board",
+   "en": "Heartsteel already on board"
+  },
+  "de": "Ezreal und K'Sante einbauen und Heartsteel eine Stufe höher bringen.",
+  "en": "Slot in Ezreal and K'Sante and push Heartsteel up a tier."
+ },
+ {
+  "key": "DA_19_HitmakerCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AD Plan, der ein B.F. Sword braucht",
+   "en": "An AD plan that needs a B.F. Sword"
+  },
+  "de": "Senna und Lucian überbrücken die Zeit, bis Xayah kommt.",
+  "en": "Use Senna and Lucian as a bridge until Xayah shows up."
+ },
+ {
+  "key": "DA_19_IllBeatsCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-draven-viego",
+   "set-19-ad-juggs-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AD Items für Draven",
+   "en": "AD items for Draven"
+  },
+  "de": "Draven als Carry einsetzen, bei vielen Kopien auf 3 Sterne gehen.",
+  "en": "Make Draven your carry and go for 3 stars if you find many copies."
+ },
+ {
+  "key": "DA_19_IonicSparkCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-bite-marks-elise"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ionic Spark Kern oder viele Elise Kopien",
+   "en": "Ionic Spark core or many Elise copies"
+  },
+  "de": "Ionic Spark erweitern und den Stab in ein Item für den AP Carry bauen.",
+  "en": "Extend Ionic Spark and turn the rod into an item for your AP carry."
+ },
+ {
+  "key": "DA_19_JazzCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spazz",
+   "set-19-sad-sax",
+   "set-19-dig-on-this-jazz"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Board mit vielen aktiven Traits",
+   "en": "A board with many active traits"
+  },
+  "de": "Lucian sofort aufstellen, Bard dazu und viele kleine Traits aktivieren.",
+  "en": "Field Lucian at once, add Bard and switch on many small traits."
+ },
+ {
+  "key": "DA_19_KDACirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-dancin-n-prancin-lillia",
+   "set-19-kda-eve-kaisa",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "K/DA schon im Board",
+   "en": "K/DA already on board"
+  },
+  "de": "Kai'Sa einbauen, K/DA erhöhen und den Stab für den AP Carry nutzen.",
+  "en": "Add Kai'Sa, push K/DA higher and use the rod for your AP carry."
+ },
+ {
+  "key": "DA_19_MosherCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-slayer-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Slayer Kern mit Viego Kopien",
+   "en": "A Slayer core with Viego copies"
+  },
+  "de": "Nur mit Slayer im Board nehmen, dann Briar dazu und Viego ausrüsten.",
+  "en": "Take it only with Slayers on board, then add Briar and item up Viego."
+ },
+ {
+  "key": "DA_19_OceanSongCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-beach-rock",
+   "set-19-lifeguard-on-duty-renekton"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Beach Pop schon angefangen",
+   "en": "Beach Pop already started"
+  },
+  "de": "Renekton in die Front stellen und Beach Pop weiter ausbauen.",
+  "en": "Place Renekton in the front line and keep building Beach Pop."
+ },
+ {
+  "key": "DA_19_PentakillCirclet",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-pentakayle",
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Pentakill Champions schon da",
+   "en": "Pentakill units already in place"
+  },
+  "de": "Karthus überbrückt, auf 8 kommt Kayle als Carry dazu.",
+  "en": "Use Karthus as a bridge and bring in Kayle as carry on level 8."
+ },
+ {
+  "key": "DA_19_RenegadeCirclet",
+  "art": "emblem",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-graves-juggs"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Items, die Qiyana tragen kann",
+   "en": "Items that Qiyana can use"
+  },
+  "de": "Qiyana sofort als Carry ausrüsten und weiter auf 3 Sterne rollen.",
+  "en": "Item Qiyana as your carry now and keep rolling for 3 stars."
+ },
+ {
+  "key": "DA_19_SwiftstrikerCirclet",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-swiftstriker-graves",
+   "set-19-graves-juggs",
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der von Angriffstempo lebt",
+   "en": "A carry that thrives on attack speed"
+  },
+  "de": "Yunara hält das Board stabil, während du auf 8 levelst.",
+  "en": "Let Yunara keep the board stable while you level to 8."
+ },
+ {
+  "key": "DA_19_TrueDamageCirclet",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "True Damage schon aktiv",
+   "en": "True Damage already active"
+  },
+  "de": "Nur bei laufendem True Damage nehmen, Ekko und Qiyana direkt einbauen.",
+  "en": "Only take it if True Damage is running, then slot in Ekko and Qiyana."
+ },
+ {
+  "key": "DA_19_VirtuososCirclet",
+  "art": "emblem",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-jhin-flex"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Guter Träger für das Emblem und Platz für Renata",
+   "en": "A good emblem holder and room for Renata"
+  },
+  "de": "Renata sofort stellen, Leben sichern und auf Stufe 8 um Jhin herum bauen.",
+  "en": "Field Renata right away, save HP and build around Jhin at level 8."
+ },
+ {
+  "key": "DA_IonicSpark19_LightUpTheSky",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Viele Ionic Spark Champions auf dem Feld",
+   "en": "Many Ionic Spark champions on the board"
+  },
+  "de": "Früh auf Ionic Spark setzen und möglichst viele davon aufs Feld bringen.",
+  "en": "Commit to Ionic Spark early and field as many of them as you can."
+ },
+ {
+  "key": "DA_IonicSpark19_ForeverBurningBrighter",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ionic Spark ab Stage 2 durchspielen",
+   "en": "Playing Ionic Spark from stage 2 onward"
+  },
+  "de": "Ionic Spark sofort aktivieren und dabei bleiben, damit der Bonus lange wächst.",
+  "en": "Turn on Ionic Spark now and stay in it so the bonus has time to grow."
+ },
+ {
+  "key": "DA_IonicSpark19_OurHeartsAligned",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-bite-marks-elise",
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Ionic Spark Champions, die oft zaubern",
+   "en": "Several Ionic Spark champions that cast often"
+  },
+  "de": "Viele Ionic Spark Einheiten stellen und Mana Items bauen, das bringt mehr Schilde.",
+  "en": "Field lots of Ionic Spark and build mana items to trigger shields more often."
+ },
+ {
+  "key": "DA_Glitterbomb19_RerollExe",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-hyperpop-reroll"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Hyperpop früh aktiv, um Hype zu sammeln",
+   "en": "Hyperpop active early to build Hype"
+  },
+  "de": "Ziggs stellen, Hype sammeln und günstige Hyperpop Einheiten auf 3 Sterne bringen.",
+  "en": "Play Ziggs, stack Hype and roll for 3-star low-cost Hyperpop units."
+ },
+ {
+  "key": "DA_MadScience",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Deinen Plan weiterspielen und das Team nach großen und kleinen Einheiten stellen.",
+  "en": "Keep your plan and position around who turned out huge and who turned out tiny."
+ },
+ {
+  "key": "DA_19_AimHigh",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Zwei freischaltbare 5-Kosten Champions in Reichweite",
+   "en": "Two unlockable 5-costs within reach"
+  },
+  "de": "Schnell leveln und zwei verschiedene freischaltbare 5-Kosten Champions kaufen.",
+  "en": "Level fast and buy two different unlockable 5-costs to cash in twice."
+ },
+ {
+  "key": "DA_19_RareCollection",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere freischaltbare Champions im Team",
+   "en": "Several unlockable champions in your team"
+  },
+  "de": "Freischaltungen gezielt erfüllen und viele verschiedene dieser Champions stellen.",
+  "en": "Work on unlocks and field as many different unlockable champions as you can."
+ },
+ {
+  "key": "DA_CritQuintessence",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Das Gold für frühe Zinsen oder ein stärkeres Startboard nutzen, Plan offen lassen.",
+  "en": "Use the gold for early interest or a stronger opener and stay flexible."
+ },
+ {
+  "key": "DA_19_PyramidScheme",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap",
+   "set-19-max-cap-aphelios"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Leben, um das Gold noch auszuspielen",
+   "en": "Enough HP left to make use of the gold"
+  },
+  "de": "Leben schützen, das Einkommen wachsen lassen und damit auf Stufe 9 gehen.",
+  "en": "Protect your HP, let the income grow and use it to reach level 9."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level2",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level3",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level4",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level5",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level6",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level7",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_19_PyramidScheme_Level8",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bekommst du von einem Gegner: kleines Extragold mitnehmen, Plan nicht ändern.",
+  "en": "Handed to you by an opponent: take the bit of extra gold and keep your plan."
+ },
+ {
+  "key": "DA_DuplicatorDeal",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Ein Board, das ohne 3-Sterne Champions gewinnt",
+   "en": "A board that wins without 3-star champions"
+  },
+  "de": "Schnell leveln und mit den Duplikatoren teure Champions auf 2 Sterne bringen.",
+  "en": "Level fast and use the duplicators to 2-star your expensive champions."
+ },
+ {
+  "key": "DA_BeltSmith1",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Das Item dem passenden Tank oder Carry geben und den Plan weiterspielen.",
+  "en": "Give the item to whichever tank or carry fits it and carry on with your plan."
+ },
+ {
+  "key": "DA_BeltSmith2",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Zweites Item abwarten, dann Frontline und Carry passend damit ausrüsten.",
+  "en": "Wait for the second item, then split them between your frontline and carry."
+ },
+ {
+  "key": "DA_SwordSmith1",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jhin-flex",
+   "set-19-slayer-viego",
+   "set-19-draven-viego",
+   "set-19-gu-feng"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der Schwert Items gut nutzt",
+   "en": "A carry that uses sword items well"
+  },
+  "de": "Das Schwert Item auf deinen Hauptcarry legen und den Rest darauf abstimmen.",
+  "en": "Put the sword item on your main carry and slam the rest to match it."
+ },
+ {
+  "key": "DA_StaffSmith1",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-malzahar-prodigy",
+   "set-19-kda-reroll",
+   "set-19-hyperpop-reroll",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der Stab Items gut nutzt",
+   "en": "A carry that uses rod items well"
+  },
+  "de": "Das Stab Item auf deinen Magie Carry legen und den Rest darauf abstimmen.",
+  "en": "Put the rod item on your AP carry and build the remaining items around it."
+ },
+ {
+  "key": "DA_19_HeartsteelPrismaticTour",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Voller Fokus auf Heartsteel von Anfang an",
+   "en": "Full focus on Heartsteel from the start"
+  },
+  "de": "Heartsteel sofort aktivieren und jede Entscheidung auf die Quest ausrichten.",
+  "en": "Activate Heartsteel at once and aim every decision at finishing the quest."
+ },
+ {
+  "key": "DA_19_HeartsteelPrismaticTourPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere Heartsteel Champions",
+   "en": "Several Heartsteel champions already"
+  },
+  "de": "Mit den Komponenten das Board stärken und voll auf die Heartsteel Quest gehen.",
+  "en": "Use the components to stabilise and go all in on the Heartsteel quest."
+ },
+ {
+  "key": "DA_19_IonicSparkPrismaticTour",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Voller Fokus auf Ionic Spark von Anfang an",
+   "en": "Full focus on Ionic Spark from the start"
+  },
+  "de": "Ionic Spark sofort spielen und die Quest das ganze Spiel über verfolgen.",
+  "en": "Play Ionic Spark immediately and chase the quest for the whole game."
+ },
+ {
+  "key": "DA_19_IonicSparkPrismaticTourPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-bite-marks-elise"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere Ionic Spark Champions",
+   "en": "Several Ionic Spark champions already"
+  },
+  "de": "Das Gold in fehlende Ionic Spark Einheiten stecken und die Quest angehen.",
+  "en": "Spend the gold on missing Ionic Spark units and push for the quest."
+ },
+ {
+  "key": "DA_19_KDAPrismaticTour",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-firestarter",
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Voller Fokus auf K/DA von Anfang an",
+   "en": "Full focus on K/DA from the start"
+  },
+  "de": "K/DA früh aufwerten, Duplikatoren dafür nutzen und auf die Quest hinspielen.",
+  "en": "Upgrade K/DA early with the duplicators and play towards the quest."
+ },
+ {
+  "key": "DA_19_KDAPrismaticTourPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-firestarter",
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere K/DA Champions",
+   "en": "Several K/DA champions already"
+  },
+  "de": "Mit den Gratis Rerolls K/DA vervollständigen und dann die Quest verfolgen.",
+  "en": "Use the free rerolls to fill out K/DA, then go after the quest."
+ },
+ {
+  "key": "DA_19_PentakillPrismaticTour",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Voller Fokus auf Pentakill von Anfang an",
+   "en": "Full focus on Pentakill from the start"
+  },
+  "de": "Pentakill sofort aktivieren und das ganze Spiel auf die Quest ausrichten.",
+  "en": "Activate Pentakill now and shape your whole game around the quest."
+ },
+ {
+  "key": "DA_19_PentakillPrismaticTourPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere Pentakill Champions",
+   "en": "Several Pentakill champions already"
+  },
+  "de": "Items sofort bauen, Pentakill weiter ausbauen und die Quest abschließen.",
+  "en": "Slam items, keep adding Pentakill units and work on completing the quest."
+ },
+ {
+  "key": "DA_19_TrueDamagePrismaticTour",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon tief in True Damage",
+   "en": "Already deep in True Damage"
+  },
+  "de": "Nur aus einem True Damage Board nehmen, Items bauen und die Quest verfolgen.",
+  "en": "Take it from a True Damage board, slam items and go for the quest."
+ },
+ {
+  "key": "DA_Cloning",
+  "art": "units",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Board mit Champions, die du aufwerten willst",
+   "en": "A board of champions you want to upgrade"
+  },
+  "de": "Nur Champions stellen, deren Kopien du brauchst, und sie auf 3 Sterne bringen.",
+  "en": "Field only champions you want copies of and take them to 3 stars."
+ },
+ {
+  "key": "DA_BlindBox",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Erst das zufällige Gold Augment ansehen, dann den Spielplan festlegen.",
+  "en": "See which gold augment you get first, then settle on a game plan."
+ },
+ {
+  "key": "DA_BlindBoxPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "8 Gold übrig, ohne das Board zu schwächen",
+   "en": "8 gold to spare without weakening your board"
+  },
+  "de": "Flexibel bleiben, Zinsen wieder aufbauen und das neue Augment einplanen.",
+  "en": "Stay flexible, rebuild your interest and work the new augment into your plan."
+ },
+ {
+  "key": "DA_BlindBoxPlusPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Stabiles Board und viel Gold auf der Bank",
+   "en": "A stable board and plenty of gold banked"
+  },
+  "de": "Den Goldverlust beim nächsten Rolldown einrechnen und den Plan beibehalten.",
+  "en": "Factor the lost gold into your next rolldown and stick to your plan."
+ },
+ {
+  "key": "DA_PandorasBox",
+  "art": "chaos",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Volles Board, das du nicht behalten musst",
+   "en": "A full board you do not need to keep"
+  },
+  "de": "Vorher teure Champions aufs Feld stellen, danach um die neuen Einheiten bauen.",
+  "en": "Field your priciest champions first, then build around whatever you receive."
+ },
+ {
+  "key": "DA_BlindBoxII",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Erst das zufällige Prisma Augment ansehen und dann die Comp danach wählen.",
+  "en": "Check which prismatic you get, then choose a comp that suits it."
+ },
+ {
+  "key": "DA_BlindBoxIIPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "12 Gold übrig, ohne das Board zu schwächen",
+   "en": "12 gold to spare without weakening your board"
+  },
+  "de": "Offen bleiben, sparsam spielen und den Plan am neuen Prisma Augment ausrichten.",
+  "en": "Stay open, spend carefully and adapt your plan to the new prismatic."
+ },
+ {
+  "key": "DA_StatsOnStats",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Früher Carry, der bis zum Ende bleibt",
+   "en": "An early carry you keep until the end"
+  },
+  "de": "Die Boni auf einen Carry legen, den du das ganze Spiel über behältst.",
+  "en": "Feed the boosts to one carry that you will keep for the whole game."
+ },
+ {
+  "key": "DA_StatsOnStatsII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Früher Carry, der bis zum Ende bleibt",
+   "en": "An early carry you keep until the end"
+  },
+  "de": "Früh auf einen Carry festlegen und ihm alle Boni geben, statt sie zu verteilen.",
+  "en": "Settle on a carry early and give it every boost instead of spreading them."
+ },
+ {
+  "key": "DA_ArmorStand",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Stell die Puppe nach vorne und bau deine Komponenten zu Schadensitems.",
+  "en": "Put the dummy up front and turn your own components into damage items."
+ },
+ {
+  "key": "DA_KeepingTempo",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-lucian-ez"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Starkes frühes Board, das Kämpfe gewinnt",
+   "en": "Strong early board that wins fights"
+  },
+  "de": "Spiel auf Siegesserie und such mit den Gratis-Rolls deine billigen Carrys.",
+  "en": "Play for a win streak and use the free rolls to find your cheap carries."
+ },
+ {
+  "key": "DA_BoosterBox",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Halte Bankplätze frei und richte deine Comp nach den Packs aus.",
+  "en": "Keep bench space open and let the packs decide your comp."
+ },
+ {
+  "key": "DA_Augment19_Heartsteel_SmallSquad",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-lucian-ez"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Höchstens 3 Heartsteel auf dem Feld",
+   "en": "No more than 3 Heartsteel on board"
+  },
+  "de": "Bleib bei 3 Heartsteel und füll den Rest mit anderen starken Traits auf.",
+  "en": "Stay at 3 Heartsteel and fill the other slots with different strong traits."
+ },
+ {
+  "key": "DA_Olaf19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-axe-crescendo-olaf"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "AD-Items und viele Olaf-Kopien",
+   "en": "AD items and plenty of Olaf copies"
+  },
+  "de": "Rolle früh auf Olaf 3, stell ihn nach hinten und gib ihm AD-Items.",
+  "en": "Roll early for Olaf 3, keep him in the backline and give him AD items."
+ },
+ {
+  "key": "DA_Sett19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-punch-line-sett"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Kämpfer-Items und viele Sett-Kopien",
+   "en": "Fighter items and plenty of Sett copies"
+  },
+  "de": "Rolle früh auf Sett 3 und mach ihn mit Kämpfer-Items zum Hauptcarry.",
+  "en": "Roll early for Sett 3 and make him your main carry with fighter items."
+ },
+ {
+  "key": "DA_ChampionAirdrop",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Freie Bankplätze für jede Lieferung",
+   "en": "Open bench slots for every drop"
+  },
+  "de": "Nutz die 2-Kosten-Paare für ein starkes Board und verkauf den Rest.",
+  "en": "Use the 2-cost pairs for a strong board and sell whatever does not fit."
+ },
+ {
+  "key": "DA_ZekesHeraldAugment",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-gu-damage",
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carrys, die von Angriffstempo leben",
+   "en": "Carries that scale with attack speed"
+  },
+  "de": "Stell deine Angriffscarrys in dieselbe Reihe direkt neben den Träger.",
+  "en": "Line up your attacking carries in the same row, right beside the holder."
+ },
+ {
+  "key": "DA_RanduinsOmenAugment",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Tanks, die eng zusammenstehen",
+   "en": "Several tanks standing close together"
+  },
+  "de": "Gib es einem Tank in der Mitte und stell die Frontlinie eng um ihn.",
+  "en": "Give it to a central tank and pack your frontline tightly around it."
+ },
+ {
+  "key": "DA_ChaliceOfPowerAugment",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-malzahar-prodigy",
+   "set-19-firestarter",
+   "set-19-foxtrot-ahri",
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AP-Carry, der oft zaubert",
+   "en": "AP carry that casts often"
+  },
+  "de": "Stell deine Zauberer in dieselbe Reihe direkt neben den Träger.",
+  "en": "Line up your casters in the same row, right beside the holder."
+ },
+ {
+  "key": "DA_Pinata",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Puppe in die erste Reihe, viel Schaden fressen lassen und Gold einsammeln.",
+  "en": "Put the dummy in the front row, let it soak damage and collect the gold."
+ },
+ {
+  "key": "DA_Augment19_Manager_StakeholderMeeting",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Manager als fester Teil deiner Comp",
+   "en": "Managers as a fixed part of your comp"
+  },
+  "de": "Stell deine Manager auf die Managerfelder und plan Leona fest ein.",
+  "en": "Place your Managers on the Manager hexes and plan a slot for Leona."
+ },
+ {
+  "key": "DA_Augment19_Manager_StakeholderMeetingLate",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Manager schon auf dem Feld",
+   "en": "Managers already on your board"
+  },
+  "de": "Bau Leona sofort ein und besetz die neuen Felder mit Managern.",
+  "en": "Slot Leona in right away and fill the new hexes with Managers."
+ },
+ {
+  "key": "DA_Augment19_Manager_ManagementTrack",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-gu-feng"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Manager ab sofort dauerhaft aktiv",
+   "en": "Manager active from now on"
+  },
+  "de": "Aktivier Manager sofort, sammle das Gold und nimm Dr. Mundo als Tank.",
+  "en": "Activate Manager now, bank the gold and use Dr. Mundo as your tank."
+ },
+ {
+  "key": "DA_Lillia19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-dancin-n-prancin-lillia"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "AP-Items und viele Lillia-Kopien",
+   "en": "AP items and plenty of Lillia copies"
+  },
+  "de": "Rolle früh auf Lillia 3 und bau K/DA mit AP-Items um sie herum.",
+  "en": "Roll early for Lillia 3 and build K/DA around her with AP items."
+ },
+ {
+  "key": "DA_Oceansong19_EconAugment",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Viele verschiedene Beach Pop Champions",
+   "en": "Many different Beach Pop champions"
+  },
+  "de": "Spiel früh viele Beach Pop Champions und versorg alle mit Instrumenten.",
+  "en": "Field many Beach Pop champions early and get each one on an instrument."
+ },
+ {
+  "key": "DA_Classical19_CombatAugment",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jhin-flex"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Backline-Carry, der die Zeit nutzt",
+   "en": "Backline carry that uses the extra time"
+  },
+  "de": "Lass billige Frontliner zuerst fallen, damit dein Carry frei schießen kann.",
+  "en": "Let cheap frontliners fall first so your carry can fire freely."
+ },
+ {
+  "key": "DA_SubmitToThePit",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Nahkampf-Carry, der lange überlebt",
+   "en": "Melee carry that survives for long"
+  },
+  "de": "Stell deine Kämpfer in die vorderen zwei Reihen und zieh Kämpfe in die Länge.",
+  "en": "Put your fighters in the front two rows and drag fights out."
+ },
+ {
+  "key": "DA_ThreeFourTime",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-backstage-access"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Nutz die Rolls für frühe Paare und halte danach deine Zinsen.",
+  "en": "Spend the rolls on early pairs, then hold your interest."
+ },
+ {
+  "key": "DA_FourFourTime",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Stabilisier dein Board mit den Rolls und plan die 4-Kosten-Einheit ein.",
+  "en": "Stabilise your board with the rolls and make room for the 4-cost."
+ },
+ {
+  "key": "DA_ArmedAndGenerous",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry mit hohem Dauerschaden",
+   "en": "Carry with high sustained damage"
+  },
+  "de": "Gib die Gunblade deinem Hauptcarry, damit er zwei Verbündete heilt.",
+  "en": "Give the Gunblade to your main carry so it keeps two allies healthy."
+ },
+ {
+  "key": "DA_BattleOfTheBands",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Mindestens 2 aktive Bands",
+   "en": "At least 2 active Bands"
+  },
+  "de": "Misch zwei kleine Bands, statt eine einzige hoch auszubauen.",
+  "en": "Mix two small Bands instead of stacking a single one high."
+ },
+ {
+  "key": "DA_WorldTour",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bleib flexibel, schütz deine Leben und füll Itemlücken mit den Ambossen.",
+  "en": "Stay flexible, protect your health and fill item gaps with the anvils."
+ },
+ {
+  "key": "DA_Royalties",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-ionic-spazz"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Spiel sofort eine Einheit mehr und steck das Zusatzgold in Level 9.",
+  "en": "Field one more unit right away and put the extra gold toward level 9."
+ },
+ {
+  "key": "DA_ThatsThatEspresso",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-ad-juggs-vayne",
+   "set-19-pentakayle",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Angriffscarry und eine stabile Front",
+   "en": "Attack carry and a sturdy frontline"
+  },
+  "de": "Bau eine zähe Front, damit dein Carry den späten Temposchub erlebt.",
+  "en": "Build a tough frontline so your carry reaches the late speed boost."
+ },
+ {
+  "key": "DA_StarOfTheShow",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mach den Champion auf 3-1 zum 3-Sterne-Carry und nutz sein Emblem.",
+  "en": "Make the champion your 3-star carry on 3-1 and use its emblem."
+ },
+ {
+  "key": "DA_Renekton19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-lifeguard-on-duty-renekton"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Kämpfer-Items und viele Renekton-Kopien",
+   "en": "Fighter items and plenty of Renekton copies"
+  },
+  "de": "Rolle auf Level 6 für Renekton 3 und gib ihm alle Kämpfer-Items.",
+  "en": "Roll at level 6 for Renekton 3 and give him all your fighter items."
+ },
+ {
+  "key": "DA_Jazz19_DigOnThis",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-dig-on-this-jazz",
+   "set-19-sad-sax"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Jazz als Kern deiner Comp",
+   "en": "Jazz as the core of your comp"
+  },
+  "de": "Stell so viele Jazz Champions wie möglich auf und gib ihnen deine Items.",
+  "en": "Field as many Jazz champions as you can and put your items on them."
+ },
+ {
+  "key": "DA_KDA19_StarPower",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll",
+   "set-19-kda-eve-kaisa",
+   "set-19-dancin-n-prancin-lillia"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "K/DA als Hauptplan",
+   "en": "K/DA as your main plan"
+  },
+  "de": "Kauf jedes K/DA-Paar und werte möglichst viele auf 2 Sterne auf.",
+  "en": "Buy every K/DA pair and upgrade as many as possible to 2 stars."
+ },
+ {
+  "key": "DA_KDA19_RunningWild",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-firestarter",
+   "set-19-kda-reroll",
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Zwei starke K/DA Champions mit freiem Slot",
+   "en": "Two strong K/DA units with an open slot"
+  },
+  "de": "Lass bei zwei starken K/DA Champions je einen Itemplatz frei.",
+  "en": "Leave one item slot open on each of two strong K/DA champions."
+ },
+ {
+  "key": "DA_OneTwosThree",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bau daraus ein starkes Startboard und spiel früh auf Siegesserie.",
+  "en": "Turn them into a strong opening board and push for an early win streak."
+ },
+ {
+  "key": "DA_OneTwoFive",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bau die 5-Kosten-Einheit sofort ein und mach dein letztes Item fertig.",
+  "en": "Slot the 5-cost in right away and finish your last item."
+ },
+ {
+  "key": "DA_GoodForSomethingI",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Viele Einheiten ohne Items",
+   "en": "Many units without items"
+  },
+  "de": "Bündle Items auf wenige Champions und lass den Rest für Gold sterben.",
+  "en": "Stack items on few champions and let the others die for gold."
+ },
+ {
+  "key": "DA_DuoQueue",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-goth-baddie",
+   "set-19-vlad-romance",
+   "set-19-ionic-spazz",
+   "set-19-beach-rock"
+  ],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Bau um die beiden 5-Kosten-Einheiten herum und geh Richtung Level 9.",
+  "en": "Build around the two 5-costs and head toward level 9."
+ },
+ {
+  "key": "DA_CaretakersAlly",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Behalt jede Kopie und level normal weiter, so wächst die Einheit nebenbei.",
+  "en": "Keep every copy and level as usual, the unit upgrades along the way."
+ },
+ {
+  "key": "DA_BranchingOutPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Passt das Emblem nicht, würfle es neu und bau dann den Trait hoch aus.",
+  "en": "If the emblem does not fit, reforge it, then build that trait up high."
+ },
+ {
+  "key": "DA_BranchingOut",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Offen sein für den Trait, der kommt",
+   "en": "Being open to whichever trait you get"
+  },
+  "de": "Richte deine Comp früh nach dem Emblem aus und such passende Einheiten.",
+  "en": "Shape your comp around the emblem early and look for matching units."
+ },
+ {
+  "key": "DA_AllThatShimmers+",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-ionic-spark",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Gib das Goldartefakt sofort einem Träger und zieh es später um.",
+  "en": "Put the gold artifact on a holder at once and move it over later."
+ },
+ {
+  "key": "DA_AllThatShimmers",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-ionic-spark",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Sammle ab Stage 2 Gold mit dem Artefakt und gib es später dem Carry.",
+  "en": "Farm gold with the artifact from stage 2 and pass it to your carry later."
+ },
+ {
+  "key": "DA_Annie19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "AP-Items und viele Annie-Kopien",
+   "en": "AP items and plenty of Annie copies"
+  },
+  "de": "Rolle auf Level 6 für Annie 3, gib ihr AP-Items und stell Tibbers dazu.",
+  "en": "Roll at level 6 for Annie 3, give her AP items and field Tibbers with her."
+ },
+ {
+  "key": "DA_FighterFlight",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-slayer-viego",
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Hauptschaden kommt von Kämpfern oder Assassinen",
+   "en": "Main damage comes from Fighters or Assassins"
+  },
+  "de": "Spiele Nahkampf-Carrys und gib ihnen Items zum Überleben unter halbem Leben.",
+  "en": "Play melee carries and itemize them to survive while below half health."
+ },
+ {
+  "key": "DA_FighterFlightII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-slayer-viego",
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Kämpfer oder Assassinen im Endboard",
+   "en": "Several Fighters or Assassins in your final board"
+  },
+  "de": "Setze voll auf Nahkämpfer und baue Heilung oder Schutz auf den Carry.",
+  "en": "Commit to melee units and build healing or defense on your carry."
+ },
+ {
+  "key": "DA_Elise19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-bite-marks-elise"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Frühe Elise-Kopien und AP-Items",
+   "en": "Early Elise copies and AP items"
+  },
+  "de": "Rolle früh auf Elise 3 und gib ihr die besten AP-Items.",
+  "en": "Roll early for Elise 3 and give her your best AP items."
+ },
+ {
+  "key": "DA_Renegade19_HighRolling",
+  "art": "emblem",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Renegades früh aktiv und Krit-Items",
+   "en": "Renegades active early plus crit items"
+  },
+  "de": "Lass Renegades mit Krit-Items die Kills holen und rolle auf Qiyana und Samira.",
+  "en": "Let crit Renegades take the kills and reroll for Qiyana and Samira."
+ },
+ {
+  "key": "DA_ReunionShowI",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Board ist noch offen für eine neue Richtung",
+   "en": "Board still flexible enough to pivot"
+  },
+  "de": "Baue die Champions ein, wenn sie passen, sonst verkaufe sie für Gold.",
+  "en": "Field the champions if they fit, otherwise sell them for gold."
+ },
+ {
+  "key": "DA_ReunionShowII",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Board ist noch offen für eine neue Richtung",
+   "en": "Board still flexible enough to pivot"
+  },
+  "de": "Nutze das Paket als neuen Kern oder mach die unpassenden Champions zu Gold.",
+  "en": "Use the bundle as a new core or turn the misfits into gold."
+ },
+ {
+  "key": "DA_CritQuintessencePlus",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Nutze das Gold sofort für Zinsen, ein Level oder wichtige Upgrades.",
+  "en": "Put the gold straight into interest, a level or key upgrades."
+ },
+ {
+  "key": "DA_TankApprentice",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Dir fehlen noch Items für die Frontline",
+   "en": "You still lack frontline items"
+  },
+  "de": "Baue damit deinen Haupttank fertig und spare Karussells für Carry-Items.",
+  "en": "Finish your main tank with these and save carousels for carry items."
+ },
+ {
+  "key": "DA_FighterApprentice",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-sad-sax"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Handschuh und Weste passen zu deinen Items",
+   "en": "Glove and vest fit your item plan"
+  },
+  "de": "Plane Handschuh und Weste fest für deinen Nahkämpfer oder Tank ein.",
+  "en": "Plan the glove and vest into your melee carry or tank items."
+ },
+ {
+  "key": "DA_MarksmanApprentice",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ad-juggs-vayne",
+   "set-19-lifeguard-on-duty-renekton",
+   "set-19-punch-line-sett"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Dein Carry nutzt AD oder Angriffstempo",
+   "en": "Your carry uses AD or attack speed"
+  },
+  "de": "Baue den Bogen gleich ein und halte einen Platz für das spätere Schwert frei.",
+  "en": "Slam the bow now and keep a slot open for the sword that comes later."
+ },
+ {
+  "key": "DA_CasterApprentice",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-ahri-alune",
+   "set-19-hyperpop-reroll",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Dein Carry ist ein Magier",
+   "en": "Your carry is a caster"
+  },
+  "de": "Nutze die Träne für ein Mana-Item und den Stab danach für AP-Schaden.",
+  "en": "Use the Tear for a mana item, then the Rod for AP damage."
+ },
+ {
+  "key": "DA_CheatCode",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-vayne-graves",
+   "set-19-ionic-spazz",
+   "set-19-max-cap-aphelios"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Lies den Code zu Beginn jeder Stage und erfülle ihn ohne große Verluste.",
+  "en": "Read the code at each stage start and finish it without hurting your board."
+ },
+ {
+  "key": "DA_Kennen19_HeroAugment",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Kennen kommt früh an Items und Kills",
+   "en": "Kennen gets items and kills early"
+  },
+  "de": "Gib Kennen sofort Items, sammle früh Kills und rolle ihn auf 3 Sterne.",
+  "en": "Itemize Kennen now, stack kills early and roll him to 3 stars."
+ },
+ {
+  "key": "DA_CheatCodeGold",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-ionic-spazz",
+   "set-19-max-cap-aphelios",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Erledige jeden Code zügig und richte dein Endboard nach den Belohnungen aus.",
+  "en": "Clear each code quickly and shape your final board around the rewards."
+ },
+ {
+  "key": "DA_CheatCodePrismatic",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-ionic-spazz",
+   "set-19-max-cap-aphelios",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Plane jede Stage um den Code herum, denn verpasste Belohnungen tun weh.",
+  "en": "Plan every stage around the code, since missed rewards cost you a lot."
+ },
+ {
+  "key": "DA_GoodFOURtune",
+  "art": "units",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Deine Items passen zu einem 4-Kosten-Carry",
+   "en": "Your items fit a 4-cost carry"
+  },
+  "de": "Nimm den Carry, der zu deinen Items passt, und level mit dem Gold auf 8.",
+  "en": "Pick the carry that fits your items and use the gold to reach level 8."
+ },
+ {
+  "key": "DA_GainGoldPlus",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Werde sofort stärker: Level 8 anpeilen oder deine Reroll-Carrys fertig rollen.",
+  "en": "Spike right away: push for level 8 or finish rolling your reroll carries."
+ },
+ {
+  "key": "DA_FeelingLuckyPlus",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Stecke das Gold direkt in dein nächstes Level oder fehlende Upgrades.",
+  "en": "Put the gold straight into your next level or missing upgrades."
+ },
+ {
+  "key": "DA_Omelas",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Schaden, bevor die Puppe fällt",
+   "en": "Enough damage before the dummy falls"
+  },
+  "de": "Stell die Puppe geschützt auf und baue vor allem Schaden für schnelle Kämpfe.",
+  "en": "Keep the dummy protected and favor damage items to win fights fast."
+ },
+ {
+  "key": "DA_KnowledgeDownloadI",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Du willst über Level 7 hinaus",
+   "en": "You plan to go past level 7"
+  },
+  "de": "Geh früher auf Level 8 und rolle dort mit dem gesparten Gold.",
+  "en": "Reach level 8 sooner and roll there with the gold you saved."
+ },
+ {
+  "key": "DA_KnowledgeDownloadII",
+  "art": "xp",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben und Gold für hohe Level",
+   "en": "Enough health and gold for high levels"
+  },
+  "de": "Stabilisiere dich kurz auf 8 und zieh dann weiter auf Level 9.",
+  "en": "Stabilize briefly on 8, then keep pushing to level 9."
+ },
+ {
+  "key": "DA_BundleOShroomsSilver",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-kda-reroll",
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Heb die Pilze auf, bis du sie beim Rollen oder für ein Level brauchst.",
+  "en": "Hold the mushrooms until you need them for a rolldown or a level."
+ },
+ {
+  "key": "DA_BundleOShroomsGold",
+  "art": "eco",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-kda-reroll",
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Leg dich auf einen Plan fest und nutze die Pilze gesammelt für Rolls oder XP.",
+  "en": "Commit to one plan and spend the mushrooms together on rolls or XP."
+ },
+ {
+  "key": "DA_Pentakill19_GatheringStorm",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-pentakayle",
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Pentakill ab Stage 2 durchgehend aktiv",
+   "en": "Pentakill active from stage 2 onward"
+  },
+  "de": "Aktiviere Pentakill sofort und stapele Leben auf Champions, die bleiben.",
+  "en": "Turn on Pentakill now and stack health on units you will keep."
+ },
+ {
+  "key": "DA_Augment19_Heartsteel_BigSolo",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-kaynarina",
+   "set-19-punch-line-sett"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Du spielst Heartsteel bis zum Ende",
+   "en": "You play Heartsteel to the end"
+  },
+  "de": "Spiele Heartsteel direkt und gib deinen Biases die wichtigsten Items.",
+  "en": "Play Heartsteel right away and put your key items on your Biases."
+ },
+ {
+  "key": "DA_TheDrop",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-hes-electric-kennen",
+   "set-19-bite-marks-elise"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline hält länger als 12 Sekunden",
+   "en": "Frontline lasts longer than 12 seconds"
+  },
+  "de": "Verstärke deine Tanks, damit die Kämpfe lange genug dauern.",
+  "en": "Strengthen your tanks so fights last long enough."
+ },
+ {
+  "key": "DA_TheDropGold",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline hält länger als 12 Sekunden",
+   "en": "Frontline lasts longer than 12 seconds"
+  },
+  "de": "Baue zuerst eine zähe Frontline und gewinne die Kämpfe nach dem Effekt.",
+  "en": "Build a sturdy frontline first and win fights after the effect lands."
+ },
+ {
+  "key": "DA_ThreeStepsAhead",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben für drei Niederlagen",
+   "en": "Enough health to take three losses"
+  },
+  "de": "Verliere knapp statt hoch, spare Gold und baue dann um die 5-Kosten-Champions.",
+  "en": "Lose narrowly, save gold, then build around the 5-costs you receive."
+ },
+ {
+  "key": "DA_CountingStars",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll",
+   "set-19-hyperpop-reroll",
+   "set-19-kaynarina",
+   "set-19-jaxdd"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Mehrere günstige Champions auf 3 Sterne",
+   "en": "Several cheap champions to 3-star"
+  },
+  "de": "Rolle mehrere billige Champions auf 3 Sterne und finanziere so den nächsten.",
+  "en": "3-star several cheap units and let each one help fund the next."
+ },
+ {
+  "key": "DA_ZZRotAugment",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Gib das Portal einem Frontliner und nutze die Brut als zusätzlichen Puffer.",
+  "en": "Put the portal on a frontliner and use the spawn as an extra buffer."
+ },
+ {
+  "key": "DA_LevelUp",
+  "art": "xp",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap",
+   "set-19-goth-baddie",
+   "set-19-vlad-romance",
+   "set-19-max-cap-aphelios"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Du steckst dein Gold in XP statt in Rolls",
+   "en": "You spend gold on XP instead of rolls"
+  },
+  "de": "Kaufe regelmäßig XP, rolle wenig und spiele auf ein Level-9-Board.",
+  "en": "Buy XP regularly, roll little and aim for a level 9 board."
+ },
+ {
+  "key": "DA_HedgeFund",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap",
+   "set-19-goth-baddie",
+   "set-19-vlad-romance",
+   "set-19-max-cap-aphelios"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Du kannst lange auf viel Gold sitzen",
+   "en": "You can sit on a big bank for a while"
+  },
+  "de": "Spare Richtung 100 Gold und bezahle hohe Level aus den Zinsen.",
+  "en": "Save toward 100 gold and pay for high levels with the interest."
+ },
+ {
+  "key": "DA_WorththeWait",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Der 1-Kosten-Champion passt in dein Board",
+   "en": "The 1-cost champion fits your board"
+  },
+  "de": "Baue um den Champion herum, er wird ohne viele Rolls 3 Sterne.",
+  "en": "Build around the champion, it reaches 3 stars without many rolls."
+ },
+ {
+  "key": "DA_WorththeWaitII",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Der 2-Kosten-Champion passt in dein Board",
+   "en": "The 2-cost champion fits your board"
+  },
+  "de": "Plane den Champion als festen Kern ein und rolle nur für seine Partner.",
+  "en": "Make the champion a fixed core and roll only for its partners."
+ },
+ {
+  "key": "DA_PatientStudy",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-ionic-spazz",
+   "set-19-swiftstriker-graves",
+   "set-19-graves-juggs"
+  ],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Lass die XP für dich arbeiten, spare Gold und erreiche Level 8 früher.",
+  "en": "Let the free XP work, save your gold and hit level 8 earlier."
+ },
+ {
+  "key": "DA_BuriedTreasuresIII",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-vayne-graves",
+   "set-19-ionic-spark",
+   "set-19-ionic-spazz"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Baue früh starke Items, halte deine Serie und wähle die Comp nach den Teilen.",
+  "en": "Slam strong items early, streak, and pick your comp from what drops."
+ },
+ {
+  "key": "DA_GlassCannon_Gold",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-backstage-access",
+   "set-19-malzahar-prodigy",
+   "set-19-sad-senna"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry in der letzten Reihe, stabile Frontline",
+   "en": "Back row carry and a solid frontline"
+  },
+  "de": "Stell nur Schadens-Champions in die letzte Reihe und alle anderen davor.",
+  "en": "Keep only damage dealers in the back row and move everyone else up."
+ },
+ {
+  "key": "DA_ItemGrabBag",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Leg das Item sofort an und lass es deine frühe Richtung mitbestimmen.",
+  "en": "Equip the item right away and let it guide your early direction."
+ },
+ {
+  "key": "DA_CalledShot",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Starkes Board, das sofort Runden gewinnt",
+   "en": "Strong board that wins rounds right away"
+  },
+  "de": "Investiere früh in Stärke und halte die Siegesserie durch Stage 2.",
+  "en": "Invest in early strength and hold the win streak through stage 2."
+ },
+ {
+  "key": "DA_GlassCannon_Silver",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-malzahar-prodigy",
+   "set-19-firestarter",
+   "set-19-jugg-karthus"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry in der letzten Reihe, stabile Frontline",
+   "en": "Back row carry and a solid frontline"
+  },
+  "de": "Lass den Carry ganz hinten und zieh Supports eine Reihe nach vorn.",
+  "en": "Leave your carry at the very back and move supports up one row."
+ },
+ {
+  "key": "DA_HeroicGrabBag",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-jaxdd",
+   "set-19-slayer-viego",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Günstiger Carry, den du auf 3 Sterne bringst",
+   "en": "A cheap carry you want at 3 stars"
+  },
+  "de": "Heb die Duplikatoren für die letzten Kopien deines Reroll Carrys auf.",
+  "en": "Save the duplicators for the last copies of your reroll carry."
+ },
+ {
+  "key": "DA_HeroicGrabBagPlus",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-slayer-viego",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Schon mehrere Kopien deines Reroll Carrys",
+   "en": "Several copies of your reroll carry already"
+  },
+  "de": "Roll auf deinen Carry und schließ den dritten Stern mit den Duplikatoren ab.",
+  "en": "Roll for your carry and finish the third star with the duplicators."
+ },
+ {
+  "key": "DA_HeroicGrabBagPlusPlus",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-slayer-viego",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Carry steht kurz vor 3 Sternen",
+   "en": "Carry is close to 3 stars"
+  },
+  "de": "Steck das Gold sofort in Rolls und mach deinen Carry jetzt auf 3 Sterne.",
+  "en": "Put the gold into rolls right away and hit your 3 star carry now."
+ },
+ {
+  "key": "DA_InvestmentStrategy",
+  "art": "eco",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-jugg-karthus"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Früh hohe Zinsen und Frontline, die lange bleibt",
+   "en": "High interest early and a frontline you keep"
+  },
+  "de": "Spar früh auf maximale Zinsen, roll nur den Überschuss und behalte deine Tanks.",
+  "en": "Reach max interest early, roll only the excess and keep the same tanks."
+ },
+ {
+  "key": "DA_OneBuffTwoBuff",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-sona-max-cap",
+   "set-19-foxtrot-ahri"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carrys, die Red Buff und Blue Buff nutzen",
+   "en": "Carries that use Red Buff and Blue Buff"
+  },
+  "de": "Leg beide Buffs auf passende Carrys und dupliziere dein wichtigstes Upgrade.",
+  "en": "Slot both buffs on fitting carries and duplicate your key upgrade."
+ },
+ {
+  "key": "DA_PortableForge",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-jaxdd",
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Carry oder Tank, der Artefakte gut nutzt",
+   "en": "A carry or tank that uses artifacts well"
+  },
+  "de": "Nimm das Artefakt für deinen Hauptcarry und bau die Comp darum herum.",
+  "en": "Pick the artifact for your main carry and build the comp around it."
+ },
+ {
+  "key": "DA_SilverSpoon",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Nutz den Levelvorsprung für eine Siegesserie und geh zügig auf Level 8.",
+  "en": "Use the level lead to win streak and head to level 8 quickly."
+ },
+ {
+  "key": "DA_CalculatedLoss",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schwacher Start, der eine Niederlagenserie erlaubt",
+   "en": "A weak opener that can lose streak"
+  },
+  "de": "Verlier früh knapp, sammle Gold und stabilisiere dich auf Level 8.",
+  "en": "Lose early fights narrowly, stack gold and stabilise on level 8."
+ },
+ {
+  "key": "DA_RollingForDays",
+  "art": "reroll",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Du bist auf dem Level, auf dem du rollen willst",
+   "en": "You are on the level you want to roll at"
+  },
+  "de": "Heb die Rolls für dein Ziellevel auf und such dort deine wichtigsten Units.",
+  "en": "Hold the rolls until your target level, then dig for your key units."
+ },
+ {
+  "key": "DA_LatentForge",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-jaxdd",
+   "set-19-beach-rock",
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Spiel normal weiter und halte einen Itemplatz für das Artefakt frei.",
+  "en": "Play your normal game and keep an item slot open for the artifact."
+ },
+ {
+  "key": "DA_IronAssets",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Hol dir die fehlende Komponente und bau früh ein starkes Item.",
+  "en": "Grab the component you are missing and slam a strong item early."
+ },
+ {
+  "key": "DA_InvestedPlus",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Leben, um über 50 Gold zu bleiben",
+   "en": "Enough health to stay above 50 gold"
+  },
+  "de": "Halte bis zu 80 Gold, nutz die Gratisrolls und level mit dem Überschuss.",
+  "en": "Hold up to 80 gold, use the free rolls and level with the excess."
+ },
+ {
+  "key": "DA_InvestedPlusPlus",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Stabiles Board, damit das Gold liegen bleibt",
+   "en": "A stable board so the gold can sit"
+  },
+  "de": "Bleib nahe 80 Gold, roll gratis mit und zieh dann auf Level 9.",
+  "en": "Stay near 80 gold, take the free rolls and then push level 9."
+ },
+ {
+  "key": "DA_HealingOrbsI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Schaden für schnelle erste Kills",
+   "en": "Enough damage to get early kills"
+  },
+  "de": "Stell deine Carrys nah an die Tanks, damit Kills beide am Leben halten.",
+  "en": "Keep carries near your tanks so kills help both stay alive."
+ },
+ {
+  "key": "DA_HealingOrbsII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Robuste Frontline und verlässliche Kills",
+   "en": "Sturdy frontline and reliable kills"
+  },
+  "de": "Spiel lange Kämpfe mit dicker Frontline und schalte Gegner einzeln aus.",
+  "en": "Play long fights with a thick frontline and pick enemies off one by one."
+ },
+ {
+  "key": "DA_ShoppingSpree",
+  "art": "xp",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Steck dein Gold in Level und such mit den Gratisrolls nach Upgrades.",
+  "en": "Spend gold on levels and let the free rolls find your upgrades."
+ },
+ {
+  "key": "DA_SwordOverflow",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-xayah-flex",
+   "set-19-jhin-flex",
+   "set-19-slayer-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AD Carry, der Schwertitems will",
+   "en": "An AD carry that wants sword items"
+  },
+  "de": "Leg dich auf einen AD Carry fest und hol Partnerkomponenten vom Karussell.",
+  "en": "Commit to an AD carry and take partner components from carousel."
+ },
+ {
+  "key": "DA_TradeSector",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-ashe-lulu",
+   "set-19-kda-reroll",
+   "set-19-firestarter"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Nutz jede Runde den Gratisroll, sammle Paare und bleib dabei auf Zinsen.",
+  "en": "Use the free roll every round, collect pairs and keep your interest."
+ },
+ {
+  "key": "DA_UpwardMobility",
+  "art": "xp",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap",
+   "set-19-gu-damage"
+  ],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Kauf konsequent XP und zieh vor der Lobby auf die hohen Level.",
+  "en": "Keep buying XP and reach the high levels ahead of the lobby."
+ },
+ {
+  "key": "DA_InvestmentStrategyI",
+  "art": "eco",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-jugg-karthus"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Früh 50 Gold und Units, die lange bleiben",
+   "en": "50 gold early and units you keep"
+  },
+  "de": "Geh schnell auf 50 Gold, roll langsam darüber und behalte dieselben Units.",
+  "en": "Hit 50 gold fast, slow roll above it and keep the same units."
+ },
+ {
+  "key": "DA_CaretakersFavor",
+  "art": "item",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Level zügig bis 8 und wähl jede Komponente passend zu deinem Carry.",
+  "en": "Level briskly to 8 and pick each component to suit your carry."
+ },
+ {
+  "key": "DA_YoungAndWildAndFree",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Hol dir auf jedem Karussell genau die Komponente, die deinem Carry fehlt.",
+  "en": "Take exactly the component your carry is missing on every carousel."
+ },
+ {
+  "key": "DA_BeltOverflow",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Tanks, die viele Gürtelitems tragen können",
+   "en": "Tanks that can hold many belt items"
+  },
+  "de": "Verteil die Gürtel auf deine Frontline und such Carryitems am Karussell.",
+  "en": "Spread the belts on your frontline and get carry items from carousel."
+ },
+ {
+  "key": "DA_PrismaticTicket",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-ashe-lulu",
+   "set-19-kda-reroll",
+   "set-19-hyperpop-reroll",
+   "set-19-lucian-ez"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Ein Plan, bei dem du viel rollst",
+   "en": "A plan where you roll a lot"
+  },
+  "de": "Spar Gold an, roll dann viel und bring mehrere Units auf 3 Sterne.",
+  "en": "Build up gold, then roll a lot and take several units to 3 stars."
+ },
+ {
+  "key": "DA_PatienceIsAVirtue",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Disziplin, Runden ohne Kauf auszulassen",
+   "en": "Discipline to skip buying in some rounds"
+  },
+  "de": "Kauf nur Units deiner Comp und nimm sonst den Gratisroll mit.",
+  "en": "Buy only units for your comp and otherwise collect the free roll."
+ },
+ {
+  "key": "DA_LivingForge",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-jaxdd",
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Gib dem Carry das erste Artefakt und halte Plätze für die nächsten frei.",
+  "en": "Give your carry the first artifact and keep slots open for the next ones."
+ },
+ {
+  "key": "DA_Epoch",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bleib im Tempo vorn, spar Gold und nutz die Rolls zu jedem Stagebeginn.",
+  "en": "Stay ahead on tempo, save gold and use the rolls at each stage start."
+ },
+ {
+  "key": "DA_EpochPlus",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Nimm die XP als Vorsprung und geh früh auf Level 8 für deinen Carry.",
+  "en": "Use the XP as a head start and hit level 8 early for your carry."
+ },
+ {
+  "key": "DA_WandOverflow",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-ahri-yuumi",
+   "set-19-malzahar-prodigy",
+   "set-19-ahri-alune"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AP Carry, der Stabitems will",
+   "en": "An AP carry that wants rod items"
+  },
+  "de": "Leg dich auf einen AP Carry fest und hol Partnerkomponenten vom Karussell.",
+  "en": "Commit to an AP carry and take partner components from carousel."
+ },
+ {
+  "key": "DA_Kingslayer",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Board, das jetzt Kämpfe gewinnt",
+   "en": "A board that wins fights right now"
+  },
+  "de": "Mach dein Board sofort stark und besiege Gegner mit mehr Leben als du.",
+  "en": "Strengthen your board now and beat players who have more health than you."
+ },
+ {
+  "key": "DA_CookingPot",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-heartsteel",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein nützliches Emblem und ein fester Haupttank",
+   "en": "A useful emblem and a main tank you keep"
+  },
+  "de": "Bau früh ein Emblem und stell den Träger direkt neben deinen Haupttank.",
+  "en": "Build an emblem early and place its holder right beside your main tank."
+ },
+ {
+  "key": "DA_RadiantRelic",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-dig-on-this-jazz",
+   "set-19-lifeguard-on-duty-renekton"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Nimm das beste Item für deinen Carry und verschieb es später per Entferner.",
+  "en": "Take the best item for your carry and move it later with the remover."
+ },
+ {
+  "key": "DA_HardBargain",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-gu-damage"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Eine Comp, die mit zufälligen Items klarkommt",
+   "en": "A comp that copes with random items"
+  },
+  "de": "Nutz das Karussellgold zum Leveln und bleib bei deinen Items flexibel.",
+  "en": "Use the carousel gold to level and stay flexible with your items."
+ },
+ {
+  "key": "DA_Min_Max",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Bau sofort starke Items und verteil sie mit dem Entferner später neu.",
+  "en": "Slam strong items now and rearrange them later with the remover."
+ },
+ {
+  "key": "DA_FocusedFire",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-vayne-graves",
+   "set-19-ad-juggs-vayne",
+   "set-19-slayer-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AD Carrys als Hauptschaden",
+   "en": "AD carries as your main damage"
+  },
+  "de": "Spiel AD Carrys hinter stabilen Tanks, damit der Kampf lange dauert.",
+  "en": "Play AD carries behind solid tanks so the fight goes long."
+ },
+ {
+  "key": "DA_ExtraBuckles",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline, die viel Schaden schluckt",
+   "en": "A frontline that soaks a lot of damage"
+  },
+  "de": "Stell früh viele Tanks auf, damit die zwei weiteren Gürtel schnell kommen.",
+  "en": "Field plenty of tanks early so the two extra belts arrive soon."
+ },
+ {
+  "key": "DA_MakeshiftArmorI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Frontliner ohne Items",
+   "en": "Several frontliners without items"
+  },
+  "de": "Bündel Items auf wenigen Carrys und lass Nebentanks bewusst leer.",
+  "en": "Stack items on a few carries and leave your side tanks empty."
+ },
+ {
+  "key": "DA_MakeshiftArmorII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Frontliner ohne Items",
+   "en": "Several frontliners without items"
+  },
+  "de": "Gib deine Items den Carrys und stell itemlose Tanks in die erste Reihe.",
+  "en": "Give your items to carries and put itemless tanks in the front row."
+ },
+ {
+  "key": "DA_CryMeARiver",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-ahri-alune",
+   "set-19-foxtrot-ahri",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Caster und Frontline für über 12 Sekunden",
+   "en": "Casters and a frontline that lasts 12 seconds"
+  },
+  "de": "Spiel Caster hinter zäher Frontline und bau aus der Träne ein Manaitem.",
+  "en": "Play casters behind a tough frontline and turn the Tear into a mana item."
+ },
+ {
+  "key": "DA_BandOfThieves",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Gib die Handschuhe einer starken Unit ohne Items und spar Komponenten.",
+  "en": "Put the gloves on a strong unit without items and save your components."
+ },
+ {
+  "key": "DA_BandOfThievesII",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Diebeshandschuhe früh auf zwei solide Units legen und Leben sparen.",
+  "en": "Put the gloves on two sturdy units early and protect your health."
+ },
+ {
+  "key": "DA_BandOfThievesIIPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-backstage-access"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Handschuhe auf Nebencarrys, eigene Komponenten für den Hauptcarry nutzen.",
+  "en": "Gloves go on side carries, your own components go to the main carry."
+ },
+ {
+  "key": "DA_BandOfThievesIIPlusPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Hauptcarry hat schon seine Items",
+   "en": "Main carry already has its items"
+  },
+  "de": "Handschuhe sofort auf starke Units ohne Items verteilen und stabilisieren.",
+  "en": "Hand the gloves to strong units without items right away and stabilize."
+ },
+ {
+  "key": "DA_GroupHugI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-slayer-viego",
+   "set-19-bite-marks-elise",
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Team, das eng zusammen stehen kann",
+   "en": "A team that can stand close together"
+  },
+  "de": "Team als dichten Block stellen, Tanks in die Mitte mit vielen Nachbarn.",
+  "en": "Position as a tight block, with tanks in the middle touching many allies."
+ },
+ {
+  "key": "DA_GroupHugII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-slayer-viego",
+   "set-19-bite-marks-elise",
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Team, das eng zusammen stehen kann",
+   "en": "A team that can stand close together"
+  },
+  "de": "Alle eng aneinander stellen und Tankitems mit viel Leben bevorzugen.",
+  "en": "Clump everyone together and favour tank items that give plenty of health."
+ },
+ {
+  "key": "DA_BacklineBlueprint",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Den 3 Kosten Champion als Carry testen und seine Klasse ums Emblem bauen.",
+  "en": "Try the 3 cost as your carry and build its class around the emblem."
+ },
+ {
+  "key": "DA_GoldenEgg",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Viel Leben und ein stabiles Board",
+   "en": "High health and a stable board"
+  },
+  "de": "Board sofort stärken, Kämpfe gewinnen und bis zum Schlüpfen überleben.",
+  "en": "Strengthen your board now, win fights and survive until the egg opens."
+ },
+ {
+  "key": "DA_TradeSectorPlus",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-dig-on-this-jazz"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Jede Runde gratis rollen, Paare halten und auf 3 Sterne hinarbeiten.",
+  "en": "Use the free roll each round, hold pairs and work towards 3 stars."
+ },
+ {
+  "key": "DA_BackupBows",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-ad-juggs-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der von Angriffstempo lebt",
+   "en": "A carry that wants attack speed"
+  },
+  "de": "Bogen früh verbauen und schnelle Angreifer spielen, damit mehr folgen.",
+  "en": "Build the bow early and field fast attackers to unlock the next ones."
+ },
+ {
+  "key": "DA_CarveAPath",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-sad-senna",
+   "set-19-lucian-ez",
+   "set-19-goth-baddie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry mit physischem Schaden",
+   "en": "A carry dealing physical damage"
+  },
+  "de": "Früh ein Schwertitem bauen und durchgehend auf AD Schaden setzen.",
+  "en": "Slam a sword item early and stick with AD damage all the way."
+ },
+ {
+  "key": "DA_LuckyGloves",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Aus beiden Handschuhen Diebeshandschuhe bauen und auf Carrys legen.",
+  "en": "Turn both gloves into Thief's Gloves and put them on carries."
+ },
+ {
+  "key": "DA_LuckyGlovesPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Weitere Handschuhe oder freie Itemträger",
+   "en": "More gloves or units with free item slots"
+  },
+  "de": "Sofort Diebeshandschuhe bauen, den dritten Handschuh später ergänzen.",
+  "en": "Craft Thief's Gloves now and plan a spot for the third glove."
+ },
+ {
+  "key": "DA_MoneyHungry_NotBroken",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-rock-idol",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Zinsen hoch halten und das Extragold in schnelle Level stecken.",
+  "en": "Keep your interest high and spend the extra gold on faster levels."
+ },
+ {
+  "key": "DA_MoneyHungryPlus",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Sofort auf 50 Gold kommen, dann früh Level 8 für 4 Kosten Carrys.",
+  "en": "Reach 50 gold right away, then go early level 8 for 4 cost carries."
+ },
+ {
+  "key": "DA_MoneyMonsoon",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Genug Leben für ein langes Spiel",
+   "en": "Enough health for a long game"
+  },
+  "de": "Auf 8 kurz stabilisieren, dann mit dem Dauergold auf Level 9 ziehen.",
+  "en": "Stabilize briefly on 8, then use the steady income to push level 9."
+ },
+ {
+  "key": "DA_Slammin",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-swiftstriker-graves",
+   "set-19-max-cap-aphelios",
+   "set-19-graves-juggs"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Items sofort verbauen statt sparen",
+   "en": "Willing to slam items instead of saving"
+  },
+  "de": "Jedes Item direkt anlegen, Bank leer halten und schneller leveln.",
+  "en": "Equip every item at once, keep the item bench empty and level faster."
+ },
+ {
+  "key": "DA_SlamminPlus",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Items sofort verbauen statt sparen",
+   "en": "Willing to slam items instead of saving"
+  },
+  "de": "Levelvorsprung nutzen, Items immer ausrüsten und früh auf 8 gehen.",
+  "en": "Use the level lead, always equip your items and head to 8 early."
+ },
+ {
+  "key": "DA_CraftedCrafting",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-kda-reroll"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Items dann bauen, wenn du auf deinem Reroll Level Kopien suchst.",
+  "en": "Craft items when you sit on your reroll level and hunt for copies."
+ },
+ {
+  "key": "DA_PandorasItemsI",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Unpassende Items auf der Bank lassen, bis die richtigen erscheinen.",
+  "en": "Leave bad items on the bench until they turn into the right ones."
+ },
+ {
+  "key": "DA_PandorasItemsIII",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Radiant Item auf der Bank wechseln lassen, bis es zum Carry passt.",
+  "en": "Let the Radiant item change on the bench until it suits your carry."
+ },
+ {
+  "key": "DA_SalvageBin",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Früh Items auf Übergangsunits legen, später verkaufen und neu bauen.",
+  "en": "Slam items on early units, then sell them later and rebuild."
+ },
+ {
+  "key": "DA_SalvageBinPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Itemhalter beim Wechsel verkaufen und die Teile für den Endcarry nutzen.",
+  "en": "Sell item holders when you pivot and reuse the parts on your final carry."
+ },
+ {
+  "key": "DA_ClearMind",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Verzicht auf Paare auf der Bank",
+   "en": "Giving up pairs on your bench"
+  },
+  "de": "Championbank vor Kampfende leeren und den XP Vorsprung mitnehmen.",
+  "en": "Clear your champion bench before combat ends and enjoy the XP lead."
+ },
+ {
+  "key": "DA_CelestialBlessingI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry ohne eigenes Heilitem",
+   "en": "A carry without a healing item"
+  },
+  "de": "Heilitems beim Carry weglassen und dafür mehr Schaden bauen.",
+  "en": "Skip healing items on your carry and build more damage instead."
+ },
+ {
+  "key": "DA_CelestialBlessingII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry ohne eigenes Heilitem",
+   "en": "A carry without a healing item"
+  },
+  "de": "Auf Kämpfer mit viel Schaden setzen, die Heilung kommt vom Augment.",
+  "en": "Lean on high damage fighters and let the augment cover the healing."
+ },
+ {
+  "key": "DA_CelestialBlessingIII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry ohne eigenes Heilitem",
+   "en": "A carry without a healing item"
+  },
+  "de": "Einen Nahkampfcarry voll auf Schaden bauen, der Schild hält ihn am Leben.",
+  "en": "Go full damage on a melee carry, the big shield keeps it alive."
+ },
+ {
+  "key": "DA_AdvancedLoan",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-heartsteel",
+   "set-19-rock-idol",
+   "set-19-max-cap-aphelios"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Früh Zinsen sichern, Tempo beim Leveln machen und auf 8 stark werden.",
+  "en": "Lock in early interest, level ahead of the lobby and spike on 8."
+ },
+ {
+  "key": "DA_AdvancedLoanPlus",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-heartsteel",
+   "set-19-rock-idol",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Gold in schnelles Level 8 stecken und dort 4 Kosten Carrys suchen.",
+  "en": "Put the gold into a quick level 8 and look for 4 cost carries there."
+ },
+ {
+  "key": "DA_Pilfer",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Board, das jede Runde Kills schafft",
+   "en": "A board that gets kills every round"
+  },
+  "de": "Bankplatz freihalten, passende Kopien behalten und den Rest verkaufen.",
+  "en": "Keep a bench slot open, hold useful copies and sell the rest."
+ },
+ {
+  "key": "DA_TeamBuilding",
+  "art": "units",
+  "richtung": "reroll",
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Duplikatoren für die letzten Kopien deines Reroll Carrys aufheben.",
+  "en": "Save the duplicators for the last copies of your reroll carry."
+ },
+ {
+  "key": "DA_RadiantRascal",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Auf eine starke Unit ohne Items legen, der Hauptcarry behält seine.",
+  "en": "Give it to a strong unit without items, your main carry keeps its own."
+ },
+ {
+  "key": "DA_HardCommit",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Emblem einer spielbaren Eigenschaft",
+   "en": "An emblem for a playable trait"
+  },
+  "de": "Dich früh auf die Eigenschaft festlegen und die Gratisunits einbauen.",
+  "en": "Settle on the trait early and work the free units into your board."
+ },
+ {
+  "key": "DA_GainGold",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Zinsen auffüllen oder sofort leveln, je nachdem was dein Board braucht.",
+  "en": "Fill up interest or level at once, depending on what your board needs."
+ },
+ {
+  "key": "DA_LateGameSpecialist",
+  "art": "eco",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-goth-baddie",
+   "set-19-sona-max-cap",
+   "set-19-vlad-romance"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben und Gold für Level 9",
+   "en": "Enough health and gold to reach level 9"
+  },
+  "de": "Wenig rollen, Level 9 ansteuern und das Gold in 5 Kosten Units stecken.",
+  "en": "Roll little, aim for level 9 and spend the payout on 5 cost units."
+ },
+ {
+  "key": "DA_SmallGrabBag",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-dig-on-this-jazz",
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Fehlendes Carryitem fertig bauen oder ein Tankitem sofort anlegen.",
+  "en": "Finish the missing carry item or slam a tank item straight away."
+ },
+ {
+  "key": "DA_ForgeAFriend",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "1 Kosten Unit, die ins Team passt",
+   "en": "A 1 cost unit that fits your team"
+  },
+  "de": "Keinen anderen 1 Kosten Champion kaufen, bis der richtige im Shop liegt.",
+  "en": "Buy no other 1 cost champion until the right one shows up in your shop."
+ },
+ {
+  "key": "DA_HoldTheLine",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-ad-juggs-vayne",
+   "set-19-ahri-alune",
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Breite Frontline und Carrys hinten",
+   "en": "A wide frontline and backline carries"
+  },
+  "de": "Vorne möglichst viele Units aufstellen, hinten ein bis zwei Carrys.",
+  "en": "Fill the front row with units and keep one or two carries in the back."
+ },
+ {
+  "key": "DA_FindYourCenter",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Nahkampfcarry oder starker Haupttank",
+   "en": "A melee carry or a strong main tank"
+  },
+  "de": "Deinen besten Kämpfer oder Tank vorne in die Mitte stellen.",
+  "en": "Place your best fighter or tank in the middle of the front row."
+ },
+ {
+  "key": "DA_LegionOfThrees",
+  "art": "emblem",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-malzahar-prodigy",
+   "set-19-sad-senna",
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Team mit vielen 3 Kosten Champions",
+   "en": "A team with many 3 cost champions"
+  },
+  "de": "Auf Level 7 nach 3 Kosten Carrys rollen und das Emblem immer nutzen.",
+  "en": "Roll for 3 cost carries on level 7 and always have the emblem equipped."
+ },
+ {
+  "key": "DA_BirthdayReunion",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-goth-baddie",
+   "set-19-vlad-romance"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben und Gold für Level 9",
+   "en": "Enough health and gold to reach level 9"
+  },
+  "de": "Mit der starken 2 Kosten Unit Leben sparen und Level 9 ansteuern.",
+  "en": "Use the strong 2 cost unit to save health and make level 9 your goal."
+ },
+ {
+  "key": "DA_TacticiansKitchen",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Baue um dein Emblem und plane den Extraplatz durch den Umhang früh ein.",
+  "en": "Build around your emblem and plan early for the extra slot from the Cape."
+ },
+ {
+  "key": "DA_Flexible",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Bereitschaft, die Comp nach Emblemen zu wechseln",
+   "en": "Willingness to pivot around your emblems"
+  },
+  "de": "Bleib offen, verteile alle Embleme und wähle die Comp nach den besten davon.",
+  "en": "Stay open, keep every emblem equipped and pick your comp from the best ones."
+ },
+ {
+  "key": "DA_EpicRolldown",
+  "art": "reroll",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-ionic-spazz",
+   "set-19-jhin-flex",
+   "set-19-beach-rock"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Gold und Leben für Level 8",
+   "en": "Enough gold and health to reach level 8"
+  },
+  "de": "Spare Gold, geh zügig auf Level 8 und suche dort deine 4er Carrys.",
+  "en": "Save gold, push to level 8 and find your 4 cost carries there."
+ },
+ {
+  "key": "DA_LateGameScaling",
+  "art": "xp",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-goth-baddie",
+   "set-19-sona-max-cap",
+   "set-19-vlad-romance"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Stabiles frühes Board, um Leben zu sparen",
+   "en": "A stable early board to preserve health"
+  },
+  "de": "Halte deine Wirtschaft stark, geh auf Level 9 und spiele viele 5er Champions.",
+  "en": "Keep a strong economy, reach level 9 and field plenty of 5 cost champions."
+ },
+ {
+  "key": "DA_SoloPlate",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana",
+   "set-19-draven-kaisa",
+   "set-19-malzahar-prodigy",
+   "set-19-ashe-lulu"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Haupttank, der allein in seiner Reihe steht",
+   "en": "One main tank standing alone in its row"
+  },
+  "de": "Gib Gargoyle deinem Haupttank und lass den Rest seiner Reihe frei.",
+  "en": "Put Gargoyle on your main tank and leave the rest of that row empty."
+ },
+ {
+  "key": "DA_TwinGuardians",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Genau zwei starke Tanks in der ersten Reihe",
+   "en": "Exactly two strong tanks in the first row"
+  },
+  "de": "Stell genau zwei Tanks ganz nach vorn und alle anderen dahinter.",
+  "en": "Place exactly two tanks up front and everyone else behind them."
+ },
+ {
+  "key": "DA_PromisedProtection",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-xayah-flex"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Champion, der oft zaubern will",
+   "en": "A champion that wants to cast often"
+  },
+  "de": "Gib das Item einem Tank oder Caster, dessen Fähigkeit den Kampf prägt.",
+  "en": "Give the item to a tank or caster whose ability shapes the fight."
+ },
+ {
+  "key": "DA_CommerceCore",
+  "art": "reroll",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-ahri-yuumi",
+   "set-19-ionic-spazz",
+   "set-19-ahri-alune"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Suche sofort deine Carrys und nutze die Gratiswürfe jede Runde für Upgrades.",
+  "en": "Look for your carries right away, then use free rolls each round to upgrade."
+ },
+ {
+  "key": "DA_BodyguardTraining",
+  "art": "kampf",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-heartsteel",
+   "set-19-xayah-flex",
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Level zügig, denn jedes Level macht dein ganzes Team robuster.",
+  "en": "Level at a good pace, since every level toughens your whole team."
+ },
+ {
+  "key": "DA_SpeedyDoubleKill",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-ionic-spark",
+   "set-19-pentakayle",
+   "set-19-ad-juggs-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Carry, der Guinsoos gut nutzt",
+   "en": "A carry that uses Guinsoo's well"
+  },
+  "de": "Spiele früh stark um Guinsoos und nutze das späte Gold für dein Endboard.",
+  "en": "Play strong early around Guinsoo's and spend the late gold on your final board."
+ },
+ {
+  "key": "DA_ForgedInStrength",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-beach-rock",
+   "set-19-kaynarina"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Champion, der das Artefakt gut nutzt",
+   "en": "A champion that uses the artifact well"
+  },
+  "de": "Wähle den Carry passend zum Artefakt und stabilisiere, sobald der Rest kommt.",
+  "en": "Pick a carry that fits the artifact and stabilise once the second payout lands."
+ },
+ {
+  "key": "DA_SoulAwakening",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline, die mindestens 10 Sekunden hält",
+   "en": "A frontline that lasts at least 10 seconds"
+  },
+  "de": "Verstärke deine Frontline, damit deine Carrys die volle Wirkung erreichen.",
+  "en": "Strengthen your frontline so your carries reach the full bonus."
+ },
+ {
+  "key": "DA_FlowingTears",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-ashe-lulu"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Eine Comp, die mehrere Tränen verbaut",
+   "en": "A comp that can use several Tears"
+  },
+  "de": "Stell früh viele Caster auf und halte Plätze für weitere Tränenitems frei.",
+  "en": "Field plenty of casters early and save slots for more Tear items."
+ },
+ {
+  "key": "DA_TheGoldenDragon",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein starker Tank, der zwei Plätze wert ist",
+   "en": "A strong tank worth two team slots"
+  },
+  "de": "Gib Mogul's Mail deinem besten Tank und streiche den schwächsten Champion.",
+  "en": "Give Mogul's Mail to your best tank and cut your weakest champion."
+ },
+ {
+  "key": "DA_ShimmerscaleEssence",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-jazz-pentakill",
+   "set-19-pentakayle",
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Carry, der Gambler's Blade gut nutzt",
+   "en": "A carry that uses Gambler's Blade well"
+  },
+  "de": "Gib die Klinge früh einem Angriffscarry und spare die Rüstung für den Tank.",
+  "en": "Put the blade on an attacking carry early and the mail on your main tank later."
+ },
+ {
+  "key": "DA_SeraphimsStaff",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ashe-lulu",
+   "set-19-ap-juggs-yuumi",
+   "set-19-dancin-n-prancin-lillia"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AP Carry, der 110 % Fähigkeitsstärke erreicht",
+   "en": "An AP carry that can reach 110% Ability Power"
+  },
+  "de": "Gib den Stab deinem AP Carry und ergänze weitere Fähigkeitsstärke.",
+  "en": "Give the staff to your AP carry and add more Ability Power on top."
+ },
+ {
+  "key": "DA_ArcaneViktory",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Kämpfe, die länger als 8 Sekunden dauern",
+   "en": "Fights that last longer than 8 seconds"
+  },
+  "de": "Investiere in Tanks, damit dein Team beide Betäubungen erlebt.",
+  "en": "Invest in tanks so your team is still alive for both stuns."
+ },
+ {
+  "key": "DA_GiantAndMighty",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Passt in jede Comp: bleib beim Plan und setze freie Items eher auf Schaden.",
+  "en": "Fits any comp: keep your plan and lean spare items toward damage."
+ },
+ {
+  "key": "DA_WovenMagic",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Champions, die früh oft zaubern",
+   "en": "Champions that cast often early"
+  },
+  "de": "Spiele früh viele Caster, damit die Komponenten schnell kommen.",
+  "en": "Run plenty of casters early so the components arrive quickly."
+ },
+ {
+  "key": "DA_MaxBuild",
+  "art": "reroll",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-sona-max-cap"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben und Gold für Level 9",
+   "en": "Enough health and gold for level 9"
+  },
+  "de": "Stabilisiere mit den Gratiswürfen, geh auf 9 und dupliziere einen Schlüsselchamp.",
+  "en": "Stabilise with the free rolls, reach 9, then duplicate a key champion."
+ },
+ {
+  "key": "DA_Hustler",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Gold sofort ausgeben statt sparen",
+   "en": "Spending gold right away instead of saving"
+  },
+  "de": "Horte kein Gold: kaufe Level und Upgrades früh und spiele auf Siegesserie.",
+  "en": "Do not hoard gold: buy levels and upgrades early and play for a win streak."
+ },
+ {
+  "key": "DA_SliceOfLife",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Nutze die Gratischampions als Übergang und verkaufe, was nicht passt.",
+  "en": "Use the free champions as a bridge and sell whatever does not fit."
+ },
+ {
+  "key": "DA_SoloLeveling",
+  "art": "xp",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein starker früher Kämpfer mit guten Items",
+   "en": "A strong early fighter with good items"
+  },
+  "de": "Gib einem Kämpfer alle Items, sammle Kills und baue auf der Bank dein Team.",
+  "en": "Load one fighter with items, farm kills and build your team on the bench."
+ },
+ {
+  "key": "DA_AugmentedPower",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-gu-feng"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Board, das bis zum nächsten Augment hält",
+   "en": "A board that holds until the next augment"
+  },
+  "de": "Spiele solide weiter und richte dich nach dem stärkeren nächsten Augment.",
+  "en": "Play solidly for now and commit once you see the stronger next augment."
+ },
+ {
+  "key": "DA_Staffsmith",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-jazz-pentakill",
+   "set-19-malzahar-prodigy",
+   "set-19-beach-rock"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AP Carry mit freien Itemplätzen",
+   "en": "An AP carry with open item slots"
+  },
+  "de": "Halte Plätze auf deinem AP Carry frei und warte auf das zweite Item.",
+  "en": "Keep slots open on your AP carry and wait for the second item."
+ },
+ {
+  "key": "DA_Swordsmith",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-jhin-flex",
+   "set-19-slayer-viego",
+   "set-19-sad-senna"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AD Carry mit freien Itemplätzen",
+   "en": "An AD carry with open item slots"
+  },
+  "de": "Halte Plätze auf deinem AD Carry frei und warte auf das zweite Item.",
+  "en": "Keep slots open on your AD carry and wait for the second item."
+ },
+ {
+  "key": "DA_InfinityProtection",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-slayer-viego",
+   "set-19-kaynarina"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein stabiles Board bis 3-7",
+   "en": "A stable board until 3-7"
+  },
+  "de": "Überbrücke bis zum Item und stell dann wichtige Champions in dieselbe Reihe.",
+  "en": "Hold on until the item arrives, then line up key champions in its row."
+ },
+ {
+  "key": "DA_WeStickTogether",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Emblem, dessen Trait deine Carrys nutzen",
+   "en": "An emblem whose trait your carries use"
+  },
+  "de": "Lege dich auf den Trait des Emblems fest und wähle dazu das passende Carryitem.",
+  "en": "Commit to the emblem's trait and choose a carry item that fits it."
+ },
+ {
+  "key": "DA_ElectrochargeI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Tanks, die viele Angriffe abfangen",
+   "en": "Several tanks that soak up many attacks"
+  },
+  "de": "Spiele eine breite, zähe Frontline und verteile die Treffer auf mehrere Tanks.",
+  "en": "Play a wide, sturdy frontline and spread the hits across several tanks."
+ },
+ {
+  "key": "DA_ElectrochargeII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Mehrere Tanks, die viele Angriffe abfangen",
+   "en": "Several tanks that soak up many attacks"
+  },
+  "de": "Setze auf viele Nahkämpfer vorn und gib ihnen Items zum Überleben.",
+  "en": "Go heavy on melee units up front and give them items to stay alive."
+ },
+ {
+  "key": "DA_DoubleTrouble",
+  "art": "kampf",
+  "richtung": "reroll",
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Platz für zwei gleiche Carrys auf dem Feld",
+   "en": "Room to field two of the same carry"
+  },
+  "de": "Stell deinen Carry genau doppelt auf und arbeite auf seine 3 Sterne hin.",
+  "en": "Field exactly two of your carry and work toward its 3 star."
+ },
+ {
+  "key": "DA_CognitiveOverload",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Behalte passende Champions, verkaufe den Rest und nutze das Gold für Tempo.",
+  "en": "Keep the champions that fit, sell the rest and turn the gold into tempo."
+ },
+ {
+  "key": "DA_Dummify",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": null,
+  "de": "Nicht nehmen: Du verlierst alle Champions und damit deinen Plan.",
+  "en": "Do not take it: you lose all champions and with them your plan.",
+  "schlecht": true
+ },
+ {
+  "key": "DA_EarlyLearnings",
+  "art": "kampf",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-hyperpop-reroll",
+   "set-19-kaynarina"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein 1er Champion als Hauptcarry",
+   "en": "A 1 cost champion as your main carry"
+  },
+  "de": "Suche früh deinen 1er Carry auf 3 Sternen und lass den Bonus wachsen.",
+  "en": "Roll early for a 3 star 1 cost carry and let the bonus grow."
+ },
+ {
+  "key": "DA_KickStart",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Stell den Champion sofort auf und versuche, eine frühe Siegesserie zu halten.",
+  "en": "Field the champion at once and try to hold an early win streak."
+ },
+ {
+  "key": "DA_BaronsLair",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-beach-rock",
+   "set-19-pentakayle",
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline für lange Kämpfe",
+   "en": "A frontline built for long fights"
+  },
+  "de": "Gib das Tankitem nach vorn und ziehe Kämpfe in die Länge, damit Carrys wachsen.",
+  "en": "Put the tank item up front and drag fights out so your carries ramp up."
+ },
+ {
+  "key": "DA_HeartOfSteel",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein früher Tank, der lange überlebt",
+   "en": "An early tank that survives for a long time"
+  },
+  "de": "Gib das Herz ab der ersten Runde einem Tank und halte ihn möglichst lange am Leben.",
+  "en": "Put the heart on a tank from round one and keep it alive as long as you can."
+ },
+ {
+  "key": "DA_CursedCrown",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Viel Leben und genug Champions für zwei Plätze",
+   "en": "High health and enough units for two more slots"
+  },
+  "de": "Fülle beide Plätze sofort, spiele auf Siege und vermeide Niederlagenserien.",
+  "en": "Fill both slots at once, play to win every round and avoid losing streaks."
+ },
+ {
+  "key": "DA_Corrosion",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Längere Kämpfe und wenig eigene Resistenzsenkung",
+   "en": "Longer fights and little shred of your own"
+  },
+  "de": "Spare dir Items zum Senken von Resistenzen und baue mehr Schaden oder Tanks.",
+  "en": "Skip some resistance shred items and build more damage or tankiness."
+ },
+ {
+  "key": "DA_BoxingLessons",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd",
+   "set-19-ad-juggs-vayne",
+   "set-19-ap-juggs-yuumi",
+   "set-19-foxtrot-ahri"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Mindestens vier Champions für die erste Reihe",
+   "en": "At least four champions for the front row"
+  },
+  "de": "Stell so viele robuste Champions wie möglich in die vorderste Reihe.",
+  "en": "Place as many sturdy champions as you can in the very front row."
+ },
+ {
+  "key": "DA_Ascension",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-vayne-graves",
+   "set-19-ad-juggs-vayne",
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline, die länger als 12 Sekunden steht",
+   "en": "A frontline that survives past 12 seconds"
+  },
+  "de": "Viel in Tanks stecken und Kämpfe in die Länge ziehen, dein Carry räumt spät auf.",
+  "en": "Invest in tanks and stall fights so your carry can clean up late."
+ },
+ {
+  "key": "DA_NoScoutNoPivot",
+  "art": "kampf",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll",
+   "set-19-hyperpop-reroll",
+   "set-19-kaynarina"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Früh feststehende Comp mit billigen Carrys",
+   "en": "A comp locked in early with cheap carries"
+  },
+  "de": "Nur Einheiten aufstellen, die du am Ende spielst, und sie früh hochrollen.",
+  "en": "Only field units from your final board and roll early to upgrade them."
+ },
+ {
+  "key": "DA_GildedSteel",
+  "art": "units",
+  "richtung": null,
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-ad-juggs-vayne",
+   "set-19-beach-rock",
+   "set-19-ap-juggs-yuumi"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Platz im Board für mindestens einen 5-Coster",
+   "en": "Board space for at least one 5-cost"
+  },
+  "de": "Einen 5-Coster fest einbauen und den Rest mit starken 4-Costern füllen.",
+  "en": "Keep one 5-cost on the board and build strong 4-costs around it."
+ },
+ {
+  "key": "DA_Replication",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-malzahar-prodigy"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Carry, der dieselbe Komponente mehrfach nutzt",
+   "en": "A carry that wants the same component several times"
+  },
+  "de": "Die Komponente wählen, die dein Carry am häufigsten braucht, und früh bauen.",
+  "en": "Pick the component your carry needs most and slam items early."
+ },
+ {
+  "key": "DA_SweetTreats",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Artefakt passend zum Carry wählen und alle Items auf dem Feld verteilen.",
+  "en": "Pick an artifact for your carry and keep every item equipped on the board."
+ },
+ {
+  "key": "DA_ComponentBuffet",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Beste Items für deine Comp gezielt zusammenstellen, statt Notlösungen zu bauen.",
+  "en": "Plan exact best items for your comp instead of settling for leftovers."
+ },
+ {
+  "key": "DA_MagicRoll",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Erst die Belohnung ansehen, dann entscheiden, ob du rollst oder levelst.",
+  "en": "See your reward first, then decide whether to roll or level."
+ },
+ {
+  "key": "DA_SlightlyMagicRoll",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-samira-qiyana"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Flexibel bleiben und den Plan erst nach dem Würfelergebnis festlegen.",
+  "en": "Stay flexible and set your plan once the die has landed."
+ },
+ {
+  "key": "DA_FrontlineFoundation",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-jaxdd"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Comp, die das Tank-Emblem wirklich nutzt",
+   "en": "A comp that really uses the tank emblem"
+  },
+  "de": "Den Tank sofort vorne einsetzen und das Emblem fest in die Endcomp einplanen.",
+  "en": "Play the tank up front right away and plan your final comp around the emblem."
+ },
+ {
+  "key": "DA_SpiritOfRedemption",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-hes-electric-kennen",
+   "set-19-bite-marks-elise",
+   "set-19-tibbers-i-cant-see-the-stage-annie"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Tanks, die eng beieinander stehen",
+   "en": "Tanks that stand close together"
+  },
+  "de": "Spirit Visage auf den Haupttank legen und Verbündete direkt daneben stellen.",
+  "en": "Put Spirit Visage on your main tank and place allies right next to it."
+ },
+ {
+  "key": "DA_TheTower",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Die Puppe nach vorne stellen, damit sie lange lebt und viele Gegner trifft.",
+  "en": "Place the dummy near the enemy and protect it so it keeps zapping."
+ },
+ {
+  "key": "DA_ExclusiveCustomization",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Items mit dem Entferner auf den finalen Carry umziehen und das Gold sparen.",
+  "en": "Use the remover to move items to your final carry and bank the gold."
+ },
+ {
+  "key": "DA_Warpath",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Starkes frühes Board zum Siegen",
+   "en": "A strong early board that wins fights"
+  },
+  "de": "Früh stark spielen und hoch gewinnen, damit die Truhe möglichst bald kommt.",
+  "en": "Play strong early boards and win big so the chest arrives soon."
+ },
+ {
+  "key": "DA_DeadlierBlades",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-jhin-flex",
+   "set-19-lucian-ez",
+   "set-19-ashe-lulu"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein AD-Carry, der viele Kills holt",
+   "en": "An AD carry that secures many takedowns"
+  },
+  "de": "Deathblade sofort auf einen AD-Carry legen und ab Stage 2 Kills sammeln.",
+  "en": "Equip Deathblade on an AD carry at once and stack takedowns from stage 2."
+ },
+ {
+  "key": "DA_FeelingLucky",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mit dem Gold Zinsen sichern oder direkt ein wichtiges Upgrade holen.",
+  "en": "Use the gold to hit interest or to grab a key upgrade right away."
+ },
+ {
+  "key": "DA_ComebackStory",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-pentakayle",
+   "set-19-slayer-viego",
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der von Angriffstempo profitiert",
+   "en": "A carry that benefits from Attack Speed"
+  },
+  "de": "Frühe Niederlagen zum Sparen nutzen und mit wenig Leben stark zurückkommen.",
+  "en": "Take early losses to build gold, then turn it around at low health."
+ },
+ {
+  "key": "DA_CallToChaos",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [
+   "set-19-foxtrot-ahri"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Belohnung abwarten und dein Board danach so gut wie möglich anpassen.",
+  "en": "Open the reward first, then adapt your board to make the most of it."
+ },
+ {
+  "key": "DA_LuxurySubscription",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-vlad-romance",
+   "set-19-goth-baddie"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Leben, um die späteren Pakete zu erleben",
+   "en": "Enough health to reach the later packages"
+  },
+  "de": "Leben schonen, zügig leveln und die 5-Coster nach und nach einbauen.",
+  "en": "Preserve health, level steadily and add the 5-costs as they arrive."
+ },
+ {
+  "key": "DA_ComponentQuest",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Frühes Board, das regelmäßig gewinnt",
+   "en": "An early board that wins regularly"
+  },
+  "de": "Items sofort bauen und auf Siegesserie spielen, um alle Komponenten zu holen.",
+  "en": "Slam items and play for a win streak to collect every component."
+ },
+ {
+  "key": "DA_NestingAnvils",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Alle Ambosse gleich öffnen, Carry ausrüsten und das Gold ins Rollen stecken.",
+  "en": "Open every anvil right away, finish your carry and use the gold to roll."
+ },
+ {
+  "key": "DA_NestingAnvilsPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-draven-kaisa"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Ambosse sofort öffnen, das letzte Item bauen und mit dem Gold stabilisieren.",
+  "en": "Open the anvils now, finish your last item and stabilize with the gold."
+ },
+ {
+  "key": "DA_ChampDelivery",
+  "art": "units",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-jaxdd"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Passende 2-Coster behalten, auf Level 6 rollen und den Rest verkaufen.",
+  "en": "Keep the 2-costs that fit, roll on level 6 and sell the others."
+ },
+ {
+  "key": "DA_ChampDeliveryPlus",
+  "art": "units",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-draven-kaisa",
+   "set-19-sad-sax"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Eine 3-Cost-Comp nach den Treffern wählen und auf Level 7 rollen.",
+  "en": "Choose a 3-cost comp based on what you hit and roll on level 7."
+ },
+ {
+  "key": "DA_ChampDeliveryPlusPlus",
+  "art": "units",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "4-Coster direkt einsetzen und auf Level 8 die fehlenden Kopien suchen.",
+  "en": "Field the 4-costs immediately and look for missing copies on level 8."
+ },
+ {
+  "key": "DA_VerticalityI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-ionic-spark",
+   "set-19-firestarter",
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Viele Champions mit demselben Trait",
+   "en": "Many champions sharing one trait"
+  },
+  "de": "Einen Trait so tief wie möglich spielen statt viele kleine zu mischen.",
+  "en": "Go as deep as possible into one trait rather than splashing many."
+ },
+ {
+  "key": "DA_VerticalityII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-ionic-spark",
+   "set-19-firestarter",
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Haupttrait, der fast das ganze Board füllt",
+   "en": "One main trait covering most of your board"
+  },
+  "de": "Beim Haupttrait bleiben und jeden neuen Platz mit passenden Einheiten füllen.",
+  "en": "Stick to your main trait and fill each new slot with a matching unit."
+ },
+ {
+  "key": "DA_VerticalityIII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-heartsteel",
+   "set-19-ionic-spark",
+   "set-19-firestarter",
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Haupttrait, der fast das ganze Board füllt",
+   "en": "One main trait covering most of your board"
+  },
+  "de": "Voll auf einen großen Trait setzen, auch Embleme dafür verwenden.",
+  "en": "Commit fully to one big trait and use any emblems to extend it."
+ },
+ {
+  "key": "DA_CapitalGainsI",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Bis 3-3 konsequent Zinsen sammeln",
+   "en": "Steady interest all the way to 3-3"
+  },
+  "de": "Bis 3-3 kaum ausgeben, danach mit der Auszahlung schnell auf Level 8.",
+  "en": "Spend little until 3-3, then use the payout to reach level 8 fast."
+ },
+ {
+  "key": "DA_CapitalGainsII",
+  "art": "eco",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-backstage-access",
+   "set-19-jazz-vayne"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Bis 3-3 konsequent Zinsen sammeln",
+   "en": "Steady interest all the way to 3-3"
+  },
+  "de": "Früh Zinsstufen halten, nicht rollen und das Gold ab 3-3 in Level stecken.",
+  "en": "Hold interest early, skip rolling and turn the 3-3 gold into levels."
+ },
+ {
+  "key": "DA_FutureFocused",
+  "art": "units",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Stabiles frühes Board, da 20 Leben fehlen",
+   "en": "A stable early board, as you start 20 health down"
+  },
+  "de": "Leben schützen, die 4-Coster früh nutzen und die Comp um sie herum bauen.",
+  "en": "Guard your health, field the early 4-costs and build your comp around them."
+ },
+ {
+  "key": "DA_QuickStreaks",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Klare Sieges- oder Niederlagenserie",
+   "en": "A clear win streak or loss streak"
+  },
+  "de": "Früh für Siege oder Niederlagen entscheiden und die Serie nicht brechen.",
+  "en": "Commit early to winning or losing and avoid breaking the streak."
+ },
+ {
+  "key": "DA_ClutteredMind",
+  "art": "xp",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spazz",
+   "set-19-pentakayle",
+   "set-19-chordekaiser"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Bank nach jedem Kampf voll",
+   "en": "A full bench after every fight"
+  },
+  "de": "Bank mit billigen Einheiten voll halten und durch die XP früher leveln.",
+  "en": "Keep the bench full of cheap units and let the XP level you sooner."
+ },
+ {
+  "key": "DA_BirthdayPresent",
+  "art": "units",
+  "richtung": "fast9",
+  "comps": [
+   "set-19-vlad-romance",
+   "set-19-goth-baddie"
+  ],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Genug Gold, um ständig zu leveln",
+   "en": "Enough gold to keep leveling"
+  },
+  "de": "Gold in Level statt ins Rollen stecken, Level 9 bringt einen 5-Coster.",
+  "en": "Put gold into levels, not rolls, since level 9 grants a 2-star 5-cost."
+ },
+ {
+  "key": "DA_GoldenGamble",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Items früh anlegen, auf Siege spielen und die Comp danach ausrichten.",
+  "en": "Equip the items early, play to win and pick a comp that suits them."
+ },
+ {
+  "key": "DA_GoldenGamblePlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Carry direkt fertig ausrüsten und übrige Komponenten in Tank-Items stecken.",
+  "en": "Finish your carry right away and turn spare components into tank items."
+ },
+ {
+  "key": "DA_GoldenGamblePlusPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Fehlende Items für den Carry ergänzen und mit dem Gold das Board festigen.",
+  "en": "Fill the missing carry items and use the gold to steady your board."
+ },
+ {
+  "key": "DA_UrfsGrabBag",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-punch-line-sett"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Emblem, das deine Comp wirklich verbessert",
+   "en": "An emblem that really improves your comp"
+  },
+  "de": "Aus dem Spatula ein passendes Emblem bauen, den Rest in Carry-Items stecken.",
+  "en": "Craft a fitting emblem with the Spatula and use the rest for carry items."
+ },
+ {
+  "key": "DA_URF",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Guter Träger für ein Emblem",
+   "en": "A good holder for an emblem"
+  },
+  "de": "Emblem bauen und einem Carry geben, der Angriffstempo und Mana gut nutzt.",
+  "en": "Craft an emblem for a carry that makes good use of Attack Speed and mana."
+ },
+ {
+  "key": "DA_PartialAscension",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill",
+   "set-19-ap-juggs-yuumi",
+   "set-19-dancin-n-prancin-lillia"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Frontline, die länger als 12 Sekunden steht",
+   "en": "A frontline that survives past 12 seconds"
+  },
+  "de": "Frontline verstärken und den Carry weit hinten sicher aufstellen.",
+  "en": "Strengthen your frontline and keep your carry safe in the back."
+ },
+ {
+  "key": "DA_Expedition",
+  "art": "units",
+  "richtung": null,
+  "comps": [
+   "set-19-lucian-ez"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Gold übrig, um Einheiten zu opfern",
+   "en": "Spare gold for units to sacrifice"
+  },
+  "de": "Jede Runde eine unnötige Einheit ganz rechts auf die Bank legen.",
+  "en": "Put a unit you do not need in the far right bench slot every round."
+ },
+ {
+  "key": "DA_TonsOfStatsI",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Kleiner Bonus für alle: spiel deinen Plan weiter und halte das Brett voll",
+  "en": "Small boost for everyone: stick to your plan and keep your board full"
+ },
+ {
+  "key": "DA_TonsOfStatsII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Passt in jede Comp: Plan beibehalten und mit starkem Brett Leben sparen",
+  "en": "Fits any comp: keep your plan and save HP with a strong board"
+ },
+ {
+  "key": "DA_BoosterPack",
+  "art": "units",
+  "richtung": null,
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Paare behalten, Rest verkaufen und früh ein starkes Brett stellen",
+  "en": "Keep the pairs, sell the rest and field a strong early board"
+ },
+ {
+  "key": "DA_BoosterPackPlus",
+  "art": "units",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Den 4-Kosten-Champion sofort einbauen, Unpassendes zu Gold machen",
+  "en": "Play the 4-cost right away and turn misfits into gold"
+ },
+ {
+  "key": "DA_BoosterPackPlusPlus",
+  "art": "units",
+  "richtung": null,
+  "comps": [
+   "set-19-xayah-flex",
+   "set-19-gu-feng"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Den 5-Kosten-Champion ins Brett flexen und den Rest für Gold verkaufen",
+  "en": "Flex the 5-cost into your board and sell the rest for gold"
+ },
+ {
+  "key": "DA_CyberneticUplink_Gold",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-ahri-yuumi",
+   "set-19-backstage-access",
+   "set-19-ashe-lulu",
+   "set-19-ahri-alune"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der viel Mana braucht",
+   "en": "A carry that wants a lot of mana"
+  },
+  "de": "Items auf viele Champions verteilen und um einen Caster herum bauen",
+  "en": "Spread items across many champions and build around a caster"
+ },
+ {
+  "key": "DA_CyberneticImplants_Gold",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-vayne-graves",
+   "set-19-ad-juggs-vayne",
+   "set-19-draven-viego",
+   "set-19-slayer-viego"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der mit Angriffsschaden skaliert",
+   "en": "A carry that scales with Attack Damage"
+  },
+  "de": "Items breit verteilen und das Schwert in ein AD-Carry-Item stecken",
+  "en": "Spread items wide and turn the sword into an AD carry item"
+ },
+ {
+  "key": "DA_PlotArmor",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Auf eine dicke Frontline setzen, die lange unter halbem Leben steht",
+  "en": "Lean on a beefy frontline that survives long at low health"
+ },
+ {
+  "key": "DA_ItsMeBaby",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-punch-line-sett"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein klarer Hauptcarry, der in der Ecke stehen kann",
+   "en": "One clear main carry that can play from the corner"
+  },
+  "de": "Hauptcarry unten rechts aufstellen und ihm die besten Items geben",
+  "en": "Put your main carry bottom right and give it your best items"
+ },
+ {
+  "key": "DA_DeadlierCaps",
+  "art": "item",
+  "richtung": null,
+  "comps": [
+   "set-19-malzahar-prodigy",
+   "set-19-kda-reroll",
+   "set-19-foxtrot-ahri"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "AP-Carry, der viele Kills holt",
+   "en": "An AP carry that gets plenty of takedowns"
+  },
+  "de": "Hut früh auf einen AP-Carry legen, damit er viele Stapel sammelt",
+  "en": "Put the hat on an AP carry early so it stacks for longer"
+ },
+ {
+  "key": "DA_GoldDestiny",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Erst das Zufallsaugment ansehen, dann den Plan danach wählen",
+  "en": "See which augment you roll first, then pick your plan around it"
+ },
+ {
+  "key": "DA_GoldDestinyPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Flexibel bleiben und das Zusatzgold in deine Wirtschaft stecken",
+  "en": "Stay flexible and put the extra gold into your economy"
+ },
+ {
+  "key": "DA_SilverDestiny",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Offen starten und die Richtung nach dem Zufallsaugment festlegen",
+  "en": "Start open and set your direction once you see the random augment"
+ },
+ {
+  "key": "DA_SilverDestinyPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Beim eigenen Plan bleiben und das Gold für Zinsen nutzen",
+  "en": "Stay on your plan and use the gold to reach interest"
+ },
+ {
+  "key": "DA_SilverDestinyPlusPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Das Gold direkt ins Leveln oder in den nächsten Rolldown stecken",
+  "en": "Put the gold straight into leveling or your next rolldown"
+ },
+ {
+  "key": "DA_PrismaticDestiny",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Noch nicht festlegen: das Zufallsaugment bestimmt deinen Plan",
+  "en": "Don't commit yet: the random augment decides your plan"
+ },
+ {
+  "key": "DA_PrismaticDestinyPlus",
+  "art": "chaos",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Zufallsaugment ins Brett einbauen und mit dem Gold Tempo machen",
+  "en": "Work the random augment into your board and use the gold for tempo"
+ },
+ {
+  "key": "DA_MissedConnections",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-punch-line-sett",
+   "set-19-hes-electric-kennen",
+   "set-19-kaynarina",
+   "set-19-axe-crescendo-olaf"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Schon mehrere Kopien deines 1-Kosten-Carrys",
+   "en": "Several copies of your 1-cost carry already"
+  },
+  "de": "Passende Kopien behalten, Rest verkaufen und auf 3 Sterne rollen",
+  "en": "Keep the copies you need, sell the rest and roll for 3 stars"
+ },
+ {
+  "key": "DA_ConstructACompanion",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-dancin-n-prancin-lillia"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Vorher keinen falschen 1-Kosten-Champion kaufen",
+   "en": "Don't buy the wrong 1-cost first"
+  },
+  "de": "Warten, bis dein Wunschchampion im Shop liegt, und nur ihn kaufen",
+  "en": "Wait until the 1-cost you want shows up and buy only that one"
+ },
+ {
+  "key": "DA_SpreadingRoots",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-beach-rock",
+   "set-19-firestarter",
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Beide Embleme abwarten und die Comp mit dem passenden Trait wählen",
+  "en": "Wait for both emblems, then choose the comp whose trait they extend"
+ },
+ {
+  "key": "DA_SpreadingRootsPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-beach-rock",
+   "set-19-firestarter",
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mit den zwei Emblemen eine hohe Traitstufe anpeilen",
+  "en": "Use the two emblems to aim for a high trait breakpoint"
+ },
+ {
+  "key": "DA_TheTraitTree",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-pentakayle"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Das beste der drei Embleme zum Kern machen und die Comp darauf bauen",
+  "en": "Make the best of the three emblems your core and build around it"
+ },
+ {
+  "key": "DA_TheTraitTreePlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spark",
+   "set-19-pentakayle",
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Unpassendes Emblem mit dem Reforger tauschen, dann hohen Trait spielen",
+  "en": "Reforge the emblem that doesn't fit, then play a tall trait"
+ },
+ {
+  "key": "DA_TimeSkip",
+  "art": "xp",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Stabiles Brett für drei Runden ohne Shop",
+   "en": "A stable board for three rounds without a shop"
+  },
+  "de": "Gold ansparen, Levelvorsprung nutzen und früh auf 4-Kosten-Carrys gehen",
+  "en": "Bank gold, use the level lead and move to 4-cost carries early"
+ },
+ {
+  "key": "DA_TraitLadder",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [
+   "set-19-ionic-spazz"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Brett mit vielen kleinen aktiven Traits",
+   "en": "A board with many small active traits"
+  },
+  "de": "Breit spielen und jede Stufe mit möglichst vielen Traits abholen",
+  "en": "Go wide and clear each step with as many active traits as you can"
+ },
+ {
+  "key": "DA_PandorasBench",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-reroll",
+   "set-19-jugg-karthus",
+   "set-19-backstage-access"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Unnütze Champions rechts parken, fertige Paare links in Sicherheit bringen",
+  "en": "Park useless champions on the right and keep your pairs safe on the left"
+ },
+ {
+  "key": "DA_Recombobulator",
+  "art": "units",
+  "richtung": "fast8",
+  "comps": [],
+  "meiden": "reroll",
+  "braucht": {
+   "de": "Brett ohne Champions, die du behalten willst",
+   "en": "A board with no champions you want to keep"
+  },
+  "de": "Volles Brett aufstellen, verwandeln lassen und um die Treffer neu bauen",
+  "en": "Field a full board, let it transform and rebuild around the hits"
+ },
+ {
+  "key": "DA_18_WeightTheWorth",
+  "art": "reroll",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Ein Champion kurz vor 3 Sternen",
+   "en": "A champion close to 3 stars"
+  },
+  "de": "Schnell den ersten 3-Sterne-Champion holen, danach die Kopien nutzen",
+  "en": "Rush your first 3-star, then make use of the copies every round"
+ },
+ {
+  "key": "DA_BuildABud",
+  "art": "units",
+  "richtung": null,
+  "comps": [
+   "set-19-rock-idol"
+  ],
+  "meiden": null,
+  "braucht": null,
+  "de": "Mit dem 3-Sterne-Champion früh Siege holen und dabei Gold sparen",
+  "en": "Win early rounds with the 3-star while you build your economy"
+ },
+ {
+  "key": "DA_18_FOURcing",
+  "art": "units",
+  "richtung": "fast8",
+  "comps": [
+   "set-19-heartsteel"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Drei Items, die auf den Champion passen",
+   "en": "Three items that work on that champion"
+  },
+  "de": "Dem 4-Kosten-Champion drei Items geben und Richtung Level 8 spielen",
+  "en": "Load the 4-cost with three items and play toward level 8"
+ },
+ {
+  "key": "DA_BonusGiftPlus",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Jede Kugel einsammeln und mit der Beute flexibel weiterspielen",
+  "en": "Collect every orb and stay flexible with whatever drops"
+ },
+ {
+  "key": "DA_BonusGift",
+  "art": "eco",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Früh nehmen, alle Kugeln öffnen und den Vorteil langsam aufbauen",
+  "en": "Open every orb and let the extra loot add up over the game"
+ },
+ {
+  "key": "DA_StrangeDuet",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Platz, um Paare getrennt aufzustellen",
+   "en": "Room to position separate pairs"
+  },
+  "de": "Champions in Zweiergruppen mit Lücke dazwischen aufstellen",
+  "en": "Position your champions in twos with gaps between the pairs"
+ },
+ {
+  "key": "DA_StrangeDuetII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Platz, um Paare getrennt aufzustellen",
+   "en": "Room to position separate pairs"
+  },
+  "de": "Carry und Tank zuerst in saubere Paare stellen, dann den Rest",
+  "en": "Set your carry and main tank in clean pairs first, then the rest"
+ },
+ {
+  "key": "DA_StrangeDuetIII",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-hes-electric-kennen"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Platz, um Paare getrennt aufzustellen",
+   "en": "Room to position separate pairs"
+  },
+  "de": "Aufstellung ganz auf Paare auslegen und vor jedem Kampf prüfen",
+  "en": "Plan your whole layout around pairs and check it before each fight"
+ },
+ {
+  "key": "DA_Augment19_Manager_ManagementTrackPlus",
+  "art": "emblem",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Manager lässt sich sofort aktivieren",
+   "en": "You can activate Manager right away"
+  },
+  "de": "Manager gleich aktivieren und 20 Gold für Dr. Mundo sammeln",
+  "en": "Activate Manager now and collect 20 gold to unlock Dr. Mundo"
+ },
+ {
+  "key": "DA_PandorasItemsIIMinus",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Items auf der Bank lassen, bis die richtigen Teile für den Carry kommen",
+  "en": "Leave items on the bench until the right parts for your carry appear"
+ },
+ {
+  "key": "DA_PandorasItemsIIPlusPlus",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Fehlende Carry-Items erwürfeln und das Gold in den Rolldown stecken",
+  "en": "Cycle for missing carry items and spend the gold on your rolldown"
+ },
+ {
+  "key": "DA_BigGrabBag",
+  "art": "item",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": null,
+  "de": "Carry-Items fertig bauen und ein schlechtes Teil mit dem Reforger tauschen",
+  "en": "Finish your carry items and reforge whatever doesn't fit"
+ },
+ {
+  "key": "DA_JeweledLotus_I",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [],
+  "meiden": null,
+  "braucht": {
+   "de": "Carry, der den Schaden über Fähigkeiten macht",
+   "en": "A carry that deals its damage through abilities"
+  },
+  "de": "Fähigkeiten können kritisch treffen, also andere Schadensitems bauen",
+  "en": "Abilities can crit now, so build other damage items on your carry"
+ },
+ {
+  "key": "DA_JeweledLotus_II",
+  "art": "kampf",
+  "richtung": null,
+  "comps": [
+   "set-19-jazz-pentakill"
+  ],
+  "meiden": null,
+  "braucht": {
+   "de": "Ein Carry, dessen Schaden über Fähigkeiten kommt",
+   "en": "A carry whose damage comes from abilities"
+  },
+  "de": "Fähigkeiten können kritten: Carry ohne Krit-Item für Präzision ausrüsten",
+  "en": "Abilities can crit now, so skip Precision items and build raw damage"
+ },
+ {
+  "key": "DA_19_HundredPercentChanceOfSlay",
+  "art": "hero",
+  "richtung": "reroll",
+  "comps": [
+   "set-19-kda-eve-kaisa"
+  ],
+  "meiden": "fast9",
+  "braucht": {
+   "de": "Angriffstempo für Kai'Sa und frühe Kopien von beiden",
+   "en": "Attack speed on Kai'Sa and early copies of both"
+  },
+  "de": "Kai'Sa und Evelynn auf 3 Sterne rollen, Kai'Sa mit Angriffstempo ausrüsten",
+  "en": "Roll for 3-star Kai'Sa and Evelynn, and stack attack speed on Kai'Sa"
+ }
+]

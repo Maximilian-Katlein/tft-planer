@@ -153,6 +153,18 @@ public sealed class ScreenService
         return level is not null && gold is not null ? new(hud, ShopStellen, true) : Lesung<HudStand>.Unsicher(hud);
     }
 
+    public async Task<List<AugmentKarte>> RecognizeAugmentsAsync(DrawingRectangle spiel, StrategieBasis basis)
+    {
+        using var bild = CaptureRegion(AugmentFeld(spiel));
+        return await RecognizeAugmentsAsync(bild, basis);
+    }
+
+    public async Task<List<AugmentKarte>> RecognizeAugmentsAsync(DrawingBitmap feld, StrategieBasis basis) =>
+        AugmentLeser.Lies(await RecognizeLinesAsync(feld, upscale: feld.Width < 1300 ? 2 : 1, bloecke: true), basis);
+
+    public static DrawingRectangle AugmentFeld(DrawingRectangle b) => new(
+        b.Left + (int)(b.Width * AugmentLeser.Links), b.Top + (int)(b.Height * AugmentLeser.Oben), (int)(b.Width * AugmentLeser.Breite), (int)(b.Height * AugmentLeser.Hoehe));
+
     public async Task<int?> RecognizePlacementAsync(DrawingBitmap bmp) => PlatzLeser.Platz(await RecognizeLinesAsync(bmp, upscale: 1));
 
     public static Pixelbild ToImage(DrawingBitmap bmp)
@@ -186,7 +198,7 @@ public sealed class ScreenService
         return small.Jpeg(quality);
     }
 
-    private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale)
+    private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale, bool bloecke = false)
     {
         var result = new List<HudZeile>();
         if (_ocrEngine is null) return result;
@@ -209,6 +221,11 @@ public sealed class ScreenService
             foreach (var line in ocrResult.Lines)
             {
                 if (string.IsNullOrWhiteSpace(line.Text)) continue;
+                if (bloecke)
+                {
+                    result.AddRange(AugmentLeser.Bloecke(line.Words.Select(x => new Wort(x.Text, x.BoundingRect.X, x.BoundingRect.Y, x.BoundingRect.Width, x.BoundingRect.Height)).ToList(), w, h));
+                    continue;
+                }
                 result.Add(new HudZeile(line.Text, Hoehe: line.Words.Max(x => x.BoundingRect.Height) / h));
                 foreach (var word in line.Words)
                 {

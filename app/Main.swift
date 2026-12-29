@@ -138,6 +138,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var sichtungen: [Sichtung] = []
     private var compFest = false
     private var startStimme: Int?
+    @Published private(set) var augments = AugmentGedaechtnis()
+    private var augmentFlaeche: CGRect? { didSet { if augmentFlaeche != oldValue { achteAufKlick() } } }
+    private var klickSchleife: Task<Void, Never>?
     private var spaeher = ClaudeCoach()
     private var gespaeht: (runde: Runde, zahl: Int, zeit: Date)?
     @Published var videoAktiv: Bool { didSet { d.set(videoAktiv, forKey: "videoAktiv"); if !videoAktiv { film.beende() } } }
@@ -315,15 +318,65 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         pruefeStart()
     }
 
+    var augmentWahl: [AugmentUrteil] { bewerte(augments.angebot) }
+
+    var augmentDieserRunde: GewaehltesAugment? { augments.genommen.last.flatMap { $0.runde == runde?.text ? $0 : nil } }
+
+    private func bewerte(_ karten: [AugmentKarte]) -> [AugmentUrteil] {
+        AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: startLage?.passung ?? [], aktuell: compIndex, fest: compFest || !compSuche)
+    }
+
+    func merkeAugments(_ r: Runde, _ karten: [AugmentKarte]) {
+        var g = augments
+        let vorher = g.genommen.count
+        let geaendert = g.neu(r, karten) { self.bewerte($0).first?.karte.info }
+        if g != augments { augments = g }
+        if geaendert { augmentsGeaendert(gewaehlt: g.genommen.count > vorher) }
+    }
+
+    private func saeubere(_ r: LiveRat) -> LiveRat {
+        AugmentPlaner.ohneWiderspruch(ItemSperre.saeubere(r, comp, itemLage, sprache), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
+    }
+
+    func klickeAugment(x: Double, y: Double) { augments.klick(x: x, y: y) }
+
+    func augmentWeiter() {
+        if augments.weiter() { augmentsGeaendert(gewaehlt: true) }
+    }
+
+    private func augmentsGeaendert(gewaehlt: Bool) {
+        pruefeStart()
+        guard gewaehlt else { return }
+        if wechsel == nil, let l = startLage, !l.festgelegt, let ziel = AugmentPlaner.folge(augments.genommen, Daten.plan.comps, l.passung, aktuell: compIndex) {
+            stelleUm(auf: ziel)
+            d.set(ziel, forKey: "comp")
+        }
+        if laeuft, liveAktiv { liveAnalyse(grund: "Augment") }
+    }
+
+    private func achteAufKlick() {
+        klickSchleife?.cancel()
+        klickSchleife = nil
+        guard let f = augmentFlaeche else { return }
+        klickSchleife = Task.detached(priority: .userInitiated) { [weak self] in
+            while !Task.isCancelled {
+                if CGEventSource.buttonState(.combinedSessionState, button: .left), let p = CGEvent(source: nil)?.location {
+                    await self?.klickeAugment(x: (p.x - f.minX) / f.width, y: (p.y - f.minY) / f.height)
+                }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+    }
+
     func pruefeStart() {
         let neu = StartPlaner.frueh(runde, festgelegt: compFest || !compSuche) && wechsel == nil
-            ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.passend(zu: Daten.plan.patch).starter ?? [], gekauft: einkauf.gekauft, shop: ocrStand?.shopAlle ?? [], items: itemLage, festgelegt: compFest || !compSuche ? compIndex : nil)
+            ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.passend(zu: Daten.plan.patch).starter ?? [], gekauft: einkauf.gekauft, shop: ocrStand?.shopAlle ?? [], items: itemLage, festgelegt: compFest || !compSuche ? compIndex : nil, augments: augments.genommen)
             : nil
         if neu != startLage { startLage = neu }
     }
 
     @discardableResult func uebernimmStart(_ r: LiveRat) -> Bool {
-        guard let l = startLage, !l.festgelegt, let ziel = r.start?.comp, Daten.plan.comps.indices.contains(ziel) else { return false }
+        guard let l = startLage, !l.festgelegt, let ziel = r.start?.comp, Daten.plan.comps.indices.contains(ziel), !AugmentPlaner.gesperrt(augments.genommen, Daten.plan.comps, aktuell: compIndex).contains(ziel) else { return false }
         let sicher = StartPlaner.traegt(ziel, l) || startStimme == ziel
         startStimme = ziel
         guard sicher, ziel != compIndex else { return false }
@@ -333,7 +386,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     var rivalenWarnung: RivalenWarnung? {
-        startLage == nil || compFest ? Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) : nil
+        guard startLage == nil || compFest, var w = Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) else { return nil }
+        w.ziel = AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex)
+        return w
     }
 
     func gesichtet(_ s: Sichtung) { sichtungen = Rivalen.merke(s, in: sichtungen) }
@@ -358,6 +413,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         startLage = nil
         sichtungen = []
         gespaeht = nil
+        augments = AugmentGedaechtnis()
+        augmentFlaeche = nil
     }
 
     func pivotUmschalten() {
@@ -369,7 +426,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             stelleUm(auf: w.von)
             wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
         } else {
-            wechsle(zu: min(comp.pivotZu, Daten.plan.comps.count - 1))
+            wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex))
         }
         rat = nil
         loescheVerkauf()
@@ -947,6 +1004,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if boardKalibrieren { boardKalibrierenUmschalten() }
         schleife?.cancel()
         schleife = nil
+        augmentFlaeche = nil
         partienSchleife?.cancel()
         partienSchleife = nil
         beendePartie()
@@ -994,6 +1052,15 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         if liveAktiv && autoBeiRunde {
                             liveAnalyse(grund: L("Runde \(r.text)", "Round \(r.text)", sprache), verzoegerungSek: 1.0)
                         }
+                    }
+
+                    if liveAktiv, let ar = runde, AugmentLeser.istRunde(ar) || !augments.angebot.isEmpty {
+                        let (feld, flaeche) = try await ausschnitt(AugmentLeser.feld, maxBreite: 1800, maxHoehe: 900)
+                        let karten = await Task.detached(priority: .userInitiated) { AugmentLeser.lies(HudScanner.zeilen(feld)) }.value
+                        if Task.isCancelled { return }
+                        merkeAugments(ar, karten)
+                        augmentFlaeche = augments.angebot.isEmpty ? nil : flaeche
+                        if !karten.isEmpty { pause = 0.5 }
                     }
 
                     if liveAktiv {
@@ -1152,17 +1219,20 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt),
                     persoenlich: persoenlich,
                     start: startLage,
-                    rivalen: rivalenWarnung
+                    rivalen: rivalenWarnung,
+                    augments: augments.genommen,
+                    augmentWahl: augmentWahl
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
                         guard lauf == self.coachLauf, self.coachLaedt, self.compIndex == zielComp else { return }
-                        var teil = teil
+                        var teil = self.saeubere(teil)
                         teil.shopVorher = self.ratShop
                         self.teilRat = teil
                     }
                 }
                 guard lauf == coachLauf, compIndex == zielComp else { return }
+                ergebnis = saeubere(ergebnis)
                 ergebnis.gekauftVorher = anfrage.gekauft
                 ergebnis.shopVorher = ratShop
                 sofortTipp = nil
@@ -1247,6 +1317,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func shopStreifen() async throws -> CGImage {
+        try await ausschnitt(CGRect(x: 0.08, y: 0.74, width: 0.84, height: 0.26), maxBreite: 1800, maxHoehe: 600).0
+    }
+
+    private func ausschnitt(_ teil: CGRect, maxBreite: Double, maxHoehe: Double) async throws -> (CGImage, CGRect) {
         let (s, spielfenster, filter) = try await aktivesDisplay()
         let k = SCStreamConfiguration()
         let voll = CGRect(origin: .zero, size: s.frame.size)
@@ -1254,13 +1328,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         merkeFenster(spielfenster?.frame)
         let spiel = spielfenster?.frame.offsetBy(dx: -versatz.x, dy: -versatz.y).intersection(voll)
         let flaeche = spiel.flatMap { $0.width >= 500 && $0.height >= 300 ? $0 : nil } ?? voll
-        let h = flaeche.height * 0.26
-        let w = flaeche.width * 0.84
-        k.sourceRect = CGRect(x: flaeche.minX + flaeche.width * 0.08, y: flaeche.maxY - h, width: w, height: h)
-        k.width = Int(min(1800, w * 1.5))
-        k.height = Int(min(600, h * 1.5))
+        let w = flaeche.width * teil.width, h = flaeche.height * teil.height
+        k.sourceRect = CGRect(x: flaeche.minX + flaeche.width * teil.minX, y: flaeche.minY + flaeche.height * teil.minY, width: w, height: h)
+        k.width = Int(min(maxBreite, w * 1.5))
+        k.height = Int(min(maxHoehe, h * 1.5))
         k.showsCursor = false
-        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
+        return (try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k), flaeche.offsetBy(dx: versatz.x, dy: versatz.y))
     }
 
     func taste(_ id: UInt32) {
@@ -1272,6 +1345,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         case 6: pivotUmschalten()
         case 7: liveAnalyse(grund: L("Manuell", "Manual", sprache))
         case 8: gesperrt.toggle(); status = gesperrt ? L("Overlay gesperrt (klickdurchlässig)", "Overlay locked (click-through)", sprache) : L("Overlay frei verschieb- & skalierbar", "Overlay can be moved & resized", sprache)
+        case 10: augmentWeiter()
         case 9:
             boardAktiv.toggle()
             status = boardAktiv ? L("4×7 Board-Hex-Overlay aktiv (⌃⌥B)", "4×7 board hex overlay on (⌃⌥B)", sprache) : L("4×7 Board-Hex-Overlay ausgeblendet", "4×7 board hex overlay hidden", sprache)
@@ -1291,7 +1365,7 @@ func tastenRegistrieren() {
         Task { @MainActor in Zustand.shared.taste(id) }
         return noErr
     }, 1, &typ, nil, nil)
-    let tasten = [kVK_RightArrow, kVK_LeftArrow, kVK_UpArrow, kVK_DownArrow, kVK_ANSI_H, kVK_ANSI_P, kVK_ANSI_F, kVK_ANSI_L, kVK_ANSI_B]
+    let tasten = [kVK_RightArrow, kVK_LeftArrow, kVK_UpArrow, kVK_DownArrow, kVK_ANSI_H, kVK_ANSI_P, kVK_ANSI_F, kVK_ANSI_L, kVK_ANSI_B, kVK_ANSI_A]
     for (i, t) in tasten.enumerated() {
         var ref: EventHotKeyRef?
         RegisterEventHotKey(UInt32(t), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x54465450, id: UInt32(i + 1)), GetApplicationEventTarget(), 0, &ref)
@@ -1665,6 +1739,9 @@ func itemTest(_ argumente: [String]) -> Never {
                 return [(r, HudStand(level: Int(z[1]), gold: Int(z[2]), shopNamen: []), hp)]
             }
             let gewechselt = wert("--von").flatMap(Int.init).map { Wechsel(anfang: $0, von: $0, zu: compNr, runde: "4-1", zeit: Date()) }
+            func augments(_ n: String) -> [AugmentInfo] { (wert(n) ?? "").split(separator: ",").compactMap { k in StrategieBasis.basis.augments.first { $0.key == "DA_" + k } } }
+            let genommen = augments("--augmente").enumerated().map { GewaehltesAugment(runde: ["2-1", "3-2", "4-2"][min($0, 2)], info: $1, sicher: true) }
+            let karten = augments("--angebot").enumerated().map { AugmentKarte(info: $1, x: 0.27 + Double($0) * 0.23) }
             for (runde, hud, hp) in eigene ?? lagen {
                 let phase = eigene == nil ? 2 : Daten.plan.comps[compNr].index(fuer: runde)
                 var gedaechtnis = ItemGedaechtnis()
@@ -1674,14 +1751,15 @@ func itemTest(_ argumente: [String]) -> Never {
                     bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
                     verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft, wechsel: gewechselt,
                     itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
-                    start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil) : nil
+                    start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil, augments: genommen) : nil,
+                    augments: genommen, augmentWahl: AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: [], aktuell: compNr, fest: true)
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()
                 let rat = try await coach.analysiere(anfrage) { _ in ersterRat.merke() }
                 let bisRat = ersterRat.zeit.map { Int($0.timeIntervalSince(start) * 1000) }
                 print("OK \(runde.text) (\(modell.rawValue)) Empfehlung \(bisRat.map(String.init) ?? "-")ms, mit Details \(Int(Date().timeIntervalSince(start) * 1000))ms")
-                print("  \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
+                print("  [\(rat.schritt ?? "-")] \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
                 if let s = rat.start { print("  start: \(s.tempo.rawValue) · \(s.comp.map { Daten.plan.comps[$0].name } ?? "-") · \(rat.schritt ?? "-")") }
                 if let bank {
                     let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[compNr].behalten(ab: phase), stand: bank.stand)

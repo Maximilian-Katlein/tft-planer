@@ -36,7 +36,8 @@ struct StartPassung: Hashable {
     let punkte: Double
     let units: [String]
     let komponenten: [String]
-    var zeichen: Int { units.count + komponenten.count }
+    var augments: [String] = []
+    var zeichen: Int { units.count + komponenten.count + augments.count * 2 }
 }
 
 struct StartOption: Hashable {
@@ -54,6 +55,7 @@ struct StartLage: Hashable {
     var kaeufe: [UnitInfo] = []
     var komponenten: [String] = []
     var festgelegt = false
+    var eroeffnung: EroeffnungsRat? = nil
 }
 
 enum StartPlaner {
@@ -71,28 +73,33 @@ enum StartPlaner {
         return (l.lager + l.traeger.flatMap(\.items)).flatMap { i in ItemBuch.nach[i]?.art == .komponente ? [i] : ItemBuch.rezept(i) ?? [] }
     }
 
-    static func passung(_ comps: [Comp], gekauft: Set<String>, shop: [String], komponenten: [String]) -> [StartPassung] {
+    static func passung(_ comps: [Comp], gekauft: Set<String>, shop: [String], komponenten: [String], augments: [GewaehltesAugment] = []) -> [StartPassung] {
         comps.enumerated().map { i, c in
             var rest = (c.itemplan?.komponenten ?? []).map(\.bild), treffer: [String] = []
             for k in komponenten { if let j = rest.firstIndex(of: k) { rest.remove(at: j); treffer.append(k) } }
             let da = gekauft.filter { gewicht($0, c) > 0 }.sorted { (gewicht($0, c), $1) > (gewicht($1, c), $0) }
             let imShop = Set(shop).subtracting(gekauft).reduce(0.0) { $0 + gewicht($1, c) * 0.4 }
-            return StartPassung(comp: i, punkte: da.reduce(0.0) { $0 + gewicht($1, c) } + imShop + Double(treffer.count) * 0.8, units: da, komponenten: treffer)
+            let zug = augments.map { ($0.info.name, AugmentPlaner.zug($0.info, c)) }
+            let ausAugments = zug.reduce(0.0) { $0 + $1.1 } * 1.5
+            let ausUnits = da.reduce(0.0) { $0 + gewicht($1, c) } + imShop
+            return StartPassung(comp: i, punkte: ausUnits + Double(treffer.count) * 0.8 + ausAugments, units: da, komponenten: treffer, augments: zug.filter { $0.1 > 0 }.map(\.0))
         }.sorted { ($0.punkte, -$0.comp) > ($1.punkte, -$1.comp) }
     }
 
-    static func lage(_ comps: [Comp], starter: [Starter], gekauft: Set<String>, shop: [String], items: ItemLage?, festgelegt: Int?) -> StartLage {
-        let teile = komponenten(items), p = passung(comps, gekauft: gekauft, shop: shop, komponenten: teile)
+    static func lage(_ comps: [Comp], starter: [Starter], gekauft: Set<String>, shop: [String], items: ItemLage?, festgelegt: Int?, augments: [GewaehltesAugment] = []) -> StartLage {
+        let teile = komponenten(items), p = passung(comps, gekauft: gekauft, shop: shop, komponenten: teile, augments: augments)
+        let er = EroeffnungsPlaner.finde(comps, gekauft: gekauft, shop: shop, komponenten: teile)
+        let brett = er.map { $0.da.count >= 2 ? $0.fehlt : [] } ?? []
         let gute = starter.filter { shop.contains($0.unit) }.sorted { $0.wert > $1.wert }
         let ziele = festgelegt.map { [$0] } ?? p.prefix(2).filter { $0.zeichen > 0 }.map(\.comp)
         var gesehen = Set<String>()
-        let kaeufe = shop.filter { b in ziele.contains { gewicht(b, comps[$0]) >= 1.5 } || gute.contains { $0.unit == b && $0.wert >= 3 } }
-            .compactMap { b in gesehen.insert(b).inserted ? Daten.unit(fuer: b) : nil }
-        return StartLage(passung: p, starter: gute.map(\.name), kaeufe: kaeufe, komponenten: teile, festgelegt: festgelegt != nil)
+        let kaeufe = shop.filter { b in ziele.contains { gewicht(b, comps[$0]) >= 1.5 } || gute.contains { $0.unit == b && $0.wert >= 3 } || brett.contains(b) }
+            .compactMap { b in gesehen.insert(b).inserted ? Daten.unitOderStart(b) : nil }
+        return StartLage(passung: p, starter: gute.map(\.name), kaeufe: kaeufe, komponenten: teile, festgelegt: festgelegt != nil, eroeffnung: er)
     }
 
     static func schutz(_ l: StartLage, comps: [Comp]) -> Set<String> {
-        l.festgelegt ? [] : Set(l.passung.prefix(2).filter { $0.zeichen > 0 }.flatMap { comps[$0.comp].behalten(ab: 0) })
+        l.festgelegt ? [] : Set(l.passung.prefix(2).filter { $0.zeichen > 0 }.flatMap { comps[$0.comp].behalten(ab: 0) } + (l.eroeffnung?.board.units ?? []))
     }
 
     static func optionen(_ l: StartLage?, _ rat: LiveRat?, ohne: [UnitInfo], comps: [Comp]) -> [StartOption] {
@@ -106,17 +113,23 @@ enum StartPlaner {
         l.passung.prefix(2).contains { $0.comp == ziel && $0.zeichen >= 2 }
     }
 
+    private static func gezaehlt(_ x: StartPassung, _ comps: [Comp]) -> String {
+        var teile: [String] = []
+        if !x.units.isEmpty { teile.append("gekauft " + x.units.map(Daten.unitName).joined(separator: ", ")) }
+        if !x.augments.isEmpty { teile.append("Augment " + x.augments.joined(separator: ", ")) }
+        if !x.komponenten.isEmpty { teile.append("Komponenten " + x.komponenten.map(ItemBuch.name).joined(separator: ", ")) }
+        let klammer = teile.isEmpty ? "" : " (\(teile.joined(separator: "; ")))"
+        return "\(comps[x.comp].name) \(String(format: "%.1f", x.punkte))\(klammer)"
+    }
+
     static func zeilen(_ l: StartLage, comps: [Comp]) -> [String] {
         var z = [l.festgelegt ? "FRÜHPHASE: Die Comp hat der Spieler festgelegt, start.comp ist null." : "FRÜHPHASE: Die gewählte Comp ist nur ein Platzhalter. Finde die passende."]
         let p = l.passung.filter { $0.punkte > 0 }.prefix(3)
         if !p.isEmpty {
-            z.append("Von der App gezählt (Käufe, Shop, Komponenten): " + p.map { x in
-                let teile = [x.units.isEmpty ? nil : "gekauft " + x.units.map { Daten.unit(fuer: $0)?.name ?? $0 }.joined(separator: ", "),
-                             x.komponenten.isEmpty ? nil : "Komponenten " + x.komponenten.map(ItemBuch.name).joined(separator: ", ")].compactMap { $0 }
-                return "\(comps[x.comp].name) \(String(format: "%.1f", x.punkte))\(teile.isEmpty ? "" : " (\(teile.joined(separator: "; ")))")"
-            }.joined(separator: " | "))
+            z.append("Von der App gezählt (Käufe, Shop, Komponenten): " + p.map { gezaehlt($0, comps) }.joined(separator: " | "))
         }
         if !l.komponenten.isEmpty { z.append("Komponenten, die du hast (fertige Items zerlegt): \(l.komponenten.map(ItemBuch.name).joined(separator: ", "))") }
+        if let e = l.eroeffnung { z.append(EroeffnungsPlaner.zeile(e, comps)) }
         if !l.starter.isEmpty { z.append("Starke frühe Units im Shop: \(l.starter.joined(separator: ", "))") }
         return z
     }
@@ -146,7 +159,8 @@ struct StartPunkt: View {
     }
 
     private func zahl(_ p: StartPassung) -> String {
-        [p.units.isEmpty ? nil : "\(p.units.count) \(p.units.count == 1 ? "Unit" : L("Units", "units", sprache))",
+        [p.augments.isEmpty ? nil : p.augments.joined(separator: ", "),
+         p.units.isEmpty ? nil : "\(p.units.count) \(p.units.count == 1 ? "Unit" : L("Units", "units", sprache))",
          p.komponenten.isEmpty ? nil : L(p.komponenten.count == 1 ? "1 Komponente" : "\(p.komponenten.count) Komponenten", p.komponenten.count == 1 ? "1 component" : "\(p.komponenten.count) components", sprache)]
             .compactMap { $0 }.joined(separator: ", ")
     }

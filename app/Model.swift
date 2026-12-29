@@ -387,18 +387,18 @@ struct PivotHinweis: Codable, Hashable {
 }
 
 struct LiveRat: Hashable {
-    let aktion: LiveAktion
+    var aktion: LiveAktion
     let runde: String?
     let level: Int?
     let gold: Int?
     let hp: Int?
     let kaufen: [String]
-    let empfehlung: String
-    let itemsTipp: String?
+    var empfehlung: String
+    var itemsTipp: String?
     let boardTipp: String?
     let aufstellung: [HexPlatz]
-    let pivot: PivotHinweis
-    let pivotCompIndex: Int?
+    var pivot: PivotHinweis
+    var pivotCompIndex: Int?
     let dauerMs: Int?
     var bank: [BankPlatz?] = []
     var verkaufen: [Verkauf] = []

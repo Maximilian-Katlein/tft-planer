@@ -2,6 +2,19 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.8.0 (2026-12-29)
+
+### New
+- **Augments decide the comp.** On 2-1, 3-2 and 4-2 the app reads the augments on screen, rates them for your comp and names the one to take. It remembers your choice for the whole match. Investment Strategy leads to a reroll comp, Dummify is never recommended. `Ctrl+Alt+A` (`⌃⌥A` on the Mac) corrects a wrong one.
+- **Whole opening boards.** The coach knows 32 openers from TFTAcademy with item holders and the comps they lead to, shows the one your units fit and buys toward it.
+
+### Fixed
+- **Wrong items.** Each champion only gets items that work on it. Hextech Gunblade on Vayne is gone, the card names the best item you can build instead.
+- The coach no longer switches to a comp that a taken augment hurts, until stage 5.
+
+### Good to know
+- Reading augments was tested with simulated screens, not yet in a live match.
+
 ## Patch 0.7.0 (2026-12-29)
 
 ### New

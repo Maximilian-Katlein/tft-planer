@@ -39,7 +39,7 @@ public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Uhr = "\uE916", Minus = "\uE738",
-        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA";
+        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -82,10 +82,11 @@ public static class Anweisung
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
         var offen = start is null ? state.Fehlt.Where(u => kaeufe.All(k => k.Bild != u.Bild)).ToList() : [];
 
-        var farbe = new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
-        string zeichen = laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
+        var augmentSchritt = AugmentPlaner.Schritt(state.AugmentWahl, lang);
+        Brush farbe = augmentSchritt is not null ? stil.Violett : new SolidColorBrush(rat?.Aktion.Color() ?? (treffer.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten).Color());
+        string zeichen = augmentSchritt is not null ? Stern : laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
         string pruefe = Lang.T("Prüfe…", "Checking…", lang);
-        string titel = laedt && (rat is null || tipp is not null) ? pruefe
+        string titel = augmentSchritt is not null ? augmentSchritt : laedt && (rat is null || tipp is not null) ? pruefe
             : rat is not null ? rat.Schritt ?? rat.Aktion.Title(lang)
             : treffer.Count > 0 ? Lang.T("Im Shop", "In shop", lang) : "Live-Coach";
         string name = state.Provider.Short();
@@ -114,7 +115,7 @@ public static class Anweisung
         if (state.Schmal)
         {
             var zeile = new DockPanel { Height = 46 * f, LastChildFill = true };
-            var kopf = Reihe(Zeichen(zeichen, 13 * f, Brushes.White), Wort(laedt && rat is null ? pruefe : rat?.Aktion.Title(lang) ?? titel, 13.5 * f, FontWeights.Bold, Brushes.White));
+            var kopf = Reihe(Zeichen(zeichen, 13 * f, Brushes.White), Wort(augmentSchritt is not null ? "Augment" : laedt && rat is null ? pruefe : rat?.Aktion.Title(lang) ?? titel, 13.5 * f, FontWeights.Bold, Brushes.White));
             ((TextBlock)kopf.Children[1]).Margin = new Thickness(5 * f, 0, 0, 0);
             var links = new Border { Background = farbe, CornerRadius = new CornerRadius(11, 0, 0, 11), Padding = new Thickness(9 * f, 0, 9 * f, 0), Child = kopf };
             DockPanel.SetDock(links, Dock.Left);
@@ -143,7 +144,7 @@ public static class Anweisung
                 DockPanel.SetDock(p, Dock.Left);
                 zeile.Children.Add(p);
             }
-            var satz = Wort(tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
+            var satz = Wort(augmentSchritt ?? tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
             satz.Margin = new Thickness(8 * f, 0, 6, 0);
             satz.TextTrimming = TextTrimming.CharacterEllipsis;
             satz.MaxHeight = 40 * f;
@@ -219,6 +220,24 @@ public static class Anweisung
             var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
+        if (state.AugmentWahl is { Count: > 0 } wahl)
+        {
+            var liste = new StackPanel();
+            for (int i = 0; i < wahl.Count; i++)
+            {
+                var u = wahl[i];
+                bool nehmen = i == 0 && u.Punkte >= 1.5, weg = u.Punkte < 1.5;
+                var b = nehmen ? stil.Gruen : weg ? stil.Rot : stil.Zweit;
+                var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4 * f), Foreground = stil.Text };
+                tb.Inlines.Add(new Run(nehmen ? Lang.T("Nehmen: ", "Take: ", lang) : weg ? Lang.T("Neu rollen: ", "Reroll: ", lang) : "") { FontSize = 14.5 * f, FontWeight = FontWeights.Bold, Foreground = stil.Schrift(b) });
+                tb.Inlines.Add(new Run(u.Karte.Info.Name + (u.Rang is { } s ? $" ({s})" : "") + "  ") { FontSize = 14.5 * f, FontWeight = FontWeights.Bold });
+                tb.Inlines.Add(new Run(u.Grund(store.Plan.Comps, lang)) { FontSize = 13 * f, Foreground = stil.Zweit });
+                liste.Children.Add(tb);
+            }
+            Dazu(Punkt(Stern, "Augment", stil.Violett, liste));
+        }
+        else if (state.Augments.LastOrDefault() is { } genommen && state.Runde?.Text == genommen.Runde)
+            Hinweis("Augment", $"{genommen.Info.Name}. {genommen.Info.Text.Fuer(lang)}" + (genommen.Sicher ? "" : Lang.T(" Falsch erkannt? Ctrl+Alt+A", " Wrong one? Ctrl+Alt+A", lang)), stil.Violett);
         if (start is not null && (rat?.Start is not null || start.Passt().Any()))
         {
             var tempo = rat?.Start?.Tempo;
@@ -246,6 +265,19 @@ public static class Anweisung
                 reihe.Children.Add(w);
             }
             Dazu(Punkt(Wagen, einkauf.VomCoach ? Lang.T("Kaufen", "Buy", lang) : Lang.T("Im Shop", "In shop", lang), stil.Gruen, reihe));
+        }
+        if (start?.Eroeffnung is { Da.Count: >= 2 } er)
+        {
+            var reihe = new WrapPanel();
+            foreach (var b in er.Board.Units)
+                if (store.UnitOderStart(b) is { } u)
+                {
+                    var teil = (FrameworkElement)Unit(u, er.Da.Contains(b) ? Lang.T("Hast du", "You have it", lang)
+                        : er.Board.Halter.TryGetValue(b, out var h) ? store.Items.Namen(h.Take(2)) : $"{u.Kosten} {Lang.T("Gold", "gold", lang)}");
+                    if (er.Da.Contains(b)) teil.Opacity = 0.65;
+                    reihe.Children.Add(teil);
+                }
+            Dazu(Punkt(Blitz, Lang.T("Startboard", "Opening board", lang), stil.Gruen, reihe));
         }
         var optionen = StartPlaner.Optionen(start, rat, kaeufe, store.Plan.Comps);
         if (optionen.Count > 0)

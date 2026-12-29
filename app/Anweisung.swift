@@ -108,6 +108,8 @@ struct LiveFeedbackZeile: View {
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
     var liste: Einkaufsliste? = nil
+    var augmentWahl: [AugmentUrteil] = []
+    var augment: GewaehltesAugment? = nil
     @Environment(\.overlayStil) private var stil
 
     private var itemsTipp: String? {
@@ -118,17 +120,22 @@ struct LiveFeedbackZeile: View {
 
     private var pivotTaste: String { gewechselt ? L("⌃⌥P zurück", "⌃⌥P undo", sprache) : "⌃⌥P" }
 
+    private var augmentSchritt: String? { AugmentPlaner.schritt(augmentWahl, sprache) }
+
     private var kopfFarbe: Color {
+        if augmentSchritt != nil { return stil.violett }
         if let rat { return rat.aktion.farbe }
         return shopTreffer.isEmpty ? LiveAktion.halten.farbe : LiveAktion.kaufen.farbe
     }
 
     private var symbol: String {
+        if augmentSchritt != nil { return "star.fill" }
         if laedt { return "sparkle" }
         return rat?.aktion.symbol ?? (shopTreffer.isEmpty ? "eye.fill" : LiveAktion.kaufen.symbol)
     }
 
     private var titel: String {
+        if let augmentSchritt { return augmentSchritt }
         if laedt, rat == nil || sofortTipp != nil { return L("Prüfe…", "Checking…", sprache) }
         if let rat { return rat.schritt ?? rat.aktion.titel(fuer: sprache) }
         return shopTreffer.isEmpty ? "Live-Coach" : L("Im Shop", "In shop", sprache)
@@ -201,11 +208,11 @@ struct LiveFeedbackZeile: View {
         HStack(spacing: 8 * f) {
             HStack(spacing: 5 * f) {
                 Image(systemName: symbol).font(.system(size: 13 * f, weight: .bold))
-                Text(laedt && rat == nil ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
+                Text(augmentSchritt != nil ? "Augment" : laedt && rat == nil ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
             }
             .foregroundStyle(.white).padding(.horizontal, 9 * f).frame(maxHeight: .infinity).background(kopfFarbe)
             ForEach(kaeufe.prefix(2), id: \.self) { UnitBild(unit: $0, groesse: 28 * f) }
-            Text(rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
+            Text(augmentSchritt ?? rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
                 .font(.system(size: 13.5 * f, weight: .semibold))
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
@@ -219,6 +226,9 @@ struct LiveFeedbackZeile: View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
             if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f) }
+            if !augmentWahl.isEmpty { AugmentPunkt(wahl: augmentWahl, sprache: sprache, f: f) } else if let augment {
+                hinweis("Augment", "\(augment.info.name). \(augment.info.text.fuer(sprache))" + (augment.sicher ? "" : L(" Falsch erkannt? ⌃⌥A", " Wrong one? ⌃⌥A", sprache)), stil.violett, f)
+            }
             if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, gewaehlt: rat?.start?.comp, sprache: sprache, f: f) }
             if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
                 Punkt(symbol: "cart.fill", titel: einkauf.vomCoach ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
@@ -228,6 +238,7 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
+            if let e = start?.eroeffnung, e.da.count >= 2 { EroeffnungsPunkt(rat: e, sprache: sprache, f: f) }
             if !optionen.isEmpty {
                 Punkt(symbol: "cart", titel: L("Hält Comps offen", "Keeps comps open", sprache), farbe: stil.blau, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {

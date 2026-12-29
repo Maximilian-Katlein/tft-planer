@@ -147,6 +147,9 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 ## Features
 
 - **Start Helper:** Up to round 2-5 the app compares your purchases, the shop and your item components with every comp and gives the result to the coach. It buys pairs and strong early units, names the comp once at least two signs agree, and says **play your strongest board**, **save and wait** or **stay flexible**. Without upgrades or a direction it tells you which gold to wait for.
+- **Whole Opening Boards:** The app knows 32 openers with their item holders and the comps they lead to. When your units fit one, the card shows the whole board: what you have, what is missing and who holds which item.
+- **Augments Steer the Comp:** On 2-1, 3-2 and 4-2 the app reads the augments on screen, rates them for your comp and says which one to take, which to reroll and why. It remembers the one you clicked. Investment Strategy, for example, moves the search to a reroll comp, and the coach no longer switches to a comp that the augment hurts. If the app got the wrong one, press `Ctrl+Alt+A` (`⌃⌥A`). The ratings cover 362 augments and are based on the tier lists of [TFTAcademy](https://tftacademy.com/tierlist/augments).
+- **Only Items That Fit:** Every champion has a list of items that work on it. Advice such as Hextech Gunblade on Vayne is removed and replaced by the best item you can build.
 - **Rival Warning for Reroll Comps:** From 2-5 to 5-1 the app looks at the board during fights and searches it for the core units of your reroll comp. If the opponent collects the same units, the card says who is ahead and whether to roll now, switch or hold your copies. It only knows the opponents you have fought in the last seven rounds, and it can miss a unit in a crowded fight.
 - **Match Recording:** Records the TFT window with the game's sound while the overlay runs. The coach overlay and other windows are not in it. Videos stay on your computer, the newest 5 are kept (1 to 20, or switched off), and nothing is recorded with less than 10 GB of free space.
 - **Automatic Match Review:** After each match a high-reasoning model gets your rounds, gold, level, health, items, the coach's advice and still pictures from the recording. It names your mistakes with round, reason and the better play. Click one to jump to that moment in the video. The still pictures go to the AI provider you chose, the video does not. Switch off **Review games automatically** on the **Training** page to save tokens. You can still start the review of a single match by hand.
@@ -178,6 +181,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 | `⌃⌥F` | `Ctrl+Alt+F` | Run live coach analysis now |
 | `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock both overlay windows (click-through mode) |
 | `⌃⌥P` | `Ctrl+Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |
+| `⌃⌥A` | `Ctrl+Alt+A` | Change the augment the app has remembered |
 | `⌃⌥→` / `⌃⌥←` | `Ctrl+Alt+→` / `Ctrl+Alt+←` | Next / previous phase manually |
 | `⌃⌥↑` | `Ctrl+Alt+↑` | Return to automatic round tracking |
 | `⌃⌥↓` | `Ctrl+Alt+↓` | Toggle compact narrow mode |
@@ -225,6 +229,7 @@ Either click **Account & Meta Agent → Update Meta with AI now** directly insid
 
 ```zsh
 python3 data/build_comps.py
+python3 data/build_strategie.py
 ./app/build.sh
 ```
 
