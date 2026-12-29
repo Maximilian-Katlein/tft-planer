@@ -1541,6 +1541,10 @@
     {
      "spieler": "Wasian",
      "link": "https://www.youtube.com/watch?v=orQ-HCX1j1U&t=420s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2962416995?t=2h10m0s"
     }
    ],
    "patch": "19",
@@ -1631,6 +1635,64 @@
     {
      "spieler": "Dishsoap",
      "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=690s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-aug-anlauf",
+   "thema": "augment",
+   "ab": "3-2",
+   "bis": "3-2",
+   "prio": 2,
+   "sofort": false,
+   "de": "Augment 3-2: Was erst mit der Zeit zahlt, nur gesund und mit Gold nehmen. Sonst muss es das Board sofort stärker machen.",
+   "en": "Augment 3-2: take slow payoffs only when healthy and rich. Otherwise it has to make your board stronger right away.",
+   "quelle": "https://www.twitch.tv/videos/2962416995?t=1h52m0s",
+   "belege": [
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2962416995?t=1h52m0s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2962416995?t=1h52m0s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=_w77CIGC9x4&t=21390s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h58m30s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-wechsel-items",
+   "thema": "comp",
+   "ab": "3-2",
+   "bis": "7-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Kein Wechsel ohne passende Items für den neuen Carry. Die Items tragen den Wechsel, nicht eine einzelne starke Unit im Shop.",
+   "en": "No pivot without items that fit the new carry. Items carry the switch, not one strong unit in the shop.",
+   "quelle": "https://www.twitch.tv/videos/2962416995?t=1h42m30s",
+   "belege": [
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2962416995?t=1h42m30s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2962416995?t=1h43m0s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.twitch.tv/videos/2965167575?t=2h7m0s"
     }
    ],
    "patch": "19",

@@ -5,9 +5,10 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 ## Patch 0.12.0 (2026-12-29)
 
 ### New
-- **The normal coach learned from four top players.** We went through public videos and streams of Robinsongz, Setsuko, Dishsoap and Wasian and kept only what at least two of them do the same way. That gives the coach ten new rules and one new principle:
+- **The normal coach learned from four top players.** We went through public videos and streams of Robinsongz, Setsuko, Dishsoap and Wasian and kept only what at least two of them do the same way. That gives the coach twelve new rules and one new principle:
   - Take the augment, item or last unit that fills the gap: damage, frontline or gold.
-  - On 2-1, gold now beats gold later.
+  - On 2-1, gold now beats gold later. On 3-2, slow payoffs are only for healthy boards with gold.
+  - No pivot without items that fit the new carry.
   - Count who wants the same carry before you commit, and let your items decide between two open comps.
   - The second-best item now beats the ideal one later if it wins the next fight.
   - Do not roll while a healthy board still wins, and end a loss streak before your health runs out.
