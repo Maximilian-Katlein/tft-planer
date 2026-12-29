@@ -8,7 +8,7 @@ const antworten = {
     verkaufen: [{ platz: 1, unit: 'Olaf', grund: 'x' }, { platz: 3, unit: 'Kennen', grund: 'reaches 50 gold' }, { platz: 5, unit: 'Lillia', grund: 'not in your comp' }],
     traeger: ['Gnar 90', 'Taric 90'],
     fehlt: ['Camille', 'Gragas'],
-    items: "Guinsoo's Rageblade on Vayne; keep Tear of the Goddess", board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
+    items: "Last Whisper on Gnar; keep Tear of the Goddess", board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   }
 };
