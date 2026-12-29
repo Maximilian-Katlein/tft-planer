@@ -3,13 +3,13 @@ import SwiftUI
 enum Seite: String, CaseIterable, Identifiable {
     case comps
     case partien
-    case training
+    case analyse
     var id: String { rawValue }
     func titel(_ s: Sprache) -> String {
         switch self {
         case .comps: "Comps"
         case .partien: L("Verlauf", "History", s)
-        case .training: "Training"
+        case .analyse: L("Analyse", "Reviews", s)
         }
     }
 }
@@ -61,7 +61,7 @@ struct TaschenLeiste: View {
             if let u = z.comp.items.first?.unit { Image(nsImage: Daten.bild(u.bild)).resizable() }
         case .partien:
             Image(systemName: "trophy.fill").font(.system(size: 22)).foregroundStyle(Color(red: 0.76, green: 0.53, blue: 0.08))
-        case .training:
+        case .analyse:
             Image(systemName: "scope").font(.system(size: 23, weight: .semibold)).foregroundStyle(Color(red: 0.11, green: 0.37, blue: 0.82))
         }
     }

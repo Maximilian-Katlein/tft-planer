@@ -178,7 +178,6 @@ struct CoachAnfrage {
     var itemLage: ItemLage? = nil
     var gefragt: [Traeger] = []
     var traegerBogen: CGImage? = nil
-    var persoenlich: [Anweisung] = []
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
     var augments: [GewaehltesAugment] = []
@@ -239,7 +238,7 @@ actor ClaudeCoach {
 
     static func findeClaudePfad() -> String? { CliSuche.finde("claude") }
 
-    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne, persoenlich: [Anweisung] = []) -> String {
+    static func baueSystemPrompt(plan: Plan, sprache: Sprache = .de, wissen basis: WissensBasis = Wissen.basis, rang: Rang = .ohne) -> String {
         let wissen = basis.passend(zu: plan.patch)
         let grundlagen = wissen.grundlagen(fuer: rang).map { "- \($0.de)" }.joined(separator: "\n")
         let itemBlock = ItemSperre.block(plan.comps)
@@ -276,7 +275,7 @@ actor ClaudeCoach {
 
         \(compTexte)
 
-        \(wissensBlock)\(denkBlock)\(Auswertung.profil(persoenlich))
+        \(wissensBlock)\(denkBlock)
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt gleichmäßig aufzufächern; Main-Tank mittig (c2-c4) oder auf der Carry-Seite (Strong-Side).
@@ -285,6 +284,7 @@ actor ClaudeCoach {
         5. Niemals 2 wichtige Carries direkt nebeneinander stellen (AoE-Gefahr).
         6. Shred/Sunder/Anti-Heal direkt vor das Ziel des Main-Carrys setzen.
         7. Counter-Positioning beim Scouten: eine gezielte Änderung (z. B. Seite wechseln) mit warnung=true markieren.
+        8. Gargoyle Stoneplate gibt dem Träger je 10 Rüstung und Magieresistenz für jeden Gegner, der ihn anvisiert. Gegner nehmen das nächste Ziel, darum steht er in der ersten Reihe in der Mitte (r0c2 bis r0c4) und zieht dort die meisten Angreifer. Zweiter Tank und Nahkämpfer stehen seitlich mit Abstand oder eine Reihe dahinter, nie näher am Gegner als er. Steht der gegnerische Hauptschaden klar auf einer Seite, rückt er vor diese Seite. Ganz allein vorne nur, wenn er lange hält. Tragen zwei Units Gargoyle, kommen sie auf verschiedene Seiten.
 
         DEINE AUFGABE:
         1. Lies direkt aus dem Screenshot: Runde/Stage, Level, Gold, HP, Shop-Karten, eigenes Board, Bank, Items/Komponenten, aktive Traits, Augments (oder Gegnerboard beim Scouten).
@@ -294,7 +294,7 @@ actor ClaudeCoach {
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **\(antwortSprache)**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "ablauf" sagt als Bildfolge, was nach schritt und kaufen kommt: 1 bis 4 Einträge in der richtigen Reihenfolge, ohne schritt und kaufen zu wiederholen. Ein Eintrag ist genau eines von: "ROLLEN 20" (bis 20 Gold), "LEVEL 8", "SPAREN 50" (bis 50 Gold), "SUCHEN Mel" oder "SUCHEN Mel 2" (bis zwei Sterne), "KAUFEN Mel", "STELLEN Mel" (aufs Board), "VERKAUFEN Olaf", "SCOUTEN". Mit "@4-1" am Ende gilt er erst ab dieser Runde, z. B. "LEVEL 7 @4-1". "empfehlung" nennt nur, was die Bildfolge nicht zeigt: den Grund oder die Bedingung. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "\(sprache == .en ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
+        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Red Buff, Morellonomicon und Sunfire Cape geben dieselbe Verbrennung und dasselbe Antiheal (Wound), das stapelt sich nicht: genau eines davon ins Team. Ist eines da, rate nie zu einem zweiten. Fehlt es, passt Red Buff auf Carrys mit Angriffstempo, Morellonomicon auf Magier mit Flächenschaden, Sunfire Cape auf einen Tank. In jeder Partie braucht das Team außerdem eine Resistenz-Senkung passend zum Hauptschaden: Rüstung mit Last Whisper oder Evenshroud, Magieresistenz mit Void Staff oder Ionic Spark. Last Whisper und Void Staff gehören auf Schaden, Evenshroud und Ionic Spark auf einen Tank, sie wirken 2 Felder weit. Eine Quelle je Schadensart reicht. Sagt die Lage, dass sie fehlt, halte die Komponenten dafür zurück und nenne das Item. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "\(sprache == .en ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
@@ -337,9 +337,9 @@ actor ClaudeCoach {
         """
     }
 
-    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne, persoenlich: [Anweisung] = [], stil: CoachStil = .normal) -> String {
+    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne, stil: CoachStil = .normal) -> String {
         """
-        \(baueSystemPrompt(plan: plan, sprache: sprache, wissen: Wissen.basis(fuer: stil), rang: rang, persoenlich: persoenlich))
+        \(baueSystemPrompt(plan: plan, sprache: sprache, wissen: Wissen.basis(fuer: stil), rang: rang))
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
@@ -391,7 +391,7 @@ actor ClaudeCoach {
         let plan = Daten.plan
         let comp = plan.comps[min(anfrage.aktiveCompIndex, plan.comps.count - 1)]
         let phase = comp.phasen[min(anfrage.aktivePhaseIndex, comp.phasen.count - 1)]
-        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, wissen: Wissen.basis(fuer: anfrage.stil), rang: anfrage.rang, persoenlich: anfrage.persoenlich)
+        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, wissen: Wissen.basis(fuer: anfrage.stil), rang: anfrage.rang)
 
         let offen = anfrage.start.map { !$0.festgelegt } ?? false
         var kontextZeilen = [
@@ -416,14 +416,12 @@ actor ClaudeCoach {
         if !offen { kontextZeilen += comp.zielZeilen(level: anfrage.hudHinweis?.level ?? anfrage.letzterRat?.level, phaseIndex: anfrage.aktivePhaseIndex, fehlt: anfrage.fehlt) }
         if !offen {
             kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
-            if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
+            if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l), comp: comp) }
         }
         let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis(fuer: anfrage.stil).passend(zu: plan.patch))
         if !regeln.isEmpty {
             kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
         }
-        let persoenlich = Auswertung.passend(anfrage.persoenlich, Self.lage(anfrage, comp: comp))
-        if !persoenlich.isEmpty { kontextZeilen.append("Persönlich, trifft jetzt zu:\n" + persoenlich.map { "- \($0.text.de)" }.joined(separator: "\n")) }
         kontextZeilen.append("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.")
         let userPrompt = kontextZeilen.joined(separator: "\n")
 
@@ -444,7 +442,7 @@ actor ClaudeCoach {
             { text in if let r = LiveRat.teilweise(aus: text, vorher: vorher) { melde(r) } }
         }
         if anfrage.anbieter == .claude {
-            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich, stil: anfrage.stil)
+            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, stil: anfrage.stil)
             if let s = sitzung {
                 do {
                     if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: { rat in bankTeil(rat).flatMap { t in BildKompressor.zuJpegDaten(t.bogen).map { ($0, t.hinweis) } } }, comps: plan.comps, start: start, melde: melde) { return rat }
@@ -530,9 +528,9 @@ actor ClaudeCoach {
         return env
     }
 
-    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne, persoenlich: [Anweisung] = [], stil: CoachStil = .normal) {
+    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne, stil: CoachStil = .normal) {
         guard let pfad = CliSuche.finde("claude") else { return }
-        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich, stil: stil), modell: modell, teilweise: true)
+        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang, stil: stil), modell: modell, teilweise: true)
         if let s = sitzung, s.args == args, s.brauchbar { return }
         kaltstellen()
         guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"])) else { return }
@@ -994,6 +992,7 @@ actor MetaResearchAgent {
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
         Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
+        Jede Comp hat höchstens eines von Red Buff, Morellonomicon und Sunfire Cape und mindestens eine Resistenz-Senkung passend zum Schaden: Last Whisper oder Evenshroud gegen Rüstung, Void Staff oder Ionic Spark gegen Magieresistenz.
         Erlaubte Items, exakt so geschrieben: \(kuerzel.joined(separator: ", ")).
         """
     }

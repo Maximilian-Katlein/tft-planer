@@ -33,6 +33,82 @@ public sealed record ItemRat(IReadOnlyList<Kit> Kits, ItemStatus[][] Status, IRe
     }
 }
 
+public static class Antiheal
+{
+    public static readonly IReadOnlySet<string> Items = new HashSet<string> { "da_redbuff", "da_morellonomicon", "da_sunfirecape" };
+
+    public static bool Ist(string bild, ItemBuch buch) => Items.Contains(buch.ZaehltAls(bild));
+
+    public static (string Item, string? Unit)? Traeger(ItemLage lage, Comp comp, ItemBuch buch) => ImTeam(lage, comp, buch, Items);
+
+    public static (string Item, string? Unit)? ImTeam(ItemLage lage, Comp comp, ItemBuch buch, IEnumerable<string> gesucht)
+    {
+        var ziel = comp.Board.Concat(comp.Items.Select(k => k.Unit)).Select(u => u.Bild).ToHashSet();
+        foreach (var t in lage.Traeger.Where(t => t.Bankplatz is null && (t.Unit is null || ziel.Contains(t.Unit))))
+            if (t.Items.FirstOrDefault(i => gesucht.Contains(buch.ZaehltAls(i))) is { } item) return (buch.ZaehltAls(item), t.Unit);
+        return null;
+    }
+
+    public static bool Da(ItemLage lage, Comp comp, ItemBuch buch) => Traeger(lage, comp, buch) is not null || lage.Lager.Any(i => Ist(i, buch));
+}
+
+public static class Senkung
+{
+    public static readonly string[] Ruestung = ["da_lastwhisper", "da_evenshroud"], Magie = ["da_voidstaff", "da_ionicspark"];
+    private static readonly string[] Ad = ["da_infinityedge", "da_deathblade", "da_edgeofnight", "da_giantslayer", "da_krakensfury", "da_bloodthirster"];
+    private static readonly string[] Ap = ["da_jeweledgauntlet", "da_rabadonsdeathcap", "da_nashorstooth", "da_archangelsstaff"];
+
+    public static List<string> Passend(Comp comp)
+    {
+        var items = comp.Items.SelectMany(k => k.Items).Select(i => i.Bild).ToHashSet();
+        List<string> geplant = [.. items.Overlaps(Ruestung) ? Ruestung : [], .. items.Overlaps(Magie) ? Magie : []];
+        if (geplant.Count > 0) return geplant;
+        List<string> schaden = [.. items.Overlaps(Ad) ? Ruestung : [], .. items.Overlaps(Ap) ? Magie : []];
+        return schaden.Count > 0 ? schaden : [.. Ruestung, .. Magie];
+    }
+
+    public static string Zeile(ItemLage lage, Comp comp, DataStore store)
+    {
+        var p = Passend(comp);
+        if (Antiheal.ImTeam(lage, comp, store.Items, p) is { } s)
+            return $"Resistenz-Senkung ist im Team: {store.Items.Name(s.Item)}{(s.Unit is { } wer ? $" auf {store.UnitName(wer)}" : "")}.";
+        if (lage.Lager.Select(store.Items.ZaehltAls).FirstOrDefault(p.Contains) is { } fertig)
+            return $"Resistenz-Senkung liegt fertig auf der Item-Bank: {store.Items.Name(fertig)}. Jetzt anlegen.";
+        var falsch = Ruestung.Concat(Magie).Except(p).Select(store.Items.Name).ToList();
+        return $"Resistenz-Senkung fehlt noch. Zu dieser Comp passt: {string.Join(" oder ", p.Select(i => $"{store.Items.Name(i)} ({string.Join(" + ", (store.Items.Rezept(i) ?? []).Select(store.Items.Name))})"))}."
+            + (falsch.Count == 0 ? "" : $" Falsche Schadensart, nicht dafür bauen: {string.Join(" und ", falsch)}.");
+    }
+}
+
+public static class Stellung
+{
+    public const string Gargoyle = "da_gargoylestoneplate";
+
+    public static List<HexPlatz> Richte(List<HexPlatz> plaetze, ItemLage? lage, ItemBuch buch)
+    {
+        if (lage is null) return plaetze;
+        var traeger = lage.Traeger.Where(t => t.Sicher && t.Bankplatz is null && t.Items.Any(i => buch.ZaehltAls(i) == Gargoyle)).Select(t => t.Unit).OfType<string>().ToHashSet();
+        var p = plaetze.ToList();
+        int[] mitte = [3, 2, 4];
+        for (int i = 0; i < p.Count; i++)
+        {
+            if (!traeger.Contains(p[i].Bild) || p[i].Row == 0) continue;
+            int frei = Array.FindIndex(mitte, c => !p.Exists(h => h.Row == 0 && h.Col == c));
+            if (frei >= 0)
+            {
+                p[i] = p[i] with { Row = 0, Col = mitte[frei] };
+                continue;
+            }
+            int j = mitte.Select(c => p.FindIndex(h => h.Row == 0 && h.Col == c && !traeger.Contains(h.Bild))).Where(x => x >= 0).DefaultIfEmpty(-1).First();
+            if (j < 0) continue;
+            var (alt, neu) = (p[i], p[j]);
+            p[j] = neu with { Row = alt.Row, Col = alt.Col };
+            p[i] = alt with { Row = 0, Col = neu.Col };
+        }
+        return p;
+    }
+}
+
 public static class ItemPlaner
 {
     private sealed record Ziel(int Kit, int Platz, ItemInfo Item);
@@ -125,8 +201,17 @@ public static class ItemPlaner
             St(z) = new ItemStatus(ItemZustand.Anlegen);
             frei[z.Kit]--;
         }
+        bool quelle = Antiheal.Traeger(lage, comp, buch) is not null
+            || alle.Exists(z => Antiheal.Ist(z.Item.Bild, buch) && (status[z.Kit][z.Platz].Erledigt || status[z.Kit][z.Platz].Zustand == ItemZustand.Anlegen));
+        var gesperrt = new List<Ziel>();
         foreach (var z in alle.Where(Offen))
         {
+            if (quelle && Antiheal.Ist(z.Item.Bild, buch))
+            {
+                St(z) = new ItemStatus(ItemZustand.Ersetzt);
+                gesperrt.Add(z);
+                continue;
+            }
             if (frei[z.Kit] <= 0 || buch.Rezept(z.Item.Bild) is not { Count: 2 } r) continue;
             if (r.FirstOrDefault(teile[z.Kit].Contains) is { } dran)
             {
@@ -142,6 +227,16 @@ public static class ItemPlaner
                 St(z) = new ItemStatus(ItemZustand.Bauen, r);
             }
             frei[z.Kit]--;
+            if (Antiheal.Ist(z.Item.Bild, buch)) quelle = true;
+        }
+        foreach (var z in alle.Where(z => Offen(z) && Antiheal.Ist(z.Item.Bild, buch)))
+        {
+            if (quelle)
+            {
+                St(z) = new ItemStatus(ItemZustand.Ersetzt);
+                gesperrt.Add(z);
+            }
+            quelle = true;
         }
         var extra = new List<ItemSchritt>();
         foreach (var a in comp.ItemPlan?.Alternativen ?? [])
@@ -167,6 +262,33 @@ public static class ItemPlaner
             frei[z.Kit]--;
             if (dran is not null) { teile[z.Kit].Remove(dran); fehlend.Remove(dran); }
             St(z) = new ItemStatus(ItemZustand.Fehlt, fehlend.Where(f => !komponenten.Remove(f)).ToList());
+        }
+        foreach (var z in gesperrt.Where(z => frei[z.Kit] > teile[z.Kit].Count))
+        {
+            var kit = kits[z.Kit];
+            var hat = kit.Items.Select(i => i.Bild).Concat(traeger.Where(t => t.Unit == kit.Unit.Bild).SelectMany(t => t.Items).Select(buch.ZaehltAls))
+                .Concat(extra.Where(s => s.Unit.Bild == ziel[z.Kit].Bild).Select(s => s.Item.Bild)).ToHashSet();
+            foreach (var item in (store.Strategie.Items.GetValueOrDefault(kit.Unit.Bild) ?? []).Where(i => !hat.Contains(i) && !Antiheal.Ist(i, buch)))
+            {
+                if (buch.Rezept(item) is not { Count: 2 } r || !Enthaelt(komponenten, r)) continue;
+                foreach (var teil in r) komponenten.Remove(teil);
+                extra.Add(new ItemSchritt(ziel[z.Kit], new ItemInfo(buch.Name(item), item), new ItemStatus(ItemZustand.Bauen, r)));
+                frei[z.Kit]--;
+                break;
+            }
+        }
+
+        var senkung = Senkung.Passend(comp);
+        if (!alle.Exists(z => senkung.Contains(z.Item.Bild)) && Antiheal.ImTeam(lage, comp, buch, senkung) is null && !lage.Lager.Any(i => senkung.Contains(buch.ZaehltAls(i))))
+        {
+            bool Platz(UnitInfo u)
+            {
+                int k = Array.FindIndex(ziel, x => x.Bild == u.Bild);
+                return (k < 0 || frei[k] > teile[k].Count) && !(traeger.FirstOrDefault(t => t.Unit == u.Bild) is { } t && t.Items.Count + t.Unbekannt >= 3);
+            }
+            var neu = senkung.Where(i => buch.Rezept(i) is { Count: 2 } r && Enthaelt(komponenten, r))
+                .SelectMany(i => phase.Board.Where(u => store.Strategie.Items.GetValueOrDefault(u.Bild)?.Contains(i) == true && Platz(u)).Select(u => (Item: i, Unit: u))).FirstOrDefault();
+            if (neu.Item is not null) extra.Add(new ItemSchritt(neu.Unit, new ItemInfo(buch.Name(neu.Item), neu.Item), new ItemStatus(ItemZustand.Bauen, buch.Rezept(neu.Item))));
         }
 
         ItemSchritt Schritt(Ziel z) => new(ziel[z.Kit], z.Item, status[z.Kit][z.Platz]);
@@ -264,7 +386,7 @@ public static class ItemPlaner
         return tipps;
     }
 
-    public static IEnumerable<string> Zeilen(ItemLage lage, ItemRat rat, DataStore store)
+    public static IEnumerable<string> Zeilen(ItemLage lage, ItemRat rat, DataStore store, Comp comp)
     {
         var buch = store.Items;
         var teile = lage.Lager.Where(i => !buch.IstWerkzeug(i)).ToList();
@@ -275,6 +397,11 @@ public static class ItemPlaner
         if (lage.Traeger.Count > 0)
             yield return $"Von der App gelesen, schon getragen: {string.Join("; ", lage.Traeger.Select(Einer))}. Diese Items sind fertig, fordere sie nicht noch einmal.";
         yield return $"Von der App gelesen, Item-Bank: {(teile.Count == 0 ? "leer" : buch.Namen(teile))}.";
+        yield return Senkung.Zeile(lage, comp, store);
+        if (Antiheal.Traeger(lage, comp, buch) is { } a)
+            yield return $"Antiheal ist im Team: {buch.Name(a.Item)}{(a.Unit is { } wer ? $" auf {store.UnitName(wer)}" : "")}. Kein zweites Red Buff, Morellonomicon oder Sunfire Cape bauen.";
+        var vorne = lage.Traeger.Where(t => t.Bankplatz is null && t.Items.Any(i => buch.ZaehltAls(i) == Stellung.Gargoyle)).Select(t => t.Unit).OfType<string>().Select(store.UnitName).ToList();
+        if (vorne.Count > 0) yield return $"Gargoyle Stoneplate trägt: {string.Join(", ", vorne)}. Positionierungsregel 8 beachten.";
         if (geraete.Count > 0) yield return $"Werkzeuge auf der Item-Bank: {buch.Namen(geraete)}.";
         if (rat.Schritte.Count > 0)
             yield return $"Die App zeigt schon als nächste Bauschritte: {string.Join("; ", rat.Schritte.Take(3).Select(s => $"{s.Item.Name} auf {s.Unit.Name}"))}.";

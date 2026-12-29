@@ -866,12 +866,12 @@
   {
    "id": "cut-burn",
    "thema": "items",
-   "ab": "3-5",
+   "ab": "3-1",
    "bis": "6-7",
    "prio": 2,
    "sofort": false,
-   "de": "Dem Team fehlt noch Rüstungs- oder Magieresistenz-Senkung passend zum Schaden oder Verbrennung? Das nächste Item dafür nehmen.",
-   "en": "Is the team missing the armor or magic resist cut that fits its damage, or burn? Use the next item for that.",
+   "de": "Jede Partie eine Resistenz-Senkung passend zum Schaden: Last Whisper oder Evenshroud gegen Rüstung, Void Staff oder Ionic Spark gegen Magie. Dazu genau ein Antiheal.",
+   "en": "Every game, get the resistance cut that fits your damage: Last Whisper or Evenshroud for armor, Void Staff or Ionic Spark for magic resist. Plus exactly one anti-heal.",
    "quelle": "https://www.pivottft.com/guides/item-guide/",
    "patch": "19.2b",
    "zeitlos": true
@@ -941,8 +941,8 @@
    "bis": "7-7",
    "prio": 1,
    "sofort": false,
-   "de": "Haupttank in die Mitte der ersten Reihe mit vier bis fünf Units daneben, Fernkampf-Carry in die hintere Ecke.",
-   "en": "Main tank in the middle of the front row with four to five units in that row, ranged carry in the back corner.",
+   "de": "Haupttank mit Gargoyle in die Mitte der ersten Reihe, als nächstes Ziel für die meisten Gegner. Andere Tanks seitlich oder dahinter, Fernkampf-Carry in die hintere Ecke.",
+   "en": "Main tank with Gargoyle in the middle of the front row, the closest target for most enemies. Other tanks to the sides or behind, ranged carry in the back corner.",
    "quelle": "https://www.pivottft.com/guides/positioning-guide/",
    "patch": "19.2b",
    "zeitlos": true
@@ -1590,8 +1590,8 @@
    },
    "prio": 2,
    "sofort": false,
-   "de": "Läuft eine Niederlagenserie, jetzt beenden: HP sind mehr wert als das Seriengold. Stärkstes Board aufstellen.",
-   "en": "If you are on a loss streak, end it now: HP is worth more than streak gold. Field your strongest board.",
+   "de": "Läuft eine Niederlagenserie, jetzt beenden: HP sind mehr wert als das Seriengold. Stärkstes Board aufstellen. Ausnahme: Ein Trait belohnt Niederlagen.",
+   "en": "If you are on a loss streak, end it now: HP is worth more than streak gold. Field your strongest board. Exception: a trait pays you for losses.",
    "quelle": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=20160s",
    "belege": [
     {
@@ -1605,6 +1605,10 @@
     {
      "spieler": "Setsuko",
      "link": "https://www.youtube.com/watch?v=skZEutUsr8w&t=2010s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2962425956?t=1h16m0s"
     }
    ],
    "patch": "19",

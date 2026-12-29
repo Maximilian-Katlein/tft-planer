@@ -70,6 +70,42 @@ public sealed class ItemTests
     }
 
     [Fact]
+    public void OneAntihealOneCutAndGargoyleInFront()
+    {
+        const string belt = "da_component_giantsbelt", sonne = "da_sunfirecape";
+        ItemRat Rat4(ItemLage l) => ItemPlaner.Rat(Vayne, 4, l, Store);
+        var lage = Lage([T("vayne", RedBuff), T("zac", Gargoyle)], belt, Vest);
+        var rat = Rat4(lage);
+        Assert.DoesNotContain(rat.Schritte, s => s.Item.Bild == sonne);
+        Assert.Contains(rat.Status.SelectMany(s => s), s => s.Zustand == ItemZustand.Ersetzt);
+        Assert.Contains(Rat4(Lage([T("zac", Gargoyle)], belt, Vest)).Schritte, s => s.Item.Bild == sonne);
+        Assert.Contains(Rat4(Lage([T("katarina", RedBuff), T("zac", Gargoyle)], belt, Vest)).Schritte, s => s.Item.Bild == sonne);
+
+        Assert.Equal(sonne, ItemSperre.Verstoss("Baue Sunfire Cape auf Zac.", Vayne, Store, lage)?.Item);
+        Assert.Null(ItemSperre.Verstoss("Baue Sunfire Cape auf Zac.", Vayne, Store, ItemLage.Leer));
+        Assert.Null(ItemSperre.Verstoss("Kein Sunfire Cape, Red Buff reicht.", Vayne, Store, lage));
+        Assert.Null(ItemSperre.Verstoss("Sunfire Cape auf Zac lassen.", Vayne, Store, Lage([T("zac", sonne)])));
+        foreach (var c in Store.Plan.Comps)
+            foreach (var kits in c.Phasen.Select(p => p.Halter ?? c.Items))
+                Assert.True(kits.SelectMany(k => k.Items).Count(i => Antiheal.Ist(i.Bild, Store.Items)) <= 1, c.Name);
+
+        HexPlatz H(string bild, int row, int col) => new(bild, bild, 1, row, col, "tank");
+        List<HexPlatz> hinten = [H("zac", 1, 0), H("olaf", 0, 3), H("taric", 0, 2), H("yorick", 0, 4)];
+        var vorn = Stellung.Richte(hinten, lage, Store.Items);
+        Assert.Equal((0, 3, 1, 0), (vorn[0].Row, vorn[0].Col, vorn[1].Row, vorn[1].Col));
+        Assert.Equal(hinten, Stellung.Richte(hinten, null, Store.Items));
+        Assert.Equal(vorn, Stellung.Richte(vorn, lage, Store.Items));
+
+        var texte = string.Join("\n", ItemPlaner.Zeilen(lage, rat, Store, Vayne));
+        Assert.Contains("Antiheal ist im Team: Red Buff auf Vayne", texte);
+        Assert.Contains("Gargoyle Stoneplate trägt: Zac", texte);
+        Assert.Contains("Resistenz-Senkung fehlt noch. Zu dieser Comp passt: Last Whisper (Recurve Bow + Sparring Gloves) oder Evenshroud (Giant's Belt + Negatron Cloak). Falsche Schadensart, nicht dafür bauen: Void Staff und Ionic Spark.", texte);
+        Assert.Contains("Resistenz-Senkung ist im Team: Evenshroud auf Taric.", ItemPlaner.Zeilen(Lage([T("taric", "da_evenshroud")]), rat, Store, Vayne));
+        Assert.Equal("Resistenz-Senkung liegt fertig auf der Item-Bank: Last Whisper. Jetzt anlegen.", Senkung.Zeile(Lage([], Whisper), Vayne, Store));
+        Assert.Equal([2, 4, 2, 2, 2, 2], Store.Plan.Comps.Select(c => Senkung.Passend(c).Count));
+    }
+
+    [Fact]
     public void MemorySurvivesFightsAndKeepsNames()
     {
         var g = new ItemGedaechtnis(Store.Items);
@@ -102,7 +138,7 @@ public sealed class ItemTests
     {
         var lage = Lage([T("vayne", Rage, Kraken, Whisper)]);
         var rat = Rat(lage);
-        Assert.Contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper", string.Join("\n", ItemPlaner.Zeilen(lage, rat, Store)));
+        Assert.Contains("Vayne = Guinsoo's Rageblade, Kraken's Fury, Last Whisper", string.Join("\n", ItemPlaner.Zeilen(lage, rat, Store, Vayne)));
         Assert.True(ItemPlaner.Ueberholt("Build Last Whisper on Vayne now", rat, lage, Store.Items));
         Assert.False(ItemPlaner.Ueberholt("Slam Bramble Vest on Taric", rat, lage, Store.Items));
         Assert.Equal("Vayne", LiveRat.Parse("""{"aktion":"HALTEN","empfehlung":"x","traeger":["Vayne 90",null]}""", Store.Plan.Comps)!.Traeger[0]!.Unit);

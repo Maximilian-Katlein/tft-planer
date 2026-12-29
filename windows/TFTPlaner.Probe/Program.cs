@@ -134,7 +134,7 @@ public static class Program
         return (pfad, beginn);
     }
 
-    private static async Task TrainingAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, string video)
+    private static async Task AnalyseAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, string video)
     {
         var ordner = Path.Combine(arbeit, "training");
         var partien = new PartienSpeicher(ordner);
@@ -161,31 +161,19 @@ public static class Program
         Soll(state.Analysen.Akte.Analysen.Count == 0 && !state.Analysen.Beschaeftigt, "Einschalten holt übersprungene Partien nicht nach");
         state.Settings.AnalyseAb = null;
         Soll(await WarteAsync(() => state.Analysen.Akte.Analysen.Count == 5, 60), $"Fünf Partien automatisch analysiert: {state.Analysen.Akte.Analysen.Count} {string.Join("; ", state.Analysen.Fehler.Values)}");
-        Soll(await WarteAsync(() => state.Analysen.Akte.Training is not null && !state.Analysen.Beschaeftigt, 30) && state.Analysen.Anweisungen.Count == 3, $"Training mit drei Anweisungen: {state.Analysen.Anweisungen.Count}");
-        Soll(await WarteAsync(() => state.Persoenlich.Count == 3, 5), "Anweisungen sind beim Coach");
         var protokoll = File.ReadAllText(log);
         Soll(protokoll.Contains("Die Bilder stammen aus dem Video der Partie.") && protokoll.Contains("Das Bild zeigt von links nach rechts"), "Analyse bekommt Videobögen oder Rundenbilder");
-        foreach (var art in new[] { "ANALYSE", "TRAINING" })
-            Soll(protokoll.Contains($"\"art\":\"{art}\""), $"Nachgestellte Antwort für {art}");
+        Soll(protokoll.Contains("\"art\":\"ANALYSE\""), "Nachgestellte Antwort für ANALYSE");
         if (File.Exists($"{log}-ANALYSE.jpg")) File.Copy($"{log}-ANALYSE.jpg", Path.Combine(ziel, "pruef-analysebild.jpg"), true);
-        state.Analysen.Schalte("level-6", false);
-        state.UebernimmAnweisungen();
-        Soll(state.Persoenlich.Count == 2, "Abgeschaltete Anweisung fehlt beim Coach");
-        state.AnweisungenAktiv = false;
-        Soll(state.Persoenlich.Count == 0, "Schalter nimmt alle Anweisungen heraus");
-        state.AnweisungenAktiv = true;
-        state.Analysen.Schalte("level-6", true);
-        state.UebernimmAnweisungen();
-
         var haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
         haupt.Show();
         foreach (var sprache in new[] { AppLanguage.En, AppLanguage.De })
         {
             var name = sprache == AppLanguage.En ? "en" : "de";
             state.Language = sprache;
-            state.Seite = Seite.Training;
+            state.Seite = Seite.Analyse;
             await RuheAsync();
-            Schreibe(Render(haupt, 1), Path.Combine(ziel, $"pruef-training-{name}.png"));
+            Schreibe(Render(haupt, 1), Path.Combine(ziel, $"pruef-analysen-{name}.png"));
             state.Seite = Seite.Partien;
             await RuheAsync();
             Schreibe(Render(haupt, 1), Path.Combine(ziel, $"pruef-verlauf-analyse-{name}.png"));
@@ -529,7 +517,7 @@ public static class Program
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
-        if (video is not null) await TrainingAsync(ziel, arbeit, store, ocr, video);
+        if (video is not null) await AnalyseAsync(ziel, arbeit, store, ocr, video);
     }
 
     private static async Task StartUndRivalenAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)

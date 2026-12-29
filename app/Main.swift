@@ -148,7 +148,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var videoAktiv: Bool { didSet { d.set(videoAktiv, forKey: "videoAktiv"); if !videoAktiv { film.beende() } } }
     @Published var videosFuer: Int { didSet { d.set(videosFuer, forKey: "videosFuer"); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) } }
     private let analyseAgent = AnalyseAgent()
-    private(set) var persoenlich: [Anweisung] = [] { didSet { if persoenlich != oldValue { waermeCoachVor() } } }
     @Published var analyseAktiv: Bool {
         didSet {
             d.set(analyseAktiv, forKey: "analyseAktiv")
@@ -156,7 +155,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
     var analyseAb: Date { d.object(forKey: "analyseAb") as? Date ?? .distantPast }
-    @Published var anweisungenAktiv: Bool { didSet { d.set(anweisungenAktiv, forKey: "anweisungenAktiv"); uebernimmAnweisungen() } }
     @Published var metaModell: CoachModell { didSet { d.set(metaModell.rawValue, forKey: "metaModell") } }
 
     var comp: Comp { Daten.plan.comps[min(compIndex, max(0, Daten.plan.comps.count - 1))] }
@@ -239,7 +237,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
         analyseAktiv = d.object(forKey: "analyseAktiv") as? Bool ?? true
-        anweisungenAktiv = d.object(forKey: "anweisungenAktiv") as? Bool ?? true
         self.schluesselbund = schluesselbund
         let s = d.double(forKey: "skala")
         let schrift = d.bool(forKey: "schriftNeu") ? min(max(s, schriftBereich.lowerBound), schriftBereich.upperBound) : max(1.1, min(s, schriftBereich.upperBound))
@@ -270,7 +267,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
         rekorder.beiSchluss = { [film] in film.beende() }
         status = Daten.plan.comps.isEmpty || !Daten.planErneuert ? L("Bereit", "Ready", sprache) : L("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", sprache)
-        persoenlich = anweisungenAktiv ? analysen.anweisungen.filter(\.aktiv) : []
         if let raw = d.data(forKey: "wechsel"), let w = try? JSONDecoder().decode(Wechsel.self, from: raw), w.gilt(comps: Daten.plan.comps.count) {
             wechsel = w
             verlassen = [w.anfang, w.von]
@@ -891,11 +887,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         analysen.loesche(id)
     }
 
-    func uebernimmAnweisungen() {
-        let neu = anweisungenAktiv ? analysen.anweisungen.filter(\.aktiv) : []
-        if neu != persoenlich { persoenlich = neu }
-    }
-
     func bewacheUpdates() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(updateGesucht == nil ? 10 : 60))
@@ -914,14 +905,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func bewacheAnalysen() async {
         while !Task.isCancelled {
-            if analyseAktiv, !partien.laeuft, !analysen.beschaeftigt, anbieterBereit(anbieter) {
-                if let p = analysen.faellig(partien, rekorder, ab: analyseAb) {
-                    await analysiere(p)
-                } else if analysen.trainingFaellig, analysen.darf(AnalyseSpeicher.trainingId) {
-                    await trainiere()
-                }
+            if analyseAktiv, !partien.laeuft, !analysen.beschaeftigt, anbieterBereit(anbieter), let p = analysen.faellig(partien, rekorder, ab: analyseAb) {
+                await analysiere(p)
             }
-            if !partien.laeuft { uebernimmAnweisungen() }
             try? await Task.sleep(for: .seconds(15))
         }
     }
@@ -936,20 +922,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             analysen.merke(try await analyseAgent.analysiere(p, m, bilder: bilder, plan: Daten.plan, anbieter: anbieter, apiKey: apiKey, rang: rang))
         } catch {
             analysen.gescheitert(p.id, fehlerText(error, sprache))
-        }
-    }
-
-    func trainiere() async {
-        guard !analysen.beschaeftigt, !analysen.akte.analysen.isEmpty else { return }
-        analysen.trainiert = true
-        defer { analysen.trainiert = false }
-        let alle = Array(analysen.akte.analysen.sorted { $0.zeit < $1.zeit }.suffix(AnalyseSpeicher.takt * 2))
-        let mitschnitte = Dictionary(uniqueKeysWithValues: alle.compactMap { a in rekorder.lade(a.id).map { (a.id, $0) } })
-        let text = Auswertung.trainingText(alle, partien: partien.partien, mitschnitte: mitschnitte, bisher: analysen.anweisungen, neue: Set(analysen.neue.map(\.id)))
-        do {
-            analysen.merke(try await analyseAgent.trainiere(alle, text: text, patch: Daten.plan.patch, anbieter: anbieter, apiKey: apiKey, rang: rang), aus: alle)
-        } catch {
-            analysen.gescheitert(AnalyseSpeicher.trainingId, fehlerText(error, sprache))
         }
     }
 
@@ -990,8 +962,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     private func waermeCoachVor() {
         guard laeuft, liveAktiv, anbieter == .claude else { return }
-        let m = modell, p = Daten.plan, s = sprache, g = rang, a = persoenlich, t = coachStil
-        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, persoenlich: a, stil: t) }
+        let m = modell, p = Daten.plan, s = sprache, g = rang, t = coachStil
+        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, stil: t) }
     }
 
     func start() {
@@ -1246,7 +1218,6 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     itemLage: itemLage,
                     gefragt: gefragt,
                     traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt),
-                    persoenlich: persoenlich,
                     start: startLage,
                     rivalen: rivalenWarnung,
                     augments: augments.genommen,

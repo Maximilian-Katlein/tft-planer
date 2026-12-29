@@ -74,14 +74,4 @@ public static class Uebungspartie
           {"runde":"3-1","art":"quatsch","was":{"de":"x","en":"x"},"besser":{"de":"x","en":"x"}}]}
         ```
         """;
-
-    public const string Training = """
-        {"anweisungen":[
-         {"id":"rollen-unter-50","art":"rollen","urheber":"spieler","ab":"4-1","bis":"5-1","level":null,"gold":{"von":50,"bis":null},"hp":{"von":null,"bis":50},"text":{"de":"Sag klar, dass er jetzt bis 20 Gold rollt. Nenne die HP und die Unit, die er sucht.","en":"Tell them to roll down to 20 gold now. Name their HP and the unit they need."},"grund":{"de":"Du hältst dein Gold fest, wenn deine HP fallen.","en":"You hold on to your gold while your health drops."},"belege":["P1","P2","P3"]},
-         {"id":"level-6","art":"level","urheber":"spieler","ab":"3-2","bis":"3-3","level":{"von":null,"bis":5},"gold":null,"hp":null,"text":{"de":"Level 6 ist der erste Klick dieser Runde, vor jedem Kauf.","en":"Level 6 is the first click of this round, before any purchase."},"grund":{"de":"Du levelst in Stage 3 eine bis zwei Runden zu spät.","en":"You level one or two rounds late in stage 3."},"belege":["P1","P2"]},
-         {"id":"komponenten","art":"items","urheber":"coach","ab":"3-5","bis":"4-5","level":null,"gold":null,"hp":null,"text":{"de":"Liegen drei oder mehr Komponenten auf der Item-Bank, nenne im Feld items ein Item, das er sofort baut.","en":"With three or more components on the item bench, name one item to build right now."},"grund":{"de":"Der Coach hat ungenutzte Komponenten mehrfach übersehen.","en":"The coach overlooked unused components several times."},"belege":["P2","P3"]},
-         {"id":"nur-einmal","art":"items","text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1"]},
-         {"id":"verdreht","art":"level","ab":"5-1","bis":"3-1","text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1","P2"]},
-         {"id":"unsinn","art":"level","level":{"von":40,"bis":50},"text":{"de":"a","en":"a"},"grund":{"de":"a","en":"a"},"belege":["P1","P2"]}]}
-        """;
 }

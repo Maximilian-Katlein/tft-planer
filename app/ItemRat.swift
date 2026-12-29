@@ -46,6 +46,49 @@ struct WerkzeugTipp: Hashable {
     let bild, text: String
 }
 
+enum Antiheal {
+    static let items: Set<String> = ["da_redbuff", "da_morellonomicon", "da_sunfirecape"]
+    static func ist(_ bild: String) -> Bool { items.contains(zaehlt(bild)) }
+
+    static func traeger(_ lage: ItemLage, _ comp: Comp) -> (item: String, unit: String?)? { imTeam(lage, comp, ist) }
+
+    static func imTeam(_ lage: ItemLage, _ comp: Comp, _ gesucht: (String) -> Bool) -> (item: String, unit: String?)? {
+        let ziel = Set((comp.board + comp.items.map(\.unit)).map(\.bild))
+        for t in lage.traeger where t.bankplatz == nil && t.unit.map(ziel.contains) ?? true {
+            if let i = t.items.first(where: gesucht) { return (zaehlt(i), t.unit) }
+        }
+        return nil
+    }
+
+    static func da(_ lage: ItemLage, _ comp: Comp) -> Bool { traeger(lage, comp) != nil || lage.lager.contains(where: ist) }
+}
+
+enum Senkung {
+    static let ruestung = ["da_lastwhisper", "da_evenshroud"], magie = ["da_voidstaff", "da_ionicspark"]
+    private static let ad: Set<String> = ["da_infinityedge", "da_deathblade", "da_edgeofnight", "da_giantslayer", "da_krakensfury", "da_bloodthirster"]
+    private static let ap: Set<String> = ["da_jeweledgauntlet", "da_rabadonsdeathcap", "da_nashorstooth", "da_archangelsstaff"]
+
+    static func passend(_ comp: Comp) -> [String] {
+        let items = comp.items.flatMap(\.items).map(\.bild)
+        let geplant = (items.contains(where: ruestung.contains) ? ruestung : []) + (items.contains(where: magie.contains) ? magie : [])
+        if !geplant.isEmpty { return geplant }
+        let schaden = (items.contains(where: ad.contains) ? ruestung : []) + (items.contains(where: ap.contains) ? magie : [])
+        return schaden.isEmpty ? ruestung + magie : schaden
+    }
+
+    private static func mitRezept(_ item: String) -> String {
+        "\(ItemBuch.name(item)) (\((ItemBuch.rezept(item) ?? []).map(ItemBuch.name).joined(separator: " + ")))"
+    }
+
+    static func zeile(_ lage: ItemLage, _ comp: Comp) -> String {
+        let p = passend(comp)
+        if let s = Antiheal.imTeam(lage, comp, { p.contains(zaehlt($0)) }) { return "Resistenz-Senkung ist im Team: \(ItemBuch.name(s.item))\(s.unit.map { " auf \(Daten.unitName($0))" } ?? "")." }
+        if let l = lage.lager.first(where: { p.contains(zaehlt($0)) }) { return "Resistenz-Senkung liegt fertig auf der Item-Bank: \(ItemBuch.name(zaehlt(l))). Jetzt anlegen." }
+        let falsch = (ruestung + magie).filter { !p.contains($0) }
+        return "Resistenz-Senkung fehlt noch. Zu dieser Comp passt: \(p.map(mitRezept).joined(separator: " oder "))." + (falsch.isEmpty ? "" : " Falsche Schadensart, nicht dafür bauen: \(falsch.map(ItemBuch.name).joined(separator: " und ")).")
+    }
+}
+
 struct ItemRat: Hashable {
     let kits: [Kit]
     let status: [[ItemStatus]]
@@ -71,6 +114,32 @@ extension Array where Element == String {
     }
 }
 
+enum Stellung {
+    static let gargoyle = "da_gargoylestoneplate"
+
+    static func richte(_ plaetze: [HexPlatz], _ lage: ItemLage?) -> [HexPlatz] {
+        guard let lage else { return plaetze }
+        let traeger = Set(lage.traeger.filter { $0.sicher && $0.bankplatz == nil && $0.items.contains { zaehlt($0) == gargoyle } }.compactMap(\.unit))
+        var p = plaetze
+        func setze(_ i: Int, _ row: Int, _ col: Int) {
+            let h = p[i]
+            p[i] = HexPlatz(name: h.name, bild: h.bild, kosten: h.kosten, row: row, col: col, rolle: h.rolle, sterne: h.sterne, warnung: h.warnung)
+        }
+        for i in p.indices where traeger.contains(p[i].bild) && p[i].row > 0 {
+            let row = p[i].row, col = p[i].col
+            let frei = [3, 2, 4].first { c in !p.contains { $0.row == 0 && $0.col == c } }
+            if let frei {
+                setze(i, 0, frei)
+            } else if let j = [3, 2, 4].compactMap({ c in p.firstIndex { $0.row == 0 && $0.col == c && !traeger.contains($0.bild) } }).first {
+                let c = p[j].col
+                setze(j, row, col)
+                setze(i, 0, c)
+            }
+        }
+        return p
+    }
+}
+
 enum ItemPlaner {
     private struct Ziel {
         let kit, platz: Int
@@ -90,7 +159,7 @@ enum ItemPlaner {
         return mitRang.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
-    static func rat(kits: [Kit], reihenfolge: [ItemInfo], alternativen: [ItemAlternative] = [], lage: ItemLage) -> ItemRat {
+    static func rat(kits: [Kit], reihenfolge: [ItemInfo], alternativen: [ItemAlternative] = [], lage: ItemLage, antiheal: Bool = false, senkung: (items: [String], units: [UnitInfo]) = ([], [])) -> ItemRat {
         var status = kits.map { $0.items.map { _ in ItemStatus.fehlt([]) } }
         var frei = [Int](repeating: 3, count: kits.count)
         var teile = [[String]](repeating: [], count: kits.count)
@@ -144,8 +213,15 @@ enum ItemPlaner {
             status[z.kit][z.platz] = .anlegen
             frei[z.kit] -= 1
         }
+        var quelle = antiheal || alle.contains { Antiheal.ist($0.item.bild) && status[$0.kit][$0.platz].erledigt || Antiheal.ist($0.item.bild) && status[$0.kit][$0.platz] == .anlegen }
+        var gesperrt: [Ziel] = []
         func offen(_ z: Ziel) -> Bool { status[z.kit][z.platz] == .fehlt([]) }
         for z in alle where offen(z) {
+            if quelle, Antiheal.ist(z.item.bild) {
+                status[z.kit][z.platz] = .ersetzt
+                gesperrt.append(z)
+                continue
+            }
             guard frei[z.kit] > 0, let r = ItemBuch.rezept(z.item.bild), r.count == 2 else { continue }
             if let dran = r.first(where: { teile[z.kit].contains($0) }) {
                 let zweites = r[0] == dran ? r[1] : r[0]
@@ -159,6 +235,14 @@ enum ItemPlaner {
                 status[z.kit][z.platz] = .bauen(r[0], r[1])
             }
             frei[z.kit] -= 1
+            if Antiheal.ist(z.item.bild) { quelle = true }
+        }
+        for z in alle where offen(z) && Antiheal.ist(z.item.bild) {
+            if quelle {
+                status[z.kit][z.platz] = .ersetzt
+                gesperrt.append(z)
+            }
+            quelle = true
         }
         var extra: [ItemSchritt] = []
         for a in alternativen {
@@ -181,6 +265,28 @@ enum ItemPlaner {
             fehlend = fehlend.filter { !komponenten.nimm($0) }
             status[z.kit][z.platz] = .fehlt(fehlend)
         }
+        for z in gesperrt where frei[z.kit] > teile[z.kit].count {
+            let kit = kits[z.kit], hat = Set(kit.items.map(\.bild) + lage.traeger.filter { $0.unit == kit.unit.bild }.flatMap(\.items).map(zaehlt) + extra.filter { $0.unit.bild == ziel[z.kit].bild }.map(\.item.bild))
+            for item in StrategieBasis.basis.items[kit.unit.bild] ?? [] where !hat.contains(item) && !Antiheal.ist(item) {
+                guard let r = ItemBuch.rezept(item), r.count == 2, komponenten.enthaelt(r) else { continue }
+                r.forEach { _ = komponenten.nimm($0) }
+                extra.append(ItemSchritt(unit: ziel[z.kit], item: ItemInfo(name: ItemBuch.name(item), bild: item), status: .bauen(r[0], r[1])))
+                frei[z.kit] -= 1
+                break
+            }
+        }
+
+        if !alle.contains(where: { senkung.items.contains($0.item.bild) }) {
+            suche: for item in senkung.items {
+                guard let r = ItemBuch.rezept(item), r.count == 2, komponenten.enthaelt(r) else { continue }
+                for unit in senkung.units where StrategieBasis.basis.items[unit.bild]?.contains(item) == true {
+                    if let k = ziel.firstIndex(where: { $0.bild == unit.bild }) { guard frei[k] > teile[k].count else { continue } }
+                    if let t = lage.traeger.first(where: { $0.unit == unit.bild }), t.items.count + t.unbekannt >= 3 { continue }
+                    extra.append(ItemSchritt(unit: unit, item: ItemInfo(name: ItemBuch.name(item), bild: item), status: .bauen(r[0], r[1])))
+                    break suche
+                }
+            }
+        }
 
         func schritt(_ z: Ziel) -> ItemSchritt { ItemSchritt(unit: ziel[z.kit], item: z.item, status: status[z.kit][z.platz]) }
         let schritte = alle.filter { status[$0.kit][$0.platz].jetzt }.map(schritt) + extra
@@ -190,7 +296,9 @@ enum ItemPlaner {
 
     static func rat(comp: Comp, phaseIndex: Int, lage: ItemLage) -> ItemRat {
         let p = comp.phasen[min(max(0, phaseIndex), comp.phasen.count - 1)]
-        return rat(kits: p.halter ?? comp.items, reihenfolge: comp.itemplan?.reihenfolge ?? [], alternativen: comp.itemplan?.alternativen ?? [], lage: lage)
+        let senkung = Senkung.passend(comp)
+        let fehlt = Antiheal.imTeam(lage, comp, { senkung.contains(zaehlt($0)) }) == nil && !lage.lager.map(zaehlt).contains(where: senkung.contains)
+        return rat(kits: p.halter ?? comp.items, reihenfolge: comp.itemplan?.reihenfolge ?? [], alternativen: comp.itemplan?.alternativen ?? [], lage: lage, antiheal: Antiheal.traeger(lage, comp) != nil, senkung: (fehlt ? senkung : [], p.board))
     }
 
     static func benenne(_ neu: [ItemTraeger], vorher: [Traeger], comp: Comp, phaseIndex: Int) -> [Traeger] {
@@ -269,7 +377,7 @@ enum ItemPlaner {
         return tipps
     }
 
-    static func zeilen(_ lage: ItemLage, rat: ItemRat) -> [String] {
+    static func zeilen(_ lage: ItemLage, rat: ItemRat, comp: Comp) -> [String] {
         func namen(_ i: [String]) -> String { i.map(ItemBuch.name).joined(separator: ", ") }
         var z: [String] = []
         let teile = lage.lager.filter { !istWerkzeug($0) }, geraete = lage.lager.filter(istWerkzeug)
@@ -280,6 +388,10 @@ enum ItemPlaner {
             }.joined(separator: "; ") + ". Diese Items sind fertig, fordere sie nicht noch einmal.")
         }
         z.append("Von der App gelesen, Item-Bank: \(teile.isEmpty ? "leer" : namen(teile)).")
+        z.append(Senkung.zeile(lage, comp))
+        if let a = Antiheal.traeger(lage, comp) { z.append("Antiheal ist im Team: \(ItemBuch.name(a.item))\(a.unit.map { " auf \(Daten.unitName($0))" } ?? ""). Kein zweites Red Buff, Morellonomicon oder Sunfire Cape bauen.") }
+        let vorne = lage.traeger.filter { $0.bankplatz == nil && $0.items.contains { zaehlt($0) == Stellung.gargoyle } }.compactMap(\.unit).map(Daten.unitName)
+        if !vorne.isEmpty { z.append("Gargoyle Stoneplate trägt: \(vorne.joined(separator: ", ")). Positionierungsregel 8 beachten.") }
         if !geraete.isEmpty { z.append("Werkzeuge auf der Item-Bank: \(namen(geraete)).") }
         if !rat.schritte.isEmpty {
             z.append("Die App zeigt schon als nächste Bauschritte: \(rat.schritte.prefix(3).map { "\($0.item.name) auf \($0.unit.name)" }.joined(separator: "; ")).")

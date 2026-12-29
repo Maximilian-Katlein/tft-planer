@@ -27,7 +27,6 @@ public sealed record CoachRequest(
     ItemLage? ItemLage = null,
     IReadOnlyList<Traeger>? Gefragt = null,
     IReadOnlyList<UnitInfo>? Fehlt = null,
-    IReadOnlyList<PersoenlicheAnweisung>? Persoenlich = null,
     StartLage? Start = null,
     RivalenWarnung? Rivalen = null,
     IReadOnlyList<GewaehltesAugment>? Augments = null,
@@ -181,8 +180,8 @@ public sealed class ClaudeCoach
         }
     }
 
-    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null) =>
-        BuildSystemPrompt(plan, lang, wissen, rang, persoenlich, items) + """
+    public static string BuildSessionPrompt(Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang = Rang.Ohne, string? items = null) =>
+        BuildSystemPrompt(plan, lang, wissen, rang, items) + """
 
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
@@ -192,7 +191,7 @@ public sealed class ClaudeCoach
         - Ab Stage 6 gibt es keinen PIVOT mehr: Dann zählt nur das stärkste Board aus dem, was da ist, mit Upgrades für Units, die schon auf dem Board stehen.
         """;
 
-    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null) => EnsureSession(model, plan, lang, wissen, rang, persoenlich, items);
+    public void WarmUp(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, string? items = null) => EnsureSession(model, plan, lang, wissen, rang, items);
 
     public void CoolDown()
     {
@@ -201,9 +200,9 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
-    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, IReadOnlyList<PersoenlicheAnweisung>? persoenlich, string? items)
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, string? items)
     {
-        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, persoenlich, items);
+        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, items);
         var key = $"{model}\n{prompt}";
         lock (_procLock)
         {
@@ -282,7 +281,7 @@ public sealed class ClaudeCoach
 
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
 
-    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, IReadOnlyList<PersoenlicheAnweisung>? persoenlich = null, string? items = null)
+    public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, string? items = null)
     {
         var wissen = basis?.ForPlan(plan.Patch).ForRank(rang);
         string wissensBlock = wissen is { Grundlagen.Count: > 0 }
@@ -322,7 +321,7 @@ public sealed class ClaudeCoach
 
         {{sb}}
 
-        {{wissensBlock}}{{denkBlock}}{{Auswertung.Profil(persoenlich ?? [])}}
+        {{wissensBlock}}{{denkBlock}}
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
@@ -331,6 +330,7 @@ public sealed class ClaudeCoach
         5. Niemals 2 wichtige Carries direkt nebeneinander stellen.
         6. Shred/Sunder/Anti-Heal vor das Ziel des Main-Carrys setzen.
         7. Counter-Positioning beim Scouten: eine gezielte Änderung mit warnung=true markieren.
+        8. Gargoyle Stoneplate gibt dem Träger je 10 Rüstung und Magieresistenz für jeden Gegner, der ihn anvisiert. Gegner nehmen das nächste Ziel, darum steht er in der ersten Reihe in der Mitte (r0c2 bis r0c4) und zieht dort die meisten Angreifer. Zweiter Tank und Nahkämpfer stehen seitlich mit Abstand oder eine Reihe dahinter, nie näher am Gegner als er. Steht der gegnerische Hauptschaden klar auf einer Seite, rückt er vor diese Seite. Ganz allein vorne nur, wenn er lange hält. Tragen zwei Units Gargoyle, kommen sie auf verschiedene Seiten.
 
         DEINE AUFGABE:
         1. Lies direkt aus dem Screenshot: Runde/Stage, Level, Gold, HP, Shop-Karten, eigenes Board, Bank, Items/Komponenten, aktive Traits, Augments (oder Gegnerboard beim Scouten).
@@ -340,7 +340,7 @@ public sealed class ClaudeCoach
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "ablauf" sagt als Bildfolge, was nach schritt und kaufen kommt: 1 bis 4 Einträge in der richtigen Reihenfolge, ohne schritt und kaufen zu wiederholen. Ein Eintrag ist genau eines von: "ROLLEN 20" (bis 20 Gold), "LEVEL 8", "SPAREN 50" (bis 50 Gold), "SUCHEN Mel" oder "SUCHEN Mel 2" (bis zwei Sterne), "KAUFEN Mel", "STELLEN Mel" (aufs Board), "VERKAUFEN Olaf", "SCOUTEN". Mit "@4-1" am Ende gilt er erst ab dieser Runde, z. B. "LEVEL 7 @4-1". "empfehlung" nennt nur, was die Bildfolge nicht zeigt: den Grund oder die Bedingung. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "{{(lang == AppLanguage.En ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")}}". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
+        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Red Buff, Morellonomicon und Sunfire Cape geben dieselbe Verbrennung und dasselbe Antiheal (Wound), das stapelt sich nicht: genau eines davon ins Team. Ist eines da, rate nie zu einem zweiten. Fehlt es, passt Red Buff auf Carrys mit Angriffstempo, Morellonomicon auf Magier mit Flächenschaden, Sunfire Cape auf einen Tank. In jeder Partie braucht das Team außerdem eine Resistenz-Senkung passend zum Hauptschaden: Rüstung mit Last Whisper oder Evenshroud, Magieresistenz mit Void Staff oder Ionic Spark. Last Whisper und Void Staff gehören auf Schaden, Evenshroud und Ionic Spark auf einen Tank, sie wirken 2 Felder weit. Eine Quelle je Schadensart reicht. Sagt die Lage, dass sie fehlt, halte die Komponenten dafür zurück und nenne das Item. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "{{(lang == AppLanguage.En ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")}}". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
         10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
@@ -388,7 +388,7 @@ public sealed class ClaudeCoach
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.WissenFuer(request.Stil), request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store));
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.WissenFuer(request.Stil), request.Rang, ItemSperre.Block(plan.Comps, store));
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
             request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start);
@@ -404,7 +404,7 @@ public sealed class ClaudeCoach
         {
             if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.WissenFuer(request.Stil), request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store)) is { } session)
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.WissenFuer(request.Stil), request.Rang, ItemSperre.Block(plan.Comps, store)) is { } session)
         {
             try
             {
@@ -464,12 +464,10 @@ public sealed class ClaudeCoach
         {
             contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));
             contextLines.AddRange(comp.ItemLines(request.ActivePhaseIndex));
-            if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store));
+            if (request.ItemLage is { } lage) contextLines.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store, comp));
         }
         if (regeln.Count > 0)
             contextLines.Add("Regeln für diese Lage (wichtigste zuerst):\n" + string.Join("\n", regeln.Select(r => $"- [{r.Thema}] {r.De}")));
-        if (Auswertung.Passend(request.Persoenlich ?? [], spielLage) is { Count: > 0 } persoenlich)
-            contextLines.Add("Persönlich, trifft jetzt zu:\n" + string.Join("\n", persoenlich.Select(a => $"- {a.Text.De}")));
         contextLines.Add("Gib mir jetzt deine konkrete Live-Empfehlung inkl. optimaler Hex-Aufstellung als JSON.");
         return string.Join("\n", contextLines);
     }
@@ -979,6 +977,7 @@ public sealed class MetaResearchAgent
         Jede Phase bekommt "halter" und "itemText". Kommt der Carry erst später, trägt vorher eine frühe Unit mit gleichem Schadenstyp seine Items.
         Verwende bei "board" und "halter" nur echte Champion-Namen aus den Live-Daten.
         Ab Level 7 hat das "board" jeder Phase genau so viele Units wie das Level der Phase.
+        Jede Comp hat höchstens eines von Red Buff, Morellonomicon und Sunfire Cape und mindestens eine Resistenz-Senkung passend zum Schaden: Last Whisper oder Evenshroud gegen Rüstung, Void Staff oder Ionic Spark gegen Magieresistenz.
         Erlaubte Items, exakt so geschrieben: {{string.Join(", ", itemNames)}}.
         """;
     }
