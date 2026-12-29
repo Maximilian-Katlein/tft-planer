@@ -137,6 +137,10 @@ struct PartienSeite: View {
                     chip(L("Alle", "All", s), nil, speicher.partien.count, nil)
                     ForEach(gespielteComps, id: \.kopf.name) { c in chip(c.kopf.titel(s), c.kopf.carry, c.anzahl, c.kopf.name) }
                 }
+                let vergleich = CoachVergleich.von(liste)
+                if !vergleich.isEmpty {
+                    HStack(spacing: 28) { ForEach(vergleich) { Text($0.text(s)).font(.system(size: 14, weight: .semibold)) } }
+                }
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(liste) { p in
@@ -237,6 +241,7 @@ struct PartienSeite: View {
         var t = [f.string(from: p.beginn), L("bis \(p.runde.text)", "until \(p.runde.text)", s)]
         if let l = p.level { t.append("Level \(l)") }
         t.append("\(p.minuten) min")
+        if let c = p.coaches, c.contains(CoachStil.sologesang.rawValue) { t.append("Coach " + c.compactMap { CoachStil(rawValue: $0)?.titel }.joined(separator: " + ")) }
         return t.joined(separator: "  ·  ")
     }
 

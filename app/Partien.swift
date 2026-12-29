@@ -37,9 +37,11 @@ struct Partie: Codable, Identifiable, Hashable {
     var platzVonHand = false
     var aufnahmen: [Aufnahme] = []
     var endbild: String?
+    var coaches: [String]?
 
     var runde: Runde { Runde(stage: stage, round: round) }
     var comp: CompKopf? { comps.last }
+    var coach: CoachStil? { coaches?.count == 1 ? coaches?.first.flatMap(CoachStil.init) : nil }
     var zaehlt: Bool { runde >= Runde(stage: 2, round: 1) }
     var minuten: Int { max(1, Int(ende.timeIntervalSince(beginn) / 60)) }
 }
@@ -121,7 +123,7 @@ enum PlatzLeser {
     var laeuft: Bool { entwurf != nil }
     var ohnePlatz: Int { partien.filter { $0.platz == nil && $0.id != entwurf?.id }.count }
 
-    func neueRunde(_ r: Runde, comp: Comp, patch: String, level: Int?, hp: Int?, jetzt: Date = Date()) {
+    func neueRunde(_ r: Runde, comp: Comp, patch: String, level: Int?, hp: Int?, jetzt: Date = Date(), stil: CoachStil? = nil) {
         if var p = entwurf {
             let vonVorn = (r.stage == 1 && p.runde >= Runde(stage: 2, round: 1)) || (r.stage <= 2 && p.stage >= 4)
             if vonVorn {
@@ -149,6 +151,7 @@ enum PlatzLeser {
         entwurf?.ende = jetzt
         if let level { entwurf?.level = level }
         if let hp { entwurf?.hp = hp }
+        if let stil, r.stage >= 2, entwurf?.coaches?.contains(stil.rawValue) != true { let bisher = entwurf?.coaches ?? []; entwurf?.coaches = bisher + [stil.rawValue] }
         merkeComp(comp)
         uebernehmen()
     }

@@ -43,6 +43,13 @@
                 <TextBlock x:Name="RankLabel" Text="Rang" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="RankCombo" SelectionChanged="RankCombo_SelectionChanged"/>
             </DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <TextBlock x:Name="CoachStilLabel" Text="Coach" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ListBox x:Name="CoachStilList" Style="{StaticResource Segmente}" HorizontalAlignment="Right" SelectionChanged="CoachStilList_SelectionChanged">
+                    <ListBoxItem Content="Normal"/>
+                    <ListBoxItem Content="Sologesang"/>
+                </ListBox>
+            </DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                 <CheckBox x:Name="CompSucheCheckBox" Margin="0,0,0,10" Click="CompSucheCheckBox_Click">
                     <TextBlock x:Name="CompSucheText" Text="Am Start passende Comp suchen" TextWrapping="Wrap"/>

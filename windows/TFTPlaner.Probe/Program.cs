@@ -302,7 +302,7 @@ public static class Program
         return ScreenService.EncodeJpeg(img);
     }
 
-    private static PartienSpeicher DemoVerlauf(DataStore store, string ordner)
+    private static PartienSpeicher DemoVerlauf(DataStore store, string ordner, bool beideCoaches = false)
     {
         var sp = new PartienSpeicher(ordner);
         var c = store.Plan.Comps;
@@ -316,7 +316,7 @@ public static class Program
             void Runde(int comp, string r, int level, int minute, bool bild)
             {
                 var runde = TFTPlaner.Runde.Parse(r)!;
-                sp.NeueRunde(runde, c[comp], store.Plan.Patch, level, 50, start.AddMinutes(minute));
+                sp.NeueRunde(runde, c[comp], store.Plan.Patch, level, 50, start.AddMinutes(minute), beideCoaches ? s.Comp == 0 || s.Danach is not null ? CoachStil.Sologesang : CoachStil.Normal : null);
                 if (bild) sp.MerkeBild(Jpg(store, new Szene(r, c[comp], c[comp].IndexForRound(runde), new() { [2] = "olaf", [4] = "taric" }, ["Olaf", "Taric", "Ekko", "Kayle", "Graves"], level, 32)), c[comp]);
             }
             Runde(s.Comp, "2-1", 4, 4, s.Danach is not null);
@@ -352,6 +352,19 @@ public static class Program
         await RuheAsync();
         Schreibe(Render(haupt, 1), Path.Combine(ziel, "pruef-rang-meister.png"));
         schau.Rang = Rang.Ohne;
+        var wahl = (System.Windows.Controls.ListBox)haupt.FindName("CoachStilList");
+        Soll(wahl.SelectedIndex == 0 && schau.CoachStil == CoachStil.Normal, "Normaler Coach ist die Vorgabe");
+        wahl.SelectedIndex = 1;
+        await RuheAsync();
+        Soll(schau.CoachStil == CoachStil.Sologesang && schau.CoachWissen.Denkweise.Count > 0 && schau.Settings.CoachStil == "sologesang", "Coach Sologesang gewählt und gespeichert");
+        Schreibe(Render(haupt, 1), Path.Combine(ziel, "pruef-coach-sologesang.png"));
+        var beide = new AppState(store, ocr, new AppSettings { Sprache = "de" }, Dispatcher.CurrentDispatcher, DemoVerlauf(store, Path.Combine(arbeit, "beide"), true)) { Seite = Seite.Partien };
+        var vergleich = new MainWindow(beide) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        vergleich.Show();
+        await RuheAsync();
+        Schreibe(Render(vergleich, 1), Path.Combine(ziel, "pruef-coach-vergleich.png"));
+        vergleich.Close();
+        wahl.SelectedIndex = 0;
         schau.Seite = Seite.Partien;
         await RuheAsync();
         Schreibe(Render(haupt, 2), Path.Combine(ziel, "windows-history.png"));

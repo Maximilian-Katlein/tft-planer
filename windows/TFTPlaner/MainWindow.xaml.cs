@@ -195,6 +195,8 @@ public partial class MainWindow : Window
             RankLabel.Text = Lang.T("Rang", "Rank", lang);
             RankCombo.ItemsSource = Enum.GetValues<Rang>().Select(r => r.Title(lang)).ToList();
             RankCombo.SelectedIndex = (int)_state.Rang;
+            CoachStilList.SelectedIndex = (int)_state.CoachStil;
+            for (int i = 0; i < CoachStilList.Items.Count; i++) ((ListBoxItem)CoachStilList.Items[i]).ToolTip = ((CoachStil)i).Hinweis(lang);
             PivotText.Inlines.Clear();
             PivotText.Inlines.Add(new System.Windows.Documents.Run("Pivot: ") { FontWeight = FontWeights.Bold });
             PivotText.Inlines.Add(new System.Windows.Documents.Run(comp.Pivot));
@@ -397,6 +399,7 @@ public partial class MainWindow : Window
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
     private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }
     private void LockCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gesperrt = LockCheckBox.IsChecked == true; }
+    private void CoachStilList_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && CoachStilList.SelectedIndex >= 0) _state.CoachStil = (CoachStil)CoachStilList.SelectedIndex; }
     private void RankCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && RankCombo.SelectedIndex >= 0) _state.Rang = (Rang)RankCombo.SelectedIndex; }
     private void LangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi) _state.Language = LangCombo.SelectedIndex == 1 ? AppLanguage.En : AppLanguage.De; }
     private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_syncingUi) _state.Deckkraft = OpacitySlider.Value; }

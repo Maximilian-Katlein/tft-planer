@@ -2,6 +2,17 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.10.0 (2026-12-29)
+
+### New
+- **Choose your coach: Normal or Sologesang.** The second coach follows the way Challenger player [Sologesang](https://www.youtube.com/@Sologesang) thinks about the game. It is based on 38 of his public videos, tournament days and coaching sessions included, and mostly on what he explains himself. It has no fixed level plan, asks what each roll or level is for, avoids half-strong boards, builds items early and keeps a second path open. It does not copy single games or his comps.
+- **Compare both coaches.** The **History** tab remembers which coach you played with and shows the average placement for each. A match in which you switched counts for neither.
+
+### Good to know
+- The normal coach works exactly as before and stays the default. You find the switch under your rank.
+- Comps, item lists, augment ratings and the pivot check are the same for both coaches.
+- This is not an official Sologesang product. Every rule links the video and the second it comes from, in `app/Resources/coach_sologesang.json`.
+
 ## Patch 0.9.0 (2026-12-29)
 
 ### New

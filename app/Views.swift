@@ -590,6 +590,11 @@ struct CompsSeite: View {
                     Text(L("Rang", "Rank", s)).font(.system(size: 13, weight: .semibold))
                     Picker("", selection: $z.rang) { ForEach(Rang.allCases) { r in Text(r.titel(s)).tag(r) } }.labelsHidden()
                 }.padding(.bottom, 8)
+                HStack {
+                    Text("Coach").font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Picker("", selection: $z.coachStil) { ForEach(CoachStil.allCases) { Text($0.titel).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }.help(z.coachStil.hinweis(s)).padding(.bottom, 8)
                 ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in
                     let c = Daten.plan.comps[i].fuer(s)
                     HStack(spacing: 2) {

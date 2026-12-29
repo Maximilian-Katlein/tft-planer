@@ -184,6 +184,7 @@ struct CoachAnfrage {
     var augments: [GewaehltesAugment] = []
     var augmentWahl: [AugmentUrteil] = []
     var bindung: [StartPassung] = []
+    var stil: CoachStil = .normal
 }
 
 enum CliSuche {
@@ -244,6 +245,8 @@ actor ClaudeCoach {
         let itemBlock = ItemSperre.block(plan.comps)
         let wissensBlock = (grundlagen.isEmpty ? "" : "GRUNDWISSEN (Stand \(wissen.stand), Patch \(wissen.patch)):\n\(grundlagen)\n")
             + (itemBlock.isEmpty ? "" : "\nITEMS JE CHAMPION (nur diese, beste zuerst; alles andere ist falsch):\n\(itemBlock)\n")
+        let denkBlock = (wissen.denkweise ?? []).isEmpty ? ""
+            : "\nSPIELWEISE (so denkst und entscheidest du; bei Widerspruch geht sie dem Grundwissen vor, aber nie der Item-Liste, der BINDUNG und dem Augment-Urteil der App):\n\((wissen.denkweise ?? []).map { "- \($0.de)" }.joined(separator: "\n"))\n"
         let antwortSprache = sprache == .en ? "English" : "Deutsch"
         let keinBoardText = sprache == .en ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt."
         let compTexte = plan.comps.enumerated().map { idx, c -> String in
@@ -273,7 +276,7 @@ actor ClaudeCoach {
 
         \(compTexte)
 
-        \(wissensBlock)\(Auswertung.profil(persoenlich))
+        \(wissensBlock)\(denkBlock)\(Auswertung.profil(persoenlich))
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt gleichmäßig aufzufächern; Main-Tank mittig (c2-c4) oder auf der Carry-Seite (Strong-Side).
@@ -333,9 +336,9 @@ actor ClaudeCoach {
         """
     }
 
-    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne, persoenlich: [Anweisung] = []) -> String {
+    static func baueSitzungsPrompt(plan: Plan, sprache: Sprache = .de, rang: Rang = .ohne, persoenlich: [Anweisung] = [], stil: CoachStil = .normal) -> String {
         """
-        \(baueSystemPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich))
+        \(baueSystemPrompt(plan: plan, sprache: sprache, wissen: Wissen.basis(fuer: stil), rang: rang, persoenlich: persoenlich))
 
         ABLAUF IN SCHRITTEN (geht dem Antwortformat oben vor):
         - Beginnt die Nachricht mit START, antworte nur mit {}.
@@ -387,7 +390,7 @@ actor ClaudeCoach {
         let plan = Daten.plan
         let comp = plan.comps[min(anfrage.aktiveCompIndex, plan.comps.count - 1)]
         let phase = comp.phasen[min(anfrage.aktivePhaseIndex, comp.phasen.count - 1)]
-        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich)
+        let systemPrompt = Self.baueSystemPrompt(plan: plan, sprache: anfrage.sprache, wissen: Wissen.basis(fuer: anfrage.stil), rang: anfrage.rang, persoenlich: anfrage.persoenlich)
 
         let offen = anfrage.start.map { !$0.festgelegt } ?? false
         var kontextZeilen = [
@@ -414,7 +417,7 @@ actor ClaudeCoach {
             kontextZeilen += comp.itemZeilen(phaseIndex: anfrage.aktivePhaseIndex)
             if let l = anfrage.itemLage { kontextZeilen += ItemPlaner.zeilen(l, rat: ItemPlaner.rat(comp: comp, phaseIndex: anfrage.aktivePhaseIndex, lage: l)) }
         }
-        let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis.passend(zu: plan.patch))
+        let regeln = Wissen.auswahl(Self.lage(anfrage, comp: comp), aus: Wissen.basis(fuer: anfrage.stil).passend(zu: plan.patch))
         if !regeln.isEmpty {
             kontextZeilen.append("Regeln für diese Lage (wichtigste zuerst):\n" + regeln.map { "- [\($0.thema)] \($0.de)" }.joined(separator: "\n"))
         }
@@ -440,7 +443,7 @@ actor ClaudeCoach {
             { text in if let r = LiveRat.teilweise(aus: text, vorher: vorher) { melde(r) } }
         }
         if anfrage.anbieter == .claude {
-            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich)
+            vorwaermen(modell: anfrage.modell, plan: plan, sprache: anfrage.sprache, rang: anfrage.rang, persoenlich: anfrage.persoenlich, stil: anfrage.stil)
             if let s = sitzung {
                 do {
                     if let rat = try await frageSitzung(s, prompt: userPrompt, jpeg: jpeg, bank: { rat in bankTeil(rat).flatMap { t in BildKompressor.zuJpegDaten(t.bogen).map { ($0, t.hinweis) } } }, comps: plan.comps, start: start, melde: melde) { return rat }
@@ -526,9 +529,9 @@ actor ClaudeCoach {
         return env
     }
 
-    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne, persoenlich: [Anweisung] = []) {
+    func vorwaermen(modell: CoachModell, plan: Plan, sprache: Sprache, rang: Rang = .ohne, persoenlich: [Anweisung] = [], stil: CoachStil = .normal) {
         guard let pfad = CliSuche.finde("claude") else { return }
-        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich), modell: modell, teilweise: true)
+        let args = Self.claudeArgumente(systemPrompt: Self.baueSitzungsPrompt(plan: plan, sprache: sprache, rang: rang, persoenlich: persoenlich, stil: stil), modell: modell, teilweise: true)
         if let s = sitzung, s.args == args, s.brauchbar { return }
         kaltstellen()
         guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"])) else { return }
