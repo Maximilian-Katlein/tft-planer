@@ -158,8 +158,13 @@ public sealed class ScreenService
         if (SerieLeser.Finde(bild, teil) is not { } ort) return null;
         var feld = DrawingRectangle.Intersect(new((int)(ort.Zahl.X * bmp.Width), (int)(ort.Zahl.Y * bmp.Height), (int)Math.Ceiling(ort.Zahl.W * bmp.Width), (int)Math.Ceiling(ort.Zahl.H * bmp.Height)), new(0, 0, bmp.Width, bmp.Height));
         if (feld.Width < 8 || feld.Height < 8) return null;
-        using var gross = Feldbild(bmp, feld, 52.0 / feld.Height);
-        return SerieLeser.Serie(ort.Flamme, SerieLeser.Zahl(string.Join(" ", (await RecognizeLinesAsync(gross, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text))));
+        foreach (double ziel in new[] { 52.0, 80, 36 })
+        {
+            using var gross = Feldbild(bmp, feld, ziel / feld.Height);
+            var text = string.Join(" ", (await RecognizeLinesAsync(gross, upscale: 1)).Where(l => !l.NurPosition).Select(l => l.Text));
+            if (SerieLeser.Serie(ort.Flamme, SerieLeser.Zahl(text)) is { } serie) return serie;
+        }
+        return null;
     }
 
     public async Task<List<AugmentKarte>> RecognizeAugmentsAsync(DrawingRectangle spiel, StrategieBasis basis)

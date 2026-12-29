@@ -60,6 +60,7 @@ public sealed class SerieTests
     [InlineData("Round 12 12", 12)]
     [InlineData("Round I 1", 1)]
     [InlineData("Round O 0", 0)]
+    [InlineData("Round () 0", 0)]
     [InlineData("Round 1 7", null)]
     [InlineData("Round", null)]
     public void LengthIsRead(string text, int? erwartet) => Assert.Equal(erwartet, SerieLeser.Zahl(text));

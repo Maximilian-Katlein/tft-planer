@@ -82,7 +82,7 @@ public static class SerieLeser
     public static int? Zahl(string text)
     {
         var werte = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => t.Length <= 2)
-            .Select(t => string.Concat(t.Select(c => c switch { 'S' or 's' => '5', 'I' or 'l' or '|' or 'i' => '1', 'O' or 'o' => '0', _ => c })))
+            .Select(t => t == "()" ? "0" : string.Concat(t.Select(c => c switch { 'S' or 's' => '5', 'I' or 'l' or '|' or 'i' => '1', 'O' or 'o' => '0', _ => c })))
             .Where(t => t.All(char.IsAsciiDigit)).Select(int.Parse).Distinct().ToList();
         return werte is [<= 40 and var n] ? n : null;
     }
