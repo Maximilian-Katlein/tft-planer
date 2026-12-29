@@ -2,6 +2,22 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.12.0 (2026-12-29)
+
+### New
+- **The normal coach learned from four top players.** We went through public videos and streams of Robinsongz, Setsuko, Dishsoap and Wasian and kept only what at least two of them do the same way. That gives the coach ten new rules and one new principle:
+  - Take the augment, item or last unit that fills the gap: damage, frontline or gold.
+  - On 2-1, gold now beats gold later.
+  - Count who wants the same carry before you commit, and let your items decide between two open comps.
+  - The second-best item now beats the ideal one later if it wins the next fight.
+  - Do not roll while a healthy board still wins, and end a loss streak before your health runs out.
+  - Only chase the three-stars that carry the board. With little gold, build around what you already hit.
+  - Hold a copy a rival needs, and place your carry on the side the most dangerous opponent reaches last.
+
+### Good to know
+- The Sologesang coach is unchanged, so you can still compare the two.
+- This is not an official product of these players. Every rule links the moments it comes from, in `app/Resources/wissen.json`.
+
 ## Patch 0.11.0 (2026-12-29)
 
 ### New

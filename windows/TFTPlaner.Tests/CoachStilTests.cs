@@ -25,6 +25,9 @@ public class CoachStilTests
         var ids = store.Wissen.Regeln.Select(r => r.Id).Concat(store.Wissen.Grundlagen.Select(g => g.Id).OfType<string>()).ToHashSet();
         Assert.All(stil.Ohne, id => Assert.Contains(id, ids));
         Assert.DoesNotContain(solo.Regeln, r => stil.Ohne.Contains(r.Id));
+        var profi = ids.Where(id => id.StartsWith("profi-", StringComparison.Ordinal)).ToList();
+        Assert.True(profi.Count >= 10);
+        Assert.All(profi, id => Assert.Contains(id, stil.Ohne));
         Assert.Equal(solo.Regeln.Count, solo.Regeln.Select(r => r.Id).Distinct().Count());
         Assert.All(stil.Regeln, r => { Assert.True(r.Zeitlos); Assert.Contains("youtube.com/watch", r.Quelle); });
         Assert.Equal(store.Wissen.Starter!.Count, solo.Starter!.Count);

@@ -1,9 +1,10 @@
 {
  "patch": "19.2b",
- "stand": "27.12.2026",
+ "stand": "29.12.2026",
  "grundlagen": [
   {
-   "id": "fast8", "id": "fast8", "id": "fast8", "de": "Standard ist Fast 8: Level 4 auf 2-1, 5 auf 2-5, 6 auf 3-2, 7 auf 3-5, 8 auf 4-2, dort Carry und Haupttank auf zwei Sterne rollen.",
+   "id": "fast8",
+   "de": "Standard ist Fast 8: Level 4 auf 2-1, 5 auf 2-5, 6 auf 3-2, 7 auf 3-5, 8 auf 4-2, dort Carry und Haupttank auf zwei Sterne rollen.",
    "en": "Default is Fast 8: level 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-2, then two-star carry and main tank.",
    "zeitlos": true,
    "rang": [
@@ -15,7 +16,8 @@
    ]
   },
   {
-   "id": "reroll-hoch", "id": "reroll-hoch", "id": "reroll-hoch", "de": "Ab Diamond schlägt ein offener, gescouteter Reroll das Standard-Fast-8. Reroll zuerst prüfen, Fast 8 ist der Ausweg.",
+   "id": "reroll-hoch",
+   "de": "Ab Diamond schlägt ein offener, gescouteter Reroll das Standard-Fast-8. Reroll zuerst prüfen, Fast 8 ist der Ausweg.",
    "en": "From Diamond up, an open, scouted reroll beats the default Fast 8. Check the reroll first, Fast 8 is the fallback.",
    "rang": [
     "diamant",
@@ -43,6 +45,35 @@
    "de": "Nie auf ein Prismatic-Trait planen.",
    "en": "Never plan on a prismatic trait.",
    "zeitlos": true
+  },
+  {
+   "id": "profi-luecke",
+   "de": "Vor Augment, Item und letztem Platz fragen: Fehlt Schaden, Frontline oder Gold? Genau das nehmen, nicht mehr vom Vorhandenen.",
+   "en": "Before an augment, item or last slot ask: is damage, frontline or gold missing? Take exactly that, not more of what you have.",
+   "zeitlos": true,
+   "quelle": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=5700s",
+   "belege": [
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=5700s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h37m0s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.youtube.com/watch?v=5vIT7gxu-8U&t=900s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=2h10m0s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=1h23m30s"
+    }
+   ]
   }
  ],
  "regeln": [
@@ -1390,6 +1421,308 @@
    "en": "Board stable: go level 9, nine active traits unlock Smeech.",
    "quelle": "https://tftacademy.com/tierlist/comps/set-19-ahri-yuumi",
    "patch": "19.2b"
+  },
+  {
+   "id": "profi-aug-frueh",
+   "thema": "augment",
+   "ab": "2-1",
+   "bis": "2-1",
+   "prio": 2,
+   "sofort": false,
+   "de": "Augment 2-1: Sofortiges Gold schlägt spätes. Nichts nehmen, was erst auf Level 9 oder im späten Spiel zahlt.",
+   "en": "Augment 2-1: gold now beats gold later. Skip anything that only pays at level 9 or late in the game.",
+   "quelle": "https://www.twitch.tv/videos/2950783381?t=1h58m30s",
+   "belege": [
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h58m30s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h16m30s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=_w77CIGC9x4&t=19350s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=_w77CIGC9x4&t=19650s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-richtung",
+   "thema": "comp",
+   "ab": "2-1",
+   "bis": "3-2",
+   "prio": 1,
+   "sofort": false,
+   "de": "Zwischen zwei offenen Comps entscheiden die Items: AP oder AD, dazu das Augment und wie viele Gegner sie spielen.",
+   "en": "Between two open comps the items decide: AP or AD, plus your augment and how many rivals play it.",
+   "quelle": "https://www.twitch.tv/videos/2950783381?t=2h12m30s",
+   "belege": [
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=2h12m30s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=_w77CIGC9x4&t=17940s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.twitch.tv/videos/2965167575?t=1h35m30s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.twitch.tv/videos/2965167575?t=2h7m0s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-frueh-zaehlen",
+   "thema": "rivalen",
+   "ab": "2-1",
+   "bis": "2-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Vor dem Festlegen zählen, wer denselben Carry sammelt. Bei zwei Rivalen die andere Linie nehmen.",
+   "en": "Before committing, count who collects the same carry. With two rivals take the other line.",
+   "quelle": "https://www.twitch.tv/videos/2950783381?t=2h1m30s",
+   "belege": [
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=2h1m30s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h38m30s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=1h4m0s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=1h6m0s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.twitch.tv/videos/2965167575?t=1h32m30s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-item-jetzt",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "4-4",
+   "prio": 2,
+   "sofort": false,
+   "de": "Das zweitbeste Item jetzt schlägt das Ideal später, wenn es den nächsten Kampf gewinnt. Der Träger kann später wechseln.",
+   "en": "The second-best item now beats the ideal one later if it wins the next fight. You can move it to another holder later.",
+   "quelle": "https://www.twitch.tv/videos/2950783381?t=1h22m30s",
+   "belege": [
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h22m30s"
+    },
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=1h58m30s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=orQ-HCX1j1U&t=420s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-gewinnt-noch",
+   "thema": "rollen",
+   "ab": "3-2",
+   "bis": "4-1",
+   "hp": {
+    "von": 50
+   },
+   "stil": [
+    "fast"
+   ],
+   "prio": 2,
+   "sofort": false,
+   "de": "Gewinnt das Board noch, nicht rollen. Rollen erst zum geplanten Zeitpunkt oder wenn es Kämpfe verliert.",
+   "en": "While the board still wins, do not roll. Roll at the planned round or once it starts losing.",
+   "quelle": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=16410s",
+   "belege": [
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=16410s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=690s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-serie-hp",
+   "thema": "eco",
+   "ab": "3-1",
+   "bis": "4-7",
+   "hp": {
+    "von": 1,
+    "bis": 60
+   },
+   "prio": 2,
+   "sofort": false,
+   "de": "Läuft eine Niederlagenserie, jetzt beenden: HP sind mehr wert als das Seriengold. Stärkstes Board aufstellen.",
+   "en": "If you are on a loss streak, end it now: HP is worth more than streak gold. Field your strongest board.",
+   "quelle": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=20160s",
+   "belege": [
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=20160s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=5820s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.youtube.com/watch?v=skZEutUsr8w&t=2010s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-dreistern",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "5-7",
+   "stil": [
+    "reroll"
+   ],
+   "prio": 2,
+   "sofort": false,
+   "de": "Nur die 3-Sterne-Units jagen, die das Board tragen. Fehlen zu viele Kopien oder stehen die Träger, lieber leveln.",
+   "en": "Only chase the three-stars that carry the board. If too many copies are missing or the carries are done, level instead.",
+   "quelle": "https://www.twitch.tv/videos/2961576774?t=1h57m30s",
+   "belege": [
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=1h57m30s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.twitch.tv/videos/2965167575?t=1h48m30s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=690s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-arm",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "7-7",
+   "gold": {
+    "von": 0,
+    "bis": 15
+   },
+   "hp": {
+    "von": 1,
+    "bis": 60
+   },
+   "prio": 2,
+   "sofort": false,
+   "de": "Wenig Gold: um die Units bauen, die schon da sind, statt für die Wunsch-Comp zu rollen.",
+   "en": "Low on gold: build around the units you already hit instead of rolling for the dream comp.",
+   "quelle": "https://www.twitch.tv/videos/2961576774?t=2h7m0s",
+   "belege": [
+    {
+     "spieler": "Robinsongz",
+     "link": "https://www.twitch.tv/videos/2961576774?t=2h7m0s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=1200s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-blocken",
+   "thema": "rivalen",
+   "ab": "4-1",
+   "bis": "7-7",
+   "gold": {
+    "von": 10
+   },
+   "prio": 1,
+   "sofort": false,
+   "de": "Braucht ein Rivale genau diese Unit und ist ein Bankplatz frei: Kopie halten, statt sie zu verkaufen.",
+   "en": "If a rival needs exactly this unit and you have a free bench slot, hold the copy instead of selling it.",
+   "quelle": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=1110s",
+   "belege": [
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=1110s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.youtube.com/watch?v=FAurkYGcYP0&t=1260s"
+    },
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=_w77CIGC9x4&t=10110s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "profi-seite",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 2,
+   "sofort": false,
+   "de": "Den gefährlichsten Gegner ansehen und den Carry auf die Seite stellen, die sein stärkster Champion zuletzt erreicht.",
+   "en": "Look at your most dangerous opponent and place the carry on the side his strongest champion reaches last.",
+   "quelle": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=7530s",
+   "belege": [
+    {
+     "spieler": "Wasian",
+     "link": "https://www.youtube.com/watch?v=lqv_o1vYfAU&t=7530s"
+    },
+    {
+     "spieler": "Dishsoap",
+     "link": "https://www.twitch.tv/videos/2950783381?t=1h1m0s"
+    },
+    {
+     "spieler": "Setsuko",
+     "link": "https://www.youtube.com/watch?v=qRe9cIJvhtw&t=240s"
+    }
+   ],
+   "patch": "19",
+   "zeitlos": true
   }
  ],
  "starter": [
