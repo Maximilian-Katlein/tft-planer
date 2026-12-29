@@ -183,6 +183,8 @@ private func phase(_ ab: String) -> Phase {
     soll(Wissen.basis(fuer: .normal).regeln == normal.regeln && normal.denkweise == nil, "Normaler Coach unverändert")
     let ids = Set(normal.regeln.map(\.id) + normal.grundlagen.compactMap(\.id))
     soll(s.ohne.allSatisfy(ids.contains) && !solo.regeln.contains { s.ohne.contains($0.id) }, "Abgeschaltete Regeln gibt es und fehlen im Stil")
+    let profi = ids.filter { $0.hasPrefix("profi-") }
+    soll(profi.count >= 10 && profi.isSubset(of: Set(s.ohne)), "Regeln der vier Spieler nur im normalen Coach")
     soll(Set(solo.regeln.map(\.id)).count == solo.regeln.count && s.regeln.allSatisfy { $0.zeitlos == true && $0.quelle?.contains("youtube.com/watch") == true }, "Stilregeln eindeutig, mit Beleg")
     soll(solo.starter?.count == normal.starter?.count && solo.passend(zu: "99.1").denkweise?.isEmpty == false, "Eröffnungen und Denkweise bleiben")
     let a = ClaudeCoach.baueSitzungsPrompt(plan: plan), b = ClaudeCoach.baueSitzungsPrompt(plan: plan, stil: .sologesang)

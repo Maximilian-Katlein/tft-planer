@@ -109,7 +109,20 @@
   "aug21-fast",
   "aug32",
   "aug42",
-  "pos-carry-zuletzt"
+  "pos-carry-zuletzt",
+  "profi-luecke",
+  "profi-aug-frueh",
+  "profi-richtung",
+  "profi-frueh-zaehlen",
+  "profi-item-jetzt",
+  "profi-gewinnt-noch",
+  "profi-serie-hp",
+  "profi-dreistern",
+  "profi-aug-anlauf",
+  "profi-wechsel-items",
+  "profi-arm",
+  "profi-blocken",
+  "profi-seite"
  ],
  "regeln": [
   {
