@@ -1804,7 +1804,7 @@ func itemTest(_ argumente: [String]) -> Never {
                     print("  Schritte: \(r.schritte.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" }) · nächstes \(r.naechstes.map { "\($0.item.name) auf \($0.unit.name) \($0.status)" } ?? "-")")
                     if let b = ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt), let p = NSBitmapImageRep(cgImage: b).representation(using: .png, properties: [:]) { try? p.write(to: URL(filePath: bildPfad + "-traeger.png")) }
                 }
-                print("  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
+                print("  ablauf: \(rat.ablauf) offen: \(Bildsprache.offen(rat, level: nil).map { $0.text(.de) }) bilder: \(Bildsprache.items(rat.itemsTipp) != nil)\n  items: \(rat.itemsTipp ?? "-") · board: \(rat.boardTipp ?? "-") · \(rat.aufstellung.count) Felder · pivot \(rat.pivot.empfohlen) \(rat.pivot.comp ?? "-") [\(rat.pivotCompIndex.map(String.init) ?? "-")]: \(rat.pivot.grund)")
             }
         } catch {
             print("FEHLER:", error.localizedDescription)

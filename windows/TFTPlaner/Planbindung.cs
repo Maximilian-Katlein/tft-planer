@@ -49,7 +49,7 @@ public static class Planbindung
         return rat with
         {
             Aktion = LiveAktion.Halten, Pivot = new PivotHinweis(false, null, ""), PivotCompIndex = null,
-            Kaufen = rat.Kaufen.Where(eigene.Contains).ToList(), ItemsTipp = null, BoardTipp = null, Aufstellung = [], Fehlt = [],
+            Kaufen = rat.Kaufen.Where(eigene.Contains).ToList(), ItemsTipp = null, BoardTipp = null, Aufstellung = [], Fehlt = [], Ablauf = [],
             Schritt = Lang.T($"Bleib bei {name}", $"Stay on {name}", lang),
             Empfehlung = Gebunden(jetzt, passung) && !KlarBesser(ziel, jetzt, passung)
                 ? Lang.T($"Du hast schon {units}. Mach diese Units stärker.", $"You already have {units}. Upgrade these units.", lang)

@@ -47,6 +47,7 @@ enum Planbindung {
         r.boardTipp = nil
         r.aufstellung = []
         r.fehlt = []
+        r.ablauf = []
         r.schritt = L("Bleib bei \(name)", "Stay on \(name)", s)
         r.empfehlung = gebunden(jetzt, p) && !klarBesser(ziel, als: jetzt, p)
             ? L("Du hast schon \(units). Mach diese Units stärker.", "You already have \(units). Upgrade these units.", s)

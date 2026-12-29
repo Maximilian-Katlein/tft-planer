@@ -7,6 +7,7 @@ struct OverlayStil {
     var hell: Bool { deckkraft < 0.6 }
     var text: Color { hell ? .white : tinte }
     var zweit: Color { hell ? .white : Color(red: 0.36, green: 0.41, blue: 0.48) }
+    let grau = Color(red: 0.36, green: 0.41, blue: 0.48)
     let gruen = Color(red: 0.10, green: 0.48, blue: 0.26)
     let rot = Color(red: 0.80, green: 0.05, blue: 0.10)
     let blau = Color(red: 0.11, green: 0.37, blue: 0.82)
@@ -154,7 +155,8 @@ struct LiveFeedbackZeile: View {
     private var kaeufe: [UnitInfo] { einkauf.units }
     private var optionen: [StartOption] { StartPlaner.optionen(start, rat, ohne: kaeufe, comps: Daten.plan.comps) }
     private var freieKaeufe: [String] { einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
-    private var offen: [UnitInfo] { fehlt.filter { u in !kaeufe.contains { $0.bild == u.bild } } }
+    private var offen: [UnitInfo] { fehlt.filter { u in !kaeufe.contains { $0.bild == u.bild } && !ablauf.contains { $0.art == .suchen && $0.unit?.bild == u.bild } } }
+    private var ablauf: [AblaufSchritt] { rat.flatMap { laedt && sofortTipp != nil ? nil : Bildsprache.offen($0, level: ocrStand?.level) } ?? [] }
     private var istFehler: Bool { fehler != nil && rat == nil }
 
     private var haupttext: String {
@@ -247,8 +249,9 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
+            if !ablauf.isEmpty { AblaufZeile(schritte: ablauf, sprache: sprache, f: f) }
             Text(haupttext.isEmpty ? " " : haupttext)
-                .font(.system(size: 16 * f, weight: .semibold)).lineSpacing(2 * f)
+                .font(.system(size: (ablauf.isEmpty ? 16 : 14) * f, weight: ablauf.isEmpty ? .semibold : .medium)).lineSpacing(2 * f)
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
             if verfuegbareBreite >= 560 * f, !offen.isEmpty, !verkauf.isEmpty {
@@ -260,12 +263,17 @@ struct LiveFeedbackZeile: View {
                 fehltPunkt(f)
                 verkaufPunkt(f)
             }
-            ForEach(werkzeuge, id: \.self) { hinweis(ItemBuch.name($0.bild), $0.text, stil.blau, f) }
+            ForEach(werkzeuge, id: \.self) { w in
+                HStack(alignment: .top, spacing: 7 * f) {
+                    Image(nsImage: Daten.bild(w.bild)).resizable().frame(width: 28 * f, height: 28 * f).clipShape(RoundedRectangle(cornerRadius: 5))
+                    hinweis(ItemBuch.name(w.bild), w.text, stil.blau, f)
+                }
+            }
             if let rat, !(laedt && sofortTipp != nil) {
                 VStack(alignment: .leading, spacing: 5 * f) {
-                    if let itemsTipp { hinweis("Items", itemsTipp, stil.blau, f) }
+                    if let bilder = Bildsprache.items(itemsTipp) { ItemBilder(zeichen: bilder, sprache: sprache, f: f).padding(.bottom, 4 * f) } else if let itemsTipp { hinweis("Items", itemsTipp, stil.blau, f) }
                     if let board = rat.boardTipp { hinweis("Board", board, stil.orange, f) }
-                    if !rat.pivot.grund.isEmpty { hinweis(rat.pivot.empfohlen ? "Pivot" : L("Einschätzung", "Note", sprache), rat.pivot.grund, rat.pivot.empfohlen ? stil.rot : stil.zweit, f) }
+                    if rat.pivot.empfohlen, !rat.pivot.grund.isEmpty { hinweis("Pivot", rat.pivot.grund, stil.rot, f) }
                 }
             }
             if !laedt {
@@ -293,6 +301,7 @@ struct LiveFeedbackZeile: View {
                         HStack(spacing: 7 * f) {
                             Text("\(v.platz)").font(.system(size: 14 * f, weight: .bold).monospacedDigit()).foregroundStyle(.white)
                                 .frame(width: 24 * f, height: 24 * f).background(Color(red: 0.80, green: 0.05, blue: 0.10)).clipShape(Circle())
+                            if let u = Daten.unitOderStart(v.unit) { UnitBild(unit: u, groesse: 28 * f) }
                             Text(v.unit.isEmpty ? L("Bankplatz", "Bench slot", sprache) + " \(v.platz)" : v.unit).font(.system(size: 14.5 * f, weight: .bold)).fixedSize()
                             Text(v.grund).font(.system(size: 13 * f)).foregroundStyle(stil.zweit).fixedSize(horizontal: false, vertical: true)
                         }.modifier(Lesbar(stil: stil))

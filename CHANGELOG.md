@@ -2,6 +2,16 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.11.0 (2026-12-29)
+
+### New
+- **Advice in pictures.** The coach card draws the next steps as icons with arrows, for example roll, find Mel, save to 50, level 9. Items show both components, the finished item and the unit that gets it. Components to keep have their own row, and units to sell show their portrait next to the bench slot.
+- **Much less text.** Below the pictures there is only the reason or a condition. The extra note that the comp is fine is gone.
+
+### Good to know
+- Works with both coaches and takes as long as before.
+- If the app cannot turn an item tip into a picture without losing something, the tip stays text.
+
 ## Patch 0.10.0 (2026-12-29)
 
 ### New

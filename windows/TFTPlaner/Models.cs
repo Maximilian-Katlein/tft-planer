@@ -436,6 +436,7 @@ public sealed record LiveRat(
     public IReadOnlyCollection<string> GekauftVorher { get; init; } = [];
     public IReadOnlyCollection<string>? ShopVorher { get; init; }
     public StartUrteil? Start { get; init; }
+    public IReadOnlyList<string> Ablauf { get; init; } = [];
 
     public string? StandKurz
     {
@@ -542,6 +543,7 @@ public sealed record LiveRat(
             {
                 Schritt = KurzerSchritt(ReadString(root, "schritt")),
                 Start = LiesStart(root, comps),
+                Ablauf = ReadArray(root, "ablauf").Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList(),
                 Fehlt = ReadArray(root, "fehlt").Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList(),
                 Bank = ReadArray(root, "bank").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
                 Traeger = ReadArray(root, "traeger").Select(e => e.ValueKind == JsonValueKind.String ? BankPlatz.Parse(e.GetString()!) : null).ToList(),
@@ -569,11 +571,17 @@ public sealed record LiveRat(
             try { kaufen = JsonSerializer.Deserialize<List<string>>(roh)?.Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? kaufen; }
             catch (JsonException) { }
         }
+        List<string> ablauf = [];
+        if (Capture(text, "\"ablauf\"\\s*:\\s*(\\[[^\\]]*\\])") is { } kette)
+        {
+            try { ablauf = JsonSerializer.Deserialize<List<string>>(kette)?.Where(x => !string.IsNullOrWhiteSpace(x)).ToList() ?? ablauf; }
+            catch (JsonException) { }
+        }
         return new LiveRat(aktion ?? LiveAktion.Halten, DoneString(text, "runde"),
             DoneInt(text, "level"), DoneInt(text, "gold"), DoneInt(text, "hp"), kaufen, empfehlung, null, null,
             previous?.Aufstellung ?? new List<HexPlatz>(), new PivotHinweis(false, null, ""), null, null)
         {
-            Schritt = schritt, Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? [], Start = previous?.Start
+            Schritt = schritt, Fehlt = previous?.Fehlt ?? [], GekauftVorher = previous?.GekauftVorher ?? [], Start = previous?.Start, Ablauf = ablauf
         };
     }
 

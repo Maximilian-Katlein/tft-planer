@@ -222,6 +222,7 @@ enum AugmentPlaner {
         r.aktion = .halten
         r.pivot = PivotHinweis(empfohlen: false, comp: nil, grund: "")
         r.pivotCompIndex = nil
+        r.ablauf = []
         r.schritt = L("Bleib bei deiner Comp", "Stay on your comp", s)
         r.empfehlung = L("\(a.name) passt nicht zu \(comps[ziel].name). \(a.text.de)", "\(a.name) does not fit \(comps[ziel].fuer(.en).name). \(a.text.en)", s)
         return r
@@ -349,7 +350,7 @@ enum ItemSperre {
         return b.openers.contains { $0.halter[unit]?.contains(item) == true }
     }
 
-    private static func orte(_ text: String, _ namen: [(name: String, was: String)]) -> [(was: String, ort: Range<String.Index>)] {
+    static func orte(_ text: String, _ namen: [(name: String, was: String)]) -> [(was: String, ort: Range<String.Index>)] {
         namen.flatMap { n -> [(was: String, ort: Range<String.Index>)] in
             var aus: [(was: String, ort: Range<String.Index>)] = [], ab = text.startIndex
             while let r = text.range(of: n.name, options: .caseInsensitive, range: ab..<text.endIndex) {

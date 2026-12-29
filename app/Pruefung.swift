@@ -97,6 +97,7 @@ private func phase(_ ab: String) -> Phase {
     pruefeSpielfeld(soll, probe)
     pruefeRangUndItems(soll)
     pruefeStil(soll)
+    pruefeBildsprache(soll)
     pruefeItems(soll)
     pruefeZielboard(soll)
     pruefeSparsam(soll)
@@ -492,7 +493,7 @@ private func pruefeZielboard(_ soll: (Bool, String) -> Void) {
     soll(teil?.fehlt == ["Mel"] && teil?.schritt == "Rolle bis 10 Gold", "Fehlende Unit bleibt während der nächsten Prüfung stehen")
     soll(LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","schritt":"\#(String(repeating: "x", count: 60))"}"#, comps: comps)?.schritt == nil, "Zu langer Schritt fällt auf die Aktion zurück")
     let system = ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan)
-    soll(system.contains("traeger, fehlt, items") && system.contains("aktion, schritt, kaufen, empfehlung"), "Sitzung fragt nach Schritt und fehlenden Units")
+    soll(system.contains("traeger, fehlt, items") && system.contains("aktion, schritt, kaufen, ablauf, empfehlung"), "Sitzung fragt nach Schritt und fehlenden Units")
     soll(ShopAbgleich.erkenneHud(aus: ["Lvl. 8", "34", "Mel"]).shopNamen == ["Mel"] && HudStand(level: 8, gold: 34, shopNamen: []).mitShop(["Mel 4"]).shopAlle == ["mel"], "Mel wird im Shop gelesen")
 }
 
@@ -544,10 +545,25 @@ func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
     soll(OverlayTeil.coach.schluessel != OverlayTeil.plan.schluessel, "Beide Fenster merken sich ihre Lage getrennt")
 }
 
+@MainActor private func pruefeBildsprache(_ soll: (Bool, String) -> Void) {
+    let comps = Daten.plan.comps
+    soll(AblaufSchritt("LEVEL 7 @4-1")?.text(.de) == "Level 7 auf 4-1" && AblaufSchritt("SUCHEN Jax 3")?.text(.en) == "Find Jax ★★★", "Ablauf wird gelesen")
+    soll(["", "ROLLEN", "ROLLEN 400", "LEVEL 12", "SUCHEN Niemand", "SUCHEN Jax 9", "LEVEL 7 @9-9"].allSatisfy { AblaufSchritt($0) == nil }, "Unlesbare Schritte fallen weg")
+    let r = LiveRat.parsen(aus: #"{"aktion":"ROLLEN","schritt":"Rolle bis 20 Gold","kaufen":["Jax"],"ablauf":["KAUFEN Jax","ROLLEN 20","LEVEL 6","SPAREN 50","Unfug"],"empfehlung":"Text.","level":6}"#, comps: comps)!
+    soll(Bildsprache.offen(r, level: nil).map(\.art) == [.sparen], "Ablauf zeigt nur, was noch kommt")
+    soll(LiveRat.teilweise(aus: #"{"aktion":"ROLLEN","schritt":"Rolle bis 20 Gold","kaufen":[],"ablauf":["SPAREN 50"],"empf"#, vorher: nil)?.ablauf == ["SPAREN 50"], "Ablauf kommt vor dem Text")
+    let z = Bildsprache.items("Spear of Shojin auf Jax; Tear of the Goddess aufheben")
+    soll(z?.count == 2 && z?[0].unit?.name == "Jax" && z?[0].teile.count == 2 && z?[1].halten == true, "Items als Bilder")
+    soll(Bildsprache.items("B.F. Sword + Tear of the Goddess: Spear of Shojin auf Jax.")?.count == 1, "Item mit Rezept als Bild")
+    let zwei = Bildsprache.items("2x Needlessly Large Rod für Rabadon's Deathcap auf Ahri aufheben")
+    soll(zwei?.count == 1 && zwei?[0].teile.count == 2 && zwei?[0].halten == true && Bildsprache.items("Spear of Shojin für Yuumi aufheben")?.first?.teile == [], "Aufheben mit Ziel als Bild")
+    soll(["Spear of Shojin nicht auf Jax", "Spear of Shojin auf Jax, wenn Vayne fehlt", "Item Remover auf Jax", "Alles gut."].allSatisfy { Bildsprache.items($0) == nil }, "Was kein Bild zeigen kann, bleibt Text")
+}
+
 @MainActor func pruefeAnweisung(_ ordner: String) {
     let comps = Daten.plan.comps, kayle = comps.first { $0.name.contains("Kayle") }!, i = kayle.phasen.count - 1
-    func rat(_ aktion: String, _ schritt: String, _ kaufen: String, _ text: String) -> LiveRat {
-        LiveRat.parsen(aus: #"{"aktion":"\#(aktion)","level":8,"gold":46,"hp":38,"kaufen":\#(kaufen),"schritt":"\#(schritt)","empfehlung":"\#(text)","items":"Shojin aus Tear und B.F. Sword für Mel bauen.","board":"Yorick mittig vor Kayle, Bard daneben.","fehlt":["Mel","Locke"],"pivot":{"empfohlen":false,"comp":null,"grund":"Kayle steht, bleib dabei."}}"#, comps: comps, dauerMs: 2900)!
+    func rat(_ aktion: String, _ schritt: String, _ kaufen: String, _ text: String, _ ablauf: String = "[]", _ items: String = "Shojin aus Tear und B.F. Sword für Mel bauen.") -> LiveRat {
+        LiveRat.parsen(aus: #"{"aktion":"\#(aktion)","level":8,"gold":46,"hp":38,"kaufen":\#(kaufen),"schritt":"\#(schritt)","ablauf":\#(ablauf),"empfehlung":"\#(text)","items":"\#(items)","board":"Yorick mittig vor Kayle, Bard daneben.","fehlt":["Mel","Locke"],"pivot":{"empfohlen":false,"comp":null,"grund":"Kayle steht, bleib dabei."}}"#, comps: comps, dauerMs: 2900)!
     }
     func karte(_ r: LiveRat, _ breite: CGFloat, _ f: CGFloat, _ deck: Double, _ verkauf: [Verkauf] = []) -> some View {
         VStack(spacing: 5) {
@@ -555,8 +571,8 @@ func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
             Leiste(comp: kayle, index: i - 1, runde: "5-1", schmal: breite < 470, fontSkala: f, verfuegbareBreite: breite)
         }.frame(width: breite).environment(\.overlayStil, OverlayStil(deckkraft: deck))
     }
-    let a = rat("ROLLEN", "Rolle bis 20 Gold", "[]", "Mel ist die achte Unit und fehlt dir. Danach auf 50 Gold zurücksparen und erst dann auf Level 9 gehen.")
-    let b = rat("KAUFEN", "Kaufe Mel", #"["Mel","Kayle"]"#, "Mel für Olaf aufs Board stellen, Locke danach suchen.")
+    let a = rat("ROLLEN", "Rolle bis 20 Gold", "[]", "Mel ist die achte Unit und fehlt dir. Verlierst du vorher, rolle weiter.", #"["SUCHEN Mel","SPAREN 50","LEVEL 9 @5-5"]"#, "Spear of Shojin auf Mel; Tear of the Goddess aufheben")
+    let b = rat("KAUFEN", "Kaufe Mel", #"["Mel","Kayle"]"#, "Mel macht dein Board stärker als jedes Item.", #"["STELLEN Mel","VERKAUFEN Olaf","ROLLEN 20","SUCHEN Kayle 2"]"#, "Guinsoo's Rageblade auf Kayle")
     let v = [Verkauf(platz: 2, unit: "Karthus", grund: "bringt 50 Gold"), Verkauf(platz: 5, unit: "Ziggs", grund: "wird nicht mehr gebraucht")]
     let grund = LinearGradient(colors: [Color(red: 0.42, green: 0.27, blue: 0.62), Color(red: 0.16, green: 0.24, blue: 0.28), Color(red: 0.70, green: 0.62, blue: 0.66)], startPoint: .topLeading, endPoint: .bottomTrailing)
     speichere(HStack(alignment: .top, spacing: 20) {
