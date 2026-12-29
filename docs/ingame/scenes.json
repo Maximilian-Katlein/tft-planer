@@ -1,0 +1,318 @@
+{
+  "breite": 2560,
+  "hoehe": 1440,
+  "skala": 1.1614754098360662,
+  "coach": [
+    1853,
+    6,
+    695
+  ],
+  "plan": [
+    4,
+    6,
+    650
+  ],
+  "board": {
+    "TopLeft": {
+      "X": 0.267578125,
+      "Y": 0.37569444444444444
+    },
+    "TopRight": {
+      "X": 0.70703125,
+      "Y": 0.3736111111111111
+    },
+    "BottomLeft": {
+      "X": 0.2328125,
+      "Y": 0.6694444444444444
+    },
+    "BottomRight": {
+      "X": 0.73828125,
+      "Y": 0.6590277777777778
+    }
+  },
+  "szenen": [
+    {
+      "bild": "01-augment-2-1",
+      "runde": "2-1",
+      "comp": "Ahri and Yuumi",
+      "level": 3,
+      "gold": null,
+      "hp": 100,
+      "serie": 0,
+      "shop": [],
+      "gekauft": ["Annie", "Zoe", "Lucian"],
+      "traeger": [],
+      "lager": ["Chain Vest", "Needlessly Large Rod", "Recurve Bow"],
+      "rat": null,
+      "augments": ["Caretaker's Favor", "High Rolling", "Cry Me A River"],
+      "hexfelder": false
+    },
+    {
+      "bild": "02-buy-evelynn-2-3",
+      "runde": "2-3",
+      "comp": "Renegade Qiyana",
+      "level": 4,
+      "gold": 22,
+      "hp": 91,
+      "serie": -2,
+      "shop": ["Elise", "Taric", "Jax", "Senna", "Evelynn"],
+      "gekauft": ["Lillia", "Neeko", "Qiyana"],
+      "traeger": [],
+      "lager": ["Chain Vest", "Needlessly Large Rod", "Recurve Bow"],
+      "rat": {
+        "aktion": "KAUFEN",
+        "schritt": "Buy Evelynn, field her",
+        "ablauf": ["STELLEN Evelynn", "SPAREN 30", "SUCHEN Gragas", "SUCHEN Kennen"],
+        "empfehlung": "Core carry, adds Renegade and K/DA.",
+        "kaufen": ["Evelynn"],
+        "fehlt": [],
+        "aufstellung": [
+          { "name": "Qiyana", "row": 0, "col": 1, "rolle": "carry", "sterne": 1 },
+          { "name": "Lillia", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Evelynn", "row": 0, "col": 4, "rolle": "carry", "sterne": 1 },
+          { "name": "Neeko", "row": 3, "col": 5, "rolle": "support", "sterne": 1 }
+        ]
+      }
+    },
+    {
+      "bild": "03-ekko-level-5-2-5",
+      "runde": "2-5",
+      "comp": "Renegade Qiyana",
+      "level": 4,
+      "gold": 26,
+      "hp": 85,
+      "serie": -3,
+      "shop": ["Zoe", "Gnar", "Taric", "Zoe", "Ekko"],
+      "gekauft": ["Lillia", "Neeko", "Qiyana", "Evelynn"],
+      "traeger": [
+        {
+          "unit": "Qiyana",
+          "items": ["Chain Vest"]
+        },
+        {
+          "unit": "Evelynn",
+          "items": ["Needlessly Large Rod"]
+        }
+      ],
+      "lager": ["Recurve Bow", "Tear of the Goddess"],
+      "rat": {
+        "aktion": "LEVELN",
+        "schritt": "Buy Ekko, then level to 5",
+        "ablauf": ["LEVEL 5", "STELLEN Ekko", "SPAREN 30", "SUCHEN Gragas"],
+        "empfehlung": "Ekko adds a sturdy frontliner.",
+        "kaufen": ["Ekko"],
+        "fehlt": [],
+        "aufstellung": [
+          { "name": "Qiyana", "row": 0, "col": 1, "rolle": "carry", "sterne": 1 },
+          { "name": "Ekko", "row": 0, "col": 2, "rolle": "tank", "sterne": 1 },
+          { "name": "Lillia", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Evelynn", "row": 0, "col": 4, "rolle": "carry", "sterne": 1 },
+          { "name": "Neeko", "row": 3, "col": 5, "rolle": "support", "sterne": 1 }
+        ]
+      }
+    },
+    {
+      "bild": "04-buy-kayle-3-5",
+      "runde": "3-5",
+      "comp": "Swiftstriker Kayle",
+      "level": 7,
+      "gold": 54,
+      "hp": 77,
+      "serie": -2,
+      "shop": ["Ekko", "Neeko", "Seraphine", "Ezreal", "Kayle"],
+      "gekauft": ["Gnar", "Olaf", "Karthus", "Taric", "Ziggs", "Yunara", "Mel"],
+      "traeger": [
+        {
+          "unit": "Gnar",
+          "items": ["Red Buff"]
+        },
+        {
+          "unit": "Ziggs",
+          "items": ["Striker's Flail"]
+        }
+      ],
+      "lager": ["Needlessly Large Rod"],
+      "rat": {
+        "aktion": "KAUFEN",
+        "schritt": "Buy Kayle",
+        "ablauf": ["VERKAUFEN Gnar", "STELLEN Kayle", "SPAREN 50"],
+        "empfehlung": "Sell Gnar so Red Buff moves to Kayle; Pentakill stays 3, Swiftstriker rises to 3.",
+        "kaufen": ["Kayle"],
+        "fehlt": ["Swain"],
+        "aufstellung": [
+          { "name": "Taric", "row": 0, "col": 2, "rolle": "tank", "sterne": 1 },
+          { "name": "Olaf", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Kayle", "row": 3, "col": 0, "rolle": "carry", "sterne": 1 },
+          { "name": "Ziggs", "row": 3, "col": 1, "rolle": "carry", "sterne": 1 },
+          { "name": "Mel", "row": 3, "col": 4, "rolle": "support", "sterne": 1 },
+          { "name": "Yunara", "row": 3, "col": 5, "rolle": "support", "sterne": 1 },
+          { "name": "Karthus", "row": 3, "col": 6, "rolle": "support", "sterne": 1 }
+        ]
+      },
+      "planRunde": "4-1"
+    },
+    {
+      "bild": "05-kayle-economy-4-1",
+      "runde": "4-1",
+      "comp": "Swiftstriker Kayle",
+      "level": 7,
+      "gold": 88,
+      "hp": 59,
+      "serie": -4,
+      "shop": ["Nasus", "Lillia", "Yone", "Kai'Sa", "Kayle"],
+      "gekauft": ["Olaf", "Karthus", "Taric", "Ziggs", "Yunara", "Mel", "Kayle", "Swain"],
+      "traeger": [
+        {
+          "unit": "Kayle",
+          "items": ["Striker's Flail", "Red Buff"]
+        }
+      ],
+      "lager": ["Needlessly Large Rod", "Chain Vest", "Giant's Belt", "B.F. Sword", "Sparring Gloves"],
+      "rat": {
+        "aktion": "KAUFEN",
+        "schritt": "Buy Kayle, keep 70+ gold",
+        "ablauf": ["SUCHEN Kayle 2", "LEVEL 8 @4-2"],
+        "empfehlung": "Use only the 6 free rolls now; buy Swain, Galio, Bard.",
+        "kaufen": ["Kayle"],
+        "fehlt": ["Galio", "Bard"]
+      }
+    },
+    {
+      "bild": "06-buy-gragas-ksante-4-2",
+      "runde": "4-2",
+      "comp": "Renegade Qiyana",
+      "level": 6,
+      "gold": 39,
+      "hp": 73,
+      "serie": 3,
+      "shop": ["Bard", "K'Sante", "Ahri", "Karthus", "Gragas"],
+      "gekauft": ["Lillia", "Neeko", "Qiyana", "Evelynn", "Ekko", "Kennen", "Gragas", "K'Sante"],
+      "traeger": [
+        {
+          "unit": "Evelynn",
+          "items": ["Nashor's Tooth", "Rabadon's Deathcap"]
+        },
+        {
+          "unit": "Qiyana",
+          "items": ["Chain Vest", "Hand Of Justice"]
+        }
+      ],
+      "lager": ["Recurve Bow", "Tear of the Goddess", "Recurve Bow", "Tear of the Goddess"],
+      "rat": {
+        "aktion": "KAUFEN",
+        "schritt": "Buy Gragas and K'Sante",
+        "ablauf": ["ROLLEN 20", "SUCHEN Gragas 3", "SUCHEN Evelynn 3", "SPAREN 50"],
+        "empfehlung": "Gragas and Evelynn are close. Your Qiyana is 3-star, so the rival is no threat.",
+        "kaufen": ["Gragas", "K'Sante"],
+        "fehlt": [],
+        "aufstellung": [
+          { "name": "Qiyana", "row": 0, "col": 0, "rolle": "carry", "sterne": 3 },
+          { "name": "Gragas", "row": 0, "col": 2, "rolle": "tank", "sterne": 3 },
+          { "name": "K'Sante", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Ekko", "row": 0, "col": 4, "rolle": "tank", "sterne": 1 },
+          { "name": "Kennen", "row": 0, "col": 5, "rolle": "tank", "sterne": 1 },
+          { "name": "Evelynn", "row": 1, "col": 1, "rolle": "carry", "sterne": 3 }
+        ]
+      }
+    },
+    {
+      "bild": "07-roll-for-evelynn-5-3",
+      "runde": "5-3",
+      "comp": "Renegade Qiyana",
+      "level": 7,
+      "gold": 40,
+      "hp": 24,
+      "serie": -4,
+      "shop": ["Lucian", "Xayah", "Karthus", "Annie"],
+      "gekauft": ["Lillia", "Neeko", "Qiyana", "Evelynn", "Ekko", "Kennen", "Gragas", "K'Sante", "Aurora", "Graves"],
+      "traeger": [
+        {
+          "unit": "Gragas",
+          "items": ["Protector's Vow"]
+        },
+        {
+          "unit": "Evelynn",
+          "items": ["Void Staff", "Nashor's Tooth", "Rabadon's Deathcap"]
+        },
+        {
+          "unit": "Qiyana",
+          "items": ["Edge of Night", "Hand Of Justice"]
+        }
+      ],
+      "lager": ["Recurve Bow", "Sparring Gloves"],
+      "rat": {
+        "aktion": "ROLLEN",
+        "schritt": "Roll to 0 gold for Evelynn",
+        "ablauf": ["VERKAUFEN Aurora", "SUCHEN Evelynn 3", "SUCHEN Ekko 3"],
+        "empfehlung": "24 HP: no saving now. Evelynn is just 1 copy short of 3 stars; Ekko needs 2.",
+        "kaufen": [],
+        "fehlt": [],
+        "verkaufen": [
+          {
+            "platz": 8,
+            "unit": "Aurora",
+            "grund": "spare copy"
+          },
+          {
+            "platz": 9,
+            "unit": "Aurora",
+            "grund": "spare copy"
+          }
+        ],
+        "aufstellung": [
+          { "name": "Gragas", "row": 0, "col": 2, "rolle": "tank", "sterne": 1 },
+          { "name": "K'Sante", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Ekko", "row": 0, "col": 4, "rolle": "tank", "sterne": 3 },
+          { "name": "Kennen", "row": 0, "col": 5, "rolle": "tank", "sterne": 1 },
+          { "name": "Evelynn", "row": 1, "col": 1, "rolle": "carry", "sterne": 3 },
+          { "name": "Aurora", "row": 3, "col": 1, "rolle": "support", "sterne": 1 },
+          { "name": "Qiyana", "row": 3, "col": 6, "rolle": "carry", "sterne": 1 }
+        ]
+      }
+    },
+    {
+      "bild": "08-roll-to-zero-5-7",
+      "runde": "5-7",
+      "comp": "Renegade Qiyana",
+      "level": 8,
+      "gold": 18,
+      "hp": 24,
+      "serie": 3,
+      "shop": ["Jax", "Viego", "Viego", "Jax", "Senna"],
+      "gekauft": ["Lillia", "Neeko", "Qiyana", "Evelynn", "Ekko", "Kennen", "Gragas", "K'Sante", "Aurora", "Graves"],
+      "traeger": [
+        {
+          "unit": "K'Sante",
+          "items": ["Warmog's Armor", "Protector's Vow"]
+        },
+        {
+          "unit": "Evelynn",
+          "items": ["Void Staff", "Nashor's Tooth", "Rabadon's Deathcap"]
+        },
+        {
+          "unit": "Qiyana",
+          "items": ["Last Whisper", "Edge of Night", "Hand Of Justice"]
+        }
+      ],
+      "lager": [],
+      "rat": {
+        "aktion": "ROLLEN",
+        "schritt": "Roll to 0 for upgrades",
+        "ablauf": ["SUCHEN Graves 2", "SUCHEN Kennen 3", "SCOUTEN @6-1"],
+        "empfehlung": "Keep Graves and Kennen copies. After this round scout; Qiyana stays bottom right.",
+        "kaufen": [],
+        "fehlt": [],
+        "aufstellung": [
+          { "name": "Gragas", "row": 0, "col": 2, "rolle": "tank", "sterne": 1 },
+          { "name": "K'Sante", "row": 0, "col": 3, "rolle": "tank", "sterne": 1 },
+          { "name": "Ekko", "row": 0, "col": 4, "rolle": "tank", "sterne": 1 },
+          { "name": "Kennen", "row": 0, "col": 5, "rolle": "tank", "sterne": 3 },
+          { "name": "Evelynn", "row": 1, "col": 1, "rolle": "carry", "sterne": 1 },
+          { "name": "Graves", "row": 1, "col": 3, "rolle": "support", "sterne": 2 },
+          { "name": "Aurora", "row": 3, "col": 1, "rolle": "support", "sterne": 1 },
+          { "name": "Qiyana", "row": 3, "col": 6, "rolle": "carry", "sterne": 1 }
+        ]
+      }
+    }
+  ]
+}
