@@ -33,7 +33,8 @@ public sealed record CoachRequest(
     IReadOnlyList<AugmentUrteil>? AugmentWahl = null,
     IReadOnlyList<StartPassung>? Bindung = null,
     CoachStil Stil = CoachStil.Normal,
-    IReadOnlyList<FreischaltTipp>? Gesperrt = null);
+    IReadOnlyList<FreischaltTipp>? Gesperrt = null,
+    Serie? Serie = null);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -357,6 +358,7 @@ public sealed class ClaudeCoach
         16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Steht dazu BINDUNG in der Lage, bleibst du und spielst das Augment so gut es geht in deiner Comp. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
         17. Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
         18. Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
+        19. Serie: Die Flamme rechts neben dem Gold zeigt sie. Rot ist eine Siegesserie, Blau eine Niederlagenserie, Grau mit 0 keine. Die Zahl daneben ist die Länge, ab 2 ist es eine Serie. Steht "SERIE" in der Lage, ist der Wert gemessen und geht vor deinem Bildeindruck. Nenne eine blaue Flamme nie Siegesserie und eine rote nie Niederlagenserie.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -456,8 +458,9 @@ public sealed class ClaudeCoach
             if (request.HudHint.ShopNamen.Count > 0) parts.Add("Shop-OCR: " + string.Join(", ", request.HudHint.ShopNamen));
             if (parts.Count > 0) contextLines.Add("Lokaler Hinweis: " + string.Join(" | ", parts));
         }
+        if (request.Serie is { } serie) contextLines.Add(serie.Zeile);
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
-        var spielLage = SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp);
+        var spielLage = SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp, request.Serie);
         var regeln = Wissen.Select(spielLage, store.WissenFuer(request.Stil).ForPlan(plan.Patch).ForRank(request.Rang));
         if (request.Start is { } start) contextLines.AddRange(StartPlaner.Zeilen(start, plan.Comps, store));
         contextLines.AddRange(AugmentPlaner.Zeilen(request.Augments ?? [], request.AugmentWahl ?? [], comp, plan.Comps, store.Strategie));

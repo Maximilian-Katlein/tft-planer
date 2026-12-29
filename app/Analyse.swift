@@ -136,6 +136,7 @@ enum Auswertung {
         let n = m.runden[i]
         func spanne(_ a: Int?, _ b: Int?) -> String { a == nil && b == nil ? "?" : a == b || a == nil || b == nil ? "\(b ?? a!)" : "\(a!)→\(b!)" }
         var t = ["\(n.id) | \(n.comp.name)", "Level \(spanne(n.levelStart, n.level))", "Gold \(spanne(n.goldStart, n.goldEnde))", "HP \(n.hp.map(String.init) ?? "?")"]
+        if let s = n.serie, abs(s) >= 2 { t.append(s > 0 ? "Siegesserie \(s)" : "Niederlagenserie \(-s)") }
         if n.shopGelesen { t.append("Rolls \(n.rolls)") }
         if !n.gekauft.isEmpty { t.append("gekauft \(n.gekauft.joined(separator: ", "))") }
         if !n.traeger.isEmpty { t.append("Items \(n.traeger.map { "\($0.unit ?? "?"): \($0.items.joined(separator: "+"))" }.joined(separator: "; "))") }

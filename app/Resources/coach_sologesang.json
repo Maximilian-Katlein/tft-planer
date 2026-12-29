@@ -200,7 +200,8 @@
    "en": "On a win streak, reinforce before the fight: upgrade, item or level. Streak gold pays it back.",
    "quelle": "https://www.youtube.com/watch?v=rVzd_fqPjK8&t=1216s",
    "patch": "19",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "sieg"
   },
   {
    "id": "solo-komponente",
@@ -224,7 +225,8 @@
    "en": "A losing streak has an expiry date. Set the round now from which you stop losing.",
    "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=13815s",
    "patch": "19",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "niederlage"
   },
   {
    "id": "solo-level5",
@@ -408,7 +410,8 @@
    "en": "Win streak, items done and several pairs: a few rolls for the one upgrade that keeps the streak.",
    "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=2764s",
    "patch": "19",
-   "zeitlos": true
+   "zeitlos": true,
+   "serie": "sieg"
   },
   {
    "id": "solo-raus-zuerst",

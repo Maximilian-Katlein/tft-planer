@@ -28,7 +28,8 @@ public sealed record Regel(
     [property: JsonPropertyName("quelle")] string? Quelle = null,
     [property: JsonPropertyName("patch")] string? Patch = null,
     [property: JsonPropertyName("rang")] List<string>? Rang = null,
-    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null)
+    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null,
+    [property: JsonPropertyName("serie")] string? Serie = null)
 {
     public string Text(AppLanguage lang) => lang == AppLanguage.En ? En : De;
 }
@@ -84,10 +85,10 @@ public sealed record WissensBasis(
     }
 }
 
-public sealed record SpielLage(Runde? Runde, int? Level, int? Gold, int? Hp, string Stil, IReadOnlySet<string> Units)
+public sealed record SpielLage(Runde? Runde, int? Level, int? Gold, int? Hp, string Stil, IReadOnlySet<string> Units, Serie? Serie = null)
 {
-    public static SpielLage For(Runde? runde, int? level, int? gold, int? hp, Comp comp) =>
-        new(runde, level, gold, hp, StilKey(comp.Stil), comp.Board.Select(u => u.Bild).ToHashSet(StringComparer.OrdinalIgnoreCase));
+    public static SpielLage For(Runde? runde, int? level, int? gold, int? hp, Comp comp, Serie? serie = null) =>
+        new(runde, level, gold, hp, StilKey(comp.Stil), comp.Board.Select(u => u.Bild).ToHashSet(StringComparer.OrdinalIgnoreCase), serie);
 
     public static string StilKey(string text)
     {
@@ -125,6 +126,15 @@ public static class Wissen
             }
             else if (!bereich.Contains(w)) return null;
             else punkte += 5;
+        }
+        if (r.Serie is { } art)
+        {
+            if (l.Serie is { } s)
+            {
+                if (!s.Laeuft || !s.Flamme.ToString().Equals(art, StringComparison.OrdinalIgnoreCase)) return null;
+                punkte += 10;
+            }
+            else if (certainOnly) return null;
         }
         if (r.Stil is { Count: > 0 })
         {

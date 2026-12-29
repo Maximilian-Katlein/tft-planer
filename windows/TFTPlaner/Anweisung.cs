@@ -248,6 +248,18 @@ public static class Anweisung
         if ((hud?.Level ?? rat?.Level) is int lv) stand.Add($"Lv {lv}");
         if ((hud?.Gold ?? rat?.Gold) is int g) stand.Add($"{g} {Lang.T("Gold", "gold", lang)}");
         if (rat?.Hp is int hp) stand.Add($"{hp} HP");
+        if (state.Serie is { Flamme: not Flamme.Keine } serie)
+        {
+            var farbton = serie.Flamme == Flamme.Sieg ? Kachel.Fest(199, 41, 15) : Kachel.Fest(13, 92, 184);
+            var flamme = new System.Windows.Shapes.Path { Data = Geometry.Parse("M7,0 C8,4 13,6 13,12 C13,16 10.3,18 7,18 C3.7,18 1,16 1,12 C1,9 3,7.5 3.6,5 C5,6 5.6,7.4 5.6,8.6 C7,6.6 7.6,3.4 7,0 Z"), Fill = farbton, Stretch = Stretch.Uniform, Height = 14 * f, VerticalAlignment = VerticalAlignment.Center };
+            var zahl = Wort($"{serie.Zahl}", 12.5 * f, FontWeights.Bold, farbton);
+            zahl.Margin = new Thickness(4 * f, 0, 0, 0);
+            var marke = Reihe(flamme, zahl);
+            var pille = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(10 * f), Padding = new Thickness(7 * f, 2 * f, 7 * f, 2 * f), Margin = new Thickness(8 * f, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = marke, ToolTip = serie.Text(lang) };
+            System.Windows.Automation.AutomationProperties.SetName(pille, serie.Text(lang));
+            DockPanel.SetDock(pille, Dock.Right);
+            leiste.Children.Add(pille);
+        }
         if (stand.Count > 0)
         {
             var s = Wort(string.Join(" · ", stand), 12.5 * f, FontWeights.SemiBold, Brushes.White);

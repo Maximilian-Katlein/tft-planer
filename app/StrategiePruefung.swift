@@ -171,6 +171,7 @@ private struct KartenBild: View {
     let zeilen = ItemPlaner.zeilen(frueh, rat: ItemPlaner.rat(comp: comps[vayne], phaseIndex: 3, lage: frueh), comp: comps[vayne]).joined(separator: "\n")
     soll(zeilen.contains("Item-Bank: Recurve Bow.") && zeilen.contains("Werkzeuge auf der Item-Bank: Item Remover."), "Werkzeuge stehen getrennt von den Komponenten")
     pruefeFreischaltung(soll, comps[vayne], ordner)
+    pruefeSerie(soll, comps[vayne], ordner)
     soll(ItemBuch.alle.filter { $0.art == .werkzeug }.count == 5 && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("17. Werkzeuge"), "Coach kennt Remover, Reforger und Duplicator")
 }
 
@@ -222,4 +223,40 @@ func mitVayneAb41(_ c: Comp) -> Comp {
         karte(.de, 427, #"{"aktion":"HALTEN","schritt":"Spare bis Level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Halte Olaf, Gnar und Camille für Vayne."}"#)
         karte(.en, 620, #"{"aktion":"HALTEN","schritt":"Save for level 7","ablauf":["SPAREN 50","LEVEL 7 @4-1"],"empfehlung":"Keep Olaf, Gnar and Camille for Vayne."}"#)
     }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/freischalten.png")
+}
+
+@MainActor private func pruefeSerie(_ soll: (Bool, String) -> Void, _ comp: Comp, _ ordner: String) {
+    typealias Rgb = (Int, Int, Int)
+    func bild(_ flamme: Rgb, x: Int = 1115, zahl: Rgb = (235, 230, 215), grund: Rgb = (22, 28, 34), k: Double = 1, teil: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> Flamme? {
+        let w = 1920 * k * teil.width, h = 1080 * k * teil.height
+        return SerieLeser.finde(breite: Int(w), hoehe: Int(h), teil: teil) { px, py in
+            let rx = (Double(px) + 0.5) / k + 1920 * teil.minX, ry = (Double(py) + 0.5) / k + 1080 * teil.minY
+            if abs(rx - Double(x)) < 6, abs(ry - 891) < 9 { return flamme }
+            if abs(rx - Double(x + 34)) < 3, abs(ry - 891) < 8 { return zahl }
+            return grund
+        }?.flamme
+    }
+    let rot: [Rgb] = [(190, 90, 30), (236, 104, 72)], blau: [Rgb] = [(70, 130, 185), (110, 220, 232)], grau: Rgb = (205, 205, 205)
+    soll(rot.allSatisfy { bild($0) == .sieg } && blau.allSatisfy { bild($0) == .niederlage } && bild(grau) == .keine, "Rote Flamme heißt Sieg, blaue Niederlage, graue keine Serie")
+    soll([0.75, 1.3333, 2].allSatisfy { k in bild(rot[1], k: k) == .sieg && bild(blau[1], x: 1048, k: k, teil: SerieLeser.streifen) == .niederlage }, "Flamme wird in jeder Größe und verschoben gefunden")
+    soll(bild(rot[0], zahl: (22, 28, 34)) == nil && bild((60, 40, 30), zahl: (90, 90, 88)) == nil && bild((22, 28, 34)) == nil, "Ohne Zahl, abgedunkelt oder ohne Flamme keine Aussage")
+    soll(SerieLeser.zahl(aus: "Lvl 5 Lvl S") == 5 && SerieLeser.zahl(aus: "Lvl 12 Lvl 12") == 12 && SerieLeser.zahl(aus: "Lvl 1 Lvl 7") == nil && SerieLeser.zahl(aus: "Lvl Lvl") == nil && SerieLeser.zahl(aus: "Lvl O") == 0, "Länge der Serie gelesen")
+    soll(SerieLeser.serie(.sieg, 0) == nil && SerieLeser.serie(.keine, 3) == nil && SerieLeser.serie(.niederlage, 3)?.wert == -3, "Farbe und Zahl müssen zusammenpassen")
+
+    func ids(_ s: Serie?, _ basis: WissensBasis = Wissen.basis) -> Set<String> {
+        Set(Wissen.auswahl(SpielLage(runde: Runde(stage: 3, round: 1), level: 5, gold: 40, hp: 55, comp: comp, serie: s), aus: basis, maximal: 60, jeThema: 60).map(\.id))
+    }
+    let sieg = Serie(flamme: .sieg, zahl: 4), pech = Serie(flamme: .niederlage, zahl: 3)
+    soll(ids(sieg).contains("winstreak-31") && !ids(sieg).contains("serie-ende") && ids(pech).isSuperset(of: ["serie-ende", "profi-serie-hp", "vayne-serie"]) && !ids(pech).contains("winstreak-31"), "Regeln folgen der gelesenen Serie")
+    soll(ids(nil).isSuperset(of: ["winstreak-31", "serie-ende"]) && ids(Serie(flamme: .niederlage, zahl: 1)).isDisjoint(with: ["winstreak-31", "serie-ende"]), "Ohne Messung bleiben alle Regeln, eine Niederlage ist noch keine Serie")
+    soll(sieg.zeile.contains("Siegesserie, 4 Siege") && pech.zeile.contains("Niederlagenserie, 3 Niederlagen") && ClaudeCoach.baueSitzungsPrompt(plan: Daten.plan).contains("19. Serie"), "Coach erfährt die Serie")
+
+    func karte(_ s: Sprache, _ breite: CGFloat, _ serie: Serie, _ schritt: String) -> some View {
+        LiveFeedbackZeile(comp: comp.fuer(s), rat: LiveRat.parsen(aus: #"{"aktion":"HALTEN","schritt":"\#(schritt)","ablauf":["SPAREN 50"],"hp":74,"empfehlung":"Test"}"#, comps: Daten.plan.comps), shopTreffer: [], ocrStand: HudStand(level: 6, gold: 34, shopNamen: []), laedt: false, fehler: nil, modell: .sonnet, autoBeiRunde: true, schmal: false, sprache: s, fontSkala: 1.1, verfuegbareBreite: breite, serie: serie)
+            .frame(width: breite).environment(\.overlayStil, OverlayStil(deckkraft: 0.95))
+    }
+    speichere(VStack(alignment: .leading, spacing: 18) {
+        karte(.de, 427, pech, "Serie jetzt beenden")
+        karte(.en, 520, Serie(flamme: .sieg, zahl: 12), "Keep the win streak")
+    }.padding(18).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/serie.png")
 }

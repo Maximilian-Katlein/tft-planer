@@ -204,13 +204,14 @@ public static class Program
         var bilder = new List<(Bitmap Bild, Szene S, double F)>();
         foreach (var schrift in new[] { "Cambria", "Times New Roman", "Segoe UI" })
             foreach (var hoehe in new[] { 900, 1080, 1440 })
-                foreach (var (r, l, muenzen) in new[] { ("2-1", 4, 8), ("3-2", 6, 54), ("4-7", 8, 31), ("5-1", 9, 0), ("1-3", 3, 17) })
+                foreach (var (r, l, muenzen, folge) in new[] { ("2-1", 4, 8, -2), ("3-2", 6, 54, 4), ("4-7", 8, 31, 12), ("5-1", 9, 0, -5), ("1-3", 3, 17, 0) })
                 {
-                    var s = Mitte(store, r) with { Level = l, Gold = muenzen, Schrift = schrift };
+                    var s = Mitte(store, r) with { Level = l, Gold = muenzen, Schrift = schrift, Serie = folge };
                     bilder.Add((Zeichner.Zeichne(store, s, hoehe * 16 / 9, hoehe), s, hoehe / 1080.0));
                 }
         Rectangle F(double f, int x, int y, int w, int h) => new((int)(x * f), (int)(y * f), (int)(w * f), (int)(h * f));
-        int runde = 0, level = 0, gold = 0;
+        int runde = 0, level = 0, gold = 0, serien = 0;
+        int falsch = 0;
         var fehl = new List<string>();
         foreach (var (b, s, f) in bilder)
         {
@@ -221,6 +222,10 @@ public static class Program
             if (r == s.Runde) runde++; else fehl.Add($"{s.Runde}:{r}");
             if (hud.Level == s.Level) level++; else fehl.Add($"L{s.Level}:{hud.Level}");
             if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
+            using var farbig = ScreenService.ToImage(unten);
+            var serie = await ocr.RecognizeStreakAsync(unten, farbig, SerieLeser.Streifen);
+            if (serie?.Wert == s.Serie) serien++; else fehl.Add($"S{s.Serie}:{serie?.Wert}");
+            falsch += serie is not null && Math.Sign(serie.Wert) != Math.Sign(s.Serie) ? 1 : 0;
         }
         int n = bilder.Count, augments = 0;
         foreach (var hoehe in new[] { 900, 1080, 1440 })
@@ -230,8 +235,8 @@ public static class Program
             var namen = (await ocr.RecognizeAugmentsAsync(feld, store.Strategie)).Select(k => k.Info.Name).ToList();
             if (namen.SequenceEqual(Augmentwahl)) augments++; else fehl.Add($"A{hoehe}:{string.Join(",", namen)}");
         }
-        bool gut = new[] { runde, level, gold }.Min() >= n * 0.95 && augments == 3;
-        Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold} von {n}, Augments {augments} von 3 | {string.Join(" ; ", fehl.Take(20))}");
+        bool gut = new[] { runde, level, gold, serien }.Min() >= n * 0.95 && falsch == 0 && augments == 3;
+        Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold}, Serie {serien} von {n}, Augments {augments} von 3 | {string.Join(" ; ", fehl.Take(20))}");
         return gut;
     }
 
@@ -397,6 +402,7 @@ public static class Program
             Soll(await WarteAsync(() => state.Runde?.Text == "3-2", 20), $"Runde gelesen: {state.Runde?.Text ?? "keine"}");
             Soll(await WarteAsync(() => state.OcrStand?.ShopAlle.Count == 5, 10), $"Shop gelesen: {string.Join(", ", state.OcrStand?.ShopAlle ?? [])}");
             Soll(state.OcrStand is { Level: 6, Gold: 54 }, $"Level und Gold gelesen: {state.OcrStand?.Level}, {state.OcrStand?.Gold}");
+            Soll(await WarteAsync(() => state.Serie is { Flamme: Flamme.Sieg, Zahl: 4 }, 10), $"Rote Flamme als Siegesserie gelesen: {state.Serie?.Text(AppLanguage.De) ?? "nichts"}");
             var erwartet = BoardTrapez.Standard().PlacedOn(new NormRect(0, 0, breite / (double)schirm.Width, hoehe / (double)schirm.Height));
             Soll(state.BoardTrapez.DistanceTo(erwartet) < 0.002, "Hexfelder liegen auf dem Spielfenster");
 

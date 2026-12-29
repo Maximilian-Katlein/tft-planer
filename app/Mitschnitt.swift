@@ -26,6 +26,7 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
     var levelStart: Int?
     var level: Int?
     var hp: Int?
+    var serie: Int?
     var rolls = 0
     var shopGelesen = false
     var gekauft: [String] = []
@@ -65,6 +66,7 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
         e.levelStart = levelStart ?? neu.levelStart
         e.level = neu.level ?? level
         e.hp = neu.hp ?? hp
+        e.serie = serie ?? neu.serie
         e.rolls = rolls + neu.rolls
         e.shopGelesen = shopGelesen || neu.shopGelesen
         e.gekauft = gekauft + neu.gekauft.filter { !gekauft.contains($0) }
@@ -170,6 +172,11 @@ struct Bestaetigt {
             for n in namen where !r.gekauft.contains(n) { r.gekauft.append(n) }
             if gerollt { r.rolls += 1 }
         }
+    }
+
+    func serie(_ s: Serie) {
+        guard runden.last?.serie == nil else { return }
+        aendere { $0.serie = s.wert }
     }
 
     func items(_ l: ItemLage?) {
