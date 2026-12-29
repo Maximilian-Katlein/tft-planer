@@ -126,6 +126,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var verkaufSichtbar: Set<Int> = []
     @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
+    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { sofortTipp = nil; waermeCoachVor() } } }
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
     let film: FilmRekorder
@@ -254,6 +255,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         modell = CoachModell.live.first { $0.rawValue == d.string(forKey: "coachModell") } ?? .sonnet
         metaModell = CoachModell.meta.first { $0.rawValue == d.string(forKey: "metaModell") } ?? .opus
         rang = Rang(rawValue: d.string(forKey: "rang") ?? "") ?? .ohne
+        coachStil = CoachStil(rawValue: d.string(forKey: "coachStil") ?? "") ?? .normal
         sprache = Sprache(rawValue: d.string(forKey: "sprache") ?? "") ?? .de
         apiKey = Self.ladeApiKey(d, schluesselbund)
         boardAktiv = d.object(forKey: "boardAktiv") as? Bool ?? false
@@ -985,8 +987,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     private func waermeCoachVor() {
         guard laeuft, liveAktiv, anbieter == .claude else { return }
-        let m = modell, p = Daten.plan, s = sprache, g = rang, a = persoenlich
-        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, persoenlich: a) }
+        let m = modell, p = Daten.plan, s = sprache, g = rang, a = persoenlich, t = coachStil
+        Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, persoenlich: a, stil: t) }
     }
 
     func start() {
@@ -1120,7 +1122,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if Task.isCancelled { return }
             if let r = runde, r != letzte {
                 letzte = r
-                partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp)
+                partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp, stil: coachStil)
             }
             rekorder.verbinde(partien.aktive)
             guard partien.laeuft else { continue }
@@ -1246,7 +1248,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     rivalen: rivalenWarnung,
                     augments: augments.genommen,
                     augmentWahl: augmentWahl,
-                    bindung: bindung
+                    bindung: bindung,
+                    stil: coachStil
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -1297,7 +1300,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if let alt = rat?.runde, alt == runde?.text { return }
         guard let runde else { return }
         let lage = SpielLage(runde: runde, level: ocrStand?.level, gold: ocrStand?.gold, hp: letzteHp, comp: comp, rang: rang)
-        sofortTipp = Wissen.sofortRegel(lage, aus: Wissen.basis.passend(zu: Daten.plan.patch))?.text(sprache)
+        sofortTipp = Wissen.sofortRegel(lage, aus: Wissen.basis(fuer: coachStil).passend(zu: Daten.plan.patch))?.text(sprache)
     }
 
     private func spielBild(maxBreite: Double = 1440) async throws -> CGImage {
@@ -1740,9 +1743,10 @@ func itemTest(_ argumente: [String]) -> Never {
                 (Runde(stage: 4, round: 5), HudStand(level: 7, gold: 11, shopNamen: ["Kennen", "Braum"]), 22),
                 (Runde(stage: 5, round: 1), HudStand(level: 8, gold: 70, shopNamen: ["Draven", "Evelynn"]), 58)
             ]
+            let testStil: CoachStil = CommandLine.arguments.contains("--sologesang") ? .sologesang : .normal
             let testSprache: Sprache = CommandLine.arguments.contains("--en") ? .en : .de
             if CommandLine.arguments.contains("--warm") {
-                await coach.vorwaermen(modell: modell, plan: Daten.plan, sprache: testSprache)
+                await coach.vorwaermen(modell: modell, plan: Daten.plan, sprache: testSprache, stil: testStil)
                 try await Task.sleep(for: .seconds(4))
             }
             if CommandLine.arguments.contains("--abbruch") {
@@ -1778,7 +1782,8 @@ func itemTest(_ argumente: [String]) -> Never {
                     itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
                     start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil, augments: genommen) : nil,
                     augments: genommen, augmentWahl: AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: [], aktuell: compNr, fest: true),
-                    bindung: StartPlaner.passung(Daten.plan.comps, gekauft: gekauft, shop: [], komponenten: StartPlaner.komponenten(gedaechtnis.bekannt), augments: genommen)
+                    bindung: StartPlaner.passung(Daten.plan.comps, gekauft: gekauft, shop: [], komponenten: StartPlaner.komponenten(gedaechtnis.bekannt), augments: genommen),
+                    stil: testStil
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()

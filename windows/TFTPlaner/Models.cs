@@ -832,6 +832,8 @@ public sealed class DataStore
     public string AlterPlanPath => Path.Combine(UserDataDir, "comps.alt.json");
     public List<UnitInfo> AllUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
+    private readonly Dictionary<CoachStil, WissensBasis> _stile;
+    public WissensBasis WissenFuer(CoachStil stil) => _stile[stil];
     public ItemBuch Items { get; }
     public StrategieBasis Strategie { get; }
     public ItemLeser ItemLeser => _itemLeser.Value;
@@ -845,6 +847,7 @@ public sealed class DataStore
         ResourcesDir = resourcesDir;
         _champions = new(() => LoadChampionIds().Keys.Append("akali").ToHashSet(StringComparer.OrdinalIgnoreCase));
         Wissen = WissensBasis.Load(resourcesDir);
+        _stile = Enum.GetValues<CoachStil>().ToDictionary(s => s, s => StilWissen.Load(resourcesDir, s)?.Auf(Wissen) ?? Wissen);
         Items = ItemBuch.Load(resourcesDir);
         Strategie = StrategieBasis.Load(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
@@ -986,6 +989,7 @@ public sealed class AppSettings
     public string Modell { get; set; } = "sonnet";
     public string Sprache { get; set; } = "de";
     public string Rang { get; set; } = "ohne";
+    public string CoachStil { get; set; } = "normal";
     public string MetaModell { get; set; } = "opus";
     public bool AnalyseAktiv { get; set; } = true;
     public DateTime? AnalyseAb { get; set; }

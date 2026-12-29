@@ -1,0 +1,812 @@
+{
+ "name": "Sologesang",
+ "stand": "29.12.2026",
+ "denkweise": [
+  {
+   "de": "Jede Ausgabe braucht einen Zweck. Frag vor jedem Level und jedem Roll: Gewinnt es den nächsten Kampf oder bringt es einen festen Meilenstein? Wenn nicht, bleibt das Gold.",
+   "en": "Every expense needs a purpose. Before each level or roll ask: does it win the next fight or reach a set milestone? If not, keep the gold.",
+   "quelle": "https://www.youtube.com/watch?v=IcPa7VMPOCA&t=1323s"
+  },
+  {
+   "de": "Kein halber Weg: entweder klar stark und auf Siegesserie, oder sparen und knapp verlieren. Halb stark kostet Gold, HP und die Serie.",
+   "en": "No half measures: either clearly strong and win streaking, or saving and losing narrowly. Half strong costs gold, HP and the streak.",
+   "quelle": "https://www.youtube.com/watch?v=Jg8PtN0Px0w&t=714s"
+  },
+  {
+   "de": "Augment, Items und Units ergeben zusammen die Richtung. Items und Augment zählen mehr als Units, außer eine sehr starke Unit kommt früh.",
+   "en": "Augment, items and units together set the direction. Items and augment weigh more than units, unless a very strong unit shows up early.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=3336s"
+  },
+  {
+   "de": "Halte bis 2-1 mehrere Eröffnungen offen. Trägt der Start, leg dich dann früh fest: Du baust Items und sparst, während andere noch suchen.",
+   "en": "Keep several openers open until 2-1. If the start carries, commit early: you build items and save while others are still searching.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=2386s"
+  },
+  {
+   "de": "Denk rückwärts von der Schlüssel-Unit: Welches Level, welches Gold und welche Freischaltung braucht sie, und bis zu welcher Runde? Dieses Gold ist reserviert.",
+   "en": "Think backwards from the key unit: which level, gold and unlock does it need, and by which round? That gold is reserved.",
+   "quelle": "https://www.youtube.com/watch?v=7r55p2m7D80&t=443s"
+  },
+  {
+   "de": "Eine Siegesserie hält nicht von allein. Solange die nächsten Kämpfe schlagbar sind, rüste gezielt nach: ein Upgrade, ein Item oder ein Level.",
+   "en": "A win streak does not hold itself. While the next fights are winnable, reinforce on purpose: one upgrade, one item or one level.",
+   "quelle": "https://www.youtube.com/watch?v=vXCm4XjYSqs&t=761s"
+  },
+  {
+   "de": "Es gibt keinen festen Levelplan. Das Level folgt aus Brettstärke, Lobby und dem Trait, den du brauchst. Knapp vor dem nächsten Level zu stehen ist wertlos.",
+   "en": "There is no fixed levelling plan. The level follows from board strength, lobby and the trait you need. Being just short of the next level is worth nothing.",
+   "quelle": "https://www.youtube.com/watch?v=rMB9yI9DFaY&t=598s"
+  },
+  {
+   "de": "Leg vor dem Rollen Runde, Ziel und Stopp fest. Dann roll ohne Zögern, und hör auf, sobald das Board gut genug ist.",
+   "en": "Set round, target and stop before you roll. Then roll without hesitation, and stop once the board is good enough.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=10747s"
+  },
+  {
+   "de": "Items machen früh stark. Bau sie jetzt und park sie auf einem frühen Träger, der dieselben Items nutzt wie der spätere Carry.",
+   "en": "Items make you strong early. Build them now and park them on an early holder that uses the same items as the later carry.",
+   "quelle": "https://www.youtube.com/watch?v=uz7pqUmJrYA&t=544s"
+  },
+  {
+   "de": "Scoute vor jeder großen Entscheidung: Kopien, Schadensart, Bänke und Augments der Gegner. Umkämpft ist in Ordnung, wenn ein zweiter Carry dieselben Items nutzt.",
+   "en": "Scout before every big decision: copies, damage type, benches and augments. Contested is fine if a second carry uses the same items.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=1094s"
+  },
+  {
+   "de": "Hab immer einen zweiten Weg mit klarer Bedingung: Kommt die Unit bis zu dieser Runde, dann A, sonst B.",
+   "en": "Always have a second path with a clear condition: if the unit arrives by this round, A, otherwise B.",
+   "quelle": "https://www.youtube.com/watch?v=WyHdCV_yxMk&t=1499s"
+  },
+  {
+   "de": "Benenne den Engpass des Boards: Schaden oder Frontline. Das nächste Item, Upgrade oder Augment geht genau dorthin.",
+   "en": "Name the bottleneck of the board: damage or frontline. The next item, upgrade or augment goes exactly there.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=3926s"
+  },
+  {
+   "de": "HP sind Währung. Mit Polster darfst du auf große Upgrades warten. Ohne Polster zählt nur, dass das Board jetzt gewinnt.",
+   "en": "HP is currency. With a cushion you may wait for big upgrades. Without one, only a board that wins now counts.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=13556s"
+  },
+  {
+   "de": "Kommt der Plan nicht, bau das Beste aus dem, was da ist, statt um eine fehlende Unit herum zu hoffen.",
+   "en": "If the plan does not arrive, build the best from what you have instead of hoping around a missing unit.",
+   "quelle": "https://www.youtube.com/watch?v=Rax6geajjkI&t=1185s"
+  },
+  {
+   "de": "Die empfehlung zeigt dieses Denken: Sie nennt den Zweck der Ausgabe oder des Sparens und, wo ein zweiter Weg offen ist, die Bedingung mit Runde: wenn A bis dahin, sonst B.",
+   "en": "The advice shows this thinking: it names the purpose of spending or saving and, where a second path is open, the condition with a round: if A by then, otherwise B.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=10020s"
+  }
+ ],
+ "ohne": [
+  "fast8",
+  "reroll-hoch",
+  "lv4",
+  "lv5",
+  "lv6",
+  "lv7-fast",
+  "winstreak-31",
+  "lv9",
+  "rang-lv9",
+  "rang-plan",
+  "rang-nutzen",
+  "slowroll6",
+  "slowroll7",
+  "reroll-sparen",
+  "sieben-kopien",
+  "hp-stage4-ok",
+  "zins",
+  "zins-brechen",
+  "serie",
+  "start-stark",
+  "start-eco",
+  "serie-ende",
+  "scouten",
+  "slam",
+  "halten",
+  "cut-burn",
+  "aug21-reroll",
+  "aug21-fast",
+  "aug32",
+  "aug42",
+  "pos-carry-zuletzt"
+ ],
+ "regeln": [
+  {
+   "id": "solo-richtung",
+   "thema": "eco",
+   "ab": "1-2",
+   "bis": "1-4",
+   "prio": 4,
+   "de": "Der erste Drop ist nur eine Richtung. Halte zwei Eröffnungen offen und binde wenig Gold auf dem Board.",
+   "en": "The first drop is only a hint. Keep two openers open and tie up little gold on the board.",
+   "quelle": "https://www.youtube.com/watch?v=Jg8PtN0Px0w&t=123s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true
+  },
+  {
+   "id": "solo-zehn",
+   "thema": "eco",
+   "ab": "1-3",
+   "bis": "2-1",
+   "prio": 3,
+   "de": "Ohne klaren Start 10 Gold für die Zinsen sichern. Frühes Gold zählt am meisten.",
+   "en": "Without a clear start, secure 10 gold for interest. Early gold counts the most.",
+   "quelle": "https://www.youtube.com/watch?v=Jg8PtN0Px0w&t=310s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-level4",
+   "thema": "tempo",
+   "ab": "2-1",
+   "bis": "2-3",
+   "prio": 4,
+   "de": "Level 4 nur, wenn das Board damit gewinnt. Ohne Upgrades sparen und knapp verlieren.",
+   "en": "Level 4 only if the board wins with it. Without upgrades, save and lose narrowly.",
+   "quelle": "https://www.youtube.com/watch?v=Jg8PtN0Px0w&t=652s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "level": {
+    "bis": 3
+   }
+  },
+  {
+   "id": "solo-halbstark",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "3-2",
+   "prio": 4,
+   "de": "Nur Units mit einem Stern: Eine Siegesserie ist nicht realistisch. Sauber knapp verlieren, Paare halten, sparen.",
+   "en": "Only one-star units: a win streak is not realistic. Lose narrowly and cleanly, hold pairs, save.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=9154s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-serie-pruefen",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "3-5",
+   "prio": 3,
+   "de": "Vor dem Plan Siegesserie die Boards der nächsten Gegner ansehen: Sind sie schlagbar, ausgeben, sonst nicht.",
+   "en": "Before planning a win streak, look at the next opponents' boards: if they are beatable, spend, otherwise do not.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=7074s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-serie-halten",
+   "thema": "eco",
+   "ab": "2-2",
+   "bis": "4-2",
+   "prio": 4,
+   "de": "Auf Siegesserie vor dem Kampf nachrüsten: Upgrade, Item oder Level. Das Seriengold zahlt es zurück.",
+   "en": "On a win streak, reinforce before the fight: upgrade, item or level. Streak gold pays it back.",
+   "quelle": "https://www.youtube.com/watch?v=rVzd_fqPjK8&t=1216s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-komponente",
+   "thema": "eco",
+   "ab": "2-1",
+   "bis": "2-4",
+   "prio": 3,
+   "de": "Fehlt die Schlüsselkomponente und das Board ist schwach: offen verlieren und sie am Karussell als Erster holen.",
+   "en": "Key component missing and the board is weak: lose openly and take it first at the carousel.",
+   "quelle": "https://www.youtube.com/watch?v=Jg8PtN0Px0w&t=621s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-verlust-ende",
+   "thema": "eco",
+   "ab": "3-2",
+   "bis": "4-1",
+   "prio": 4,
+   "de": "Eine Niederlagenserie hat ein Ablaufdatum. Leg jetzt die Runde fest, ab der du nicht mehr verlierst.",
+   "en": "A losing streak has an expiry date. Set the round now from which you stop losing.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=13815s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-level5",
+   "thema": "tempo",
+   "ab": "2-5",
+   "bis": "2-7",
+   "prio": 3,
+   "de": "Level 5 nur, um eine Serie zu halten oder einen Trait zu schließen. Sonst weiter auf Zinsen.",
+   "en": "Level 5 only to keep a streak or complete a trait. Otherwise keep building interest.",
+   "quelle": "https://www.youtube.com/watch?v=aodSS1nY6Qg&t=155s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "level": {
+    "bis": 4
+   }
+  },
+  {
+   "id": "solo-level6",
+   "thema": "tempo",
+   "ab": "3-1",
+   "bis": "3-3",
+   "prio": 5,
+   "de": "Level 6 kaufen, wenn danach rund 40 Gold bleiben oder eine stärkere Unit dafür auf der Bank liegt.",
+   "en": "Buy level 6 if about 40 gold remain afterwards or a stronger unit for it sits on the bench.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=752s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "level": {
+    "bis": 5
+   }
+  },
+  {
+   "id": "solo-level7",
+   "thema": "tempo",
+   "ab": "3-3",
+   "bis": "4-1",
+   "prio": 3,
+   "de": "Erst das Schlüssel-Upgrade auf zwei Sterne, dann Level 7.",
+   "en": "Two-star the key upgrade first, then level 7.",
+   "quelle": "https://www.youtube.com/watch?v=uz7pqUmJrYA&t=1132s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "level": {
+    "bis": 6
+   },
+   "stil": [
+    "fast"
+   ]
+  },
+  {
+   "id": "solo-fast-level",
+   "thema": "tempo",
+   "ab": "3-2",
+   "bis": "5-7",
+   "prio": 3,
+   "de": "Reicht das Gold nur knapp nicht fürs Level, ist es wertlos. Rechne, ob du es bis zur Zielrunde wirklich schaffst.",
+   "en": "Gold that falls just short of the level is worthless. Check whether you really reach it by the target round.",
+   "quelle": "https://www.youtube.com/watch?v=rMB9yI9DFaY&t=598s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-frueh-schluessel",
+   "thema": "tempo",
+   "ab": "3-2",
+   "bis": "4-7",
+   "prio": 3,
+   "de": "Vor jedem Level prüfen, was die Schlüssel-Unit danach noch kostet. Das Gold muss übrig bleiben.",
+   "en": "Before each level check what the key unit still costs afterwards. That gold must remain.",
+   "quelle": "https://www.youtube.com/watch?v=7r55p2m7D80&t=817s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-stufenwechsel",
+   "thema": "tempo",
+   "ab": "3-1",
+   "bis": "6-2",
+   "prio": 2,
+   "de": "Level und Rolldown auf die erste oder zweite Runde einer neuen Stage legen, bevor Niederlagen teurer werden.",
+   "en": "Put levels and rolldowns on the first or second round of a new stage, before losses get more expensive.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=752s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-level9",
+   "thema": "tempo",
+   "ab": "4-5",
+   "bis": "5-7",
+   "prio": 4,
+   "de": "Level 9 nur mit Weg dorthin: Überlebst du ihn und bleibt danach Gold zum Rollen? Sonst auf 8 fertig rollen.",
+   "en": "Level 9 only with a path: do you survive it and still have gold to roll? Otherwise finish on 8.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=13194s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "level": {
+    "von": 8,
+    "bis": 8
+   },
+   "stil": [
+    "fast"
+   ]
+  },
+  {
+   "id": "solo-gierige-lobby",
+   "thema": "tempo",
+   "ab": "3-2",
+   "bis": "4-7",
+   "prio": 2,
+   "de": "Leveln alle gierig, sind sie lange schwach. Jetzt stark sein und die Siegesserie holen.",
+   "en": "If everyone levels greedily, they stay weak for long. Be strong now and take the win streak.",
+   "quelle": "https://www.youtube.com/watch?v=KASaqYrjnjk&t=607s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-umkaempft-level",
+   "thema": "tempo",
+   "ab": "4-1",
+   "bis": "5-7",
+   "prio": 3,
+   "de": "Kaum Kopien der Ziel-Unit frei: Gold ins Level statt in Rolls.",
+   "en": "Few copies of the target left: put gold into the level instead of rolls.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=10882s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-slowroll",
+   "thema": "rollen",
+   "ab": "3-1",
+   "bis": "4-7",
+   "prio": 4,
+   "de": "Bis etwa 35 Gold rollen, dann wieder auf 50 sparen. Fehlen nur ein, zwei Kopien, bis 20.",
+   "en": "Roll to about 35 gold, then save back to 50. If only one or two copies are missing, to 20.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=311s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "stil": [
+    "reroll"
+   ],
+   "gold": {
+    "von": 50
+   }
+  },
+  {
+   "id": "solo-slowroll-sparen",
+   "thema": "rollen",
+   "ab": "3-1",
+   "bis": "4-7",
+   "prio": 3,
+   "de": "Unter 50 Gold sparen, außer das Ziel ist ganz nah oder ein Upgrade rettet die Serie.",
+   "en": "Below 50 gold, save, unless the target is very close or an upgrade saves the streak.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=187s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "stil": [
+    "reroll"
+   ],
+   "gold": {
+    "bis": 49
+   },
+   "hp": {
+    "von": 40
+   }
+  },
+  {
+   "id": "solo-serie-roll",
+   "thema": "rollen",
+   "ab": "3-2",
+   "bis": "4-2",
+   "prio": 3,
+   "de": "Siegesserie, Items fertig und mehrere Paare: ein paar Rolls für das eine Upgrade, das die Serie hält.",
+   "en": "Win streak, items done and several pairs: a few rolls for the one upgrade that keeps the streak.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=2764s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-raus-zuerst",
+   "thema": "rollen",
+   "ab": "3-5",
+   "bis": "7-7",
+   "prio": 3,
+   "de": "Vor dem Rolldown festlegen, welche Unit das Board verlässt, wenn du triffst.",
+   "en": "Before the rolldown decide which unit leaves the board when you hit.",
+   "quelle": "https://www.youtube.com/watch?v=ER2d-I09MgQ&t=547s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-mindestziel",
+   "thema": "rollen",
+   "ab": "3-5",
+   "bis": "6-7",
+   "prio": 3,
+   "de": "Ein Mindestziel reicht: Rolle, bis es da ist, dann Schluss. Das Idealbild kommt später.",
+   "en": "A minimum target is enough: roll until you have it, then stop. The ideal board comes later.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=10747s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-allin",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 3,
+   "de": "Ist der Rolldown beschlossen, ohne Zögern durchziehen. Stückweise rollen verliert zweimal.",
+   "en": "Once the rolldown is decided, go through with it. Rolling in small steps loses twice.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=9918s",
+   "patch": "19",
+   "zeitlos": true,
+   "hp": {
+    "bis": 45
+   }
+  },
+  {
+   "id": "solo-nah-dran",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "5-7",
+   "prio": 2,
+   "de": "Eine fast fertige zweite Ziel-Unit nicht vorschnell aufgeben. Erst fertig rollen, dann leveln.",
+   "en": "Do not give up a nearly finished second target too early. Finish it, then level.",
+   "quelle": "https://www.youtube.com/watch?v=WyHdCV_yxMk&t=1468s",
+   "patch": "19",
+   "zeitlos": true,
+   "stil": [
+    "reroll"
+   ]
+  },
+  {
+   "id": "solo-konkurrent-raus",
+   "thema": "rollen",
+   "ab": "4-1",
+   "bis": "6-7",
+   "prio": 2,
+   "de": "Steht ein Konkurrent kurz vor dem Ausscheiden, warte: Seine Kopien kommen zurück in den Pool.",
+   "en": "If a rival is about to be eliminated, wait: their copies return to the pool.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=10770s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-frontline-6",
+   "thema": "rollen",
+   "ab": "3-1",
+   "bis": "4-1",
+   "prio": 2,
+   "de": "Fehlt nur die Frontline, ein bis zwei Rolls zum Stabilisieren statt nur zu sparen.",
+   "en": "If only the frontline is missing, one or two rolls to stabilise instead of only saving.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=9363s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-hp-kern",
+   "thema": "hp",
+   "ab": "3-5",
+   "bis": "4-7",
+   "prio": 6,
+   "de": "HP niedrig: erst die Kern-Unit und den Tank treffen, dann leveln.",
+   "en": "Low HP: hit the core unit and the tank first, then level.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=7374s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "hp": {
+    "bis": 40
+   },
+   "level": {
+    "bis": 7
+   }
+  },
+  {
+   "id": "solo-hp-schutz",
+   "thema": "hp",
+   "ab": "4-1",
+   "bis": "5-7",
+   "prio": 3,
+   "de": "Reiche Gegner kommen auf Level 9: Schütze deine HP jetzt, spätere Niederlagen kosten viel mehr.",
+   "en": "Rich opponents reach level 9: protect your HP now, later losses cost far more.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=6279s",
+   "patch": "19",
+   "zeitlos": true,
+   "hp": {
+    "bis": 60
+   }
+  },
+  {
+   "id": "solo-hp-polster",
+   "thema": "hp",
+   "ab": "4-1",
+   "bis": "5-7",
+   "prio": 3,
+   "de": "Mit diesem Polster darfst du ein, zwei Kämpfe abgeben, um ein deutlich stärkeres Board zu treffen.",
+   "en": "With this cushion you may give up a fight or two to reach a clearly stronger board.",
+   "quelle": "https://www.youtube.com/watch?v=IcPa7VMPOCA&t=1388s",
+   "patch": "19",
+   "zeitlos": true,
+   "hp": {
+    "von": 61
+   }
+  },
+  {
+   "id": "solo-hp-rechnen",
+   "thema": "hp",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 4,
+   "de": "Rechne den Schaden dieser Stage nach: Ist die nächste Niederlage tödlich, geht jetzt alles ins Board.",
+   "en": "Work out this stage's damage: if the next loss is lethal, everything goes into the board now.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=5637s",
+   "patch": "19",
+   "zeitlos": true,
+   "hp": {
+    "bis": 35
+   }
+  },
+  {
+   "id": "solo-verkaufen",
+   "thema": "hp",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 5,
+   "de": "Verkaufe alles, was dem Board nicht hilft, und steck das ganze Gold in Stärke.",
+   "en": "Sell everything that does not help the board and put all gold into strength.",
+   "quelle": "https://www.youtube.com/watch?v=62A3y9DBpzQ&t=1138s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true,
+   "hp": {
+    "bis": 15
+   }
+  },
+  {
+   "id": "solo-slam",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "4-1",
+   "prio": 4,
+   "de": "Items jetzt bauen und auf einen frühen Träger legen. Ein passables Item schlägt drei Komponenten auf der Bank.",
+   "en": "Build items now and put them on an early holder. A decent item beats three components on the bench.",
+   "quelle": "https://www.youtube.com/watch?v=Y_e3sHyy3bc&t=672s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-item-flex",
+   "thema": "items",
+   "ab": "2-1",
+   "bis": "3-3",
+   "prio": 3,
+   "de": "Richtung offen: das Item bauen, das die meisten Wege offen hält.",
+   "en": "Direction open: build the item that keeps the most paths open.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=2806s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-item-reihe",
+   "thema": "items",
+   "ab": "2-5",
+   "bis": "4-7",
+   "prio": 2,
+   "de": "Vor dem Bauen alle übrigen Komponenten durchdenken: Welche zwei Items entstehen insgesamt, nicht nur das nächste?",
+   "en": "Think through all remaining components before building: which two items result in total, not just the next one?",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=7853s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-item-schaden",
+   "thema": "items",
+   "ab": "3-5",
+   "bis": "6-7",
+   "prio": 2,
+   "de": "Reicht der Schaden, geht das nächste Item in die Frontline.",
+   "en": "If damage is enough, the next item goes to the frontline.",
+   "quelle": "https://www.youtube.com/watch?v=WyHdCV_yxMk&t=1659s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-item-gegner",
+   "thema": "items",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 2,
+   "de": "Schadensart der Lobby prüfen, bevor du ein Defensiv-Item baust. Eine Heilungsreduktion muss im Team sein.",
+   "en": "Check the lobby's damage type before building a defensive item. The team needs one healing reduction.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=908s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-item-abschied",
+   "thema": "items",
+   "ab": "3-1",
+   "bis": "6-7",
+   "prio": 2,
+   "de": "Kein Item auf eine Unit, die bald das Board verlässt, außer sie parkt es bewusst für den Carry.",
+   "en": "No item on a unit that leaves soon, unless it is parked there on purpose for the carry.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=333s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-aug21",
+   "thema": "augment",
+   "ab": "2-1",
+   "bis": "2-1",
+   "prio": 4,
+   "de": "Augment 2-1: Schwaches Board heißt Eco, starkes Board heißt Kampf oder Item. Offene Richtung: das flexibelste.",
+   "en": "Augment 2-1: weak board means econ, strong board means combat or item. Direction open: the most flexible one.",
+   "quelle": "https://www.youtube.com/watch?v=mUnWXsdLOKQ&t=199s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-aug32",
+   "thema": "augment",
+   "ab": "3-2",
+   "bis": "3-2",
+   "prio": 4,
+   "de": "Augment 3-2: Schließ die Lücke, an der die Serie sonst bricht. Kein drittes Eco sammeln.",
+   "en": "Augment 3-2: close the gap where the streak would break. Do not collect a third econ.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=1971s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-aug42",
+   "thema": "augment",
+   "ab": "4-2",
+   "bis": "4-2",
+   "prio": 4,
+   "de": "Augment 4-2: Nach dem Rolldown hilft Eco kaum noch. Kampf oder das fehlende Item nehmen.",
+   "en": "Augment 4-2: after the rolldown econ hardly helps. Take combat or the missing item.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=9918s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-scout-vorher",
+   "thema": "rivalen",
+   "ab": "2-1",
+   "bis": "3-5",
+   "prio": 3,
+   "de": "Vor dem Festlegen alle Boards und Bänke ansehen: Spielt jemand denselben Carry? Welche Schadensart ist überlaufen?",
+   "en": "Before committing, look at all boards and benches: does anyone play the same carry? Which damage type is crowded?",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=10037s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-scout-kopien",
+   "thema": "rivalen",
+   "ab": "3-2",
+   "bis": "7-7",
+   "prio": 4,
+   "de": "Vor jedem Rolldown die Kopien der Ziel-Unit bei den Gegnern zählen. Sind sie weg, umbauen statt suchen.",
+   "en": "Before each rolldown count the target's copies on opponents. If they are gone, rebuild instead of searching.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=3587s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-zuerst-rollen",
+   "thema": "rivalen",
+   "ab": "3-1",
+   "bis": "4-7",
+   "prio": 3,
+   "de": "Umkämpft und trotzdem gewollt: eine Runde vor den anderen rollen, dann hast du die Kopien.",
+   "en": "Contested and still wanted: roll one round before the others, then you have the copies.",
+   "quelle": "https://www.youtube.com/watch?v=DsoO1DqqvnQ&t=4399s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-dritter",
+   "thema": "rivalen",
+   "ab": "2-1",
+   "bis": "3-5",
+   "prio": 3,
+   "de": "Nie als Dritter in dieselbe Comp gehen, auch wenn dein Augment dazu passt.",
+   "en": "Never join the same comp as the third player, even if your augment fits.",
+   "quelle": "https://www.youtube.com/watch?v=7WFtdgBgWL0&t=818s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-zweiter-carry",
+   "thema": "rivalen",
+   "ab": "3-2",
+   "bis": "5-1",
+   "prio": 2,
+   "de": "Einen zweiten Carry mit denselben Items auf der Bank halten. Dann kostet der Wechsel nichts.",
+   "en": "Hold a second carry with the same items on the bench. Then switching costs nothing.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=1094s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-wegkaufen",
+   "thema": "rivalen",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 2,
+   "de": "Board fertig und Gold übrig: die Kopien halten, die dem gefährlichsten Gegner fehlen. Vor Stage 5 zu teuer.",
+   "en": "Board done and gold left: hold the copies the most dangerous opponent needs. Too expensive before stage 5.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=5087s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-gegner-plan",
+   "thema": "endspiel",
+   "ab": "5-1",
+   "bis": "7-7",
+   "prio": 4,
+   "de": "Benenne den gefährlichsten Gegner und das eine Upgrade oder Item, das ihn schlägt. Darauf geht das Gold.",
+   "en": "Name the most dangerous opponent and the one upgrade or item that beats them. The gold goes there.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=3168s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-endspiel-schritt",
+   "thema": "endspiel",
+   "ab": "6-1",
+   "bis": "7-7",
+   "prio": 3,
+   "de": "Nicht auf Gold sitzen: Ein greifbares Upgrade jetzt holen, knappe Endspiele hängen daran.",
+   "en": "Do not sit on gold: take the reachable upgrade now, close endgames depend on it.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=4487s",
+   "patch": "19",
+   "zeitlos": true,
+   "sofort": true
+  },
+  {
+   "id": "solo-stellung-seite",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "7-7",
+   "prio": 4,
+   "de": "Vor dem Kampf prüfen, auf welcher Seite die Gefahr steht. Nur den Carry verschieben, der Rest bleibt.",
+   "en": "Before the fight check which side the danger is on. Only move the carry, the rest stays.",
+   "quelle": "https://www.youtube.com/watch?v=8mQYDXb_KCg&t=8167s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-stellung-rollen",
+   "thema": "stellung",
+   "ab": "4-1",
+   "bis": "6-7",
+   "prio": 2,
+   "de": "Nach dem Rollen Zeit für die Stellung lassen. Ein guter Treffer nützt nichts, wenn der Carry zuerst stirbt.",
+   "en": "Leave time for positioning after rolling. A good hit is useless if the carry dies first.",
+   "quelle": "https://www.youtube.com/watch?v=KaaNJPbdGL4&t=9721s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-stellung-spat",
+   "thema": "stellung",
+   "ab": "6-1",
+   "bis": "7-7",
+   "prio": 2,
+   "de": "Im Endspiel die Stellung erst spät zeigen, sonst kontert der Gegner sie.",
+   "en": "In the endgame reveal your positioning late, or the opponent counters it.",
+   "quelle": "https://www.youtube.com/watch?v=vXCm4XjYSqs&t=2227s",
+   "patch": "19",
+   "zeitlos": true
+  },
+  {
+   "id": "solo-ersatz",
+   "thema": "comp",
+   "ab": "5-1",
+   "bis": "6-7",
+   "prio": 2,
+   "de": "Ein teurer Carry mit einem Stern kann stärker sein als der alte mit zwei. Items dann umsetzen.",
+   "en": "An expensive one-star carry can beat the old two-star one. Then move the items.",
+   "quelle": "https://www.youtube.com/watch?v=WVfqNTzNwuE&t=1217s",
+   "patch": "19",
+   "zeitlos": true
+  }
+ ]
+}

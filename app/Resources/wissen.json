@@ -3,7 +3,7 @@
  "stand": "27.12.2026",
  "grundlagen": [
   {
-   "de": "Standard ist Fast 8: Level 4 auf 2-1, 5 auf 2-5, 6 auf 3-2, 7 auf 3-5, 8 auf 4-2, dort Carry und Haupttank auf zwei Sterne rollen.",
+   "id": "fast8", "id": "fast8", "id": "fast8", "de": "Standard ist Fast 8: Level 4 auf 2-1, 5 auf 2-5, 6 auf 3-2, 7 auf 3-5, 8 auf 4-2, dort Carry und Haupttank auf zwei Sterne rollen.",
    "en": "Default is Fast 8: level 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-2, then two-star carry and main tank.",
    "zeitlos": true,
    "rang": [
@@ -15,7 +15,7 @@
    ]
   },
   {
-   "de": "Ab Diamond schlägt ein offener, gescouteter Reroll das Standard-Fast-8. Reroll zuerst prüfen, Fast 8 ist der Ausweg.",
+   "id": "reroll-hoch", "id": "reroll-hoch", "id": "reroll-hoch", "de": "Ab Diamond schlägt ein offener, gescouteter Reroll das Standard-Fast-8. Reroll zuerst prüfen, Fast 8 ist der Ausweg.",
    "en": "From Diamond up, an open, scouted reroll beats the default Fast 8. Check the reroll first, Fast 8 is the fallback.",
    "rang": [
     "diamant",

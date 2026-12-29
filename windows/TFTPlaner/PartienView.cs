@@ -91,6 +91,19 @@ public sealed class PartienView : DockPanel
         SetDock(chips, Dock.Top);
         Children.Add(chips);
 
+        if (CoachVergleich.Von(liste) is { Count: > 0 } vergleich)
+        {
+            var reihe = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            foreach (var v in vergleich)
+            {
+                var t = Kachel.Text(VergleichText(v, lang), 14, FontWeights.SemiBold);
+                t.Margin = new Thickness(0, 0, 28, 0);
+                reihe.Children.Add(t);
+            }
+            SetDock(reihe, Dock.Top);
+            Children.Add(reihe);
+        }
+
         var zeilen = new StackPanel();
         foreach (var p in liste)
         {
@@ -99,6 +112,13 @@ public sealed class PartienView : DockPanel
         }
         _scroll.Content = zeilen;
         Children.Add(_scroll);
+    }
+
+    private static string VergleichText(CoachVergleich v, AppLanguage lang)
+    {
+        var schnitt = v.Bilanz.Schnitt!.Value.ToString("0.0", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB"));
+        return Lang.T($"Coach {v.Stil.Title()}: Schnitt {schnitt} aus {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "Partie" : "Partien")}",
+            $"{v.Stil.Title()} coach: average {schnitt} over {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "game" : "games")}", lang);
     }
 
     private static StackPanel Bilanz(PartienBilanz b, AppLanguage lang)
@@ -185,6 +205,7 @@ public sealed class PartienView : DockPanel
         var teile = new List<string> { p.Beginn.ToString("d MMM, HH:mm", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")), Lang.T($"bis {p.Stand().Text}", $"until {p.Stand().Text}", lang) };
         if (p.Level is int level) teile.Add($"Level {level}");
         teile.Add($"{p.Minuten()} min");
+        if (p.Coaches.Contains(CoachStil.Sologesang.Key())) teile.Add($"Coach {string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title()))}");
         var details = Kachel.Text(string.Join("  ·  ", teile), 13, farbe: Kachel.Leise);
         details.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(details);

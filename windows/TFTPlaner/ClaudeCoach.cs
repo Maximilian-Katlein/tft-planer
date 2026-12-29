@@ -32,7 +32,8 @@ public sealed record CoachRequest(
     RivalenWarnung? Rivalen = null,
     IReadOnlyList<GewaehltesAugment>? Augments = null,
     IReadOnlyList<AugmentUrteil>? AugmentWahl = null,
-    IReadOnlyList<StartPassung>? Bindung = null);
+    IReadOnlyList<StartPassung>? Bindung = null,
+    CoachStil Stil = CoachStil.Normal);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -288,6 +289,9 @@ public sealed class ClaudeCoach
             ? $"GRUNDWISSEN (Stand {wissen.Stand}, Patch {wissen.Patch}):\n{string.Join("\n", wissen.Grundlagen.Select(g => $"- {g.De}"))}\n"
             : "";
         if (!string.IsNullOrEmpty(items)) wissensBlock += $"\nITEMS JE CHAMPION (nur diese, beste zuerst; alles andere ist falsch):\n{items}\n";
+        string denkBlock = wissen is { Denkweise.Count: > 0 }
+            ? $"\nSPIELWEISE (so denkst und entscheidest du; bei Widerspruch geht sie dem Grundwissen vor, aber nie der Item-Liste, der BINDUNG und dem Augment-Urteil der App):\n{string.Join("\n", wissen.Denkweise.Select(g => $"- {g.De}"))}\n"
+            : "";
         string answerLang = lang == AppLanguage.En ? "English" : "Deutsch";
         string noBoardText = lang == AppLanguage.En ? "No active TFT board detected on screen." : "Kein aktives TFT-Board im Bild erkannt.";
 
@@ -318,7 +322,7 @@ public sealed class ClaudeCoach
 
         {{sb}}
 
-        {{wissensBlock}}{{Auswertung.Profil(persoenlich ?? [])}}
+        {{wissensBlock}}{{denkBlock}}{{Auswertung.Profil(persoenlich ?? [])}}
         CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
         1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
         2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
@@ -383,7 +387,7 @@ public sealed class ClaudeCoach
         CancelRunning();
         var plan = store.Plan;
         var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
-        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.Wissen, request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store));
+        var systemPrompt = BuildSystemPrompt(plan, request.Language, store.WissenFuer(request.Stil), request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store));
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
             request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start);
@@ -399,7 +403,7 @@ public sealed class ClaudeCoach
         {
             if (LiveRat.ParsePartial(text, request.LastRat) is { } teil) partial(teil);
         };
-        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.Wissen, request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store)) is { } session)
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, plan, request.Language, store.WissenFuer(request.Stil), request.Rang, request.Persoenlich, ItemSperre.Block(plan.Comps, store)) is { } session)
         {
             try
             {
@@ -450,7 +454,7 @@ public sealed class ClaudeCoach
         }
         if (request.History.Count > 0) contextLines.Add("Vorherige Runden: " + string.Join(" -> ", request.History));
         var spielLage = SpielLage.For(request.DetectedRound, request.HudHint?.Level, request.HudHint?.Gold, request.Hp, comp);
-        var regeln = Wissen.Select(spielLage, store.Wissen.ForPlan(plan.Patch).ForRank(request.Rang));
+        var regeln = Wissen.Select(spielLage, store.WissenFuer(request.Stil).ForPlan(plan.Patch).ForRank(request.Rang));
         if (request.Start is { } start) contextLines.AddRange(StartPlaner.Zeilen(start, plan.Comps, store));
         contextLines.AddRange(AugmentPlaner.Zeilen(request.Augments ?? [], request.AugmentWahl ?? [], comp, plan.Comps, store.Strategie));
         if (request.Start is not { Festgelegt: true } && request.Rivalen?.Rat != RivalenRat.Wechseln && Planbindung.Zeile(request.ActiveCompIndex, request.Bindung ?? [], plan.Comps, store) is { } bindung) contextLines.Add(bindung);

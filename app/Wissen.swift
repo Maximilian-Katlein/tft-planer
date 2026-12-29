@@ -35,11 +35,12 @@ struct WissensBasis: Codable {
     let grundlagen: [GrundlagenText]
     let regeln: [Regel]
     var starter: [Starter]? = nil
+    var denkweise: [GrundlagenText]? = nil
 
     static let leer = WissensBasis(patch: "", stand: "", grundlagen: [], regeln: [])
 
     var zeitlos: WissensBasis {
-        WissensBasis(patch: patch, stand: stand, grundlagen: grundlagen.filter { $0.zeitlos == true }, regeln: regeln.filter { $0.zeitlos == true })
+        WissensBasis(patch: patch, stand: stand, grundlagen: grundlagen.filter { $0.zeitlos == true }, regeln: regeln.filter { $0.zeitlos == true }, denkweise: denkweise)
     }
 
     func passend(zu planPatch: String) -> WissensBasis {
@@ -58,6 +59,7 @@ struct GrundlagenText: Codable, Hashable {
     let en: String
     var rang: [String]? = nil
     var zeitlos: Bool? = nil
+    var id: String? = nil
 }
 
 struct SpielLage: Hashable {

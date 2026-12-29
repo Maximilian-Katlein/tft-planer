@@ -96,6 +96,7 @@ private func phase(_ ab: String) -> Phase {
     pruefeWissen(soll)
     pruefeSpielfeld(soll, probe)
     pruefeRangUndItems(soll)
+    pruefeStil(soll)
     pruefeItems(soll)
     pruefeZielboard(soll)
     pruefeSparsam(soll)
@@ -173,6 +174,43 @@ private func phase(_ ab: String) -> Phase {
     soll(vayne.behalten(ab: 1).contains("varus") && !vayne.behalten(ab: 4).contains("varus"), "Halter bleibt, bis der Carry da ist")
     let rat = LiveRat.parsen(aus: #"{"aktion":"HALTEN","empfehlung":"x","bank":["Olaf 85",null,3],"verkaufen":[{"platz":"1","unit":"Olaf","grund":"Zins"},7,{"unit":"Olaf"}]}"#, comps: Daten.plan.comps)
     soll(rat?.bank == [BankPlatz("Olaf 85"), nil, nil] && rat?.verkaufen == [Verkauf(platz: 1, unit: "Olaf", grund: "Zins")], "Bank und Verkauf lesbar, kaputte Einträge fallen weg")
+}
+
+@MainActor private func pruefeStil(_ soll: (Bool, String) -> Void) {
+    let normal = Wissen.basis, solo = Wissen.basis(fuer: .sologesang), plan = Daten.plan
+    guard let s = StilWissen.lade(.sologesang) else { return soll(false, "Stil lesbar") }
+    soll(Wissen.basis(fuer: .normal).regeln == normal.regeln && normal.denkweise == nil, "Normaler Coach unverändert")
+    let ids = Set(normal.regeln.map(\.id) + normal.grundlagen.compactMap(\.id))
+    soll(s.ohne.allSatisfy(ids.contains) && !solo.regeln.contains { s.ohne.contains($0.id) }, "Abgeschaltete Regeln gibt es und fehlen im Stil")
+    soll(Set(solo.regeln.map(\.id)).count == solo.regeln.count && s.regeln.allSatisfy { $0.zeitlos == true && $0.quelle?.contains("youtube.com/watch") == true }, "Stilregeln eindeutig, mit Beleg")
+    soll(solo.starter?.count == normal.starter?.count && solo.passend(zu: "99.1").denkweise?.isEmpty == false, "Eröffnungen und Denkweise bleiben")
+    let a = ClaudeCoach.baueSitzungsPrompt(plan: plan), b = ClaudeCoach.baueSitzungsPrompt(plan: plan, stil: .sologesang)
+    soll(!a.contains("SPIELWEISE") && b.contains("SPIELWEISE") && !b.contains("Standard ist Fast 8"), "Denkweise nur im gewählten Coach")
+    soll(b.contains("ITEMS JE CHAMPION") && b.contains("17. Werkzeuge") && b.count - a.count < 2600, "Item-Liste bleibt, Anweisung wächst kaum")
+    for c in plan.comps {
+        for stage in 1...7 { for runde in [1, 2, 5] { for (level, gold, hp) in [(3, 12, 95), (6, 52, 60), (7, 30, 38), (8, 70, 14)] {
+            let lage = SpielLage(runde: Runde(stage: stage, round: runde), level: level, gold: gold, hp: hp, comp: c)
+            let r = Wissen.auswahl(lage, aus: solo)
+            if stage > 1 { soll(r.contains { $0.id.hasPrefix("solo-") } && r.count <= 10, "Stil wirkt auf \(stage)-\(runde)") }
+        } } }
+    }
+    let kritisch = SpielLage(runde: Runde(stage: 5, round: 2), level: 8, gold: 40, hp: 12, comp: plan.comps[0])
+    soll(["hp-allin", "solo-verkaufen"].contains(Wissen.sofortRegel(kritisch, aus: solo)?.id ?? ""), "Letzte Leben: alles ins Board")
+    let ordner = FileManager.default.temporaryDirectory.appending(path: "tft-stil-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: ordner) }
+    let sp = PartienSpeicher(ordner: ordner)
+    var t = Date(timeIntervalSince1970: 1_790_000_000)
+    for (stil, platz) in [(CoachStil.normal, 5), (.sologesang, 2), (.sologesang, 3)] {
+        for r in 1...3 { sp.neueRunde(Runde(stage: 2, round: r), comp: plan.comps[0], patch: "19.2", level: 5, hp: 90, jetzt: t, stil: stil); t += 60 }
+        sp.beenden()
+        sp.setzePlatz(platz, fuer: sp.partien[0].id)
+        t += 7200
+    }
+    soll(CoachVergleich.von(sp.partien) == [CoachVergleich(stil: .normal, schnitt: 5, gewertet: 1), CoachVergleich(stil: .sologesang, schnitt: 2.5, gewertet: 2)], "Schnitt je Coach")
+    soll(CoachVergleich.von(sp.partien.filter { $0.coach == .normal }).isEmpty && PartienSpeicher(ordner: ordner).partien == sp.partien, "Vergleich erst mit zweitem Coach, Coach wird gespeichert")
+    sp.neueRunde(Runde(stage: 2, round: 1), comp: plan.comps[0], patch: "19.2", level: 5, hp: 90, jetzt: t, stil: .normal)
+    sp.neueRunde(Runde(stage: 3, round: 1), comp: plan.comps[0], patch: "19.2", level: 5, hp: 90, jetzt: t, stil: .sologesang)
+    soll(sp.aktive?.coaches == ["normal", "sologesang"] && sp.aktive?.coach == nil, "Gemischte Partie zählt für keinen")
 }
 
 private func pruefeRangUndItems(_ soll: (Bool, String) -> Void) {

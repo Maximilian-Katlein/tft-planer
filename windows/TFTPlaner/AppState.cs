@@ -60,6 +60,7 @@ public sealed class AppState : INotifyPropertyChanged
     private BoardTrapez _boardTrapez;
 
     private Rang _rang;
+    private CoachStil _coachStil;
     private CoachModell _metaModell;
     private Seite _seite;
     private Rectangle? _spiel;
@@ -131,6 +132,7 @@ public sealed class AppState : INotifyPropertyChanged
         _apiKey = settings.ApiKey ?? "";
         _boardTrapez = settings.BoardTrapez ?? BoardTrapez.Standard();
         _rang = RangExtensions.Parse(settings.Rang);
+        _coachStil = CoachStilExtensions.Parse(settings.CoachStil);
         _metaModell = settings.MetaModell.Equals("sonnet", StringComparison.OrdinalIgnoreCase) ? CoachModell.Sonnet : CoachModell.Opus;
         if (settings.Wechsel is { } w && w.Gilt(store.Plan.Comps.Count))
         {
@@ -308,6 +310,21 @@ public sealed class AppState : INotifyPropertyChanged
         get => _rang;
         set { if (Set(ref _rang, value)) { Settings.Rang = value.Key(); Settings.Save(); WarmCoach(); } }
     }
+
+    public CoachStil CoachStil
+    {
+        get => _coachStil;
+        set
+        {
+            if (!Set(ref _coachStil, value)) return;
+            Settings.CoachStil = value.Key();
+            Settings.Save();
+            SofortTipp = null;
+            WarmCoach();
+        }
+    }
+
+    public WissensBasis CoachWissen => Store.WissenFuer(CoachStil);
 
     public bool AnalyseAktiv
     {
@@ -641,7 +658,7 @@ public sealed class AppState : INotifyPropertyChanged
             if (Runde is { } r && r != last)
             {
                 last = r;
-                Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, _lastHp);
+                Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, _lastHp, stil: CoachStil);
             }
             Rekorder.Verbinde(Partien.Aktive);
             if (!Partien.Laeuft) continue;
@@ -1183,7 +1200,7 @@ public sealed class AppState : INotifyPropertyChanged
     private void WarmCoach()
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
-        var (model, plan, lang, wissen, rang, persoenlich) = (Modell, Store.Plan, Language, Store.Wissen, Rang, Persoenlich);
+        var (model, plan, lang, wissen, rang, persoenlich) = (Modell, Store.Plan, Language, CoachWissen, Rang, Persoenlich);
         _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, persoenlich, ItemSperre.Block(plan.Comps, Store)));
     }
 
@@ -1367,7 +1384,7 @@ public sealed class AppState : INotifyPropertyChanged
         CoachLaedt = true;
         Status = Lang.T($"Live-Coach ({Provider.Short()}) prüft ({reason})…", $"Live Coach ({Provider.Short()}) checking ({reason})…", Language);
         if (Runde is not null && Rat?.Runde != Runde.Text)
-            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), Store.Wissen.ForPlan(Store.Plan.Patch).ForRank(Rang))?.Text(Language);
+            SofortTipp = Wissen.Instant(SpielLage.For(Runde, OcrStand?.Level, OcrStand?.Gold, _lastHp, Comp), CoachWissen.ForPlan(Store.Plan.Patch).ForRank(Rang))?.Text(Language);
 
         bool Current() => run == _coachRun && CompIndex == targetComp;
 
@@ -1396,7 +1413,7 @@ public sealed class AppState : INotifyPropertyChanged
                     MerkeItems(items);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, Persoenlich, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));

@@ -37,7 +37,8 @@ public sealed record GrundlagenText(
     [property: JsonPropertyName("de")] string De,
     [property: JsonPropertyName("en")] string En,
     [property: JsonPropertyName("rang")] List<string>? Rang = null,
-    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null)
+    [property: JsonPropertyName("zeitlos")] bool? Zeitlos = null,
+    [property: JsonPropertyName("id")] string? Id = null)
 {
     public string Text(AppLanguage lang) => Lang.T(De, En, lang);
 }
@@ -49,6 +50,7 @@ public sealed record WissensBasis(
     [property: JsonPropertyName("regeln")] List<Regel> Regeln)
 {
     [JsonPropertyName("starter")] public List<Starter>? Starter { get; init; }
+    [JsonIgnore] public List<GrundlagenText> Denkweise { get; init; } = [];
 
     public static readonly WissensBasis Leer = new("", "", new(), new());
 

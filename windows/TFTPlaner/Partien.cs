@@ -27,9 +27,11 @@ public sealed record Partie
     public bool PlatzVonHand { get; init; }
     public List<Aufnahme> Aufnahmen { get; init; } = [];
     public string? Endbild { get; init; }
+    public List<string> Coaches { get; init; } = [];
 
     public Runde Stand() => new(Stage, Round);
     public bool Zaehlt() => Stage >= 2;
+    public CoachStil? Coach() => Coaches is { Count: 1 } ? CoachStilExtensions.Parse(Coaches[0]) : null;
     public int Minuten() => Math.Max(1, (int)(Ende - Beginn).TotalMinutes);
 }
 
@@ -39,6 +41,16 @@ public sealed record PartienBilanz(int Spiele, int Gewertet, int Siege, int Top4
     {
         var p = partien.Where(x => x.Platz is not null).Select(x => x.Platz!.Value).ToList();
         return new(partien.Count, p.Count, p.Count(x => x == 1), p.Count(x => x <= 4), p.Count == 0 ? null : p.Average());
+    }
+}
+
+public sealed record CoachVergleich(CoachStil Stil, PartienBilanz Bilanz)
+{
+    public static List<CoachVergleich> Von(IEnumerable<Partie> partien)
+    {
+        var je = partien.Where(p => p.Coach() is not null && p.Platz is not null).GroupBy(p => p.Coach()!.Value).OrderBy(g => g.Key)
+            .Select(g => new CoachVergleich(g.Key, PartienBilanz.Von(g.ToList()))).ToList();
+        return je.Exists(v => v.Stil != CoachStil.Normal) ? je : [];
     }
 }
 
@@ -92,7 +104,7 @@ public sealed class PartienSpeicher
         try
         {
             var alle = JsonSerializer.Deserialize<List<Partie>>(File.ReadAllText(Datei)) ?? [];
-            if (alle.Any(p => p?.Id is null || p.Comps is not { Count: > 0 } || p.Aufnahmen is null)) throw new JsonException();
+            if (alle.Any(p => p?.Id is null || p.Comps is not { Count: > 0 } || p.Aufnahmen is null || p.Coaches is null)) throw new JsonException();
             _partien.AddRange(alle);
         }
         catch (JsonException)
@@ -102,7 +114,7 @@ public sealed class PartienSpeicher
         catch (IOException) { }
     }
 
-    public void NeueRunde(Runde r, Comp comp, string patch, int? level, int? hp, DateTime? zeit = null)
+    public void NeueRunde(Runde r, Comp comp, string patch, int? level, int? hp, DateTime? zeit = null, CoachStil? stil = null)
     {
         var jetzt = zeit ?? DateTime.Now;
         if (_entwurf is { } p)
@@ -126,6 +138,7 @@ public sealed class PartienSpeicher
         else Beginne(r, comp, patch, jetzt);
 
         _entwurf = _entwurf! with { Ende = jetzt, Level = level ?? _entwurf.Level, Hp = hp ?? _entwurf.Hp };
+        if (stil?.Key() is { } coach && r.Stage >= 2 && !_entwurf.Coaches.Contains(coach)) _entwurf = _entwurf with { Coaches = [.. _entwurf.Coaches, coach] };
         MerkeComp(comp);
         Uebernehmen();
     }
