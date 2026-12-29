@@ -18,6 +18,20 @@ public static class Fensterlage
     public static double Hoehe(double h) => Math.Clamp(Math.Round(h), HoeheMin, HoeheMax);
     public static double Oberkante(double anker, double hoehe, double schirmOben, double schirmUnten) => Math.Min(anker, Math.Max(schirmOben, schirmUnten - hoehe));
 
+    public static Lage Ausweichen(Lage plan, Lage coach, Lage schirm)
+    {
+        if (!plan.Schneidet(coach)) return plan;
+        double x = Math.Clamp(plan.X, schirm.X, Math.Max(schirm.X, schirm.Rechts - plan.B)), y = Math.Clamp(plan.Y, schirm.Y, Math.Max(schirm.Y, schirm.Unten - plan.H));
+        Lage[] orte =
+        [
+            plan with { X = x, Y = coach.Unten + Abstand },
+            plan with { X = x, Y = coach.Y - Abstand - plan.H },
+            plan with { X = coach.Rechts + Abstand, Y = y },
+            plan with { X = coach.X - Abstand - plan.B, Y = y }
+        ];
+        return orte.Where(schirm.Enthaelt).OrderBy(l => Math.Abs(l.X - plan.X) + Math.Abs(l.Y - plan.Y)).Cast<Lage?>().FirstOrDefault() ?? plan;
+    }
+
     public static Lage Plan(Lage coach, Lage schirm, double skala)
     {
         double b = Breite(coach.B), h = Hoehe((coach.B < 470 * Math.Max(1, skala) ? 215 : 165) * Math.Max(1, skala));

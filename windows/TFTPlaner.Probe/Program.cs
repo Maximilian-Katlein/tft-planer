@@ -452,7 +452,7 @@ public static class Program
             Soll(!coach.IsVisible && plan.IsVisible, "Ohne Live-Feedback bleibt nur der Plan");
             state.LiveAktiv = true;
             await RuheAsync();
-            Soll(coach.IsVisible && plan.IsVisible, "Mit Live-Feedback kommt der Coach zur\u00fcck");
+            Soll(coach.IsVisible && plan.IsVisible && !coach.Rechteck.Schneidet(plan.Rechteck), "Mit Live-Feedback kommt der Coach zur\u00fcck, der Plan weicht aus");
             var (hoch, oben) = (coach.Height, coach.Top);
             state.Skala = 1.6;
             await RuheAsync();

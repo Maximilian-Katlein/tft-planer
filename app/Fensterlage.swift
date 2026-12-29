@@ -29,6 +29,20 @@ enum Fensterlage {
         NSRect(x: schirm.minX + 68, y: schirm.maxY - 62 - 385, width: 650, height: 385)
     }
 
+    static func ausweichen(_ plan: NSRect, _ coach: NSRect, auf schirm: NSRect) -> NSRect {
+        guard plan.intersects(coach) else { return plan }
+        let x = min(max(plan.minX, schirm.minX), max(schirm.minX, schirm.maxX - plan.width))
+        let y = min(max(plan.minY, schirm.minY), max(schirm.minY, schirm.maxY - plan.height))
+        let orte = [
+            NSPoint(x: x, y: coach.minY - abstand - plan.height),
+            NSPoint(x: x, y: coach.maxY + abstand),
+            NSPoint(x: coach.maxX + abstand, y: y),
+            NSPoint(x: coach.minX - abstand - plan.width, y: y)
+        ].map { NSRect(origin: $0, size: plan.size) }
+        func weg(_ r: NSRect) -> CGFloat { abs(r.minX - plan.minX) + abs(r.minY - plan.minY) }
+        return orte.filter(schirm.contains).min { weg($0) < weg($1) } ?? plan
+    }
+
     static func plan(neben coach: NSRect, auf schirm: NSRect, skala: Double) -> NSRect {
         let hoch = round((coach.width < 470 * max(1, skala) ? 215 : 165) * max(1, skala))
         let g = groesse(NSSize(width: coach.width, height: hoch))

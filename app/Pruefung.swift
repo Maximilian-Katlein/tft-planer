@@ -542,6 +542,8 @@ func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
     soll(fest == NSRect(x: 50, y: 440, width: 280, height: 60), "Größenänderung hält die Oberkante")
     let tief = Fensterlage.wachsend(NSRect(x: 17, y: 107, width: 427, height: 472), breite: 427, hoehe: 700, auf: schirm)
     soll(tief == NSRect(x: 17, y: 0, width: 427, height: 700), "Fenster wächst bis zum Rand und weicht dann nach oben aus")
+    let gewachsen = NSRect(x: 24, y: 340, width: 650, height: 539)
+    soll(Fensterlage.ausweichen(NSRect(x: 24, y: 400, width: 650, height: 165), gewachsen, auf: schirm) == NSRect(x: 24, y: 170, width: 650, height: 165), "Plan weicht dem gewachsenen Coach aus")
     soll(OverlayTeil.coach.schluessel != OverlayTeil.plan.schluessel, "Beide Fenster merken sich ihre Lage getrennt")
 }
 

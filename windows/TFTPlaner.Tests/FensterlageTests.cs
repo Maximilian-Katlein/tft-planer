@@ -29,6 +29,20 @@ public class FensterlageTests
     public void FensterWaechstNachUntenUndWeichtAmRandAus(double anker, double hoehe, double oben) =>
         Assert.Equal(oben, Fensterlage.Oberkante(anker, hoehe, 0, 1080));
 
+    [Theory]
+    [InlineData(24, 445, 650, 165, 24, 600)]
+    [InlineData(700, 60, 650, 165, 700, 60)]
+    [InlineData(600, 60, 650, 165, 679, 60)]
+    public void PlanWeichtDemGewachsenenCoachAus(double x, double y, double b, double h, double xNeu, double yNeu) =>
+        Assert.Equal(new Lage(xNeu, yNeu, b, h), Fensterlage.Ausweichen(new Lage(x, y, b, h), new Lage(24, 56, 650, 539), Schirm));
+
+    [Fact]
+    public void PlanBleibtWennKeinPlatzFreiIst()
+    {
+        var plan = new Lage(40, 40, 1200, 165);
+        Assert.Equal(plan, Fensterlage.Ausweichen(plan, new Lage(0, 0, 1280, 700), new Lage(0, 0, 1280, 720)));
+    }
+
     [Fact]
     public void GroessenBleibenInDenGrenzen()
     {
