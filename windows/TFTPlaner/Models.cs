@@ -705,6 +705,12 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
     public List<string> ShopAlle { get; init; } = [];
 
+    public int? Xp { get; init; }
+
+    public bool Equals(HudStand? b) => b is not null && Level == b.Level && Gold == b.Gold && Equals(ShopNamen, b.ShopNamen) && Equals(ShopAlle, b.ShopAlle);
+
+    public override int GetHashCode() => HashCode.Combine(Level, Gold, ShopNamen, ShopAlle);
+
     public bool Vollstaendig => Level is not null && Gold is not null;
 
     public bool Steht(HudStand? vorher, HudStand? alteRunde) =>
@@ -742,6 +748,7 @@ public static class ShopAbgleich
 {
     private static readonly Regex LevelRegex = new(@"(?i)(?:lvl?|level|stufe)\.?\s*([1-9]|10)(?:$|[^0-9])", RegexOptions.Compiled);
     private static readonly Regex GoldRegex = new(@"^([0-9]{1,3})g?$", RegexOptions.Compiled);
+    private static readonly Regex XpRegex = new(@"([0-9]{1,2}) ?/ ?([0-9]{1,2})", RegexOptions.Compiled);
 
     public static HudStand RecognizeHud(IEnumerable<string> lines, DataStore store) =>
         RecognizeHud(lines.Select(l => new HudZeile(l)).ToList(), store);
@@ -766,7 +773,20 @@ public static class ShopAbgleich
             foreach (var name in NamesIn(line, t => store.FindUnit(t)?.Name))
                 if (seen.Add(store.FindUnit(name)!.Bild)) shop.Add(name);
         }
-        return new HudStand(level, gold, shop);
+        return new HudStand(level, gold, shop) { Xp = level is int lv ? XpStand(lines, lv) : null };
+    }
+
+    public static int? XpStand(IReadOnlyList<HudZeile> lines, int level)
+    {
+        if (level < 2 || level >= Engine.XpBedarf.Length) return null;
+        var marke = lines.FirstOrDefault(l => LevelRegex.IsMatch(l.Text));
+        foreach (var z in lines)
+        {
+            if (z.X < marke?.X) continue;
+            foreach (Match m in XpRegex.Matches(z.Text))
+                if (int.Parse(m.Groups[1].Value) is var ist && int.Parse(m.Groups[2].Value) == Engine.XpBedarf[level] && ist < Engine.XpBedarf[level]) return ist;
+        }
+        return null;
     }
 
     public static List<string> NamesIn(string line, Func<string, string?> known)

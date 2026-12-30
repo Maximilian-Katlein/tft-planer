@@ -1,0 +1,51 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TFTPlaner;
+
+public sealed class EngineTexte
+{
+    private sealed record ZweiText([property: JsonPropertyName("de")] string De, [property: JsonPropertyName("en")] string En);
+
+    private sealed record Datei([property: JsonPropertyName("marker")] Dictionary<string, ZweiText> Marker, [property: JsonPropertyName("zuege")] Dictionary<string, ZweiText> Zuege);
+
+    private readonly Datei _datei;
+    private readonly Engine _engine;
+
+    private EngineTexte(Datei datei, Engine engine) => (_datei, _engine) = (datei, engine);
+
+    public static EngineTexte? Lade(string ordner, Engine engine)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Datei>(File.ReadAllText(Path.Combine(ordner, "engine_texte.json"))) is { Marker: not null, Zuege: not null } d ? new(d, engine) : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static string? Setze(Dictionary<string, ZweiText> texte, string id, AppLanguage sprache, IEnumerable<KeyValuePair<string, string>> werte) =>
+        texte.TryGetValue(id, out var t) ? werte.Aggregate(Lang.T(t.De, t.En, sprache), (s, w) => s.Replace("{" + w.Key + "}", w.Value)) : null;
+
+    private static KeyValuePair<string, string> Wert(string k, object v) => new(k, Convert.ToString(v, CultureInfo.InvariantCulture)!);
+
+    public string? Satz(EngineMarker m, AppLanguage sprache) => Setze(_datei.Marker, m.Id, sprache, m.Werte.Select(w => Wert(w.Key, w.Value switch
+    {
+        string s => _engine.Anzeigename(s),
+        IEnumerable<string> l => string.Join(", ", l.Select(_engine.Anzeigename)),
+        var z => z,
+    })));
+
+    public string? Zug(EngineUrteil u, AppLanguage sprache) => Setze(_datei.Zuege, u.Zug, sprache, [Wert("boden", u.Boden), Wert("zahl", u.Teil)]);
+
+    public string? Wechsel(EngineUrteil u, AppLanguage sprache) => u.Wechsel ? Setze(_datei.Zuege, "WECHSEL", sprache, [Wert("comp", _engine.Anzeigename(u.Plan))]) : null;
+
+    public string? Beleg(EngineUrteil u, AppLanguage sprache)
+    {
+        var f = u.Faelle;
+        (string Id, int Zahl)? art = u.Zug switch { "LEVEL" or "XP_TEIL" => ("BELEG_XP", f.Xp), "ROLLEN" or "LEVEL_ROLLEN" => ("BELEG_ROLL", f.Roll), _ => null };
+        return art is { } a && f.N > 0
+            ? Setze(_datei.Zuege, a.Id, sprache, [Wert("n", f.N), Wert("p", (int)Math.Round(a.Zahl * 100.0 / f.N, MidpointRounding.AwayFromZero))]) : null;
+    }
+}

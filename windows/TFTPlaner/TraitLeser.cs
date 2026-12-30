@@ -119,7 +119,7 @@ public sealed class TraitLeser
     {
         var k = Schluessel(name);
         (string? Name, double Naehe) beste = (null, 0);
-        foreach (var t in buch.Schwellen.Keys.Order(StringComparer.Ordinal))
+        foreach (var t in buch.Schwellen.Keys.Union(buch.Einzeln.Keys).Order(StringComparer.Ordinal))
         {
             var z = Schluessel(t);
             if (z == k) return (t, 1);
@@ -188,6 +188,12 @@ public sealed class TraitLeser
         var traits = new Dictionary<string, TraitStand>();
         foreach (var n in namen)
         {
+            if (n.Trait is { } e && buch.Einzeln.ContainsKey(e))
+            {
+                var name = TraitBuch.Stufennamen.GetValueOrDefault(e, e);
+                traits[name] = new TraitStand(name, true, 1);
+                continue;
+            }
             if (n.Trait is not { } t || traits.ContainsKey(t)) continue;
             int min = buch.Schwellen[t];
             double y = n.Z.Mitte;

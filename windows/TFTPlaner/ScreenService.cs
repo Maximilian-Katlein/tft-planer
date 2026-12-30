@@ -144,10 +144,12 @@ public sealed class ScreenService
 
     public async Task<Lesung<HudStand>> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
     {
-        var hud = ShopAbgleich.RecognizeHud(await RecognizeLinesAsync(bmp, upscale: 1), store);
+        var zeilen = await RecognizeLinesAsync(bmp, upscale: 1);
+        var hud = ShopAbgleich.RecognizeHud(zeilen, store);
         var level = HudFeld.Level(await FeldtextAsync(bmp, 1612.8, 280.8, 116, 85, 80, 36));
         var gold = HudFeld.Gold(await FeldtextAsync(bmp, 1612.8, 280.8, 791, 91, 50, 34));
         hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
+        hud = hud with { Xp = hud.Level is int stufe ? ShopAbgleich.XpStand(zeilen, stufe) : null };
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
         hud = hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
         return level is not null && gold is not null ? new(hud, ShopStellen, true) : Lesung<HudStand>.Unsicher(hud);

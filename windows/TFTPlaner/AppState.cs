@@ -242,7 +242,8 @@ public sealed class AppState : INotifyPropertyChanged
         var vorher = _brett.Kenntnis;
         var embleme = BrettLoeser.Embleme((ItemLage?.Traeger ?? []).Where(t => t.Bankplatz is null).Select(t => t.Items), Store.TraitLeser.Embleme);
         var wissen = new BrettWissen(_einkauf.Kopien, (ItemLage?.Traeger ?? []).Where(t => t.Sicher).Select(t => t.Unit).OfType<string>().ToList(), _einkauf.Gesehen, embleme);
-        _brett.Neu(lesung, level, runde, Environment.TickCount64 / 1000.0, eigen, wissen, Store.Traits, Store.Strategie.Units.ToDictionary(u => u.Key, u => u.Value.Kosten));
+        int? figuren = _figuren is { } f && f.Runde.CompareTo(runde) == 0 && Math.Min(f.Sterne.Count, level + 1) is var z && z >= level - 2 ? z : null;
+        _brett.Neu(lesung, level, runde, Environment.TickCount64 / 1000.0, eigen, wissen, Store.Traits, Store.Strategie.Units.ToDictionary(u => u.Key, u => u.Value.Kosten), figuren);
         if (ReferenceEquals(vorher, _brett.Kenntnis)) return;
         OnPropertyChanged(nameof(BrettKenntnis));
         RefreshOverlays();

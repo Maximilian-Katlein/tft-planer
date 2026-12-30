@@ -29,33 +29,33 @@ public static class BrettLoeser
         return aus;
     }
 
-    public static BrettLoesung? Loese(IEnumerable<TraitStand> traits, int level, bool mehr, IReadOnlyDictionary<string, double> vor, TraitBuch buch, IReadOnlyDictionary<string, int> kosten)
+    public static BrettLoesung? Loese(IEnumerable<TraitStand> traits, int level, bool mehr, IReadOnlyDictionary<string, double> vor, TraitBuch buch, IReadOnlyDictionary<string, int> kosten, int? figuren = null)
     {
-        var bekannt = traits.Where(t => buch.Schwellen.ContainsKey(t.Name)).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        var bekannt = traits.Where(t => buch.BrettSchwellen.ContainsKey(t.Name)).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
         if (bekannt.Count == 0 || level <= 0) return null;
-        if (Suche(bekannt, level, mehr, vor, buch, kosten, Hoechstens) is { } genau) return genau;
+        if (Suche(bekannt, level, mehr, vor, buch, kosten, figuren, Hoechstens) is { } genau) return genau;
         BrettLoesung? beste = null;
         for (int i = 0; i < bekannt.Count; i++)
         {
-            if (bekannt[i].Zahl is not int z || z < 2) continue;
+            if (bekannt[i].Zahl is not int z || z < 2 || buch.Eindeutig.ContainsKey(bekannt[i].Name)) continue;
             var weniger = bekannt.ToList();
             weniger[i] = bekannt[i] with { Zahl = z - 1 };
-            if (Suche(weniger, level, mehr, vor, buch, kosten, MitEmblem) is { } l && l.Punkte > (beste?.Punkte ?? double.NegativeInfinity) + 1e-9)
+            if (Suche(weniger, level, mehr, vor, buch, kosten, figuren, MitEmblem) is { } l && l.Punkte > (beste?.Punkte ?? double.NegativeInfinity) + 1e-9)
                 beste = l with { Emblem = bekannt[i].Name };
         }
         return beste;
     }
 
-    private static BrettLoesung? Suche(List<TraitStand> traits, int level, bool mehr, IReadOnlyDictionary<string, double> vor, TraitBuch buch, IReadOnlyDictionary<string, int> kosten, int grenze)
+    private static BrettLoesung? Suche(List<TraitStand> traits, int level, bool mehr, IReadOnlyDictionary<string, double> vor, TraitBuch buch, IReadOnlyDictionary<string, int> kosten, int? figuren, int grenze)
     {
-        var namen = buch.Schwellen.Keys.Order(StringComparer.Ordinal).ToList();
+        var namen = buch.BrettSchwellen.Keys.Order(StringComparer.Ordinal).ToList();
         var nr = namen.Select((n, i) => (n, i)).ToDictionary(p => p.n, p => p.i);
         var unten = new int[namen.Count];
         var oben = Enumerable.Repeat(1, namen.Count).ToArray();
         var sichtbar = new bool[namen.Count];
         foreach (var t in traits)
         {
-            int i = nr[t.Name], min = buch.Schwellen[t.Name];
+            int i = nr[t.Name], min = buch.BrettSchwellen[t.Name];
             sichtbar[i] = true;
             unten[i] = t.Zahl ?? 1;
             oben[i] = t.Zahl ?? (t.Aktiv ? min + 3 : min + 1);
@@ -63,10 +63,10 @@ public static class BrettLoeser
         int limit = level < 7 ? 2 + level / 2 : level < 8 ? 5 : 9;
         var units = new List<string>();
         var eigene = new List<int[]>();
-        foreach (var u in buch.Units.Keys.Order(StringComparer.Ordinal))
+        foreach (var u in buch.BrettUnits.Keys.Order(StringComparer.Ordinal))
         {
-            var t = buch.Units[u];
-            if (!kosten.TryGetValue(u, out int preis) || t.Count == 0 || preis > limit && !vor.ContainsKey(u)) continue;
+            var t = buch.BrettUnits[u];
+            if (!kosten.TryGetValue(u, out int preis) || t.Count == 0 || preis > limit && !vor.ContainsKey(u) && !(preis > 5 && level >= 8) || buch.FreiAb.GetValueOrDefault(u) > level) continue;
             var ids = t.Where(nr.ContainsKey).Select(x => nr[x]).ToArray();
             if (!mehr && !ids.All(i => sichtbar[i])) continue;
             units.Add(u);
@@ -76,7 +76,7 @@ public static class BrettLoeser
         var jeTrait = namen.Select(_ => new List<int>()).ToArray();
         for (int u = 0; u < eigene.Count; u++)
             foreach (int i in eigene[u]) jeTrait[i].Add(u);
-        var offen = Enumerable.Range(0, namen.Count).Where(i => sichtbar[i]).OrderBy(i => jeTrait[i].Count).ThenBy(i => i).ToArray();
+        var offen = traits.Select(t => nr[t.Name]).Distinct().OrderBy(i => jeTrait[i].Count).ToArray();
 
         var stand = new int[namen.Count];
         var drin = new bool[units.Count];
@@ -130,11 +130,14 @@ public static class BrettLoeser
         Geh(0);
         if (funde.Count == 0) return null;
 
+        int? soll = figuren is > 0 ? figuren : null;
+        double strafe = soll is null ? 0.7 : 1.1;
+        int ziel = soll ?? level;
         var punkte = funde.Select(s =>
         {
             double p = 0;
             foreach (int u in s) p += wert[u];
-            return p - 0.7 * Math.Abs(s.Length - level);
+            return p - strafe * Math.Abs(s.Length - ziel);
         }).ToArray();
         int beste = 0;
         for (int i = 1; i < funde.Count; i++)
@@ -182,10 +185,10 @@ public sealed class BrettGedaechtnis
     public IReadOnlyList<string> Sicher(Runde runde) =>
         Kenntnis is { } k && k.Runde.CompareTo(runde) <= 0 && k.Runde.Stage * 7 + k.Runde.Round + 2 >= runde.Stage * 7 + runde.Round ? k.Sicher : [];
 
-    public void Neu(TraitLesung l, int level, Runde runde, double zeit, bool eigen, BrettWissen wissen, TraitBuch buch, IReadOnlyDictionary<string, int> kosten)
+    public void Neu(TraitLesung l, int level, Runde runde, double zeit, bool eigen, BrettWissen wissen, TraitBuch buch, IReadOnlyDictionary<string, int> kosten, int? figuren = null)
     {
         if (!eigen || !l.Vollstaendig || l.Traits.Count == 0) return;
-        if (BrettLoeser.Loese(BrettLoeser.Ohne(wissen.Embleme, l.Traits), level, l.Mehr, wissen.Vor(Kenntnis?.Sicher ?? []), buch, kosten) is not { } s) return;
+        if (BrettLoeser.Loese(BrettLoeser.Ohne(wissen.Embleme, l.Traits), level, l.Mehr, wissen.Vor(Kenntnis?.Sicher ?? []), buch, kosten, figuren) is not { } s) return;
         var neu = s.Units.ToHashSet();
         var alt = (Kenntnis?.Beste ?? []).ToHashSet();
         bool nah = Kenntnis is { } k && (k.Traits.SequenceEqual(l.Traits) && k.Mehr == l.Mehr || Math.Max(neu.Except(alt).Count(), alt.Except(neu).Count()) <= 3);
