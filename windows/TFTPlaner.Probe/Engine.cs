@@ -88,6 +88,7 @@ public static partial class Program
             spiel.StandardInput.WriteLine("engine wechsel");
             await EnginerundeAsync(state, "wechsel", "ROLLEN");
             await BretttafelAsync(state, "wechsel");
+            await WarteAsync(() => state.Comp.Quelle == Qiyana && state.EngineRechnung?.Comp == Qiyana, 15);
             await EnginerundeAsync(state, "wechsel", "ROLLEN");
             Soll(state.Comp.Quelle == Qiyana && state.Rat?.Pivot.Empfohlen == true, $"Die Engine wechselt mit Tafel: {state.Comp.Name}, {state.Rat?.Pivot.Grund}");
             await KartenAsync(ziel, state, "wechsel", $"Pivot → {state.Comp.For(AppLanguage.De).Name}", $"Pivot → {state.Comp.For(AppLanguage.En).Name}");
