@@ -6,7 +6,7 @@ public static class HpLeser
 {
     public static readonly NormRect Feld = new(0.885, 0.14, 0.115, 0.62);
 
-    private static readonly Regex Zahl = new(@"^[^0-9%/,.]*(?<![Oo])([0-9]{1,3})(?![Oo])[^0-9%/,.]*$", RegexOptions.Compiled);
+    private static readonly Regex Zahl = new(@"^[^0-9%/,.]?(?<![Oo])([0-9]{1,3})(?![Oo])[^0-9%/,.]?$", RegexOptions.Compiled);
 
     public static NormRect Ausschnitt(double width, double height) => Feld.Within(SpielFeld.Inhalt(width, height));
 

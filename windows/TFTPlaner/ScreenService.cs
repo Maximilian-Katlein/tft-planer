@@ -197,8 +197,10 @@ public sealed class ScreenService
     public async Task<int?> RecognizeHpAsync(DrawingBitmap feld)
     {
         if (_ocrEngine is null) return null;
-        int upscale = Math.Clamp(3, 1, Math.Max(1, (int)(OcrEngine.MaxImageDimension / (uint)Math.Max(1, feld.Height))));
-        return HpLeser.Lies(await RecognizeLinesAsync(feld, upscale));
+        int hoechstens = Math.Max(1, (int)(OcrEngine.MaxImageDimension / (uint)Math.Max(1, feld.Height)));
+        foreach (int upscale in new[] { 3, 2, 4 }.Select(n => Math.Min(n, hoechstens)).Distinct())
+            if (HpLeser.Lies(await RecognizeLinesAsync(feld, upscale)) is int hp) return hp;
+        return null;
     }
 
     public async Task<Serie?> RecognizeStreakAsync(DrawingBitmap bmp, Pixelbild bild, NormRect? teil = null)

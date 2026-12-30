@@ -55,6 +55,8 @@ public sealed class HpTests
     [InlineData("100", 100)]
     [InlineData("101", null)]
     [InlineData("1OO", null)]
+    [InlineData("Nova92", null)]
+    [InlineData("Nova 92", null)]
     [InlineData("10o", null)]
     [InlineData("O7", null)]
     [InlineData("1234", null)]

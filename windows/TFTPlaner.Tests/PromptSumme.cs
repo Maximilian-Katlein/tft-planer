@@ -40,6 +40,6 @@ public static class PromptSumme
                 sb.Append(string.Join(",", bogenSchutz.Order(StringComparer.Ordinal))).Append('\u0001');
             }
         }
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString().ReplaceLineEndings("\n"))));
     }
 }
