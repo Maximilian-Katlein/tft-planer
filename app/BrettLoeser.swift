@@ -1,0 +1,175 @@
+import Foundation
+
+struct TraitStand: Hashable {
+    let name: String
+    let aktiv: Bool
+    let zahl: Int?
+}
+
+struct TraitLesung: Hashable {
+    let traits: [TraitStand]
+    let mehr: Bool
+    let vollstaendig: Bool
+}
+
+struct BrettLoesung: Hashable {
+    let units: [String]
+    let anteil: Double
+    let loesungen: Int
+    let je: [String: Double]
+    var emblem: String? = nil
+    let ganz: Bool
+    let punkte: Double
+}
+
+enum BrettLoeser {
+    static let schritte = 60000
+    static let hoechstens = 4000
+    static let mitEmblem = 800
+
+    static func loese(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int]) -> BrettLoesung? {
+        let bekannt = traits.filter { buch.traits[$0.name] != nil }.sorted { $0.name < $1.name }
+        guard !bekannt.isEmpty, level > 0 else { return nil }
+        if let l = suche(bekannt, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, grenze: hoechstens) { return l }
+        var beste: BrettLoesung?
+        for (i, t) in bekannt.enumerated() {
+            guard let z = t.zahl, z >= 2 else { continue }
+            var weniger = bekannt
+            weniger[i] = TraitStand(name: t.name, aktiv: t.aktiv, zahl: z - 1)
+            guard var l = suche(weniger, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, grenze: mitEmblem), l.punkte > (beste?.punkte ?? -.infinity) + 1e-9 else { continue }
+            l.emblem = t.name
+            beste = l
+        }
+        return beste
+    }
+
+    private static func suche(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int], grenze: Int) -> BrettLoesung? {
+        let namen = buch.traits.keys.sorted()
+        let nr = Dictionary(uniqueKeysWithValues: namen.enumerated().map { ($1, $0) })
+        var unten = [Int](repeating: 0, count: namen.count), oben = [Int](repeating: 1, count: namen.count)
+        var sichtbar = [Bool](repeating: false, count: namen.count)
+        for t in traits {
+            let i = nr[t.name]!, min = buch.traits[t.name]!
+            sichtbar[i] = true
+            unten[i] = t.zahl ?? 1
+            oben[i] = t.zahl ?? (t.aktiv ? min + 3 : min + 1)
+        }
+        let limit = level < 7 ? 2 + level / 2 : 5
+        var units: [String] = [], eigene: [[Int]] = []
+        for u in buch.units.keys.sorted() {
+            guard let preis = kosten[u], let t = buch.units[u], !t.isEmpty, preis <= limit || vor[u] != nil else { continue }
+            let ids = t.compactMap { nr[$0] }
+            guard mehr || ids.allSatisfy({ sichtbar[$0] }) else { continue }
+            units.append(u)
+            eigene.append(ids)
+        }
+        let wert = units.map { vor[$0] ?? -1.2 - 0.25 * max(0, Double(kosten[$0]!) - Double(level) / 2) }
+        var jeTrait = [[Int]](repeating: [], count: namen.count)
+        for (u, ids) in eigene.enumerated() { for i in ids { jeTrait[i].append(u) } }
+        let offen = namen.indices.filter { sichtbar[$0] }.sorted { (jeTrait[$0].count, $0) < (jeTrait[$1].count, $1) }
+
+        var stand = [Int](repeating: 0, count: namen.count)
+        var drin = [Bool](repeating: false, count: units.count), gesperrt = drin
+        var wahl: [Int] = [], funde: [[Int]] = [], gezaehlt = 0, ganz = true
+
+        func geh(_ ab: Int) {
+            gezaehlt += 1
+            if gezaehlt > schritte || funde.count >= grenze {
+                ganz = false
+                return
+            }
+            var i = ab
+            while i < offen.count && stand[offen[i]] >= unten[offen[i]] { i += 1 }
+            if i == offen.count {
+                funde.append(wahl.sorted())
+                return
+            }
+            if wahl.count >= level + 1 { return }
+            var hier: [Int] = []
+            for u in jeTrait[offen[i]] where !drin[u] && !gesperrt[u] {
+                if eigene[u].allSatisfy({ stand[$0] + 1 <= oben[$0] }) {
+                    for x in eigene[u] { stand[x] += 1 }
+                    drin[u] = true
+                    wahl.append(u)
+                    geh(i)
+                    wahl.removeLast()
+                    drin[u] = false
+                    for x in eigene[u] { stand[x] -= 1 }
+                }
+                gesperrt[u] = true
+                hier.append(u)
+            }
+            for u in hier { gesperrt[u] = false }
+        }
+        geh(0)
+        guard !funde.isEmpty else { return nil }
+
+        let punkte = funde.map { s in s.reduce(0.0) { $0 + wert[$1] } - 0.7 * Double(abs(s.count - level)) }
+        var beste = 0
+        for i in funde.indices.dropFirst() {
+            if punkte[i] > punkte[beste] + 1e-9 || abs(punkte[i] - punkte[beste]) <= 1e-9 && funde[i].lexicographicallyPrecedes(funde[beste]) { beste = i }
+        }
+        var summe = 0.0, je = [Double](repeating: 0, count: units.count)
+        for (i, s) in funde.enumerated() {
+            let g = exp(punkte[i] - punkte[beste])
+            summe += g
+            for u in s { je[u] += g }
+        }
+        var anteile: [String: Double] = [:]
+        for u in units.indices where je[u] > 0 { anteile[units[u]] = min(1, je[u] / summe) }
+        return BrettLoesung(units: funde[beste].map { units[$0] }, anteil: 1 / summe, loesungen: funde.count, je: anteile, ganz: ganz, punkte: punkte[beste])
+    }
+}
+
+struct BrettKenntnis: Hashable {
+    let units: [String: Double]
+    let beste: [String]
+    let anteil: Double
+    let traits: [TraitStand]
+    let mehr: Bool
+    let ganz: Bool
+    let runde: Runde
+    var sicher: [String] { ganz ? units.filter { $0.value >= 0.85 }.keys.sorted() : [] }
+}
+
+struct BrettWissen: Hashable {
+    var kopien: [String: Int] = [:]
+    var traeger: [String] = []
+    var gesehen: Set<String> = []
+
+    func vor(zuletzt: [String]) -> [String: Double] {
+        var v: [String: Double] = [:]
+        for b in gesehen { v[b] = -0.3 }
+        for (b, n) in kopien where n > 0 { v[b] = 1.5 }
+        for b in traeger { v[b] = 1.5 }
+        for b in zuletzt { v[b] = max(v[b] ?? 1, 1) }
+        return v
+    }
+}
+
+struct BrettGedaechtnis {
+    private(set) var kenntnis: BrettKenntnis?
+    private var anwaerter: (traits: [TraitStand], mehr: Bool, zeit: Double, runde: Runde)?
+
+    func sicher(_ runde: Runde) -> [String] {
+        guard let k = kenntnis, k.runde <= runde, k.runde.stage * 7 + k.runde.round + 2 >= runde.stage * 7 + runde.round else { return [] }
+        return k.sicher
+    }
+
+    mutating func neu(_ l: TraitLesung, level: Int, runde: Runde, zeit: Double, eigen: Bool, wissen: BrettWissen, buch: TraitBuch, kosten: [String: Int]) {
+        guard eigen, l.vollstaendig, !l.traits.isEmpty,
+              let s = BrettLoeser.loese(l.traits, level: level, mehr: l.mehr, vor: wissen.vor(zuletzt: kenntnis?.sicher ?? []), buch: buch, kosten: kosten) else { return }
+        let neu = Set(s.units), alt = Set(kenntnis?.beste ?? [])
+        let nah = kenntnis.map { $0.traits == l.traits && $0.mehr == l.mehr || max(neu.subtracting(alt).count, alt.subtracting(neu).count) <= 3 } ?? false
+        if !nah {
+            guard let a = anwaerter, a.traits == l.traits, a.mehr == l.mehr else {
+                anwaerter = (l.traits, l.mehr, zeit, runde)
+                return
+            }
+            let meine = Set(wissen.kopien.filter { $0.value > 0 }.keys).union(wissen.traeger)
+            guard zeit - a.zeit >= 3, meine.count < 3 || neu.intersection(meine).count * 2 >= neu.count || a.runde != runde else { return }
+        }
+        anwaerter = nil
+        kenntnis = BrettKenntnis(units: s.je, beste: s.units, anteil: s.anteil, traits: l.traits, mehr: l.mehr, ganz: s.ganz, runde: runde)
+    }
+}
