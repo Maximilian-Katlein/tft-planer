@@ -41,6 +41,7 @@ struct EngineVerlauf {
     private var gewechselt: Runde?
     private var letzte: [(name: String, wert: Double)]?
     private var verlassen: Set<String> = []
+    private var erbe = false
     private var fertig = false
     private var leer = false
     private var hp = 0
@@ -49,6 +50,7 @@ struct EngineVerlauf {
     init(engine: Engine, start: String? = nil) {
         self.engine = engine
         comp = start
+        erbe = start != nil
     }
 
     mutating func vergiss() {
@@ -69,7 +71,7 @@ struct EngineVerlauf {
         let ko = letzte.flatMap { r.stage >= 3 && st.brett.isEmpty ? $0 : nil } ?? engine.kompass(st, bonus: bonus)
         letzte = ko
         let p = Dictionary(ko.map { ($0.name, $0.wert) }) { a, _ in a }
-        let top = ko[0].name, alt = comp
+        let top = ko[0].name, alt = comp, erst = erbe && !st.brett.isEmpty
         var aktuell: String
         if let fest, p[fest] != nil {
             aktuell = fest
@@ -79,7 +81,7 @@ struct EngineVerlauf {
             if top != c, gewechselt != r {
                 let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = (bonus[c] ?? 0) <= -1
                 let gewuenscht = wunsch.map { $0.comp == top && $0.runde != r } ?? false
-                if vor >= 0.3 || gesperrt || (vor >= engine.modell.wechsel && gewuenscht) {
+                if vor >= 0.3 || gesperrt || (vor >= engine.modell.wechsel && (erst || gewuenscht)) {
                     aktuell = top
                     wunsch = nil
                 } else if vor >= engine.modell.wechsel {
@@ -92,13 +94,15 @@ struct EngineVerlauf {
             }
         } else {
             aktuell = top
+            erbe = st.brett.isEmpty
         }
         comp = aktuell
         let dreht = alt != nil && aktuell != alt
         if dreht, let alt {
             gewechselt = r
-            if r.stage >= 3 { verlassen.insert(alt) }
+            if r.stage >= 3, !erst { verlassen.insert(alt) }
         }
+        if erst { erbe = false }
         let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true)
         if neueRunde || dreht || urteil == nil || st.gold >= beginn!.gold {
             runde = r

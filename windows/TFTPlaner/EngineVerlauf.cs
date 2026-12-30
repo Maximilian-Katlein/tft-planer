@@ -22,7 +22,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
     private List<EngineAnteil>? _letzte;
     private HashSet<string> _verlassen = [];
     private EngineUrteil? _u;
-    private bool _fertig, _leer, _brett;
+    private bool _fertig, _leer, _brett, _erbe = anfang is not null;
     private int _hp;
 
     public string? Comp => _comp;
@@ -34,7 +34,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
     public void Beginne(string? comp)
     {
         (_comp, _runde, _gewechselt, _wunsch, _start, _u, _fertig, _leer, _brett, _hp) = (comp, null, null, null, null, null, false, false, false, 0);
-        (_letzte, _verlassen) = (null, []);
+        (_letzte, _verlassen, _erbe) = (null, [], comp is not null);
     }
 
     public VerlaufRat Neu(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null, string? fest = null)
@@ -51,13 +51,14 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
         var p = ko.ToDictionary(x => x.Comp, x => x.Wert);
         var top = ko[0].Comp;
         var alt = _comp;
+        bool erst = _erbe && st.Brett.Count > 0;
         if (!string.IsNullOrEmpty(fest)) (_comp, _wunsch) = (fest, null);
-        else if (_comp is null || !p.ContainsKey(_comp)) _comp = top;
+        else if (_comp is null || !p.ContainsKey(_comp)) (_comp, _erbe) = (top, st.Brett.Count == 0);
         else if (top != _comp && _gewechselt != r)
         {
             double vor = p[top] - p[_comp] - (_verlassen.Contains(top) ? engine.Rueckkehr : 0);
             bool gesperrt = (bonus?.GetValueOrDefault(_comp) ?? 0) <= -1;
-            if (vor >= .3 || gesperrt || vor >= engine.Wechselschwelle && _wunsch is { } w && w.Comp == top && w.Runde != r) (_comp, _wunsch) = (top, null);
+            if (vor >= .3 || gesperrt || vor >= engine.Wechselschwelle && (erst || _wunsch is { } w && w.Comp == top && w.Runde != r)) (_comp, _wunsch) = (top, null);
             else if (vor >= engine.Wechselschwelle)
             {
                 if (_wunsch is not { } offen || offen.Comp != top) _wunsch = (top, r);
@@ -69,8 +70,9 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
         if (dreht)
         {
             _gewechselt = r;
-            if (r.Stage >= 3) _verlassen.Add(alt!);
+            if (r.Stage >= 3 && !erst) _verlassen.Add(alt!);
         }
+        if (erst) _erbe = false;
         var jetzt = engine.Urteil(st, _comp, bonus, true);
         if (neu || dreht || _u is null || _start is null || st.Gold >= _start.Gold)
         {

@@ -33,7 +33,7 @@ enum Muenze {
             return m > stufe && (m - min(p.r, p.g, p.b)) * 25 < 7 * m
         }
         let grau = max(90, stufe * 3 / 5)
-        let teile = verbunden(ziffern(b, h, hell)) { max(punkte[$0 + $1 * b].r, punkte[$0 + $1 * b].g, punkte[$0 + $1 * b].b) > grau }
+        let teile = verbunden(ziffern(b, h, hell), h) { max(punkte[$0 + $1 * b].r, punkte[$0 + $1 * b].g, punkte[$0 + $1 * b].b) > grau }
         var beste: (anteil: Double, feld: MuenzFeld)?
         for (i, t) in teile.enumerated() {
             let hoch = t.hoehe
@@ -63,7 +63,7 @@ enum Muenze {
         return beste?.feld
     }
 
-    private static func verbunden(_ teile: [Teil], _ da: (Int, Int) -> Bool) -> [Teil] {
+    private static func verbunden(_ teile: [Teil], _ h: Int, _ da: (Int, Int) -> Bool) -> [Teil] {
         var aus: [Teil] = []
         for w in teile {
             guard let t = aus.last, abs(w.oben - t.oben) * 4 <= t.hoehe, abs(w.unten - t.unten) * 4 <= t.hoehe, w.rechts > t.rechts, (w.rechts - t.links + 1) * 20 <= t.hoehe * 17 else {
@@ -72,7 +72,7 @@ enum Muenze {
             }
             let ganz = Teil(links: t.links, rechts: w.rechts, oben: min(t.oben, w.oben), unten: max(t.unten, w.unten)), rand = ganz.hoehe * 3 / 10
             let luecke = min(t.rechts, w.links)...max(t.rechts, w.links)
-            if luecke.allSatisfy({ x in (max(0, ganz.oben - 1)...(ganz.oben + rand)).contains { da(x, $0) } && ((ganz.unten - rand)...ganz.unten).contains { da(x, $0) } }) {
+            if luecke.allSatisfy({ x in (max(0, ganz.oben - 1)...(ganz.oben + rand)).contains { da(x, $0) } && ((ganz.unten - rand)...min(h - 1, ganz.unten + 1)).contains { da(x, $0) } }) {
                 aus[aus.count - 1] = ganz
             } else {
                 aus.append(w)

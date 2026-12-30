@@ -375,12 +375,12 @@ private func stand(_ gold: Int?, _ shop: [String] = [], level: Int = 6) -> HudSt
     func duenn(_ da: (Int, Int) -> Int) -> MuenzFeld? {
         Muenze.finde(breite: 163, hoehe: 48) { x, y in
             if (30..<48).contains(x) && (16..<30).contains(y) { return (205, 175, 110) }
-            let h = (54..<65).contains(x) && (15..<31).contains(y) ? da(x - 54, y - 15) : 32
+            let h = (54..<65).contains(x) && (15..<32).contains(y) ? da(x - 54, y - 15) : 32
             return (h, h, h)
         }
     }
-    let zwei = { (x: Int, y: Int) in x < 4 || x > 6 ? 226 : y == 0 || y == 15 ? 120 : 34 }
-    let elf = duenn { x, y in x < 4 || x > 6 ? 226 : y == 15 ? 120 : 34 }
+    let zwei = { (x: Int, y: Int) in y == 16 ? ((3...7).contains(x) ? 120 : 34) : x < 4 || x > 6 ? 226 : y == 0 ? 120 : 34 }
+    let elf = duenn { x, y in y == 16 ? 34 : x < 4 || x > 6 ? 226 : y == 15 ? 120 : 34 }
     let dichteAcht = duenn { x, y in y == 8 ? 226 : zwei(x, y) }
     soll(duenn(zwei) == MuenzFeld(ziffern: 1, x: 54, y: 15, breite: 11, hoehe: 16, null: true) && elf?.ziffern == 2 && dichteAcht?.ziffern == 1 && dichteAcht?.null == false, "Dünne 0 und 8 sind eine Ziffer, 11 sind zwei")
     let halb = Muenze.finde(breite: 163, hoehe: 48) { x, y in
