@@ -97,7 +97,7 @@ private func alsJson(_ u: EngineUrteil) -> Json {
         "treffer": .von(u.treffer), "trefferNachLevel": .von(u.trefferNachLevel),
         "ziel": .satz(["unit": .text(u.ziel.unit), "habe": .von(u.ziel.habe), "will": .von(u.ziel.will)]),
         "karten": .liste(u.karten.map { .satz(["platz": .von($0.platz), "unit": .text($0.unit), "wert": .zahl($0.wert), "spaeter": .ja($0.spaeter), "grund": .text($0.grund)]) }),
-        "faelle": .satz(["n": .von(u.faelle.n), "xp": .von(u.faelle.xp), "roll": .von(u.faelle.roll)]),
+        "faelle": .satz(["n": .von(u.faelle.n), "xp": .von(u.faelle.xp), "roll": .von(u.faelle.roll), "sparen": .von(u.faelle.sparen)]),
         "marker": .liste(u.marker.map { .satz(["id": .text($0.id), "staerke": .zahl($0.staerke), "richtung": .text($0.richtung), "werte": .satz($0.werte.mapValues(wert))]) })
     ])
 }

@@ -55,7 +55,7 @@ struct EngineZiel: Hashable {
 }
 
 struct EngineFaelle: Hashable {
-    let n, xp, roll: Int
+    let n, xp, roll, sparen: Int
 }
 
 struct EngineUrteil: Hashable {
@@ -424,13 +424,14 @@ struct Engine {
 
     func aehnlich(_ st: EngineLage) -> EngineFaelle {
         let xg = Self.xpgold(Self.xprest(st.level, st.xp ?? 0)), z = Self.zeit(st.runde)
-        var n = 0, x = 0, r = 0
+        var n = 0, x = 0, r = 0, s = 0
         for f in modell.faelle where f[1] == st.level && abs(f[0] - z) <= 2 && abs(f[2] - st.gold) <= 12 && abs(f[3] - st.hp) <= 22 && abs(f[4] - xg) <= 8 {
             n += 1
             x += f[5]
             r += f[6]
+            if f[5] == 0 && f[6] == 0 { s += 1 }
         }
-        return EngineFaelle(n: n, xp: x, roll: r)
+        return EngineFaelle(n: n, xp: x, roll: r, sparen: s)
     }
 
     func stueck(_ st: EngineLage, _ b: String) -> Int {

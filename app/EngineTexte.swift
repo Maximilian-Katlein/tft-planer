@@ -41,12 +41,12 @@ struct EngineTexte {
 
     func beleg(_ u: EngineUrteil, _ sprache: Sprache) -> String? {
         let f = u.faelle
-        let art: (schluessel: String, zahl: Int)? = switch u.zug {
+        let art: (schluessel: String, zahl: Int) = switch u.zug {
         case .level, .xpTeil: ("BELEG_XP", f.xp)
         case .rollen, .levelRollen: ("BELEG_ROLL", f.roll)
-        case .sparen: nil
+        case .sparen: ("BELEG_SPAREN", f.sparen)
         }
-        guard let art, f.n > 0 else { return nil }
+        guard f.n > 0 else { return nil }
         return setze(datei.zuege[art.schluessel], sprache, ["n": String(f.n), "p": String(Int((Double(art.zahl) * 100 / Double(f.n)).rounded()))])
     }
 }
