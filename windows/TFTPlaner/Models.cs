@@ -856,6 +856,8 @@ public sealed class DataStore
     public StrategieBasis Strategie { get; }
     private readonly Dictionary<string, string> _nachName;
     public ItemLeser ItemLeser => _itemLeser.Value;
+    private readonly Lazy<TraitLeser> _traitLeser;
+    public TraitLeser TraitLeser => _traitLeser.Value;
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
     public string UserCompsPath => Path.Combine(UserDataDir, "comps.json");
@@ -873,6 +875,7 @@ public sealed class DataStore
         _frei = Freischalt.Lade(resourcesDir);
         Traits = TraitBuch.Lade(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
+        _traitLeser = new(() => new TraitLeser(resourcesDir));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         var bundlePath = Path.Combine(ResourcesDir, "comps.json");
         Standard = JsonSerializer.Deserialize<Plan>(File.ReadAllText(bundlePath)) ?? throw new InvalidOperationException($"Failed to parse {bundlePath}");

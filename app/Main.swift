@@ -220,6 +220,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
+    private var brettGedaechtnis = BrettGedaechtnis() { didSet { if brettGedaechtnis.kenntnis != brettKenntnis { brettKenntnis = brettGedaechtnis.kenntnis } } }
+    @Published private(set) var brettKenntnis: BrettKenntnis?
     private var figuren: FigurenStand?
     private var figurenNeu: [Int] = []
     private let quelle = FensterQuelle()
@@ -355,7 +357,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     var brettLage: BrettLage? {
         guard let runde, let level = ocrStand?.level ?? rat?.level else { return nil }
-        return BrettPlaner.lage(BrettFrage(comp: comp, phaseIndex: phase, runde: runde, level: level, gold: ocrStand?.gold, bestand: BrettPlaner.bestand(itemLage, kopien: einkauf.kopien), figuren: figuren.flatMap { BrettPlaner.frisch($0, runde) } ?? [],
+        return BrettPlaner.lage(BrettFrage(comp: comp, phaseIndex: phase, runde: runde, level: level, gold: ocrStand?.gold, bestand: BrettPlaner.bestand(itemLage, kopien: einkauf.kopien, brett: brettGedaechtnis.sicher(runde)), figuren: figuren.flatMap { BrettPlaner.frisch($0, runde) } ?? [],
                                            shop: ocrStand?.shopAlle ?? [], gesehen: einkauf.gesehen, items: itemLage, serie: serie))
     }
 
@@ -518,6 +520,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
         serie = nil
@@ -1008,6 +1011,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
         serie = nil
@@ -1170,9 +1174,20 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @discardableResult private func liesItems(_ bild: CGImage, _ vorrang: TaskPriority = .utility) async -> ItemStand? {
         guard fensterRahmen != nil else { return nil }
         let inhalt = bildInhalt(bild)
+        let gelesenIn = runde
+        async let tafel = Task.detached(priority: vorrang, operation: { gelesenIn == nil ? nil : TraitLeser.lies(bild, inhalt: inhalt) }).value
         let s = await Task.detached(priority: vorrang, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
+        let traits = await tafel
         if let s { merkeItems(s); rekorder.items(itemLage) }
+        if let s, let traits, let gelesenIn, gelesenIn == runde { merkeBrett(traits, eigen: s.imSpiel && !s.kampf) }
         return s
+    }
+
+    func merkeBrett(_ lesung: TraitLesung, eigen: Bool, zeit: Double = Date().timeIntervalSinceReferenceDate) {
+        guard let runde, let level = ocrStand?.level ?? rat?.level else { return }
+        let embleme = BrettLoeser.embleme((itemLage?.traeger ?? []).filter { $0.bankplatz == nil }.map(\.items), TraitLeser.embleme)
+        let wissen = BrettWissen(kopien: einkauf.kopien, traeger: (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit), gesehen: einkauf.gesehen, embleme: embleme)
+        brettGedaechtnis.neu(lesung, level: level, runde: runde, zeit: zeit, eigen: eigen, wissen: wissen, buch: Traits.buch, kosten: StrategieBasis.basis.units.mapValues(\.kosten))
     }
 
     func merkeItems(_ s: ItemStand) {
@@ -1777,6 +1792,32 @@ func itemTest(_ argumente: [String]) -> Never {
     exit(0)
 }
 
+func brettTest(_ argumente: [String]) -> Never {
+    let kosten = StrategieBasis.basis.units.mapValues(\.kosten)
+    var oben: Double?
+    for pfad in argumente where pfad.hasSuffix(".jpg") {
+        guard let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("nicht ladbar: \(pfad)"); continue }
+        oben = SpielFeld.oberkante(bild) ?? oben
+        let inhalt = SpielFeld.inhalt(breite: Double(bild.width), hoehe: Double(bild.height), oben: oben ?? 0)
+        let ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height))
+        let hud = bild.cropping(to: SpielFeld.auf(SerieLeser.streifen, in: ganz).integral).map(HudScanner.leseShopUndHud)
+        var start = Date()
+        let lesung = TraitLeser.lies(bild, inhalt: inhalt, melde: argumente.contains("--laut") ? { print($0) } : nil)
+        let lesen = Int(-start.timeIntervalSinceNow * 1000)
+        print("\(URL(filePath: pfad).lastPathComponent) Level \(hud?.level.map(String.init) ?? "-") Lesen \(lesen)ms")
+        guard let lesung else { print("  keine Lesung"); continue }
+        print("  Traits\(lesung.mehr ? " +" : "")\(lesung.vollstaendig ? "" : " UNVOLLSTÄNDIG"): \(lesung.traits.map { "\($0.name) \($0.aktiv ? "an" : "aus") \($0.zahl.map(String.init) ?? "?")" }.joined(separator: ", "))")
+        guard let level = hud?.level else { continue }
+        start = Date()
+        let l = BrettLoeser.loese(lesung.traits, level: level, mehr: lesung.mehr, vor: [:], buch: Traits.buch, kosten: kosten)
+        let loesen = -start.timeIntervalSinceNow * 1000
+        guard let l else { print("  keine Lösung (\(String(format: "%.1f", loesen))ms)"); continue }
+        print("  \(l.units.joined(separator: " ")) p=\(String(format: "%.2f", l.anteil)) n=\(l.loesungen)\(l.ganz ? "" : " ABGESCHNITTEN")\(l.emblem.map { " Emblem " + $0 } ?? "") (\(String(format: "%.1f", loesen))ms)")
+        print("  " + l.je.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(12).map { "\($0.key) \(String(format: "%.2f", $0.value))" }.joined(separator: ", "))
+    }
+    exit(0)
+}
+
 @MainActor func coachTest(_ bildPfad: String, modellName: String) {
     guard let nsBild = NSImage(contentsOfFile: bildPfad),
           let cgBild = nsBild.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -1930,6 +1971,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }
         if a.contains("--analyse-test") { analyseTest(a.filter { $0.hasSuffix(".jpg") }) }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--brett-test"), i + 1 < a.count { brettTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--spaeher-test"), i + 2 < a.count { spaeherTest(a[i + 1], Int(a[i + 2]) ?? 0) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {

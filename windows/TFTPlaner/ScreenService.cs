@@ -212,6 +212,58 @@ public sealed class ScreenService
         return small.Jpeg(quality);
     }
 
+    public static DrawingBitmap? Tafel(DrawingBitmap bmp, NormRect inhalt)
+    {
+        var feld = TafelFeld(bmp.Width, bmp.Height, inhalt);
+        return feld.Width > 20 && feld.Height > 60 ? bmp.Clone(feld, PixelFormat.Format32bppRgb) : null;
+    }
+
+    private static DrawingRectangle TafelFeld(int breite, int hoehe, NormRect inhalt)
+    {
+        var z = TraitLeser.Zone.Within(inhalt);
+        return DrawingRectangle.Intersect(new((int)(z.X * breite), (int)(z.Y * hoehe), (int)Math.Ceiling(z.W * breite), (int)Math.Ceiling(z.H * hoehe)), new(0, 0, breite, hoehe));
+    }
+
+    public async Task<List<Textzeile>> RecognizeTraitsAsync(DrawingBitmap tafel, int breite, int hoehe, NormRect inhalt)
+    {
+        var aus = new List<Textzeile>();
+        var feld = TafelFeld(breite, hoehe, inhalt);
+        double k = inhalt.W * breite / 1920;
+        if (_ocrEngine is null || k <= 0.3) return aus;
+        int upscale = Math.Clamp((int)Math.Round(3 / k), 1, Math.Max(1, (int)(OcrEngine.MaxImageDimension / (uint)Math.Max(1, tafel.Height))));
+        try
+        {
+            foreach (var line in (await OcrAsync(tafel, upscale)).Lines)
+            {
+                var woerter = line.Words.ToList();
+                double Ref(double x) => (feld.X + x / upscale - inhalt.X * breite) / k;
+                var rechts = woerter.Where(w => Ref(w.BoundingRect.X + w.BoundingRect.Width / 2) > 104).ToList();
+                if (rechts.Count > 0) woerter = rechts;
+                if (woerter.Count == 0) continue;
+                double mitte = woerter.Average(w => w.BoundingRect.Y + w.BoundingRect.Height / 2);
+                aus.Add(new Textzeile(string.Join(" ", woerter.Select(w => w.Text)), Ref(woerter.Min(w => w.BoundingRect.X)), (feld.Y + mitte / upscale - inhalt.Y * hoehe) / k));
+            }
+        }
+        catch { }
+        return aus;
+    }
+
+    private async Task<OcrResult> OcrAsync(DrawingBitmap bmp, int upscale)
+    {
+        using var scaled = new DrawingBitmap(bmp.Width * upscale, bmp.Height * upscale, PixelFormat.Format32bppRgb);
+        using (var g = Graphics.FromImage(scaled))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(bmp, 0, 0, scaled.Width, scaled.Height);
+        }
+        var data = scaled.LockBits(new DrawingRectangle(0, 0, scaled.Width, scaled.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        var pixels = new byte[data.Stride * scaled.Height];
+        try { Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
+        finally { scaled.UnlockBits(data); }
+        using var softwareBitmap = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, scaled.Width, scaled.Height, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore);
+        return await _ocrEngine!.RecognizeAsync(softwareBitmap);
+    }
+
     private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale, bool bloecke = false)
     {
         var result = new List<HudZeile>();
@@ -219,18 +271,7 @@ public sealed class ScreenService
 
         try
         {
-            using var scaled = new DrawingBitmap(bmp.Width * upscale, bmp.Height * upscale, PixelFormat.Format32bppRgb);
-            using (var g = Graphics.FromImage(scaled))
-            {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.DrawImage(bmp, 0, 0, scaled.Width, scaled.Height);
-            }
-            var data = scaled.LockBits(new DrawingRectangle(0, 0, scaled.Width, scaled.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-            var pixels = new byte[data.Stride * scaled.Height];
-            try { Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
-            finally { scaled.UnlockBits(data); }
-            using var softwareBitmap = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, scaled.Width, scaled.Height, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore);
-            var ocrResult = await _ocrEngine.RecognizeAsync(softwareBitmap);
+            var ocrResult = await OcrAsync(bmp, upscale);
             double w = Math.Max(1, bmp.Width * upscale), h = Math.Max(1, bmp.Height * upscale);
             foreach (var line in ocrResult.Lines)
             {
