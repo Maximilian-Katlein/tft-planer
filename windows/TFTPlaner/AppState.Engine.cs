@@ -6,6 +6,9 @@ public sealed partial class AppState
 {
     private EngineHud _engineHud = new();
     private XpGedaechtnis _xpGedaechtnis = new();
+    private HpGedaechtnis _hpGedaechtnis = new();
+    private HpTakt _hpTakt = new();
+    private Task? _hpLauf;
     private readonly EngineStand _engineStand = new();
     private Engine? _engineKern;
     private EngineTexte? _engineTexte;
@@ -20,6 +23,8 @@ public sealed partial class AppState
     public string? EngineKiFehler => _engineStand.Fehler;
 
     private bool EngineFest => _compFest || !CompSuche;
+
+    private int? HpJetzt => MitEngine ? _hpGedaechtnis.Stand ?? _lastHp : _lastHp;
 
     private EngineRechner? Rechner
     {
@@ -38,14 +43,33 @@ public sealed partial class AppState
 
     private void LiesEngineHud(HudStand hud) => _engineHud.Lies(hud);
 
+    private void LiesEngineHp(Rectangle spiel)
+    {
+        if (!MitEngine || !ScreenService.OcrReady || _hpLauf is { IsCompleted: false } || !_hpTakt.Faellig(DateTime.UtcNow)) return;
+        var bild = ScreenService.CaptureRegion(ScreenService.HpFeld(spiel));
+        _hpLauf = MerkeHpAsync(bild, _hpGedaechtnis);
+    }
+
+    private async Task MerkeHpAsync(Bitmap bild, HpGedaechtnis gedaechtnis)
+    {
+        int? hp;
+        using (bild) hp = await Task.Run(() => ScreenService.RecognizeHpAsync(bild));
+        await _dispatcher.InvokeAsync(() =>
+        {
+            if (gedaechtnis != _hpGedaechtnis) return;
+            var alt = gedaechtnis.Stand;
+            if (gedaechtnis.Merke(hp) != alt) EngineAnstossen();
+        });
+    }
+
     private Task EngineAnstossen()
     {
         if (!MitEngine || !LiveAktiv || Rechner is not { } rechner || _engineKern is not { } kern || !_engineHud.Frisch(DateTime.UtcNow)) return Task.CompletedTask;
         var comp = Comp;
-        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, _lastHp, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis);
+        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
-        return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, _lastHp));
+        return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt));
     }
 
     private void Uebernimm(EngineErgebnis e)
@@ -83,6 +107,8 @@ public sealed partial class AppState
     {
         _engineHud = new();
         _xpGedaechtnis = new();
+        _hpGedaechtnis = new();
+        _hpTakt = new();
         _engineStand.Vergiss();
         _rechner?.Vergiss();
         _engineNotiert = null;
@@ -104,9 +130,9 @@ public sealed partial class AppState
         _startStimme = null;
         _compFest = false;
         _sichtungen = [];
-        var (hud, merker) = (_engineHud, _xpGedaechtnis);
+        var (hud, xp, hp) = (_engineHud, _xpGedaechtnis, _hpGedaechtnis);
         VergissEngine();
-        (_engineHud, _xpGedaechtnis) = (hud, merker);
+        (_engineHud, _xpGedaechtnis, _hpGedaechtnis) = (hud, xp, hp);
         _rat = null;
         _coachFehler = null;
         _vonHand = false;
@@ -237,7 +263,6 @@ public sealed partial class AppState
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (run != _coachRun || !MitEngine) return;
-                    _lastHp = result.Hp ?? _lastHp;
                     if (Runde is { } runde && runde.Text == a.Runde && Comp.Name == a.Comp && Comp.Quelle is { } quelle)
                     {
                         var sauber = Freischalt.Saeubere(ItemSperre.Saeubere(result, Comp, ItemLage, Store, Language), Freischaltungen, Store);

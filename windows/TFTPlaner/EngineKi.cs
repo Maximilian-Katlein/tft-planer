@@ -5,7 +5,7 @@ namespace TFTPlaner;
 
 public static class EngineKi
 {
-    private static readonly string[] Felder = ["hp", "bank", "verkaufen", "traeger", "fehlt", "items", "board", "aufstellung"];
+    private static readonly string[] Felder = ["bank", "verkaufen", "traeger", "fehlt", "items", "board", "aufstellung"];
 
     public static LiveRat? Lies(string antwort, IReadOnlyList<Comp> comps, DataStore store, int? dauerMs = null)
     {

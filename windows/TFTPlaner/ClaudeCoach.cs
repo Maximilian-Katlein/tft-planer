@@ -308,7 +308,7 @@ public sealed class ClaudeCoach
         {{PositionsRegeln}}
 
         DEINE AUFGABE:
-        1. Lies aus dem Screenshot: HP, eigenes Board, Bank, Items und Komponenten.
+        1. Lies aus dem Screenshot: eigenes Board, Bank, Items und Komponenten.
         2. WICHTIG: Schreibe alle Textfelder ("items", "board", "grund") auf **{{answerLang}}**!
         3. {{ItemRegel(lang)}}
         4. {{BankRegel(answerLang)}}
@@ -319,7 +319,6 @@ public sealed class ClaudeCoach
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
-          "hp": 74 oder null,
           "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
           "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
           "traeger": ["Vayne 90", "Zac 85"],

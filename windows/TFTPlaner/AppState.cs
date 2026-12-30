@@ -690,7 +690,7 @@ public sealed partial class AppState : INotifyPropertyChanged
             if (Runde is { } r && r != last)
             {
                 last = r;
-                Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, _lastHp, stil: CoachStil);
+                Partien.NeueRunde(r, Comp, Store.Plan.Patch, OcrStand?.Level, HpJetzt, stil: CoachStil);
             }
             Rekorder.Verbinde(Partien.Aktive);
             if (!Partien.Laeuft) continue;
@@ -1425,6 +1425,7 @@ public sealed partial class AppState : INotifyPropertyChanged
 
                     if (LiveAktiv)
                     {
+                        LiesEngineHp(game ?? ScreenService.ActiveScreen(region).Bounds);
                         HudStand hud;
                         Serie? serie = null;
                         using (var strip = ScreenService.CaptureShopStrip(game ?? ScreenService.ActiveScreen(region).Bounds))
@@ -1467,6 +1468,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         if (r != Runde)
         {
             _engineHud.NeueRunde(DateTime.UtcNow);
+            _hpTakt.NeueRunde(DateTime.UtcNow);
             _kopienRundenStart = new(_einkauf.Kopien);
         }
         Runde = r;

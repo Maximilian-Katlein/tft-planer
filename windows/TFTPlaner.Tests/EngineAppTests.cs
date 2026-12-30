@@ -122,7 +122,7 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
          "bank":["Olaf 85",null],"verkaufen":[{"platz":1,"unit":"Olaf","grund":"raus"}]}
         """;
         var ki = EngineKi.Lies(antwort, store.Plan.Comps, store, 1200)!;
-        Assert.Equal(41, ki.Hp);
+        Assert.Null(ki.Hp);
         Assert.Empty(ki.Kaufen);
         Assert.False(ki.Pivot.Empfohlen);
         stand.Details(ki, stand.Lage!.Runde, stand.Rechnung!.Comp);
@@ -467,6 +467,8 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
             ausgabe.WriteLine($"Engine-Prompt {lang}: {prompt.Length} Zeichen, davon Items {items?.Length ?? 0}");
             Assert.DoesNotContain("\"aktion\"", prompt);
             Assert.DoesNotContain("\"pivot\"", prompt);
+            Assert.DoesNotContain("\"hp\"", prompt);
+            Assert.DoesNotContain("HP,", prompt);
             Assert.Contains("\"traeger\"", prompt);
             Assert.DoesNotContain(store.Plan.Comps[10].Name, prompt);
         }

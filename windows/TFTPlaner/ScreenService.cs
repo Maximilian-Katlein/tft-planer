@@ -188,6 +188,19 @@ public sealed class ScreenService
     private static DrawingRectangle Ausschnitt(DrawingBitmap bmp, NormRect feld) =>
         DrawingRectangle.Intersect(new((int)(feld.X * bmp.Width), (int)(feld.Y * bmp.Height), (int)Math.Ceiling(feld.W * bmp.Width), (int)Math.Ceiling(feld.H * bmp.Height)), new(0, 0, bmp.Width, bmp.Height));
 
+    public static DrawingRectangle HpFeld(DrawingRectangle spiel)
+    {
+        var feld = HpLeser.Ausschnitt(spiel.Width, spiel.Height);
+        return new(spiel.Left + (int)(spiel.Width * feld.X), spiel.Top + (int)(spiel.Height * feld.Y), (int)(spiel.Width * feld.W), (int)(spiel.Height * feld.H));
+    }
+
+    public async Task<int?> RecognizeHpAsync(DrawingBitmap feld)
+    {
+        if (_ocrEngine is null) return null;
+        int upscale = Math.Clamp(3, 1, Math.Max(1, (int)(OcrEngine.MaxImageDimension / (uint)Math.Max(1, feld.Height))));
+        return HpLeser.Lies(await RecognizeLinesAsync(feld, upscale));
+    }
+
     public async Task<Serie?> RecognizeStreakAsync(DrawingBitmap bmp, Pixelbild bild, NormRect? teil = null)
     {
         if (SerieLeser.Finde(bild, teil) is not { } ort) return null;
