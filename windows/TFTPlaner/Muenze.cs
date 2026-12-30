@@ -37,7 +37,8 @@ public static class Muenze
     private static MuenzFeld? Finde(int b, int h, Farbpunkt[] punkte, int stufe)
     {
         var hell = Array.ConvertAll(punkte, p => Hell(p) > stufe && (Hell(p) - Math.Min(p.R, Math.Min(p.G, p.B))) * 25 < 7 * Hell(p));
-        var teile = Ziffern(b, h, hell);
+        int grau = Math.Max(90, stufe * 3 / 5);
+        var teile = Verbunden(Ziffern(b, h, hell), (x, y) => Hell(punkte[y * b + x]) > grau);
         MuenzFeld? feld = null;
         double beste = 0;
         for (int i = 0; i < teile.Count; i++)
@@ -71,6 +72,26 @@ public static class Muenze
             feld = new(n, t.Links, oben, breite, unten - oben + 1, n == 1 && IstNull(t, b, hell));
         }
         return feld;
+    }
+
+    private static List<Teil> Verbunden(List<Teil> teile, Func<int, int, bool> da)
+    {
+        var aus = new List<Teil>();
+        foreach (var w in teile)
+        {
+            if (aus.Count == 0 || aus[^1] is var t && (Math.Abs(w.Oben - t.Oben) * 4 > t.Hoehe || Math.Abs(w.Unten - t.Unten) * 4 > t.Hoehe || w.Rechts <= t.Rechts || (w.Rechts - t.Links + 1) * 20 > t.Hoehe * 17))
+            {
+                aus.Add(w);
+                continue;
+            }
+            t = aus[^1];
+            var ganz = new Teil(t.Links, w.Rechts, Math.Min(t.Oben, w.Oben), Math.Max(t.Unten, w.Unten));
+            int rand = ganz.Hoehe * 3 / 10, von = Math.Min(t.Rechts, w.Links), bis = Math.Max(t.Rechts, w.Links);
+            bool Da(int x, int oben, int unten) => Enumerable.Range(oben, unten - oben + 1).Any(y => da(x, y));
+            if (Enumerable.Range(von, bis - von + 1).All(x => Da(x, Math.Max(0, ganz.Oben - 1), ganz.Oben + rand) && Da(x, ganz.Unten - rand, ganz.Unten))) aus[^1] = ganz;
+            else aus.Add(w);
+        }
+        return aus;
     }
 
     private static bool IstNull(Teil t, int b, bool[] hell)

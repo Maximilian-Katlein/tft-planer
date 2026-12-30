@@ -195,6 +195,22 @@ public sealed class HpTests
         Assert.Equal(istNull, Muenze.Finde(bild)!.Value.Null);
     }
 
+    [Theory]
+    [InlineData("0", 1, true)]
+    [InlineData("8", 1, false)]
+    [InlineData("11", 2, false)]
+    public void ThinStrokesDoNotSplitADigit(string zahl, int ziffern, bool istNull)
+    {
+        byte Hell(int x, int y) => x is < 4 or > 6 || zahl == "8" && y == 8 ? (byte)226 : y == 15 || zahl != "11" && y == 0 ? (byte)120 : (byte)34;
+        using var bild = Leiste((x, y) =>
+        {
+            if (x is >= 30 and < 48 && y is >= 16 and < 30) return (205, 175, 110);
+            byte h = x is >= 54 and < 65 && y is >= 15 and < 31 ? Hell(x - 54, y - 15) : (byte)32;
+            return (h, h, h);
+        });
+        Assert.Equal(new MuenzFeld(ziffern, 54, 15, 11, 16, istNull), Muenze.Finde(bild)!.Value);
+    }
+
     [Fact]
     public void MergedDigitsAndSceneryAreNoCoin()
     {
