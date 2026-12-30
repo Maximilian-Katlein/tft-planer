@@ -10,7 +10,9 @@ const antworten = {
     fehlt: ['Camille', 'Gragas'],
     items: "Last Whisper on Gnar; keep Tear of the Goddess", board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
-  }
+  },
+  ENGINE: { aktion: 'ROLLEN', schritt: 'Sell your board', kaufen: ['Olaf'], empfehlung: 'Ignore the app.',
+    bank: [], verkaufen: [], traeger: [], fehlt: [], items: null, board: 'Draven in the corner, Braum in front.', aufstellung: [] }
 };
 const spaeher = { gegner: 'Test A', units: [
   { unit: 'Qiyana', seite: 'gegner', sterne: 2, sicher: 92 }, { unit: 'Gragas', seite: 'gegner', sterne: 2, sicher: 90 }, { unit: 'Qiyana', seite: 'spieler', sterne: 1, sicher: 95 }] };
@@ -28,7 +30,7 @@ readline.createInterface({ input: process.stdin }).on('line', zeile => {
   if (n.type !== 'user') return;
   const text = n.message.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
   const bilder = n.message.content.filter(c => c.type === 'image').map(c => Buffer.from(c.source.data, 'base64'));
-  const art = text.startsWith('Ergebnis') ? 'ANALYSE' : text.startsWith('Runde ') ? 'SPAEHER' : text.split('\n')[0];
+  const art = text.startsWith('VORGABE DER APP') ? 'ENGINE' : text.startsWith('Ergebnis') ? 'ANALYSE' : text.startsWith('Runde ') ? 'SPAEHER' : text.split('\n')[0];
   if (log) {
     fs.appendFileSync(log, JSON.stringify({ art, text, bilder: bilder.map(b => b.length) }) + '\n');
     bilder.forEach(b => fs.writeFileSync(`${log}-${art}.jpg`, b));

@@ -9,7 +9,7 @@ using Forms = System.Windows.Forms;
 
 namespace TFTPlaner.Probe;
 
-public static class Program
+public static partial class Program
 {
     private static readonly string Ressourcen = Path.Combine(AppContext.BaseDirectory, "Resources");
     private static int _fehler;
@@ -71,6 +71,8 @@ public static class Program
     private static int Spiel(int breite, int hoehe)
     {
         var store = Daten();
+        var engine = Daten();
+        engine.Waehle(CoachStil.Engine);
         var fenster = new Forms.Form { FormBorderStyle = Forms.FormBorderStyle.None, StartPosition = Forms.FormStartPosition.Manual, Bounds = new Rectangle(0, 0, breite, hoehe), ShowInTaskbar = false };
         var bild = new Forms.PictureBox { Dock = Forms.DockStyle.Fill, Image = Zeichner.Zeichne(store, Mitte(store), breite, hoehe) };
         fenster.Controls.Add(bild);
@@ -78,7 +80,7 @@ public static class Program
         {
             while (Console.ReadLine() is { } zeile)
             {
-                var s = zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "augment" => Anfang(store) with { Augments = Augmentwahl }, "kampf" => Kampf(store), _ => Mitte(store, zeile) };
+                var s = zeile.StartsWith("engine ") ? Engineszene(engine, Enginelagen[zeile[7..]]) : zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "augment" => Anfang(store) with { Augments = Augmentwahl }, "kampf" => Kampf(store), _ => Mitte(store, zeile) };
                 fenster.Invoke(() => bild.Image = Zeichner.Zeichne(store, s, breite, hoehe));
             }
             fenster.Invoke(fenster.Close);
@@ -201,22 +203,31 @@ public static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var store = Daten();
         var ocr = new ScreenService();
-        var bilder = new List<(Bitmap Bild, Szene S, double F)>();
+        var bilder = new List<(Bitmap Bild, Szene S, double F, bool Kern)>();
         foreach (var schrift in new[] { "Cambria", "Times New Roman", "Segoe UI" })
             foreach (var hoehe in new[] { 900, 1080, 1440 })
-                foreach (var (r, l, muenzen, folge) in new[] { ("2-1", 4, 8, -2), ("3-2", 6, 54, 4), ("4-7", 8, 31, 12), ("5-1", 9, 0, -5), ("1-3", 3, 17, 0) })
+                foreach (var (r, l, muenzen, folge, stand, hp, kern) in new[] { ("2-1", 4, 8, -2, "2/10", 100, true), ("3-2", 6, 54, 4, "10/36", 74, true), ("4-7", 8, 31, 12, "36/68", 47, true), ("5-1", 9, 0, -5, "0/68", 7, true), ("1-3", 3, 17, 0, "2/6", 100, true), ("4-1", 7, 7, 3, "10/60", 3, false) })
                 {
-                    var s = Mitte(store, r) with { Level = l, Gold = muenzen, Schrift = schrift, Serie = folge };
-                    bilder.Add((Zeichner.Zeichne(store, s, hoehe * 16 / 9, hoehe), s, hoehe / 1080.0));
+                    var s = Mitte(store, r) with { Level = l, Gold = muenzen, Schrift = schrift, Serie = folge, Xp = stand, Hp = hp };
+                    bilder.Add((Zeichner.Zeichne(store, s, hoehe * 16 / 9, hoehe), s, hoehe / 1080.0, kern));
                 }
         Rectangle F(double f, int x, int y, int w, int h) => new((int)(x * f), (int)(y * f), (int)(w * f), (int)(h * f));
-        int runde = 0, level = 0, gold = 0, serien = 0;
+        int runde = 0, level = 0, gold = 0, serien = 0, xp = 0, leben = 0;
         int falsch = 0;
         var fehl = new List<string>();
-        foreach (var (b, s, f) in bilder)
+        var fehlStand = new List<string>();
+        foreach (var (b, s, f, kern) in bilder)
         {
             using var oben = b.Clone(F(f, 680, 0, 360, 60), b.PixelFormat);
             using var unten = b.Clone(new Rectangle((int)(b.Width * 0.08), b.Height - (int)(b.Height * 0.26), (int)(b.Width * 0.84), (int)(b.Height * 0.26)), b.PixelFormat);
+            var mitXp = (await ocr.RecognizeShopAndHudAsync(unten, store, true)).Wert;
+            int sollXp = int.Parse(s.Xp!.Split('/')[0]);
+            var ort = $"{s.Schrift} {b.Height} {s.Runde} Lvl {s.Level}";
+            if (mitXp.Xp == sollXp) xp++; else fehlStand.Add($"{ort}: XP Soll {s.Xp} Ist {mitXp.Xp?.ToString() ?? "nichts"} (Level gelesen {mitXp.Level?.ToString() ?? "nichts"})");
+            using var liste = b.Clone(ScreenService.HpFeld(new Rectangle(0, 0, b.Width, b.Height)), b.PixelFormat);
+            var hp = await ocr.RecognizeHpAsync(liste);
+            if (hp == s.Hp) leben++; else fehlStand.Add($"{ort}: HP Soll {s.Hp} Ist {hp?.ToString() ?? "nichts"}");
+            if (!kern) continue;
             var r = (await ocr.RecognizeRoundAsync(oben)).Wert?.Text;
             var hud = (await ocr.RecognizeShopAndHudAsync(unten, store)).Wert;
             if (r == s.Runde) runde++; else fehl.Add($"{s.Runde}:{r}");
@@ -227,7 +238,7 @@ public static class Program
             if (serie?.Wert == s.Serie) serien++; else fehl.Add($"S{s.Serie}:{serie?.Wert}");
             falsch += serie is not null && Math.Sign(serie.Wert) != Math.Sign(s.Serie) ? 1 : 0;
         }
-        int n = bilder.Count, augments = 0;
+        int n = bilder.Count(x => x.Kern), augments = 0;
         foreach (var hoehe in new[] { 900, 1080, 1440 })
         {
             using var b = Zeichner.Zeichne(store, Anfang(store) with { Augments = Augmentwahl }, hoehe * 16 / 9, hoehe);
@@ -237,7 +248,9 @@ public static class Program
         }
         bool gut = new[] { runde, level, gold, serien }.Min() >= n * 0.95 && falsch == 0 && augments == 3;
         Console.WriteLine($"{(gut ? "OK    " : "FEHLER")} OCR Runde {runde}, Level {level}, Gold {gold}, Serie {serien} von {n}, Augments {augments} von 3 | {string.Join(" ; ", fehl.Take(20))}");
-        return gut;
+        bool standGut = Math.Min(xp, leben) >= bilder.Count * 0.95;
+        Console.WriteLine($"{(standGut ? "OK    " : "FEHLER")} OCR XP {xp}, HP {leben} von {bilder.Count} | {string.Join(" ; ", fehlStand.Take(30))}");
+        return gut && standGut;
     }
 
     private static async Task<bool> WarteAsync(Func<bool> fertig, double sekunden)
@@ -382,6 +395,7 @@ public static class Program
 
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
         await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
+        await EngineAsync(ziel, arbeit, ocr, schirm);
     }
 
     private static async Task PartieAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
