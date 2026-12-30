@@ -86,10 +86,13 @@ enum HudScanner {
         let zeilen = (req.results ?? []).compactMap { o in
             o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
         }
-        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitShop(leseNamen(bild))
+        let leiste = leseLeiste(bild, req.results ?? [])
+        var werte = ShopAbgleich.leiste(leiste.map(\.zeile))
+        if werte.gold == nil, let xp = leiste.first(where: { $0.zeile.text.contains(/[0-9] ?\/ ?[0-9]/) }) { werte.gold = leseGold(bild, neben: xp.stelle) }
+        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitLeiste(werte).mitShop(leseNamen(bild))
         guard hud.level != nil, hud.gold != nil else { return Lesung(wert: hud) }
         let stellen = (req.results ?? []).filter { !($0.topCandidates(1).first?.string.contains("%") ?? true) }.map { stelle($0.boundingBox) }.filter { $0.minY >= 0.3 }
-        return Lesung(wert: hud, stellen: stellen + [namen], sicher: true)
+        return Lesung(wert: hud, stellen: stellen + leiste.filter { !$0.zeile.text.contains("%") }.map(\.stelle) + [namen], sicher: true)
     }
 
     static func zeilen(_ bild: CGImage) -> [HudZeile] {
@@ -100,6 +103,40 @@ enum HudScanner {
         try? VNImageRequestHandler(cgImage: bild).perform([req])
         return (req.results ?? []).compactMap { o in
             o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
+        }
+    }
+
+    private static func leseGold(_ bild: CGImage, neben xp: CGRect) -> Int? {
+        let b = Double(bild.width), h = Double(bild.height), k = 3.0
+        guard let teil = bild.cropping(to: CGRect(x: b * (xp.midX + 0.327), y: h * (xp.minY - xp.height * 0.5), width: b * 0.04, height: h * xp.height * 2.2).integral),
+              let c = CGContext(data: nil, width: Int(Double(teil.width) * k) + 80, height: Int(Double(teil.height) * k) + 40, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.setFillColor(CGColor(red: 0.05, green: 0.08, blue: 0.09, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        c.interpolationQuality = .high
+        c.draw(teil, in: CGRect(x: 40, y: 20, width: Double(teil.width) * k, height: Double(teil.height) * k))
+        guard let gross = c.makeImage() else { return nil }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: gross).perform([req])
+        return (req.results ?? []).lazy.compactMap { $0.topCandidates(1).first?.string.trimmingCharacters(in: .whitespaces).firstMatch(of: /^[^0-9]{0,2}([0-9]{1,3})$/).flatMap { Int($0.1) } }.first { $0 <= 250 }
+    }
+
+    private static func leseLeiste(_ bild: CGImage, _ funde: [VNRecognizedTextObservation]) -> [(zeile: HudZeile, stelle: CGRect)] {
+        guard !funde.isEmpty else { return [] }
+        let marke = funde.first { $0.topCandidates(1).first?.string.contains(/(?i)l?v[l1i]\.?\s*[0-9]/) ?? false }?.boundingBox ?? CGRect(x: 0.08, y: 0.62, width: 0.05, height: 0.07)
+        let b = Double(bild.width), h = Double(bild.height), feld = CGRect(x: 0, y: max(0, 1 - marke.maxY - marke.height * 0.6), width: 0.62, height: marke.height * 2.2)
+        guard let teil = bild.cropping(to: CGRect(x: 0, y: h * feld.minY, width: b * feld.width, height: h * feld.height).integral) else { return [] }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: teil).perform([req])
+        return (req.results ?? []).compactMap { o in
+            guard let t = o.topCandidates(1).first?.string else { return nil }
+            let k = o.boundingBox, ort = CGRect(x: k.minX * feld.width, y: feld.minY + (1 - k.maxY) * feld.height, width: k.width * feld.width, height: k.height * feld.height)
+            return (HudZeile(text: t, x: ort.midX, y: ort.midY), ort.insetBy(dx: -ort.height * 0.1, dy: 0).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)))
         }
     }
 

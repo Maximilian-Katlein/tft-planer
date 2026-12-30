@@ -1805,7 +1805,7 @@ func brettTest(_ argumente: [String]) -> Never {
         var start = Date()
         let lesung = TraitLeser.lies(bild, inhalt: inhalt, melde: argumente.contains("--laut") ? { print($0) } : nil)
         let lesen = Int(-start.timeIntervalSinceNow * 1000)
-        print("\(URL(filePath: pfad).lastPathComponent) Level \(hud?.level.map(String.init) ?? "-") Lesen \(lesen)ms")
+        print("\(URL(filePath: pfad).lastPathComponent) Level \(hud?.level.map(String.init) ?? "-") Gold \(hud?.gold.map(String.init) ?? "-") XP \(hud?.xp.map(String.init) ?? "-") Lesen \(lesen)ms")
         guard let lesung else { print("  keine Lesung"); continue }
         print("  Traits\(lesung.mehr ? " +" : "")\(lesung.vollstaendig ? "" : " UNVOLLSTÄNDIG"): \(lesung.traits.map { "\($0.name) \($0.aktiv ? "an" : "aus") \($0.zahl.map(String.init) ?? "?")" }.joined(separator: ", "))")
         guard let level = hud?.level else { continue }

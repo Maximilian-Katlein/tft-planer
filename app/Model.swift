@@ -652,6 +652,10 @@ struct HudStand: Hashable {
         return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted(), xp: xp)
     }
 
+    func mitLeiste(_ l: (level: Int?, gold: Int?, xp: Int?)) -> HudStand {
+        HudStand(level: l.level ?? level, gold: l.gold ?? gold, shopNamen: shopNamen, shopAlle: shopAlle, xp: l.xp ?? xp)
+    }
+
     var kurz: String? {
         var teile: [String] = []
         if let l = level { teile.append("Lv \(l)") }
@@ -683,14 +687,22 @@ enum ShopAbgleich {
 
     private static func xpStand(_ zeilen: [HudZeile], level: Int) -> Int? {
         guard (2..<Engine.xps.count).contains(level) else { return nil }
-        let marke = zeilen.first { $0.text.contains(/(?i)(?:lvl?|level|stufe)\.?\s*[0-9]/) }
+        let voll = Engine.xps[level], marke = zeilen.first { $0.text.contains(/(?i)(?:lvl?|level|stufe)\.?\s*[0-9]/) }
         for z in zeilen {
             if let a = z.x, let b = marke?.x, a < b { continue }
             for m in z.text.matches(of: /([0-9]{1,2}) ?\/ ?([0-9]{1,2})/) {
-                if let ist = Int(m.1), let soll = Int(m.2), soll == Engine.xps[level], ist < soll { return ist }
+                if let ist = Int(m.1), let soll = Int(m.2), soll <= voll, soll >= voll - 8, ist < soll { return min(ist + voll - soll, voll - 1) }
             }
         }
         return nil
+    }
+
+    static func leiste(_ zeilen: [HudZeile]) -> (level: Int?, gold: Int?, xp: Int?) {
+        let level = zeilen.lazy.compactMap { $0.text.firstMatch(of: /(?i)l?v[l1i]\.?\s*(10|[1-9])(?:$|[^0-9])/).flatMap { Int($0.1) } }.first
+        let gold = zeilen.filter { (0.44...0.56).contains($0.x ?? 0) && !$0.text.contains("%") && !$0.text.contains("/") }
+            .sorted { ($0.x ?? 0) < ($1.x ?? 0) }.lazy
+            .compactMap { $0.text.firstMatch(of: /^[^0-9]{0,3}([0-9]{1,3})$/).flatMap { Int($0.1) } }.first { $0 <= 250 }
+        return (level, gold, level.flatMap { xpStand(zeilen, level: $0) })
     }
 
     static func erkenneHud(aus zeilen: [HudZeile]) -> HudStand {
@@ -708,7 +720,7 @@ enum ShopAbgleich {
                 level = l
             }
 
-            if gold == nil, let g = goldZahl(sauber), g == 0 || g >= 6 {
+            if gold == nil, (z.x ?? 1) > 0.3, let g = goldZahl(sauber), g == 0 || g >= 6 {
                 gold = g
             }
 
