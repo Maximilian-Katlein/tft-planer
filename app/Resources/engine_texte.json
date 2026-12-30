@@ -69,16 +69,16 @@
    "en": "{unit} does not show up at level {level}"
   },
   "treffer_hoch": {
-   "de": "Chance auf {unit} mit {gold} Gold: {chance} %",
-   "en": "Odds for {unit} with {gold} gold: {chance} %"
+   "de": "Chance auf {unit} {stern}★ mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} {stern}★ with {gold} gold: {chance} %"
   },
   "treffer_tief": {
-   "de": "Chance auf {unit} mit {gold} Gold: {chance} %",
-   "en": "Odds for {unit} with {gold} gold: {chance} %"
+   "de": "Chance auf {unit} {stern}★ mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} {stern}★ with {gold} gold: {chance} %"
   },
   "level_vor_roll": {
-   "de": "Erst leveln: {unit} dann {danach} % statt {jetzt} %",
-   "en": "Level first: {unit} at {danach} % instead of {jetzt} %"
+   "de": "Erst leveln: {unit} {stern}★ dann {danach} % statt {jetzt} %",
+   "en": "Level first: {unit} {stern}★ at {danach} % instead of {jetzt} %"
   },
   "richtung_klar": {
    "de": "Board und Items passen klar zu {comp}",

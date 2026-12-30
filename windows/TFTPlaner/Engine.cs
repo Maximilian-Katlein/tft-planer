@@ -146,6 +146,7 @@ public sealed class Engine
         foreach (var g in m.GetProperty("goldziel").EnumerateObject()) _goldziel[g.Name] = g.Value.GetInt32();
         _wechsel = m.GetProperty("wechsel").GetDouble();
         Rueckkehr = m.GetProperty("zurueck").GetDouble();
+        OffeneSchwelle = m.GetProperty("offen").GetDouble();
         _rollschwelle = m.GetProperty("rollschwelle").GetDouble();
     }
 
@@ -164,6 +165,7 @@ public sealed class Engine
     internal double Wechselschwelle => _wechsel;
 
     internal double Rueckkehr { get; }
+    internal double OffeneSchwelle { get; }
 
     internal bool ImPlan(string comp, string unit) => _comps.TryGetValue(comp, out var c) && c.Menge.Contains(unit);
 
@@ -482,6 +484,8 @@ public sealed class Engine
         string zug = lv == 10 && stage >= 5 ? gold >= 2 ? "ROLLEN" : "SPAREN"
             : pl >= .5 && pr >= _rollschwelle && gold - xg >= 10 ? "LEVEL_ROLLEN"
             : pr >= _rollschwelle && pr >= pl * .8 ? "ROLLEN" : pl >= .5 ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
+        if (spaet && zug == "LEVEL" && gold - xg >= 10) zug = "LEVEL_ROLLEN";
+        else if (spaet && gold >= 20 && zug is "SPAREN" or "XP_TEIL") zug = "ROLLEN";
         string? pyke = x.Gewichte.Select(g => g.Unit).FirstOrDefault(_goldziel.ContainsKey);
         int pz = pyke is null ? 0 : _goldziel[pyke];
         bool pyke85 = pyke is not null && lv == _frei.GetValueOrDefault(pyke) && stage >= 3 && hp > 20 && st.Kopien.GetValueOrDefault(pyke) + st.Gesehen.GetValueOrDefault(pyke) == 0
@@ -491,6 +495,7 @@ public sealed class Engine
         bool lr = zug == "LEVEL_ROLLEN";
         int boden = Untergrenze(lr ? lv + 1 : lv, hp, lr ? gold - xg : gold);
         if (hab >= will) will = hk <= 3 ? 9 : hab;
+        int stern = will == 9 ? 3 : 2;
         int aus = Math.Max(0, gold - boden);
         double? tf = lv is >= 2 and <= 10 && hk is >= 1 and <= 5 && will > hab ? Treffer(lv, hk, hab, will, aus) : null;
         double? tn = tf is not null && lv < 10 && xg <= gold ? Treffer(lv + 1, hk, hab, will, Math.Max(0, aus - xg)) : null;
@@ -514,7 +519,7 @@ public sealed class Engine
         }
         if (serie >= 3) M("siegesserie", .5 + .05 * Math.Min(serie, 6), "LEVEL", ("zahl", serie));
         if (serie <= -3) M("niederlagenserie", .5 + .05 * Math.Min(-serie, 6), "SPAREN", ("zahl", -serie));
-        if (spaet) M("letzte_chance", .6, "ROLLEN", ("hp", hp));
+        if (spaet) M("letzte_chance", .9, "ROLLEN", ("hp", hp));
         int? fig = st.Figuren;
         double summe = Summe(Geordnet(st.Brett).Select(x => x.Value));
         bool sicher = st.Brett.Count > 0 && Math.Abs(summe - (fig is int ff && ff != 0 ? ff : lv)) <= 1.5;
@@ -525,9 +530,9 @@ public sealed class Engine
         else if (sicher && stage >= 4 && hk != 0)
             M("carry_fehlt", .7, hk is >= 1 and <= 5 && lv is >= 2 and <= 10 && Chancen[lv][hk - 1] >= 10 ? "ROLLEN" : "LEVEL", ("unit", h));
         if (tf is not null && Chancen[lv][hk - 1] == 0) M("odds_null", .8, "LEVEL", ("unit", h), ("level", lv));
-        if (tf is double a && a >= .5 && aus >= 10) M("treffer_hoch", .5 + .4 * a, "ROLLEN", ("unit", h), ("chance", (int)Math.Round(a * 100)), ("gold", aus));
-        if (tf is double b2 && b2 < .25 && aus >= 20) M("treffer_tief", .6, "SPAREN", ("unit", h), ("chance", (int)Math.Round(b2 * 100)), ("gold", aus));
-        if (tn is double n2 && n2 > tf + .05) M("level_vor_roll", .7, "LEVEL", ("unit", h), ("jetzt", (int)Math.Round(tf!.Value * 100)), ("danach", (int)Math.Round(n2 * 100)));
+        if (tf is double a && a >= .5 && aus >= 10) M("treffer_hoch", .5 + .4 * a, "ROLLEN", ("unit", h), ("chance", (int)Math.Round(a * 100)), ("gold", aus), ("stern", stern));
+        if (tf is double b2 && b2 < .25 && aus >= 20) M("treffer_tief", .6, "SPAREN", ("unit", h), ("chance", (int)Math.Round(b2 * 100)), ("gold", aus), ("stern", stern));
+        if (tn is double n2 && n2 > tf + .05) M("level_vor_roll", .7, "LEVEL", ("unit", h), ("jetzt", (int)Math.Round(tf!.Value * 100)), ("danach", (int)Math.Round(n2 * 100)), ("stern", stern));
         if (p[top] >= .45 && stage >= 3 && top == plan) M("richtung_klar", .5 + .4 * p[top], halten ? "BLEIBEN" : "WECHSELN", ("comp", top));
         if (p[top] < .2) M("richtung_offen", .6, "OFFEN", ("comp", ko.Take(3).Select(c => c.Comp).ToList()));
         if (!halten) M("richtung_dreht", .9, "WECHSELN", ("von", aktuell), ("nach", top));

@@ -106,7 +106,7 @@ struct EngineModell: Decodable {
     let tabelle: [String: Schnitt]
     let faelle: [[Int]]
     let goldziel: [String: Int]
-    let wechsel, zurueck, rollschwelle: Double
+    let wechsel, zurueck, offen, rollschwelle: Double
 }
 
 struct EngineComp: Decodable {
@@ -467,6 +467,8 @@ struct Engine {
         else if pl >= 0.5 { zug = .level }
         else if px >= 0.5 && teil >= 1 { zug = .xpTeil }
         else { zug = .sparen }
+        if spaet && zug == .level && gold - xg >= 10 { zug = .levelRollen }
+        else if spaet && (zug == .sparen || zug == .xpTeil) && gold >= 20 { zug = .rollen }
         let pyke = P.gew.first { modell.goldziel[$0.unit] != nil }?.unit
         let pz = pyke.flatMap { modell.goldziel[$0] } ?? 0
         let pyke85 = pyke.map { u in
@@ -478,6 +480,7 @@ struct Engine {
         var will = ziel(plan, h)
         let boden = Self.untergrenze(zug == .levelRollen ? lv + 1 : lv, hp, zug == .levelRollen ? gold - xg : gold)
         if hab >= will { will = hk <= 3 ? 9 : hab }
+        let stern = EngineWert.zahl(will == 9 ? 3 : 2)
         let aus = max(0, gold - boden)
         let tf: Double? = (2...10).contains(lv) && Self.pool[hk] != nil && will > hab ? treffer(level: lv, kosten: hk, habe: hab, will: will, gold: aus) : nil
         let tn: Double? = tf != nil && lv < 10 && xg <= gold ? treffer(level: lv + 1, kosten: hk, habe: hab, will: will, gold: max(0, aus - xg)) : nil
@@ -501,7 +504,7 @@ struct Engine {
         }
         if serie >= 3 { m("siegesserie", 0.5 + 0.05 * Double(min(serie, 6)), "LEVEL", ["zahl": .zahl(serie)]) }
         if serie <= -3 { m("niederlagenserie", 0.5 + 0.05 * Double(min(-serie, 6)), "SPAREN", ["zahl": .zahl(-serie)]) }
-        if spaet { m("letzte_chance", 0.6, "ROLLEN", ["hp": .zahl(hp)]) }
+        if spaet { m("letzte_chance", 0.9, "ROLLEN", ["hp": .zahl(hp)]) }
         let fig = st.figuren.flatMap { $0 == 0 ? nil : $0 }
         let summe = Self.summe(st.brett.values)
         let sicher = !st.brett.isEmpty && abs(summe - Double(fig ?? lv)) <= 1.5
@@ -515,9 +518,9 @@ struct Engine {
             m("carry_fehlt", 0.7, chance ? "ROLLEN" : "LEVEL", ["unit": .text(h)])
         }
         if tf != nil && Self.odds[lv]![hk - 1] == 0 { m("odds_null", 0.8, "LEVEL", ["unit": .text(h), "level": .zahl(lv)]) }
-        if let tf, tf >= 0.5, aus >= 10 { m("treffer_hoch", 0.5 + 0.4 * tf, "ROLLEN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus)]) }
-        if let tf, tf < 0.25, aus >= 20 { m("treffer_tief", 0.6, "SPAREN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus)]) }
-        if let tn, let tf, tn > tf + 0.05 { m("level_vor_roll", 0.7, "LEVEL", ["unit": .text(h), "jetzt": .zahl(prozent(tf)), "danach": .zahl(prozent(tn))]) }
+        if let tf, tf >= 0.5, aus >= 10 { m("treffer_hoch", 0.5 + 0.4 * tf, "ROLLEN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus), "stern": stern]) }
+        if let tf, tf < 0.25, aus >= 20 { m("treffer_tief", 0.6, "SPAREN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus), "stern": stern]) }
+        if let tn, let tf, tn > tf + 0.05 { m("level_vor_roll", 0.7, "LEVEL", ["unit": .text(h), "jetzt": .zahl(prozent(tf)), "danach": .zahl(prozent(tn)), "stern": stern]) }
         if p[top]! >= 0.45 && stage >= 3 && top == plan { m("richtung_klar", 0.5 + 0.4 * p[top]!, halten ? "BLEIBEN" : "WECHSELN", ["comp": .text(top)]) }
         if p[top]! < 0.2 { m("richtung_offen", 0.6, "OFFEN", ["comp": .liste(ko.prefix(3).map(\.name))]) }
         if !halten { m("richtung_dreht", 0.9, "WECHSELN", ["von": .text(aktuell), "nach": .text(top)]) }

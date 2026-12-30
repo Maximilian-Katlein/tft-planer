@@ -9,8 +9,9 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Built from real games.** The engine is based on 146 recorded games of five top players in Set 19, with 3,225 measured situations. On games it had not seen it makes the same leveling decision as the player in 88 of 100 cases. From round 4-5 on it names the final comp in 94 of 100 cases.
 - **50 comps instead of 6.** The engine compares your units, traits, items and augments with 50 comps. In stage 2 it shows three directions with their chances instead of forcing one. Click a direction to lock it, click again to release it.
 - **It says why.** The card gives the reasons with numbers, for example your chance to hit a unit before your gold runs out, and how often top players did the same in similar spots.
-- **It stays calm.** One unclear picture of your board does not change the direction. A switch needs a clear lead or two rounds that point the same way, and going back to a comp you left needs even more. We replayed 21 full games through the app to tune this.
+- **It stays calm.** One unclear picture of your board does not change the direction. In stage 2 it follows your units quickly. From stage 3 on a switch needs a clear lead or two rounds that point the same way, and going back to a comp you left needs even more. We replayed 21 full games through the app to tune this.
 - **It holds a plan for the round.** While you roll or buy XP the card counts down and stops at the right gold. It only changes its mind for a real reason, such as lost health.
+- **It spends when the next fight can be your last.** From stage 5 on, with 20 health or less and at least 20 gold, it tells you to roll instead of saving. This is a fixed rule, not something measured.
 - **Works without an AI account.** With an AI connected, Engine also marks units to sell and names who carries which item. The AI cannot change the engine's decision.
 
 ### Fixed

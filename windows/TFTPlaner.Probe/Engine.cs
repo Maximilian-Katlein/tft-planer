@@ -20,10 +20,10 @@ public static partial class Program
     {
         ["offen"] = new("2-1", Draven, 4, 12, 100, "2/10", 2, ["Kennen", "Draven", "Gnar", "Taric", "Ekko"]),
         ["sparen"] = new("3-3", Draven, 6, 34, 82, "4/36", 4, Laden),
-        ["level"] = new("3-5", Draven, 6, 66, 74, "10/36", 4, Laden),
+        ["level"] = new("3-5", Draven, 6, 82, 74, "10/36", 4, Laden),
         ["rollen"] = new("4-1", Draven, 6, 62, 74, "10/36", 4, Laden),
-        ["wechsel"] = new("5-1", Qiyana, 7, 52, 34, "20/60", -4, Wechselladen),
-        ["weiter"] = new("5-2", Qiyana, 7, 40, 30, "24/60", -5, Wechselladen)
+        ["wechsel"] = new("5-1", Qiyana, 7, 52, 18, "4/60", -4, Wechselladen),
+        ["weiter"] = new("5-2", Qiyana, 7, 40, 14, "8/60", -5, Wechselladen)
     };
 
     private static Szene Engineszene(DataStore store, Enginelage l)
@@ -86,7 +86,7 @@ public static partial class Program
             await KartenAsync(ziel, state, "rollen", "Richtungen", "Directions");
 
             spiel.StandardInput.WriteLine("engine wechsel");
-            await EnginerundeAsync(state, "wechsel", "SPAREN");
+            await EnginerundeAsync(state, "wechsel", "ROLLEN");
             await BretttafelAsync(state, "wechsel");
             await EnginerundeAsync(state, "wechsel", "ROLLEN");
             Soll(state.Comp.Quelle == Qiyana && state.Rat?.Pivot.Empfohlen == true, $"Die Engine wechselt mit Tafel: {state.Comp.Name}, {state.Rat?.Pivot.Grund}");

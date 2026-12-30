@@ -79,12 +79,13 @@ struct EngineVerlauf {
         } else if let c = comp, p[c] != nil {
             aktuell = c
             if top != c, gewechselt != r {
+                let frueh = r.stage == 2, schwelle = frueh ? engine.modell.offen : engine.modell.wechsel
                 let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = (bonus[c] ?? 0) <= -1
                 let gewuenscht = wunsch.map { $0.comp == top && $0.runde != r } ?? false
-                if vor >= 0.3 || gesperrt || (vor >= engine.modell.wechsel && (erst || gewuenscht)) {
+                if vor >= 0.3 || gesperrt || (vor >= schwelle && (erst || frueh || gewuenscht)) {
                     aktuell = top
                     wunsch = nil
-                } else if vor >= engine.modell.wechsel {
+                } else if vor >= schwelle {
                     if wunsch?.comp != top { wunsch = (top, r) }
                 } else {
                     wunsch = nil

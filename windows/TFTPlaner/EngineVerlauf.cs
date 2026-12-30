@@ -56,10 +56,12 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
         else if (_comp is null || !p.ContainsKey(_comp)) (_comp, _erbe) = (top, st.Brett.Count == 0);
         else if (top != _comp && _gewechselt != r)
         {
+            bool frueh = r.Stage == 2;
+            double schwelle = frueh ? engine.OffeneSchwelle : engine.Wechselschwelle;
             double vor = p[top] - p[_comp] - (_verlassen.Contains(top) ? engine.Rueckkehr : 0);
             bool gesperrt = (bonus?.GetValueOrDefault(_comp) ?? 0) <= -1;
-            if (vor >= .3 || gesperrt || vor >= engine.Wechselschwelle && (erst || _wunsch is { } w && w.Comp == top && w.Runde != r)) (_comp, _wunsch) = (top, null);
-            else if (vor >= engine.Wechselschwelle)
+            if (vor >= .3 || gesperrt || vor >= schwelle && (erst || frueh || _wunsch is { } w && w.Comp == top && w.Runde != r)) (_comp, _wunsch) = (top, null);
+            else if (vor >= schwelle)
             {
                 if (_wunsch is not { } offen || offen.Comp != top) _wunsch = (top, r);
             }
