@@ -232,13 +232,39 @@ public sealed class AppState : INotifyPropertyChanged
 
     private FigurenStand? _figuren;
     private List<int> _figurenNeu = [];
+    private BrettGedaechtnis _brett = new();
+
+    public BrettKenntnis? BrettKenntnis => _brett.Kenntnis;
+
+    public void MerkeBrett(TraitLesung? lesung, bool eigen)
+    {
+        if (lesung is null || Runde is not { } runde || (OcrStand?.Level ?? Rat?.Level) is not int level) return;
+        var vorher = _brett.Kenntnis;
+        bool emblem = (ItemLage?.Traeger ?? []).Any(t => t.Bankplatz is null && t.Items.Any(Store.Items.IstEmblem));
+        var wissen = new BrettWissen(_einkauf.Kopien, (ItemLage?.Traeger ?? []).Where(t => t.Sicher).Select(t => t.Unit).OfType<string>().ToList(), _einkauf.Gesehen, emblem);
+        _brett.Neu(lesung, level, runde, Environment.TickCount64 / 1000.0, eigen, wissen, Store.Traits, Store.Strategie.Units.ToDictionary(u => u.Key, u => u.Value.Kosten));
+        if (ReferenceEquals(vorher, _brett.Kenntnis)) return;
+        OnPropertyChanged(nameof(BrettKenntnis));
+        RefreshOverlays();
+    }
+
+    private async Task<TraitLesung?> LiesTraitsAsync(System.Drawing.Bitmap tafel, Pixelbild img)
+    {
+        try
+        {
+            var inhalt = SpielFeld.Inhalt(img.Width, img.Height);
+            var zeilen = await ScreenService.RecognizeTraitsAsync(tafel, img.Width, img.Height, inhalt);
+            return Store.TraitLeser.Lies(img, inhalt, zeilen, Store.Traits);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { return null; }
+    }
 
     public BrettLage? BrettLage
     {
         get
         {
             if (Runde is not { } runde || (OcrStand?.Level ?? Rat?.Level) is not int level) return null;
-            return BrettPlaner.Lage(new BrettFrage(Comp, PhaseIndex, runde, level, OcrStand?.Gold, BrettPlaner.Bestand(ItemLage, _einkauf.Kopien), BrettPlaner.Frisch(_figuren, runde),
+            return BrettPlaner.Lage(new BrettFrage(Comp, PhaseIndex, runde, level, OcrStand?.Gold, BrettPlaner.Bestand(ItemLage, _einkauf.Kopien, _brett.Sicher(runde)), BrettPlaner.Frisch(_figuren, runde),
                 OcrStand?.ShopAlle ?? [], _einkauf.Gesehen.ToList(), ItemLage, Serie), Store);
         }
     }
@@ -666,20 +692,26 @@ public sealed class AppState : INotifyPropertyChanged
             var region = CurrentRegion;
             var comp = Comp;
             bool faellig = Partien.BildFaellig(comp), spaet = Partien.Aktive?.Stage >= 3, erwartet = Partien.PlatzErwartet;
-            (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items, Pixelbild? Bild) hit = default;
+            (bool Da, int? Platz, byte[]? Jpg, ItemStand? Items, Pixelbild? Bild, TraitLesung? Traits) hit = default;
             try
             {
-                hit = await Task.Run<(bool, int?, byte[]?, ItemStand?, Pixelbild?)>(async () =>
+                hit = await Task.Run<(bool, int?, byte[]?, ItemStand?, Pixelbild?, TraitLesung?)>(async () =>
                 {
                     using var bild = await GameWindow.CaptureAsync(region, ScreenService);
-                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null, null);
+                    if (bild is null || ScreenService.IsBlack(bild.Bild)) return (false, null, null, null, null, null);
                     var img = ScreenService.ToImage(bild.Bild);
                     var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
                     int? platz = spaet && _platzTakt.Faellig(items?.ImSpiel, erwartet) ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
                     var jpg = platz is null && !faellig ? null : ScreenService.EncodeJpeg(img);
                     bool ruhig = items is { ImSpiel: true, Kampf: false };
+                    TraitLesung? traits = null;
+                    if (ruhig && rundeImBild is not null)
+                    {
+                        using var tafel = ScreenService.Tafel(bild.Bild, SpielFeld.Inhalt(img.Width, img.Height));
+                        if (tafel is not null) traits = await LiesTraitsAsync(tafel, img);
+                    }
                     if (!ruhig) img.Dispose();
-                    return (true, platz, jpg, items, ruhig ? img : null);
+                    return (true, platz, jpg, items, ruhig ? img : null, traits);
                 }, ct);
             }
             catch (Exception e) when (IsCaptureError(e)) { }
@@ -694,6 +726,7 @@ public sealed class AppState : INotifyPropertyChanged
             Partien.Gesehen();
             if (VideoAktiv && Rekorder.Id is not null && GameWindow.FindWindow() is { } spiel) _ = FilmeAsync(spiel.Handle, spiel.Pid);
             MerkeItems(hit.Items);
+            if (rundeImBild == Runde) MerkeBrett(hit.Traits, true);
             if (hit.Items is not null)
             {
                 Rekorder.Items(ItemLage);
@@ -1021,6 +1054,8 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _brett = new();
+        OnPropertyChanged(nameof(BrettKenntnis));
         _figuren = null;
         _figurenNeu = [];
         Serie = null;
@@ -1183,6 +1218,8 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _brett = new();
+        OnPropertyChanged(nameof(BrettKenntnis));
         _figuren = null;
         _figurenNeu = [];
         Serie = null;
@@ -1448,8 +1485,10 @@ public sealed class AppState : INotifyPropertyChanged
                 using var img = ScreenService.ToImage(bild.Bild);
                 var jpegLauf = Task.Run(() => Convert.ToBase64String(ScreenService.EncodeJpeg(img)));
                 var itemLauf = Task.Run(() => Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height)));
+                using var tafel = ScreenService.Tafel(bild.Bild, SpielFeld.Inhalt(img.Width, img.Height));
+                var tafelLauf = tafel is null ? Task.FromResult<TraitLesung?>(null) : Task.Run(() => LiesTraitsAsync(tafel, img));
                 var serieLauf = ScreenService.RecognizeStreakAsync(bild.Bild, img);
-                await Task.WhenAll(jpegLauf, itemLauf, serieLauf);
+                await Task.WhenAll(jpegLauf, itemLauf, serieLauf, tafelLauf);
                 var (jpgB64, items, serie) = (jpegLauf.Result, itemLauf.Result, serieLauf.Result);
                 var aufnahme = Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height));
                 using var streifen = aufnahme?.Streifen;
@@ -1465,6 +1504,7 @@ public sealed class AppState : INotifyPropertyChanged
                     _ratShopOffen = true;
                     MerkeItems(items);
                     MerkeFiguren(items, true);
+                    MerkeBrett(tafelLauf.Result, items is { ImSpiel: true, Kampf: false });
                     if (OcrStand is not null) MerkeSerie(serie);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);

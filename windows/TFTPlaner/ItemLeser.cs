@@ -22,6 +22,7 @@ public sealed class ItemBuch(List<ItemEintrag> alle)
     public string Name(string bild) => _nach.GetValueOrDefault(bild)?.Name ?? bild;
     public string Namen(IEnumerable<string> bilder) => string.Join(", ", bilder.Select(Name));
     public string ZaehltAls(string bild) => _nach.GetValueOrDefault(bild)?.Stamm ?? bild;
+    public bool IstEmblem(string bild) => _nach.GetValueOrDefault(bild)?.Art == "emblem";
     public bool IstWerkzeug(string bild) => _nach.GetValueOrDefault(bild)?.Art == "werkzeug";
     public bool IstKomponente(string bild) => _nach.GetValueOrDefault(bild)?.Art == "komponente";
 
