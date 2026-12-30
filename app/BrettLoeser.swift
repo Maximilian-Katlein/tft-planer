@@ -40,37 +40,39 @@ enum BrettLoeser {
         }
     }
 
-    static func loese(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int]) -> BrettLoesung? {
-        let bekannt = traits.filter { buch.traits[$0.name] != nil }.sorted { $0.name < $1.name }
+    static func loese(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int], figuren: Int? = nil) -> BrettLoesung? {
+        let zaehlbar = buch.brettTraits, eindeutig = buch.eindeutig
+        let bekannt = traits.filter { zaehlbar[$0.name] != nil }.sorted { $0.name < $1.name }
         guard !bekannt.isEmpty, level > 0 else { return nil }
-        if let l = suche(bekannt, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, grenze: hoechstens) { return l }
+        if let l = suche(bekannt, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, figuren: figuren, grenze: hoechstens) { return l }
         var beste: BrettLoesung?
         for (i, t) in bekannt.enumerated() {
-            guard let z = t.zahl, z >= 2 else { continue }
+            guard let z = t.zahl, z >= 2, eindeutig[t.name] == nil else { continue }
             var weniger = bekannt
             weniger[i] = TraitStand(name: t.name, aktiv: t.aktiv, zahl: z - 1)
-            guard var l = suche(weniger, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, grenze: mitEmblem), l.punkte > (beste?.punkte ?? -.infinity) + 1e-9 else { continue }
+            guard var l = suche(weniger, level: level, mehr: mehr, vor: vor, buch: buch, kosten: kosten, figuren: figuren, grenze: mitEmblem), l.punkte > (beste?.punkte ?? -.infinity) + 1e-9 else { continue }
             l.emblem = t.name
             beste = l
         }
         return beste
     }
 
-    private static func suche(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int], grenze: Int) -> BrettLoesung? {
-        let namen = buch.traits.keys.sorted()
+    private static func suche(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int], figuren: Int?, grenze: Int) -> BrettLoesung? {
+        let zaehlbar = buch.brettTraits, brett = buch.brettUnits, frei = Freischalt.fuer(buch.patch)
+        let namen = zaehlbar.keys.sorted()
         let nr = Dictionary(uniqueKeysWithValues: namen.enumerated().map { ($1, $0) })
         var unten = [Int](repeating: 0, count: namen.count), oben = [Int](repeating: 1, count: namen.count)
         var sichtbar = [Bool](repeating: false, count: namen.count)
         for t in traits {
-            let i = nr[t.name]!, min = buch.traits[t.name]!
+            let i = nr[t.name]!, min = zaehlbar[t.name]!
             sichtbar[i] = true
             unten[i] = t.zahl ?? 1
             oben[i] = t.zahl ?? (t.aktiv ? min + 3 : min + 1)
         }
         let limit = level < 7 ? 2 + level / 2 : level < 8 ? 5 : 9
         var units: [String] = [], eigene: [[Int]] = []
-        for u in buch.units.keys.sorted() {
-            guard let preis = kosten[u], let t = buch.units[u], !t.isEmpty, preis <= limit || vor[u] != nil else { continue }
+        for u in brett.keys.sorted() {
+            guard let preis = kosten[u], let t = brett[u], !t.isEmpty, preis <= limit || vor[u] != nil, frei[u]?.level ?? 0 <= level else { continue }
             let ids = t.compactMap { nr[$0] }
             guard mehr || ids.allSatisfy({ sichtbar[$0] }) else { continue }
             units.append(u)
@@ -117,15 +119,18 @@ enum BrettLoeser {
         geh(0)
         guard !funde.isEmpty else { return nil }
 
-        let punkte = funde.map { s in s.reduce(0.0) { $0 + wert[$1] } - 0.7 * Double(abs(s.count - level)) }
+        let soll = figuren.flatMap { $0 > 0 ? $0 : nil }
+        let strafe = soll == nil ? 0.7 : 1.1
+        let ziel = soll ?? level
+        let punkte = funde.map { s in Engine.summe(s.map { wert[$0] }) - strafe * Double(abs(s.count - ziel)) }
         var beste = 0
         for i in funde.indices.dropFirst() {
             if punkte[i] > punkte[beste] + 1e-9 || abs(punkte[i] - punkte[beste]) <= 1e-9 && funde[i].lexicographicallyPrecedes(funde[beste]) { beste = i }
         }
-        var summe = 0.0, je = [Double](repeating: 0, count: units.count)
-        for (i, s) in funde.enumerated() {
-            let g = exp(punkte[i] - punkte[beste])
-            summe += g
+        let gewichte = punkte.map { exp($0 - punkte[beste]) }
+        let summe = Engine.summe(gewichte)
+        var je = [Double](repeating: 0, count: units.count)
+        for (s, g) in zip(funde, gewichte) {
             for u in s { je[u] += g }
         }
         var anteile: [String: Double] = [:]
@@ -171,9 +176,9 @@ struct BrettGedaechtnis {
         return k.sicher
     }
 
-    mutating func neu(_ l: TraitLesung, level: Int, runde: Runde, zeit: Double, eigen: Bool, wissen: BrettWissen, buch: TraitBuch, kosten: [String: Int]) {
+    mutating func neu(_ l: TraitLesung, level: Int, runde: Runde, zeit: Double, eigen: Bool, wissen: BrettWissen, buch: TraitBuch, kosten: [String: Int], figuren: Int? = nil) {
         guard eigen, l.vollstaendig, !l.traits.isEmpty,
-              let s = BrettLoeser.loese(BrettLoeser.ohne(wissen.embleme, l.traits), level: level, mehr: l.mehr, vor: wissen.vor(zuletzt: kenntnis?.sicher ?? []), buch: buch, kosten: kosten) else { return }
+              let s = BrettLoeser.loese(BrettLoeser.ohne(wissen.embleme, l.traits), level: level, mehr: l.mehr, vor: wissen.vor(zuletzt: kenntnis?.sicher ?? []), buch: buch, kosten: kosten, figuren: figuren) else { return }
         let neu = Set(s.units), alt = Set(kenntnis?.beste ?? [])
         let nah = kenntnis.map { $0.traits == l.traits && $0.mehr == l.mehr || max(neu.subtracting(alt).count, alt.subtracting(neu).count) <= 3 } ?? false
         if !nah {

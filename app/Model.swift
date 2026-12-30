@@ -625,6 +625,18 @@ struct HudStand: Hashable {
     let gold: Int?
     let shopNamen: [String]
     var shopAlle: [String] = []
+    var xp: Int? = nil
+
+    static func == (a: HudStand, b: HudStand) -> Bool {
+        (a.level, a.gold) == (b.level, b.gold) && a.shopNamen == b.shopNamen && a.shopAlle == b.shopAlle
+    }
+
+    func hash(into h: inout Hasher) {
+        h.combine(level)
+        h.combine(gold)
+        h.combine(shopNamen)
+        h.combine(shopAlle)
+    }
 
     var vollstaendig: Bool { level != nil && gold != nil }
 
@@ -637,7 +649,7 @@ struct HudStand: Hashable {
         let keys = zeilen.compactMap { Bank.championKey($0) ?? Bank.championKey($0.replacingOccurrences(of: #"[^A-Za-z]+\d*$"#, with: "", options: .regularExpression)) }
         let bekannt = Set(shopNamen.compactMap { Daten.unit(fuer: $0)?.bild })
         let neu = Set(keys).subtracting(bekannt).sorted().compactMap { Daten.unit(fuer: $0)?.name }
-        return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted())
+        return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted(), xp: xp)
     }
 
     var kurz: String? {
@@ -667,6 +679,18 @@ enum ShopAbgleich {
     private static func goldZahl(_ text: String) -> Int? {
         guard let m = text.firstMatch(of: /^([0-9]{1,3})g?$/), let g = Int(m.1), (0...250).contains(g) else { return nil }
         return g
+    }
+
+    private static func xpStand(_ zeilen: [HudZeile], level: Int) -> Int? {
+        guard (2..<Engine.xps.count).contains(level) else { return nil }
+        let marke = zeilen.first { $0.text.contains(/(?i)(?:lvl?|level|stufe)\.?\s*[0-9]/) }
+        for z in zeilen {
+            if let a = z.x, let b = marke?.x, a < b { continue }
+            for m in z.text.matches(of: /([0-9]{1,2}) ?\/ ?([0-9]{1,2})/) {
+                if let ist = Int(m.1), let soll = Int(m.2), soll == Engine.xps[level], ist < soll { return ist }
+            }
+        }
+        return nil
     }
 
     static func erkenneHud(aus zeilen: [HudZeile]) -> HudStand {
@@ -701,7 +725,7 @@ enum ShopAbgleich {
                 }
             }
         }
-        return HudStand(level: level, gold: gold, shopNamen: shop)
+        return HudStand(level: level, gold: gold, shopNamen: shop, xp: level.flatMap { xpStand(zeilen, level: $0) })
     }
 
     static func treffer(im hud: HudStand, fuer comp: Comp, phaseIndex: Int) -> [UnitInfo] {

@@ -97,7 +97,7 @@ enum TraitLeser {
     private static func finde(_ name: String, _ buch: TraitBuch) -> (name: String?, naehe: Double) {
         let k = schluessel(name)
         var beste: (String?, Double) = (nil, 0)
-        for t in buch.traits.keys.sorted() {
+        for t in Set(buch.traits.keys).union((buch.einzeln ?? [:]).keys).sorted() {
             let z = schluessel(t)
             if z == k { return (t, 1) }
             let n = aehnlich(k, z)
@@ -150,6 +150,11 @@ enum TraitLeser {
         }
         var traits: [String: TraitStand] = [:]
         for n in namen {
+            if let t = n.trait, buch.einzeln?[t] != nil {
+                let name = TraitBuch.stufennamen[t] ?? t
+                traits[name] = TraitStand(name: name, aktiv: true, zahl: 1)
+                continue
+            }
             guard let t = n.trait, traits[t] == nil, let min = buch.traits[t] else { continue }
             let y = n.z.mitte
             let darunter = rest.filter { $0.links >= 104 && $0.mitte - y >= 12 && $0.mitte - y <= 27 }.sorted { $0.links < $1.links }.map(\.text).joined()

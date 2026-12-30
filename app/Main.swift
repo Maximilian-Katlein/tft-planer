@@ -1187,7 +1187,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard let runde, let level = ocrStand?.level ?? rat?.level else { return }
         let embleme = BrettLoeser.embleme((itemLage?.traeger ?? []).filter { $0.bankplatz == nil }.map(\.items), TraitLeser.embleme)
         let wissen = BrettWissen(kopien: einkauf.kopien, traeger: (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit), gesehen: einkauf.gesehen, embleme: embleme)
-        brettGedaechtnis.neu(lesung, level: level, runde: runde, zeit: zeit, eigen: eigen, wissen: wissen, buch: Traits.buch, kosten: StrategieBasis.basis.units.mapValues(\.kosten))
+        let zahl = figuren.flatMap { $0.runde == runde ? min($0.sterne.count, level + 1) : nil }.flatMap { $0 >= level - 2 ? $0 : nil }
+        brettGedaechtnis.neu(lesung, level: level, runde: runde, zeit: zeit, eigen: eigen, wissen: wissen, buch: Traits.buch, kosten: StrategieBasis.basis.units.mapValues(\.kosten), figuren: zahl)
     }
 
     func merkeItems(_ s: ItemStand) {
