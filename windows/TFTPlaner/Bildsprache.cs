@@ -3,14 +3,15 @@ using System.Text.RegularExpressions;
 
 namespace TFTPlaner;
 
-public enum AblaufArt { Kaufen, Rollen, Level, Sparen, Suchen, Stellen, Verkaufen, Scouten }
+public enum AblaufArt { Kaufen, Rollen, Level, Sparen, Suchen, Stellen, Verkaufen, Scouten, Xp }
 
 public sealed record AblaufSchritt(AblaufArt Art, UnitInfo? Unit = null, int? Zahl = null, string? Runde = null)
 {
-    public static AblaufSchritt? Parse(string text, DataStore store)
+    public static AblaufSchritt? Parse(string text, DataStore store, bool engine = false)
     {
         var teile = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
         if (teile.Count == 0 || !teile[0].All(char.IsLetter) || !Enum.TryParse<AblaufArt>(teile[0], true, out var art)) return null;
+        if (art == AblaufArt.Xp && !engine) return null;
         teile.RemoveAt(0);
         string? runde = null;
         if (teile.LastOrDefault() is { } l && l.StartsWith('@'))
@@ -25,6 +26,7 @@ public sealed record AblaufSchritt(AblaufArt Art, UnitInfo? Unit = null, int? Za
             if (teile.Count != 1 || !int.TryParse(teile[0], out int n)) return null;
             return (art == AblaufArt.Level ? n is >= 2 and <= 10 : n is >= 0 and <= 100) ? new(art, null, n, runde) : null;
         }
+        if (art == AblaufArt.Xp) return teile.Count == 1 && int.TryParse(teile[0], out int mal) && mal is >= 1 and <= 20 ? new(art, null, mal, runde) : null;
         int? sterne = null;
         if (teile.Count > 0 && int.TryParse(teile[^1], out int s))
         {
@@ -43,6 +45,7 @@ public sealed record AblaufSchritt(AblaufArt Art, UnitInfo? Unit = null, int? Za
             AblaufArt.Kaufen => Lang.T($"{name} kaufen", $"Buy {name}", lang),
             AblaufArt.Rollen => Lang.T($"Rollen bis {Zahl}", $"Roll to {Zahl}", lang),
             AblaufArt.Level => $"Level {Zahl}",
+            AblaufArt.Xp => Lang.T($"{Zahl}-mal XP", $"XP {Zahl} times", lang),
             AblaufArt.Sparen => Lang.T($"Sparen bis {Zahl}", $"Save to {Zahl}", lang),
             AblaufArt.Suchen => Lang.T($"{name} suchen", $"Find {name}", lang),
             AblaufArt.Stellen => Lang.T($"{name} aufstellen", $"Field {name}", lang),
@@ -57,27 +60,27 @@ public sealed record ItemZeichen(string Item, UnitInfo? Unit, IReadOnlyList<stri
 
 public static class Bildsprache
 {
-    public static List<AblaufSchritt> Lies(IEnumerable<string> roh, DataStore store) =>
-        roh.Select(t => AblaufSchritt.Parse(t, store)).OfType<AblaufSchritt>().Take(4).ToList();
+    public static List<AblaufSchritt> Lies(IEnumerable<string> roh, DataStore store, bool engine = false) =>
+        roh.Select(t => AblaufSchritt.Parse(t, store, engine)).OfType<AblaufSchritt>().Take(engine ? 5 : 4).ToList();
 
     public static string Notiz(LiveRat rat, DataStore store)
     {
-        var s = string.Join(", dann ", Lies(rat.Ablauf, store).Select(a => a.Text(AppLanguage.De)));
+        var s = string.Join(", dann ", Lies(rat.Ablauf, store, rat.Rechnung is not null).Select(a => a.Text(AppLanguage.De)));
         return s.Length == 0 ? rat.Empfehlung : $"{s}. {rat.Empfehlung}";
     }
 
     public static List<AblaufSchritt> Offen(LiveRat rat, int? level, DataStore store)
     {
-        var schritte = Lies(rat.Ablauf, store).Where(a => !(a.Art == AblaufArt.Level && a.Zahl <= (level ?? rat.Level ?? 0))).ToList();
+        var schritte = Lies(rat.Ablauf, store, rat.Rechnung is not null).Where(a => !(a.Art == AblaufArt.Level && a.Zahl <= (level ?? rat.Level ?? 0))).ToList();
         var gekauft = rat.Kaufen.Select(k => store.FindUnit(k)?.Bild).OfType<string>().ToHashSet();
         while (schritte.FirstOrDefault() is { Runde: null } e)
         {
-            bool imTitel = e.Zahl is int n && rat.Schritt is { } titel && Regex.IsMatch(titel, $"(?<![0-9]){n}(?![0-9])");
+            bool imTitel = e.Zahl is int n && (rat.Rechnung?.Titel ?? rat.Schritt) is { } titel && Regex.IsMatch(titel, $"(?<![0-9]){n}(?![0-9])");
             bool doppelt = e.Art switch
             {
                 AblaufArt.Kaufen => gekauft.Contains(e.Unit!.Bild),
                 AblaufArt.Rollen => rat.Aktion == LiveAktion.Rollen && imTitel,
-                AblaufArt.Level => rat.Aktion == LiveAktion.Leveln && imTitel,
+                AblaufArt.Level or AblaufArt.Xp => rat.Aktion == LiveAktion.Leveln && imTitel,
                 AblaufArt.Sparen => rat.Aktion == LiveAktion.Halten && imTitel,
                 _ => false
             };

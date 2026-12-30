@@ -1,0 +1,169 @@
+using System.Text.Json;
+
+namespace TFTPlaner;
+
+public sealed record EngineKauf(UnitInfo Unit, string? Zusatz, bool Jetzt);
+
+public sealed record EngineRichtung(int Index, UnitInfo? Carry, string Name, double Anteil, bool Fest);
+
+public sealed record EngineAnsicht(string Titel, IReadOnlyList<EngineKauf> Kaeufe, IReadOnlyList<string> Gruende, string? Beleg, IReadOnlyList<EngineRichtung> Richtungen, bool Offen);
+
+public sealed record EngineKontext(DataStore Store, EngineTexte Texte, AppLanguage Sprache, int CompIndex, bool Fest);
+
+public static class EngineRat
+{
+    private const int BelegAb = 12;
+    private const int MaxKaeufe = 3;
+
+    public static LiveRat Baue(VerlaufRat r, EngineLage lage, int? hp, string? von, EngineKontext k)
+    {
+        var comps = k.Store.Plan.Comps;
+        var zug = k.Texte.Zug(r.Zug, r.Boden, r.Teil, k.Sprache) ?? r.Zug;
+        var jetzt = r.Karten.Where(x => !x.Spaeter).GroupBy(x => x.Unit).Take(MaxKaeufe).ToList();
+        var kaeufe = jetzt.Select(g => new EngineKauf(Unit(g.Key, k.Store), g.Count() > 1 ? $"{g.Count()}×" : null, true)).ToList();
+        foreach (var karte in r.Karten.Where(x => x.Spaeter))
+        {
+            var unit = Unit(karte.Unit, k.Store);
+            if (kaeufe.Any(x => x.Unit.Bild == unit.Bild)) continue;
+            if (unit.Kosten == lage.Gold + 1) kaeufe.Add(new(unit, Lang.T("nach dem Kampf", "after the fight", k.Sprache), false));
+            else if (unit.Kosten <= lage.Gold && r.Zug is "LEVEL" or "LEVEL_ROLLEN" or "XP_TEIL") kaeufe.Add(new(unit, Lang.T("nach dem Leveln", "after leveling", k.Sprache), false));
+        }
+        var gruende = Gruende(r, von is not null, k);
+        var ablauf = kaeufe.Where(x => x.Jetzt).Select(x => $"KAUFEN {x.Unit.Name}").ToList();
+        if (r.Zug is "LEVEL" or "LEVEL_ROLLEN") ablauf.Add($"LEVEL {r.Ziellevel}");
+        if (r.Zug == "XP_TEIL" && r.Teil > 0) ablauf.Add($"XP {r.Teil}");
+        if (r.Zug is "ROLLEN" or "LEVEL_ROLLEN") ablauf.Add($"ROLLEN {r.Boden}");
+        else ablauf.Add($"SPAREN {Sparziel(r, lage, jetzt.SelectMany(g => g).Sum(x => Unit(x.Unit, k.Store).Kosten))}");
+
+        var richtungen = Richtungen(r, k);
+        bool wechsel = von is not null;
+        string grund = wechsel ? Wechselgrund(r, von!, k) : "";
+        var aktion = r.Zug switch
+        {
+            "LEVEL" or "LEVEL_ROLLEN" or "XP_TEIL" => LiveAktion.Leveln,
+            "ROLLEN" => LiveAktion.Rollen,
+            _ => jetzt.Count > 0 ? LiveAktion.Kaufen : LiveAktion.Halten
+        };
+        var ansicht = new EngineAnsicht(r.Zug == "LEVEL" ? $"{zug}, Level {r.Ziellevel}" : zug, kaeufe, gruende, Beleg(r, k), richtungen, lage.Runde.Stage == 2);
+        return new LiveRat(aktion, lage.Runde.Text, lage.Level, lage.Gold, hp, kaeufe.Where(x => x.Jetzt).Select(x => x.Unit.Name).ToList(), string.Join(". ", gruende), null, null, [],
+            new PivotHinweis(wechsel, wechsel ? comps[k.CompIndex].For(k.Sprache).Name : null, grund), wechsel ? k.CompIndex : null, null)
+        {
+            Schritt = zug, Ablauf = ablauf, Rechnung = ansicht
+        };
+    }
+
+    private static UnitInfo Unit(string schluessel, DataStore store) => store.UnitOderStart(schluessel) ?? new UnitInfo(schluessel, schluessel, 1);
+
+    private static int Sparziel(VerlaufRat r, EngineLage lage, int kaeufe)
+    {
+        var ziel = r.Marker.FirstOrDefault(m => m.Id == "gold_ziel");
+        int hoechstens = ziel is null ? 50 : ziel.Werte.TryGetValue("ziel", out var z) ? Convert.ToInt32(z, System.Globalization.CultureInfo.InvariantCulture) : 85;
+        int rest = Math.Max(0, lage.Gold - r.Noch - 4 * r.Teil - kaeufe);
+        return Math.Min(hoechstens, (rest / 10 + 1) * 10);
+    }
+
+    private static string[] Richtung(string zug) => zug switch
+    {
+        "SPAREN" => ["SPAREN"],
+        "LEVEL" or "XP_TEIL" => ["LEVEL"],
+        "ROLLEN" => ["ROLLEN"],
+        "LEVEL_ROLLEN" => ["LEVEL", "ROLLEN"],
+        _ => []
+    };
+
+    public static IReadOnlyList<EngineMarker> Passende(VerlaufRat r, bool wechsel)
+    {
+        var richtungen = Richtung(r.Zug).Concat(wechsel ? ["WECHSELN"] : []).ToHashSet();
+        var passend = r.Marker.Where(m => richtungen.Contains(m.Richtung)).OrderByDescending(m => m.Staerke).Take(2).ToList();
+        return passend.Count > 0 ? passend : r.Marker.Where(m => m.Id is "richtung_klar" or "carry_da").OrderByDescending(m => m.Staerke).Take(2).ToList();
+    }
+
+    private static List<string> Gruende(VerlaufRat r, bool wechsel, EngineKontext k) =>
+        Passende(r, wechsel).Select(m => k.Texte.Satz(m, k.Sprache)).OfType<string>().ToList();
+
+    private static string Wechselgrund(VerlaufRat r, string von, EngineKontext k)
+    {
+        var marker = r.Marker.FirstOrDefault(m => m.Richtung == "WECHSELN" && m.Id == "richtung_dreht")
+            ?? new EngineMarker("richtung_dreht", 0, "WECHSELN", new Dictionary<string, object> { ["nach"] = r.Comp, ["von"] = von });
+        return k.Texte.Satz(marker, k.Sprache) ?? "";
+    }
+
+    public static string? Beleg(VerlaufRat r, EngineKontext k)
+    {
+        if (r.Erledigt || r.Faelle.N < BelegAb || EngineTexte.Anteil(r.Zug, r.Faelle) is not { } a) return null;
+        int prozent = a.Id == "BELEG_ROLL" ? 30 : 50;
+        return a.Zahl * 100 >= prozent * r.Faelle.N ? k.Texte.Beleg(r.Zug, r.Faelle, k.Sprache) : null;
+    }
+
+    private static List<EngineRichtung> Richtungen(VerlaufRat r, EngineKontext k)
+    {
+        var comps = k.Store.Plan.Comps;
+        EngineRichtung? Zeile(string quelle, double anteil)
+        {
+            int i = comps.FindIndex(c => c.Quelle == quelle);
+            if (i < 0) return null;
+            var comp = comps[i].For(k.Sprache);
+            return new EngineRichtung(i, comp.Items.Count > 0 ? comp.Items[0].Unit : null, comp.Name, anteil, k.Fest && quelle == r.Comp);
+        }
+        var liste = r.Kompass.Select(a => Zeile(a.Comp, a.Wert)).OfType<EngineRichtung>().ToList();
+        if (k.Fest && liste.Count > 0 && liste.All(x => !x.Fest) && Zeile(r.Comp, r.Anteil) is { } eigene) liste[^1] = eigene;
+        return liste;
+    }
+
+    public static LiveRat MitKi(LiveRat engine, LiveRat? ki) => ki is null ? engine : engine with
+    {
+        Bank = ki.Bank, Verkaufen = ki.Verkaufen, Traeger = ki.Traeger, Fehlt = ki.Fehlt, ItemsTipp = ki.ItemsTipp, BoardTipp = ki.BoardTipp, Aufstellung = ki.Aufstellung
+    };
+
+    public static bool Gleich(LiveRat? a, LiveRat? b) => ReferenceEquals(a, b) || a is not null && b is not null && JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b);
+}
+
+public sealed class EngineStand
+{
+    private VerlaufRat? _rechnung;
+    private EngineLage? _lage;
+    private int? _hp;
+    private (string Comp, Runde Runde)? _wechsel;
+    private (LiveRat Rat, Runde Runde, string Comp)? _ki;
+
+    public VerlaufRat? Rechnung => _rechnung;
+    public EngineLage? Lage => _lage;
+    public string? Fehler { get; private set; }
+
+    public bool Setze(EngineErgebnis e, bool fest)
+    {
+        var vorher = _rechnung?.Comp;
+        (_rechnung, _lage, _hp) = (e.Rat, e.Anfrage.Lage, e.Anfrage.Hp);
+        if (_wechsel is { } w && w.Runde != e.Anfrage.Lage.Runde) _wechsel = null;
+        if (vorher is null || vorher == e.Rat.Comp) return false;
+        if (fest || e.Rat.Offen)
+        {
+            _wechsel = null;
+            return false;
+        }
+        _wechsel = (vorher, e.Anfrage.Lage.Runde);
+        return true;
+    }
+
+    public void Details(LiveRat ki, Runde runde, string comp)
+    {
+        _ki = (ki, runde, comp);
+        Fehler = null;
+    }
+
+    public void Gescheitert(string fehler) => Fehler = fehler;
+
+    public void Quittiere() => _wechsel = null;
+
+    public LiveRat? Rat(EngineKontext k)
+    {
+        if (_rechnung is not { } r || _lage is not { } lage) return null;
+        var rat = EngineRat.Baue(r, lage, _hp, _wechsel?.Comp, k);
+        return _ki is { } ki && ki.Runde == lage.Runde && ki.Comp == r.Comp ? EngineRat.MitKi(rat, ki.Rat) : rat;
+    }
+
+    public void Vergiss()
+    {
+        (_rechnung, _lage, _hp, _wechsel, _ki, Fehler) = (null, null, null, null, null, null);
+    }
+}

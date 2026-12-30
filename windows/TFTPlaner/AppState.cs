@@ -9,7 +9,7 @@ namespace TFTPlaner;
 
 public enum Seite { Comps, Partien, Analyse }
 
-public sealed class AppState : INotifyPropertyChanged
+public sealed partial class AppState : INotifyPropertyChanged
 {
     public DataStore Store { get; }
     public ScreenService ScreenService { get; }
@@ -119,7 +119,10 @@ public sealed class AppState : INotifyPropertyChanged
         Settings = settings;
         _dispatcher = dispatcher;
 
-        _compIndex = Math.Clamp(settings.CompIndex, 0, Math.Max(0, store.Plan.Comps.Count - 1));
+        _coachStil = CoachStilExtensions.Parse(settings.CoachStil);
+        store.Waehle(_coachStil);
+        var (index, gemerkt) = Planwahl.Lade(settings, store.Plan, MitEngine);
+        _compIndex = index;
         if (!settings.SchriftNeu) { settings.Skala = Math.Max(1.1, settings.Skala); settings.OverlayHeight = Math.Max(385, settings.OverlayHeight); settings.SchriftNeu = true; }
         _skala = Math.Clamp(settings.Skala, OverlayStil.SchriftMin, OverlayStil.SchriftMax);
         _deckkraft = Math.Clamp(settings.Deckkraft, 0, 1);
@@ -133,13 +136,8 @@ public sealed class AppState : INotifyPropertyChanged
         _apiKey = settings.ApiKey ?? "";
         _boardTrapez = settings.BoardTrapez ?? BoardTrapez.Standard();
         _rang = RangExtensions.Parse(settings.Rang);
-        _coachStil = CoachStilExtensions.Parse(settings.CoachStil);
         _metaModell = settings.MetaModell.Equals("sonnet", StringComparison.OrdinalIgnoreCase) ? CoachModell.Sonnet : CoachModell.Opus;
-        if (settings.Wechsel is { } w && w.Gilt(store.Plan.Comps.Count))
-        {
-            _pivot.Lade(w);
-            _compIndex = w.Zu;
-        }
+        if (gemerkt is not null) _pivot.Lade(gemerkt);
         _status = store.PlanErneuert ? Lang.T("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", _language) : Lang.T("Bereit", "Ready", _language);
     }
 
@@ -247,6 +245,7 @@ public sealed class AppState : INotifyPropertyChanged
         if (ReferenceEquals(vorher, _brett.Kenntnis)) return;
         OnPropertyChanged(nameof(BrettKenntnis));
         RefreshOverlays();
+        EngineAnstossen();
     }
 
     private async Task<TraitLesung?> LiesTraitsAsync(System.Drawing.Bitmap tafel, Pixelbild img)
@@ -316,7 +315,7 @@ public sealed class AppState : INotifyPropertyChanged
             {
                 Settings.LiveAktiv = value;
                 Settings.Save();
-                if (value) WarmCoach();
+                if (value) { WarmCoach(); EngineAnstossen(); }
                 else _ = Task.Run(_coach.CoolDown);
                 RefreshOverlays();
                 if (LeisteSichtbar) ZeigeLeisten();
@@ -361,10 +360,13 @@ public sealed class AppState : INotifyPropertyChanged
         get => _coachStil;
         set
         {
-            if (!Set(ref _coachStil, value)) return;
+            if (_coachStil == value) return;
+            if (MitEngine || value == CoachStil.Engine) SchalteCoach(value);
+            else _coachStil = value;
             Settings.CoachStil = value.Key();
             Settings.Save();
             SofortTipp = null;
+            OnPropertyChanged();
             WarmCoach();
         }
     }
@@ -446,7 +448,7 @@ public sealed class AppState : INotifyPropertyChanged
         Analysen.Laufend = p.Id;
         try
         {
-            var (plan, wissen, anbieter, key, rang) = (Store.Plan, Store.Wissen, Provider, ApiKey, Rang);
+            var (plan, wissen, anbieter, key, rang) = (Store.PlanFuer(p.Coach() ?? CoachStil.Normal), Store.Wissen, Provider, ApiKey, Rang);
             await Film.Fertigstellung;
             Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, FilmBilder.Boegen(m, Film.Ordner) ?? Rekorder.BildBogen(m), plan, wissen, anbieter, key, rang)));
         }
@@ -468,6 +470,7 @@ public sealed class AppState : INotifyPropertyChanged
                 Settings.Sprache = value == AppLanguage.En ? "en" : "de";
                 Settings.Save();
                 if (!Laeuft) Status = Lang.T("Bereit", "Ready", value);
+                ZeigeEngineRat();
                 RefreshOverlays();
             }
         }
@@ -593,6 +596,7 @@ public sealed class AppState : INotifyPropertyChanged
         {
             _figuren = new FigurenStand(sterne, runde);
             RefreshOverlays();
+            EngineAnstossen();
         }
         _figurenNeu = sterne;
     }
@@ -604,6 +608,7 @@ public sealed class AppState : INotifyPropertyChanged
         _itemSchluessel = neu;
         OnPropertyChanged(nameof(ItemLage));
         RefreshOverlays();
+        EngineAnstossen();
     }
 
     private void VergissItems()
@@ -799,6 +804,8 @@ public sealed class AppState : INotifyPropertyChanged
             Settings.Save();
             OnPropertyChanged();
             PruefeStart();
+            ZeigeEngineRat();
+            EngineAnstossen();
         }
     }
 
@@ -867,6 +874,7 @@ public sealed class AppState : INotifyPropertyChanged
         }
         OnPropertyChanged(nameof(Augments));
         RefreshOverlays();
+        EngineAnstossen();
         if (gewaehlt && LiveAktiv) TriggerLiveAnalysis("Augment");
     }
 
@@ -883,7 +891,7 @@ public sealed class AppState : INotifyPropertyChanged
     public void PruefeStart()
     {
         bool fest = _compFest || !CompSuche;
-        var neu = StartPlaner.Frueh(Runde, fest) && Wechsel is null
+        var neu = !MitEngine && StartPlaner.Frueh(Runde, fest) && Wechsel is null
             ? StartPlaner.Lage(Store.Plan.Comps, Store, Store.Wissen.ForPlan(Store.Plan.Patch).Starter ?? [], _einkauf.Gekauft.ToList(), OcrStand?.ShopAlle ?? [], ItemLage, fest ? CompIndex : null, _augments.Genommen)
             : null;
         if (neu?.Schluessel == _startLage?.Schluessel) return;
@@ -954,6 +962,7 @@ public sealed class AppState : INotifyPropertyChanged
     private void VergissPartie()
     {
         _compFest = false;
+        _vonHandGewechselt = false;
         _startStimme = null;
         _planStimmen = new();
         _startLage = null;
@@ -971,22 +980,30 @@ public sealed class AppState : INotifyPropertyChanged
     {
         _compFest = Runde is not null;
         _pivot.Vergiss();
+        _vonHandGewechselt = false;
+        _engineStand.Quittiere();
         CompIndex = index;
-        Settings.CompIndex = CompIndex;
-        Settings.Save();
+        MerkeIndex();
         Kopiert = false;
         PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
         VonHand = false;
-        Rat = null;
+        if (!MitEngine) Rat = null;
         LoescheVerkauf();
         CoachFehler = null;
         if (OcrStand is not null)
             ShopTreffer = ShopAbgleich.Matches(OcrStand, Comp, PhaseIndex, Store);
         PruefeStart();
+        ZeigeEngineRat();
+        EngineAnstossen();
     }
 
     public void TogglePivot()
     {
+        if (MitEngine)
+        {
+            SchalteEnginePivot();
+            return;
+        }
         int count = Store.Plan.Comps.Count;
         if (Rat is not null && PivotVerlauf.Ziel(Rat, CompIndex, count) is int ziel) Wechsle(ziel);
         else if (_pivot.Zurueck(CompIndex) is int alt)
@@ -1032,9 +1049,9 @@ public sealed class AppState : INotifyPropertyChanged
 
     private void MerkeWechsel()
     {
-        if (Settings.Wechsel != Wechsel)
+        if (Planwahl.Gespeichert(Settings, MitEngine) != Wechsel)
         {
-            Settings.Wechsel = Wechsel;
+            Planwahl.MerkeWechsel(Settings, MitEngine, Wechsel);
             Settings.Save();
         }
         OnPropertyChanged(nameof(Wechsel));
@@ -1064,6 +1081,7 @@ public sealed class AppState : INotifyPropertyChanged
         VergissPartie();
         Rat = null;
         MerkeWechsel();
+        VergissEngine();
     }
 
     public void CopyTeamCode() { Clipboard.SetText(Comp.Code); Kopiert = true; }
@@ -1144,8 +1162,9 @@ public sealed class AppState : INotifyPropertyChanged
                 await _dispatcher.InvokeAsync(() =>
                 {
                     var before = Comp.Name;
+                    var alt = Store.AlterPlan;
                     Store.SaveUserPlan(newPlan);
-                    PlanChanged(before);
+                    AlterPlanGeaendert(alt, before);
                     MetaLaedt = false;
                     MetaStatus = Lang.T($"Aktualisiert von {newPlan.Quelle}: Patch {newPlan.Patch} ({newPlan.Comps.Count} Comps, Stand {newPlan.Stand})",
                         $"Updated from {newPlan.Quelle}: Patch {newPlan.Patch} ({newPlan.Comps.Count} comps, {newPlan.Stand})", Language);
@@ -1162,10 +1181,24 @@ public sealed class AppState : INotifyPropertyChanged
     public void RestoreDefaultMeta()
     {
         var before = Comp.Name;
+        var alt = Store.AlterPlan;
         Store.RestoreDefaultPlan();
-        PlanChanged(before);
-        MetaStatus = Lang.T($"Standard-Meta wiederhergestellt (Patch {Store.Plan.Patch})", $"Default meta restored (Patch {Store.Plan.Patch})", Language);
+        AlterPlanGeaendert(alt, before);
+        MetaStatus = Lang.T($"Standard-Meta wiederhergestellt (Patch {Store.AlterPlan.Patch})", $"Default meta restored (Patch {Store.AlterPlan.Patch})", Language);
         Status = MetaStatus;
+    }
+
+    private void AlterPlanGeaendert(Plan vorher, string comp)
+    {
+        if (!MitEngine)
+        {
+            PlanChanged(comp);
+            return;
+        }
+        ScreenService.ClearImageCache();
+        Planwahl.NachUpdate(Settings, vorher, Store.AlterPlan);
+        Settings.Save();
+        RefreshOverlays();
     }
 
     private void PlanChanged(string previousComp)
@@ -1226,6 +1259,7 @@ public sealed class AppState : INotifyPropertyChanged
         Serie = null;
         VergissItems();
         VergissPartie();
+        VergissEngine();
         _spiel = null;
         LoescheVerkauf();
         Laeuft = true;
@@ -1253,6 +1287,11 @@ public sealed class AppState : INotifyPropertyChanged
     {
         if (!Laeuft || !LiveAktiv || Provider != AboAnbieter.Claude) return;
         var (model, plan, lang, wissen, rang) = (Modell, Store.Plan, Language, CoachWissen, Rang);
+        if (MitEngine)
+        {
+            _ = Task.Run(() => _coach.WarmUpEngine(model, plan.Patch, lang, ItemSperre.Block(plan.Comps, Store)));
+            return;
+        }
         _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, ItemSperre.Block(plan.Comps, Store)));
     }
 
@@ -1266,6 +1305,7 @@ public sealed class AppState : INotifyPropertyChanged
         _coach.CancelRunning();
         _coach.CoolDown();
         _spaeher.CancelRunning();
+        _rechner?.Vergiss();
         LoescheVerkauf();
         BeendePartie();
         VersteckeLeisten();
@@ -1404,11 +1444,13 @@ public sealed class AppState : INotifyPropertyChanged
                             Rekorder.Hud(hud);
                             MerkeSerie(serie);
                             MerkeRatShop(hud.ShopAlle);
+                            LiesEngineHud(hud);
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
                             if (readRound == Runde) _hudAlteRunde = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                             if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
                             PruefeStart();
+                            EngineAnstossen();
                         });
                     }
                 }
@@ -1422,6 +1464,11 @@ public sealed class AppState : INotifyPropertyChanged
     {
         if (r != Runde) LoescheVerkauf();
         if (PivotVerlauf.NeuePartie(r, Runde, Wechsel)) NeuePartie();
+        if (r != Runde)
+        {
+            _engineHud.NeueRunde(DateTime.UtcNow);
+            _kopienRundenStart = new(_einkauf.Kopien);
+        }
         Runde = r;
         Rekorder.NeueRunde(r, Comp);
         int idx = Comp.IndexForRound(r);
@@ -1461,6 +1508,11 @@ public sealed class AppState : INotifyPropertyChanged
         }
 
         AbortCoach();
+        if (MitEngine)
+        {
+            FrageEngineKi(reason, delaySeconds);
+            return;
+        }
         _coachCts = new CancellationTokenSource();
         var ct = _coachCts.Token;
         int run = _coachRun;

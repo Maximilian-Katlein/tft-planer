@@ -42,6 +42,9 @@
                     <TextBlock x:Name="ApiKeyHint" Text="Anthropic (sk-ant-…), Gemini (AIza…) oder OpenAI (sk-…) Key:" FontSize="12" Foreground="#5A6676" Margin="0,0,0,4"/>
                     <PasswordBox x:Name="ApiKeyBox" PasswordChanged="ApiKeyBox_PasswordChanged"/>
                 </StackPanel>
+
+                <TextBlock x:Name="EngineHinweisText" TextWrapping="Wrap" FontSize="12.5" Foreground="#5A6676" Margin="0,8,0,0"
+                           Text="Ohne KI funktioniert der Engine-Coach vollständig, nur Verkaufsmarker und Trägernamen fehlen."/>
             </StackPanel>
         </GroupBox>
 

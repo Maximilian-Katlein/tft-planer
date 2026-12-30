@@ -37,15 +37,25 @@ public sealed class EngineTexte
         var z => z,
     })));
 
-    public string? Zug(EngineUrteil u, AppLanguage sprache) => Setze(_datei.Zuege, u.Zug, sprache, [Wert("boden", u.Boden), Wert("zahl", u.Teil)]);
+    public string? Zug(EngineUrteil u, AppLanguage sprache) => Zug(u.Zug, u.Boden, u.Teil, sprache);
 
-    public string? Wechsel(EngineUrteil u, AppLanguage sprache) => u.Wechsel ? Setze(_datei.Zuege, "WECHSEL", sprache, [Wert("comp", _engine.Anzeigename(u.Plan))]) : null;
+    public string? Zug(string zug, int boden, int teil, AppLanguage sprache) => Setze(_datei.Zuege, zug, sprache, [Wert("boden", boden), Wert("zahl", teil)]);
 
-    public string? Beleg(EngineUrteil u, AppLanguage sprache)
-    {
-        var f = u.Faelle;
-        (string Id, int Zahl)? art = u.Zug switch { "LEVEL" or "XP_TEIL" => ("BELEG_XP", f.Xp), "ROLLEN" or "LEVEL_ROLLEN" => ("BELEG_ROLL", f.Roll), _ => null };
-        return art is { } a && f.N > 0
+    public string? Wechsel(EngineUrteil u, AppLanguage sprache) => u.Wechsel ? Wechsel(u.Plan, sprache) : null;
+
+    public string? Wechsel(string comp, AppLanguage sprache) => Setze(_datei.Zuege, "WECHSEL", sprache, [Wert("comp", _engine.Anzeigename(comp))]);
+
+    public string? Beleg(EngineUrteil u, AppLanguage sprache) => Beleg(u.Zug, u.Faelle, sprache);
+
+    public string? Beleg(string zug, EngineFaelle f, AppLanguage sprache) =>
+        Anteil(zug, f) is { } a && f.N > 0
             ? Setze(_datei.Zuege, a.Id, sprache, [Wert("n", f.N), Wert("p", (int)Math.Round(a.Zahl * 100.0 / f.N, MidpointRounding.AwayFromZero))]) : null;
-    }
+
+    public static (string Id, int Zahl)? Anteil(string zug, EngineFaelle f) => zug switch
+    {
+        "LEVEL" or "XP_TEIL" => ("BELEG_XP", f.Xp),
+        "ROLLEN" or "LEVEL_ROLLEN" => ("BELEG_ROLL", f.Roll),
+        "SPAREN" => ("BELEG_SPAREN", f.Sparen),
+        _ => null
+    };
 }

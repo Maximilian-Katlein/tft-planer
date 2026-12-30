@@ -30,6 +30,7 @@ public partial class AccountMetaWindow : Window
             HeadingText.Text = Title;
             ProviderGroup.Header = Lang.T("KI-Subscription / Anbieter verbinden", "Connect AI Subscription / Provider", lang);
             MetaGroup.Header = Lang.T("KI-Meta-Research-Agent", "AI Meta Research Agent", lang);
+            EngineHinweisText.Text = Lang.T("Ohne KI funktioniert der Engine-Coach vollständig, nur Verkaufsmarker und Trägernamen fehlen.", "Without AI the engine coach works fully, only sell markers and carrier names are missing.", lang);
             LoginBtn.Content = Lang.T("Abo verbinden (Login)", "Connect Subscription (Login)", lang);
             ClaudeModelLabel.Text = Lang.T("Claude-Modell:", "Claude model:", lang);
             MetaDesc.Text = Lang.T(

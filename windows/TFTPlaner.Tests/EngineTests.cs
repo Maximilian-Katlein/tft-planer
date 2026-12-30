@@ -17,7 +17,7 @@ public sealed class EngineTests(ITestOutputHelper ausgabe)
     private static T Als<T>(JsonElement e) => e.Deserialize<T>()!;
     private static int? Zahl(JsonElement o, string name) => o.TryGetProperty(name, out var e) && e.ValueKind != JsonValueKind.Null ? e.GetInt32() : null;
 
-    private static EngineLage Lage(JsonElement l)
+    internal static EngineLage Lage(JsonElement l)
     {
         var r = l.GetProperty("runde");
         return new EngineLage(l.GetProperty("level").GetInt32(), Zahl(l, "xp"), l.GetProperty("gold").GetInt32(), l.GetProperty("hp").GetInt32(), Zahl(l, "serie"),
@@ -39,7 +39,7 @@ public sealed class EngineTests(ITestOutputHelper ausgabe)
         for (int n = 0; n < s.Count; n++) Assert.True(Math.Abs(s[n] - i[n]) <= 1e-6, $"{wo} [{n}]: {s[n]} != {i[n]}");
     }
 
-    private static void Gleich(JsonElement soll, JsonElement ist, double genau, string wo)
+    internal static void Gleich(JsonElement soll, JsonElement ist, double genau, string wo)
     {
         Assert.True(soll.ValueKind == ist.ValueKind, $"{wo}: {soll} != {ist}");
         switch (soll.ValueKind)
@@ -68,7 +68,7 @@ public sealed class EngineTests(ITestOutputHelper ausgabe)
         ["treffer"] = u.Treffer, ["trefferNachLevel"] = u.TrefferNachLevel,
         ["ziel"] = new { unit = u.Ziel.Unit, habe = u.Ziel.Habe, will = u.Ziel.Will },
         ["karten"] = u.Karten.Select(k => new { platz = k.Platz, unit = k.Unit, wert = k.Wert, spaeter = k.Spaeter, grund = k.Grund }).ToList(),
-        ["faelle"] = new { n = u.Faelle.N, xp = u.Faelle.Xp, roll = u.Faelle.Roll },
+        ["faelle"] = new { n = u.Faelle.N, xp = u.Faelle.Xp, roll = u.Faelle.Roll, sparen = u.Faelle.Sparen },
         ["marker"] = u.Marker.Select(m => new { id = m.Id, staerke = m.Staerke, richtung = m.Richtung, werte = m.Werte }).ToList(),
     });
 

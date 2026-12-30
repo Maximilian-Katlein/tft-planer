@@ -208,10 +208,25 @@ public partial class MainWindow : Window
         finally { _syncingUi = false; }
     }
 
+    private (Plan Plan, Rang Rang, AppLanguage Lang, int Comp, string Suche, string Feste)? _listenStand;
+
+    private void CompSuchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        CompSuchHinweis.Visibility = CompSuchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BuildCompSidebar(_state.Language);
+    }
+
     private void BuildCompSidebar(AppLanguage lang)
     {
+        bool engine = _state.MitEngine;
+        CompSuchFeld.Visibility = engine ? Visibility.Visible : Visibility.Collapsed;
+        CompSuchHinweis.Text = Lang.T("Comp suchen", "Search comps", lang);
+        var plan = _state.Store.Plan;
+        (Plan, Rang, AppLanguage, int, string, string)? stand = engine ? (plan, _state.Rang, lang, _state.CompIndex, CompSuchBox.Text, string.Join(",", _state.Settings.FesteComps)) : null;
+        if (stand is not null && stand == _listenStand) return;
+        _listenStand = stand;
         CompListPanel.Children.Clear();
-        foreach (int idx in _state.Store.Plan.OrderFor(_state.Rang))
+        foreach (int idx in engine ? CompListe.Engine(plan, _state.Store.Strategie, _state.Rang, CompSuchBox.Text) : plan.OrderFor(_state.Rang))
         {
             var c = _state.Store.Plan.Comps[idx].For(lang);
             bool selected = idx == _state.CompIndex;
@@ -228,14 +243,15 @@ public partial class MainWindow : Window
             texts.Children.Add(new TextBlock { Text = c.Name, FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(23, 32, 43)) });
             var avg = c.AverageFor(_state.Rang);
             if (lang == AppLanguage.De) avg = avg.Replace('.', ',');
-            texts.Children.Add(new TextBlock { Text = $"{c.Stil}, {Lang.T("Schnitt", "Avg", lang)} {avg}", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(74, 85, 104)) });
+            var stufe = engine && CompListe.Stufe(c, _state.Store.Strategie) is { } st ? $"{Lang.T("Stufe", "Tier", lang)} {st}, " : "";
+            texts.Children.Add(new TextBlock { Text = avg.Length > 0 ? $"{stufe}{c.Stil}, {Lang.T("Schnitt", "Avg", lang)} {avg}" : $"{stufe}{c.Stil}", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(74, 85, 104)) });
             row.Children.Add(texts);
 
             var btn = Kachel.Knopf(row, selected ? Kachel.Gewaehlt : null, 10, () => _state.SelectComp(idx));
             btn.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
             btn.Padding = new Thickness(8);
             var zeile = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            if (c.Quelle is not null)
+            if (c.Quelle is not null && !engine)
             {
                 bool fest = _state.IstFest(c);
                 var zeichen = new TextBlock { Text = fest ? "\uE841" : "\uE718", FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = fest ? Kachel.Blau : Kachel.Leise };

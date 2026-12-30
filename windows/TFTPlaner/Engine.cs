@@ -16,7 +16,7 @@ public sealed record EngineKarte(int Platz, string Unit, double Wert, bool Spaet
 
 public sealed record EngineZiel(string Unit, int Habe, int Will);
 
-public sealed record EngineFaelle(int N, int Xp, int Roll);
+public sealed record EngineFaelle(int N, int Xp, int Roll, int Sparen);
 
 public sealed record EngineUrteil(string Zug, double Xp, double Level, int Teil, double Roll, string Plan, bool Wechsel, IReadOnlyList<EngineAnteil> Kompass, int Boden, int Xpgold,
     double? Treffer, double? TrefferNachLevel, EngineZiel Ziel, IReadOnlyList<EngineKarte> Karten, EngineFaelle Faelle, IReadOnlyList<EngineMarker> Marker);
@@ -158,11 +158,17 @@ public sealed class Engine
         _units.TryGetValue(schluessel, out var u) ? u.Name : _comps.TryGetValue(schluessel, out var c) ? c.Titel : schluessel;
 
     private static int Zeit(int stage, int round) => stage * 7 + round;
-    private static int Zeit(Runde r) => Zeit(r.Stage, r.Round);
+    internal static int Zeit(Runde r) => Zeit(r.Stage, r.Round);
 
-    private int Kosten(string b) => _units.TryGetValue(b, out var u) ? u.Kosten : 0;
+    internal double Wechselschwelle => _wechsel;
 
-    private static double Runden(double x, int stellen)
+    internal bool ImPlan(string comp, string unit) => _comps.TryGetValue(comp, out var c) && c.Menge.Contains(unit);
+
+    internal int? MittlereHp(Runde r) => LageTabelle(r)?.Hp[1];
+
+    internal int Kosten(string b) => _units.TryGetValue(b, out var u) ? u.Kosten : 0;
+
+    internal static double Runden(double x, int stellen)
     {
         double halb = x * (1 << (stellen + 1));
         return halb == Math.Floor(halb) ? Math.Round(x, stellen, MidpointRounding.ToEven)
@@ -304,7 +310,7 @@ public sealed class Engine
     private static int Schaerfestufe(EngineLage st, Comp c) => st.Runde.Stage >= 2
         ? (Math.Min(st.Runde.Stage, 4) - 2) * 2 + (st.Kopien.GetValueOrDefault(c.Haupt) > 0 || st.Brett.GetValueOrDefault(c.Haupt) >= .4 ? 1 : 0) : 0;
 
-    private static int XpRest(int lv, int xp) => lv is >= 2 and < 10 ? Math.Max(0, XpBedarf[lv] - xp) : 99;
+    internal static int XpRest(int lv, int xp) => lv is >= 2 and < 10 ? Math.Max(0, XpBedarf[lv] - xp) : 99;
 
     private static int XpGold(int rest) => (Math.Min(rest, 80) + 3) / 4 * 4;
 
@@ -437,18 +443,19 @@ public sealed class Engine
 
     private EngineFaelle Aehnlich(EngineLage st)
     {
-        int xg = XpGold(XpRest(st.Level, st.Xp ?? 0)), z = Zeit(st.Runde), n = 0, x = 0, r = 0;
+        int xg = XpGold(XpRest(st.Level, st.Xp ?? 0)), z = Zeit(st.Runde), n = 0, x = 0, r = 0, sp = 0;
         foreach (var f in _faelle)
             if (f[1] == st.Level && Math.Abs(f[0] - z) <= 2 && Math.Abs(f[2] - st.Gold) <= 12 && Math.Abs(f[3] - st.Hp) <= 22 && Math.Abs(f[4] - xg) <= 8)
             {
                 n++;
                 x += f[5];
                 r += f[6];
+                if (f[5] == 0 && f[6] == 0) sp++;
             }
-        return new EngineFaelle(n, x, r);
+        return new EngineFaelle(n, x, r, sp);
     }
 
-    private static int Stueck(EngineLage st, string b) =>
+    internal static int Stueck(EngineLage st, string b) =>
         st.Stueck is { } s && s.TryGetValue(b, out int n) ? n : Math.Max(st.Kopien.GetValueOrDefault(b), st.Brett.GetValueOrDefault(b) > .6 ? 1 : 0);
 
     private int Ziel(Comp c, string b) => c.Stil == "reroll" && b == c.Haupt && Kosten(b) <= 3 ? 9 : 3;

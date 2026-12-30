@@ -205,7 +205,7 @@ public sealed class PartienView : DockPanel
         var teile = new List<string> { p.Beginn.ToString("d MMM, HH:mm", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")), Lang.T($"bis {p.Stand().Text}", $"until {p.Stand().Text}", lang) };
         if (p.Level is int level) teile.Add($"Level {level}");
         teile.Add($"{p.Minuten()} min");
-        if (p.Coaches.Contains(CoachStil.Sologesang.Key())) teile.Add($"Coach {string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title()))}");
+        if (p.Coaches.Any(c => CoachStilExtensions.Parse(c) != CoachStil.Normal)) teile.Add($"Coach {string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title()))}");
         var details = Kachel.Text(string.Join("  ·  ", teile), 13, farbe: Kachel.Leise);
         details.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(details);

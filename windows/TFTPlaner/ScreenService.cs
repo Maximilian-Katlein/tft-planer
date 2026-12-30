@@ -150,10 +150,43 @@ public sealed class ScreenService
         var gold = HudFeld.Gold(await FeldtextAsync(bmp, 1612.8, 280.8, 791, 91, 50, 34));
         hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
         hud = hud with { Xp = hud.Level is int stufe ? ShopAbgleich.XpStand(zeilen, stufe) : null };
+        if (hud.Gold is null || hud.Xp is null && hud.Level is null or < 10) hud = await LiesLeisteAsync(bmp, zeilen, hud);
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
-        hud = hud.WithShop((await RecognizeLinesAsync(names, upscale: 2)).Where(l => !l.NurPosition).Select(l => l.Text), store);
+        var namen = await RecognizeLinesAsync(names, upscale: 2);
+        hud = hud.WithShop(namen.Where(l => !l.NurPosition).Select(l => l.Text), store) with { Plaetze = ShopAbgleich.Plaetze(namen.Where(l => l.NurPosition), bmp.Width, bmp.Height, store.ChampionKey) };
         return level is not null && gold is not null ? new(hud, ShopStellen, true) : Lesung<HudStand>.Unsicher(hud);
     }
+
+    private async Task<HudStand> LiesLeisteAsync(DrawingBitmap bmp, IReadOnlyList<HudZeile> zeilen, HudStand hud)
+    {
+        var feld = ShopAbgleich.LeistenFeld(zeilen);
+        var ausschnitt = Ausschnitt(bmp, feld);
+        if (ausschnitt.Width < 8 || ausschnitt.Height < 8) return hud;
+        using var leiste = bmp.Clone(ausschnitt, PixelFormat.Format32bppArgb);
+        var gelesen = ShopAbgleich.ImStreifen(await RecognizeLinesAsync(leiste, upscale: 3), feld);
+        var werte = ShopAbgleich.Leiste(gelesen, hud.Level);
+        var gold = hud.Gold ?? werte.Gold;
+        if (gold is null && ShopAbgleich.GoldFeld(gelesen) is { } neben) gold = await LiesGoldAsync(bmp, neben);
+        return hud with { Level = hud.Level ?? werte.Level, Gold = gold, Xp = hud.Xp ?? werte.Xp };
+    }
+
+    private async Task<int?> LiesGoldAsync(DrawingBitmap bmp, NormRect feld)
+    {
+        var ausschnitt = Ausschnitt(bmp, feld);
+        if (ausschnitt.Width < 4 || ausschnitt.Height < 4) return null;
+        using var gross = new DrawingBitmap(ausschnitt.Width * 3 + 80, ausschnitt.Height * 3 + 40, PixelFormat.Format32bppArgb);
+        using (var z = System.Drawing.Graphics.FromImage(gross))
+        {
+            z.Clear(System.Drawing.Color.FromArgb(13, 20, 23));
+            z.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            z.DrawImage(bmp, new DrawingRectangle(40, 20, ausschnitt.Width * 3, ausschnitt.Height * 3), ausschnitt, GraphicsUnit.Pixel);
+        }
+        var zeilen = await RecognizeLinesAsync(gross, upscale: 1);
+        return zeilen.Where(l => !l.NurPosition).Select(l => HudFeld.GoldZiffern(l.Text.Trim().Replace(" ", ""))).OfType<string>().Select(t => (int?)int.Parse(t)).FirstOrDefault();
+    }
+
+    private static DrawingRectangle Ausschnitt(DrawingBitmap bmp, NormRect feld) =>
+        DrawingRectangle.Intersect(new((int)(feld.X * bmp.Width), (int)(feld.Y * bmp.Height), (int)Math.Ceiling(feld.W * bmp.Width), (int)Math.Ceiling(feld.H * bmp.Height)), new(0, 0, bmp.Width, bmp.Height));
 
     public async Task<Serie?> RecognizeStreakAsync(DrawingBitmap bmp, Pixelbild bild, NormRect? teil = null)
     {
@@ -287,7 +320,7 @@ public sealed class ScreenService
                 foreach (var word in line.Words)
                 {
                     var r = word.BoundingRect;
-                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true));
+                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true, Hoehe: r.Height / h));
                 }
             }
         }
