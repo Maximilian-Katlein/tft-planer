@@ -157,6 +157,7 @@ public static class BrettPlaner
         foreach (var u in fehlt.OrderBy(Rang))
         {
             if (aus.Count == 2) break;
+            if (q.Shop.Contains(u.Bild) && (q.Gold ?? 99) >= u.Kosten) continue;
             var kit = halter.FirstOrDefault(h => h.Unit.Bild == u.Bild)?.Items.Select(i => i.Bild).ToList() ?? [];
             var vorlage = kit.Count == 0 ? store.Strategie.Items.GetValueOrDefault(u.Bild) ?? [] : kit;
             var traits = store.Traits.Zaehle(zielIds.Where(b => b != u.Bild));

@@ -162,7 +162,7 @@ enum BrettPlaner {
         let starter = Dictionary((Wissen.basis.starter ?? []).map { ($0.unit, $0.wert) }) { a, _ in a }
         let hoch = min(max(q.runde.stage, 2), 4)
         var vergeben = Set<String>(), aus: [Ersatz] = []
-        for u in luecken where aus.count < 2 {
+        for u in luecken where aus.count < 2 && !(q.shop.contains(u.bild) && (q.gold ?? 99) >= u.kosten) {
             let kit = halter.first { $0.unit.bild == u.bild }?.items.map(\.bild) ?? []
             let vorlage = kit.isEmpty ? b.items[u.bild] ?? [] : kit
             let traits = Traits.zaehle(ziel.map(\.bild).filter { $0 != u.bild })

@@ -18,6 +18,7 @@ import SwiftUI
     soll(statt?.units.first?.bild == "karthus" && statt?.units.contains { $0.bild == "ziggs" } == true && statt?.items.contains("da_spearofshojin") == true, "Statt Zoe: Karthus und Ziggs")
     soll(ohneZoe.uebergang && ohneZoe.kaeufe.contains { $0.bild == "ziggs" } && !ohneZoe.kaeufe.contains { $0.bild == "camille" }, "Ersatz im Shop wird zum Kauf")
     soll(ohneZoe.schutz.contains("karthus") && !ohneZoe.schutz.contains("ziggs"), "Eigener Ersatz ist vor dem Verkauf geschützt")
+    soll(!frage("2-5", 5, ["taric": 3, "karthus": 1, "lucian": 1, "illaoi": 2], shop: ["zoe", "olaf"])!.ersatz.contains { $0.fuer.bild == "zoe" }, "Kein Ersatz für eine Unit, die im Shop liegt")
     let leer = frage("2-5", 5, ["taric": 1])!
     soll(leer.ersatz.flatMap(\.units).allSatisfy { Freischalt.alle[$0.bild] == nil && $0.kosten <= 2 }, "Kein gesperrter und kein zu teurer Ersatz")
     soll(frage("2-5", 5, ["taric": 1], gesehen: ["seraphine"])!.ersatz.count == 2, "Höchstens zwei Lücken")

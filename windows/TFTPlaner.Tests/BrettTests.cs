@@ -34,6 +34,14 @@ public sealed class BrettTests
     }
 
     [Fact]
+    public void NoStandInForAUnitThatIsInTheShop()
+    {
+        var bestand = new Dictionary<string, int> { ["taric"] = 3, ["karthus"] = 1, ["lucian"] = 1, ["illaoi"] = 2 };
+        Assert.DoesNotContain(Frage("2-5", 5, bestand, shop: ["zoe", "olaf"])!.Ersatz, e => e.Fuer.Bild == "zoe");
+        Assert.Contains(Frage("2-5", 5, bestand, shop: ["olaf"])!.Ersatz, e => e.Fuer.Bild == "zoe");
+    }
+
+    [Fact]
     public void EveryChampionHasRoleNameAndPicture()
     {
         Assert.All(Store.Traits.Units.Keys, k =>
