@@ -42,6 +42,13 @@ The card on an augment round, in the first rounds and later in the game:
 |---|---|---|
 | ![Take Investment Strategy, reroll the other two](docs/card-augment.png) | ![Buy Kennen, play your strongest board](docs/card-start.png) | ![Buy Olaf and Taric, sell Kennen and Lillia](docs/card-midgame.png) |
 
+### Engine
+The coach that calculates, in stage 2, before a level and on a roll-down:
+
+| Open directions | Level | Roll |
+|---|---|---|
+| ![Save, three directions with their chances](docs/engine-open.png) | ![Buy XP to level 7, with reasons and directions](docs/engine-level.png) | ![Roll down to 30 gold, with reasons and directions](docs/engine-roll.png) |
+
 ### Comps
 | Windows | macOS |
 |---|---|

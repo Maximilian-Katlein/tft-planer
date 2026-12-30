@@ -2,7 +2,7 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
-## Patch 0.18.0 (2026-12-30)
+## Patch 0.18.0 (2026-12-31)
 
 ### New
 - **Engine, a third coach that calculates.** Below your rank you can now pick **Engine** next to Normal and Sologesang. Each round it works out on your computer whether to save, level or roll, how far to roll, which cards to buy and which comp your units point to. The advice is there in a fraction of a second and does not wait for the AI.
