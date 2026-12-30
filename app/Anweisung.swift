@@ -114,6 +114,7 @@ struct LiveFeedbackZeile: View {
     var liste: Einkaufsliste? = nil
     var augmentWahl: [AugmentUrteil] = []
     var augment: GewaehltesAugment? = nil
+    var brett: BrettLage? = nil
     @Environment(\.overlayStil) private var stil
 
     private var itemsTipp: String? {
@@ -239,7 +240,7 @@ struct LiveFeedbackZeile: View {
             if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
                 Punkt(symbol: "cart.fill", titel: einkauf.vomCoach ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
-                        ForEach(kaeufe, id: \.self) { UnitMarke(unit: $0, f: f) }
+                        ForEach(kaeufe, id: \.self) { u in UnitMarke(unit: u, zusatz: start == nil ? brett?.statt(u.bild).map { L("statt \($0.name)", "instead of \($0.name)", sprache) } : nil, f: f) }
                         ForEach(freieKaeufe, id: \.self) { Text($0).font(.system(size: 14.5 * f, weight: .bold)).modifier(Lesbar(stil: stil)) }
                     }
                 }
@@ -252,6 +253,7 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
+            if let brett, brett.zeigtBoard(offen: start != nil) { BrettPunkt(lage: brett, sprache: sprache, f: f) }
             if !gesperrt.isEmpty { FreischaltPunkt(tipps: gesperrt, sprache: sprache, f: f) }
             if !ablauf.isEmpty { AblaufZeile(schritte: ablauf, sprache: sprache, f: f) }
             Text(haupttext.isEmpty ? " " : haupttext)
@@ -263,8 +265,10 @@ struct LiveFeedbackZeile: View {
                     fehltPunkt(f).frame(maxWidth: .infinity, alignment: .leading)
                     verkaufPunkt(f).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                ersatzPunkt(f)
             } else {
                 fehltPunkt(f)
+                ersatzPunkt(f)
                 verkaufPunkt(f)
             }
             ForEach(werkzeuge, id: \.self) { w in
@@ -295,6 +299,10 @@ struct LiveFeedbackZeile: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private func ersatzPunkt(_ f: CGFloat) -> some View {
+        if start == nil, let brett, !brett.ersatz.isEmpty { ErsatzPunkt(lage: brett, sprache: sprache, f: f) }
     }
 
     @ViewBuilder private func verkaufPunkt(_ f: CGFloat) -> some View {

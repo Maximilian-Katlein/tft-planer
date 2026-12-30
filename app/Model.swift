@@ -427,13 +427,13 @@ struct LiveRat: Hashable {
     var kaufUnits: [UnitInfo] {
         var gesehen = Set<String>()
         return kaufen.compactMap { name in
-            guard let u = Daten.unit(fuer: name), gesehen.insert(u.bild).inserted else { return nil }
+            guard let u = Daten.unitOderStart(name), gesehen.insert(u.bild).inserted else { return nil }
             return u
         }
     }
 
     var unzugeordneteKaeufe: [String] {
-        kaufen.filter { Daten.unit(fuer: $0) == nil }
+        kaufen.filter { Daten.unitOderStart($0) == nil }
     }
 
     static func parsen(aus rohtext: String, comps: [Comp], dauerMs: Int? = nil) -> LiveRat? {
@@ -469,7 +469,7 @@ struct LiveRat: Hashable {
                 guard !uName.isEmpty,
                       let row = ganzzahl(item["row"]),
                       let col = ganzzahl(item["col"]) else { continue }
-                let uInfo = Daten.unit(fuer: uName)
+                let uInfo = Daten.unitOderStart(uName)
                 let rolle = (item["rolle"] as? String) ?? "support"
                 let warn = (item["warnung"] as? Bool) ?? false
                 aufstellung.append(HexPlatz(
@@ -626,6 +626,13 @@ struct HudStand: Hashable {
     let shopNamen: [String]
     var shopAlle: [String] = []
 
+    var vollstaendig: Bool { level != nil && gold != nil }
+
+    func steht(vorher: HudStand?, alteRunde: HudStand?) -> Bool {
+        guard vollstaendig, !shopAlle.isEmpty, self == vorher, let alteRunde else { return false }
+        return gold != alteRunde.gold && shopAlle != alteRunde.shopAlle
+    }
+
     func mitShop(_ zeilen: [String]) -> HudStand {
         let keys = zeilen.compactMap { Bank.championKey($0) ?? Bank.championKey($0.replacingOccurrences(of: #"[^A-Za-z]+\d*$"#, with: "", options: .regularExpression)) }
         let bekannt = Set(shopNamen.compactMap { Daten.unit(fuer: $0)?.bild })
@@ -715,7 +722,7 @@ struct Einkaufsliste: Hashable {
     let units: [UnitInfo]
     let vomCoach: Bool
 
-    static func bilde(_ rat: LiveRat?, shop: [String], treffer: [UnitInfo], comp: Comp? = nil) -> Einkaufsliste {
+    static func bilde(_ rat: LiveRat?, shop: [String], treffer: [UnitInfo], comp: Comp? = nil, dazu: Set<String> = []) -> Einkaufsliste {
         guard let rat else { return Einkaufsliste(units: Array(treffer.prefix(5)), vomCoach: false) }
         let coach = rat.kaufUnits
         guard !shop.isEmpty, let vorher = rat.shopVorher else { return Einkaufsliste(units: Array(coach.prefix(5)), vomCoach: true) }
@@ -723,7 +730,7 @@ struct Einkaufsliste: Hashable {
         guard jetzt.subtracting(vorher).count >= 2 else {
             return Einkaufsliste(units: Array(coach.filter { jetzt.contains($0.bild) || !vorher.contains($0.bild) }.prefix(5)), vomCoach: true)
         }
-        let eigene = comp.map { Set($0.alleUnits(ab: 0).map(\.bild)) }
+        let eigene = comp.map { Set($0.alleUnits(ab: 0).map(\.bild)).union(dazu) }
         let andereComp = !coach.isEmpty && eigene.map { e in !coach.contains { e.contains($0.bild) } } == true
         var gesehen = Set<String>()
         let units = (coach.filter { jetzt.contains($0.bild) } + (andereComp ? [] : treffer)).filter { gesehen.insert($0.bild).inserted }

@@ -39,6 +39,7 @@ public sealed class AppState : INotifyPropertyChanged
     private double _deckkraft;
     private readonly Lesespeicher<Runde?> _rundenLeser = new();
     private readonly Lesespeicher<HudStand> _shopLeser = new();
+    private HudStand? _hudAlteRunde;
     private readonly PlatzTakt _platzTakt = new();
     private bool _gesperrt;
     private bool _liveAktiv;
@@ -224,7 +225,21 @@ public sealed class AppState : INotifyPropertyChanged
             IReadOnlyList<UnitInfo> treffer = ziel is not null && OcrStand is { } h
                 ? ShopAbgleich.Matches(h, ziel, Runde is null ? 0 : ziel.IndexForRound(Runde), Store)
                 : StartLage?.Kaeufe ?? ShopTreffer;
-            return Einkaufsliste.Bilde(r, OcrStand?.ShopAlle ?? [], treffer, ziel ?? (StartLage is null ? Comp : null), Store);
+            var b = ziel is null && StartLage is null ? BrettLage : null;
+            return Einkaufsliste.Bilde(r, OcrStand?.ShopAlle ?? [], [.. treffer, .. b?.Kaeufe ?? []], ziel ?? (StartLage is null ? Comp : null), Store, b?.Erlaubt);
+        }
+    }
+
+    private FigurenStand? _figuren;
+    private List<int> _figurenNeu = [];
+
+    public BrettLage? BrettLage
+    {
+        get
+        {
+            if (Runde is not { } runde || (OcrStand?.Level ?? Rat?.Level) is not int level) return null;
+            return BrettPlaner.Lage(new BrettFrage(Comp, PhaseIndex, runde, level, OcrStand?.Gold, BrettPlaner.Bestand(ItemLage, _einkauf.Kopien), BrettPlaner.Frisch(_figuren, runde),
+                OcrStand?.ShopAlle ?? [], _einkauf.Gesehen.ToList(), ItemLage, Serie), Store);
         }
     }
 
@@ -539,6 +554,20 @@ public sealed class AppState : INotifyPropertyChanged
         if (stand is null) return;
         _gedaechtnis.Neu(stand, Comp, PhaseIndex);
         ItemsGeaendert();
+        MerkeFiguren(stand, false);
+    }
+
+    private void MerkeFiguren(ItemStand? stand, bool sofort)
+    {
+        if (Runde is not { } runde || stand is not { ImSpiel: true, Kampf: false, Sterne.Count: >= 3 }) return;
+        var sterne = stand.Sterne.Order().ToList();
+        bool neu = _figuren is null || _figuren.Runde.CompareTo(runde) != 0 || !_figuren.Sterne.SequenceEqual(sterne);
+        if (neu && (sofort || sterne.SequenceEqual(_figurenNeu)))
+        {
+            _figuren = new FigurenStand(sterne, runde);
+            RefreshOverlays();
+        }
+        _figurenNeu = sterne;
     }
 
     private void ItemsGeaendert()
@@ -778,7 +807,7 @@ public sealed class AppState : INotifyPropertyChanged
         if (ziel is not int neu) return rat;
         var bindung = Bindung;
         return stimmen >= Planbindung.Noetig(neu, CompIndex, bindung, _compFest, RivalenWarnung?.Rat == RivalenRat.Wechseln)
-            ? rat : Planbindung.Halte(rat, CompIndex, neu, bindung, Store.Plan.Comps, Store, Language);
+            ? rat : Planbindung.Halte(rat, CompIndex, neu, bindung, Store.Plan.Comps, Store, Language, BrettLage?.Erlaubt);
     }
 
     public void MerkeAugments(Runde runde, IReadOnlyList<AugmentKarte> karten)
@@ -992,6 +1021,8 @@ public sealed class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _figuren = null;
+        _figurenNeu = [];
         Serie = null;
         VergissItems();
         VergissPartie();
@@ -1147,10 +1178,13 @@ public sealed class AppState : INotifyPropertyChanged
         Rat = null;
         ShopTreffer = new();
         OcrStand = null;
+        _hudAlteRunde = null;
         CoachFehler = null;
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _figuren = null;
+        _figurenNeu = [];
         Serie = null;
         VergissItems();
         VergissPartie();
@@ -1333,6 +1367,7 @@ public sealed class AppState : INotifyPropertyChanged
                             MerkeSerie(serie);
                             MerkeRatShop(hud.ShopAlle);
                             if (!hud.Gleicht(OcrStand)) OcrStand = hud;
+                            if (readRound == Runde) _hudAlteRunde = hud;
                             var treffer = ShopAbgleich.Matches(hud, Comp, PhaseIndex, Store);
                             if (!treffer.SequenceEqual(ShopTreffer)) ShopTreffer = treffer;
                             PruefeStart();
@@ -1357,6 +1392,27 @@ public sealed class AppState : INotifyPropertyChanged
         Status = Lang.T($"Runde {r.Text} erkannt", $"Round {r.Text} detected", Language);
     }
 
+    private async Task<HudStand?> WarteAufShopAsync(TimeSpan hoechstens, HudStand? alt, HudStand? vorher, Rectangle region, CancellationToken ct)
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        var leser = new Lesespeicher<HudStand>();
+        while (hoechstens - uhr.Elapsed is var rest && rest > TimeSpan.FromMilliseconds(20))
+        {
+            await Task.Delay(rest < TimeSpan.FromMilliseconds(200) ? rest : TimeSpan.FromMilliseconds(200), ct);
+            if (alt is null || hoechstens - uhr.Elapsed < TimeSpan.FromMilliseconds(100)) continue;
+            HudStand hud;
+            try
+            {
+                using var strip = ScreenService.CaptureShopStrip(GameWindow.FindBounds() ?? ScreenService.ActiveScreen(region).Bounds);
+                hud = await leser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store));
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { continue; }
+            if (hud.Steht(vorher, alt)) return hud;
+            vorher = hud;
+        }
+        return null;
+    }
+
     public void TriggerLiveAnalysis(string reason, double delaySeconds = 0)
     {
         if (!LiveAktiv) return;
@@ -1372,6 +1428,7 @@ public sealed class AppState : INotifyPropertyChanged
         int run = _coachRun;
         int targetComp = CompIndex;
         var region = CurrentRegion;
+        var (hudAlt, hudVorher) = (_hudAlteRunde, OcrStand);
 
         CoachFehler = null;
         CoachLaedt = true;
@@ -1385,16 +1442,18 @@ public sealed class AppState : INotifyPropertyChanged
         {
             try
             {
-                if (delaySeconds > 0) await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
-                string jpgB64;
+                if (delaySeconds > 0 && await WarteAufShopAsync(TimeSpan.FromSeconds(delaySeconds), hudAlt, hudVorher, region, ct) is { } neu)
+                    await _dispatcher.InvokeAsync(() => { if (Current() && !neu.Gleicht(OcrStand)) OcrStand = neu; });
                 using var bild = await GameWindow.CaptureForCoachAsync(region, ScreenService);
                 using var img = ScreenService.ToImage(bild.Bild);
-                var serie = await ScreenService.RecognizeStreakAsync(bild.Bild, img);
-                jpgB64 = Convert.ToBase64String(ScreenService.EncodeJpeg(img));
+                var jpegLauf = Task.Run(() => Convert.ToBase64String(ScreenService.EncodeJpeg(img)));
+                var itemLauf = Task.Run(() => Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height)));
+                var serieLauf = ScreenService.RecognizeStreakAsync(bild.Bild, img);
+                await Task.WhenAll(jpegLauf, itemLauf, serieLauf);
+                var (jpgB64, items, serie) = (jpegLauf.Result, itemLauf.Result, serieLauf.Result);
                 var aufnahme = Bank.Aufnahme(img, SpielFeld.Inhalt(img.Width, img.Height));
                 using var streifen = aufnahme?.Streifen;
                 var stand = aufnahme?.Stand;
-                var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
                 ct.ThrowIfCancellationRequested();
 
                 HashSet<string> gekauft = [];
@@ -1405,10 +1464,11 @@ public sealed class AppState : INotifyPropertyChanged
                     _ratShop = [.. OcrStand?.ShopAlle ?? []];
                     _ratShopOffen = true;
                     MerkeItems(items);
+                    MerkeFiguren(items, true);
                     if (OcrStand is not null) MerkeSerie(serie);
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     var bank = aufnahme is null ? null : new BankAnfrage(aufnahme.Streifen, img, aufnahme.Stand, gekauft);
-                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil, Freischaltungen, Serie);
+                    return new CoachRequest(jpgB64, targetComp, PhaseIndex, Runde, OcrStand, _history.ToList(), Provider, Modell, ApiKey, Language, _lastHp, Rat, Rang, bank, Wechsel, ItemLage, gefragt, Fehlt, StartLage, RivalenWarnung, [.. _augments.Genommen], AugmentWahl, Bindung, CoachStil, Freischaltungen, Serie, BrettLage);
                 });
                 var result = await _coach.AnalyzeAsync(req, Store, ct,
                     teil => _dispatcher.InvokeAsync(() => { if (Current() && CoachLaedt) TeilRat = PruefePlan(Saeubere(teil), false) with { ShopVorher = _ratShop }; }));
@@ -1431,6 +1491,7 @@ public sealed class AppState : INotifyPropertyChanged
                         var geschuetzt = ClaudeCoach.Schutz(Comp, req.ActivePhaseIndex, result, Store.Plan.Comps);
                         if (req.Start is { } start) geschuetzt.UnionWith(StartPlaner.Schutz(start, Store.Plan.Comps));
                         geschuetzt.UnionWith(Freischalt.Schutz(req.Gesperrt));
+                        geschuetzt.UnionWith(req.Brett?.Schutz ?? []);
                         SetzeVerkauf(Bank.Pruefe(result.Verkaufen, result.Bank, gekauft, geschuetzt, stand, Store.ChampionKey), stand);
                         ZeigeVerkauf(stand);
                     }

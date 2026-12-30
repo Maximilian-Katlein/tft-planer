@@ -83,6 +83,7 @@ import SwiftUI
     pruefeFilm(soll, z, m, vorschau, ordner)
     pruefeStartUndRivalen(soll, d, platz, ordner)
     pruefeStrategie(soll, d, platz, ordner)
+    pruefeBrett(soll, ordner)
     pruefePlanbindung(soll, d, ordner)
 
     var ruhe = Bestaetigt()

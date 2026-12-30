@@ -191,4 +191,37 @@ public sealed class ItemTests
         using var bogen = ItemLeser.Bogen(bild, SpielFeld.Inhalt(breite, hoehe), Lage([T(null, Rage)]).Traeger);
         Assert.NotNull(bogen);
     }
+
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
+    public void ReaderCountsStarsAndIgnoresTacticians(int breite, int hoehe)
+    {
+        using var spiel = new Pixelbild(1920, 1080, new Farbpunkt(92, 70, 140));
+        void Kasten(int x, int y, int b, int h, Farbpunkt c)
+        {
+            for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + b; xx++) spiel[xx, yy] = c;
+        }
+        void Unit(int x, int y, int sterne)
+        {
+            Kasten(x - 2, y - 4, 72, 16, new Farbpunkt(10, 12, 14));
+            Kasten(x, y, 66, 5, new Farbpunkt(40, 220, 50));
+            if (sterne == 1) Kasten(x - 14, y - 1, 10, 9, new Farbpunkt(120, 80, 60));
+            if (sterne == 2) Kasten(x - 19, y - 3, 13, 9, new Farbpunkt(150, 200, 210));
+            if (sterne == 3)
+            {
+                Kasten(x - 20, y - 4, 13, 12, new Farbpunkt(200, 180, 60));
+                Kasten(x - 4, y - 5, 16, 3, new Farbpunkt(200, 180, 60));
+            }
+        }
+        Kasten(5, 250, 56, 560, new Farbpunkt(20, 22, 30));
+        Unit(700, 320, 3);
+        Unit(900, 340, 2);
+        Unit(500, 400, 1);
+        Unit(1100, 720, 2);
+        Kasten(1000, 498, 76, 2, new Farbpunkt(10, 12, 14));
+        Kasten(1000, 500, 70, 12, new Farbpunkt(40, 200, 50));
+        using var bild = spiel.Skaliert(breite, hoehe);
+        Assert.Equal([3, 2, 1], Store.ItemLeser.Lesen(bild, SpielFeld.Inhalt(breite, hoehe))!.Sterne);
+    }
 }

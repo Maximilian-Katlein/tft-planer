@@ -456,13 +456,13 @@ public sealed record LiveRat(
         var list = new List<UnitInfo>();
         foreach (var name in Kaufen)
         {
-            var u = store.FindUnit(name);
+            var u = store.UnitOderStart(name);
             if (u is not null && seen.Add(u.Bild)) list.Add(u);
         }
         return list;
     }
 
-    public List<string> UnmappedBuys(DataStore store) => Kaufen.Where(n => store.FindUnit(n) is null).ToList();
+    public List<string> UnmappedBuys(DataStore store) => Kaufen.Where(n => store.UnitOderStart(n) is null).ToList();
 
     public static LiveRat? Parse(string rawText, IReadOnlyList<Comp> comps, int? dauerMs = null, DataStore? store = null)
     {
@@ -505,7 +505,7 @@ public sealed record LiveRat(
                     var row = ReadInt(item, "row");
                     var col = ReadInt(item, "col");
                     if (string.IsNullOrEmpty(uName) || row is null || col is null) continue;
-                    var uInfo = store?.FindUnit(uName);
+                    var uInfo = store?.UnitOderStart(uName);
                     var rolle = ReadString(item, "rolle") ?? "support";
                     bool warn = item.TryGetProperty("warnung", out var wEl) && wEl.ValueKind == JsonValueKind.True;
                     aufstellung.Add(new HexPlatz(
@@ -705,6 +705,12 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
     public List<string> ShopAlle { get; init; } = [];
 
+    public bool Vollstaendig => Level is not null && Gold is not null;
+
+    public bool Steht(HudStand? vorher, HudStand? alteRunde) =>
+        Vollstaendig && ShopAlle.Count > 0 && Gleicht(vorher) && alteRunde is not null
+        && Gold != alteRunde.Gold && !ShopAlle.SequenceEqual(alteRunde.ShopAlle);
+
     public bool Gleicht(HudStand? b) => b is not null && Level == b.Level && Gold == b.Gold && ShopNamen.SequenceEqual(b.ShopNamen) && ShopAlle.SequenceEqual(b.ShopAlle);
 
     public HudStand WithShop(IEnumerable<string> lines, DataStore store)
@@ -802,7 +808,7 @@ public static class ShopAbgleich
 
 public sealed record Einkaufsliste(IReadOnlyList<UnitInfo> Units, bool VomCoach)
 {
-    public static Einkaufsliste Bilde(LiveRat? rat, IReadOnlyList<string> shop, IReadOnlyList<UnitInfo> treffer, Comp? comp, DataStore store)
+    public static Einkaufsliste Bilde(LiveRat? rat, IReadOnlyList<string> shop, IReadOnlyList<UnitInfo> treffer, Comp? comp, DataStore store, IReadOnlyCollection<string>? dazu = null)
     {
         if (rat is null) return new(treffer.Take(5).ToList(), false);
         var coach = rat.KaufUnits(store).DistinctBy(u => u.Bild).ToList();
@@ -810,7 +816,7 @@ public sealed record Einkaufsliste(IReadOnlyList<UnitInfo> Units, bool VomCoach)
         var jetzt = shop.ToHashSet();
         if (jetzt.Except(vorher).Count() < 2)
             return new(coach.Where(u => jetzt.Contains(u.Bild) || !vorher.Contains(u.Bild)).Take(5).ToList(), true);
-        var eigene = comp?.AllUnits(0).Select(u => u.Bild).ToHashSet();
+        var eigene = comp?.AllUnits(0).Select(u => u.Bild).Concat(dazu ?? []).ToHashSet();
         bool andereComp = coach.Count > 0 && eigene is not null && !coach.Any(u => eigene.Contains(u.Bild));
         return new(coach.Where(u => jetzt.Contains(u.Bild)).Concat(andereComp ? [] : treffer).DistinctBy(u => u.Bild).Take(5).ToList(), false);
     }
@@ -848,6 +854,7 @@ public sealed class DataStore
     public ItemBuch Items { get; }
     public TraitBuch Traits { get; }
     public StrategieBasis Strategie { get; }
+    private readonly Dictionary<string, string> _nachName;
     public ItemLeser ItemLeser => _itemLeser.Value;
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
@@ -862,6 +869,7 @@ public sealed class DataStore
         _stile = Enum.GetValues<CoachStil>().ToDictionary(s => s, s => StilWissen.Load(resourcesDir, s)?.Auf(Wissen) ?? Wissen);
         Items = ItemBuch.Load(resourcesDir);
         Strategie = StrategieBasis.Load(resourcesDir);
+        _nachName = Strategie.Units.GroupBy(u => TextUtil.Key(u.Value.Name)).ToDictionary(g => g.Key, g => g.Select(u => u.Key).Min(StringComparer.Ordinal)!);
         _frei = Freischalt.Lade(resourcesDir);
         Traits = TraitBuch.Lade(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
@@ -946,10 +954,14 @@ public sealed class DataStore
         return byKey.TryGetValue(compact, out var u2) ? u2 : null;
     }
 
-    public string UnitName(string key) => FindUnit(key)?.Name ?? Strategie.Units.GetValueOrDefault(key)?.Name ?? key;
+    public string UnitName(string key) => UnitOderStart(key)?.Name ?? key;
 
-    public UnitInfo? UnitOderStart(string key) =>
-        FindUnit(key) ?? (Strategie.Units.TryGetValue(key, out var u) ? new UnitInfo(u.Name, key, u.Kosten) : null);
+    public UnitInfo? UnitOderStart(string key)
+    {
+        if (FindUnit(key) is { } eigen) return eigen;
+        var k = Strategie.Units.ContainsKey(key) ? key : _nachName.GetValueOrDefault(TextUtil.Key(key), TextUtil.Key(key));
+        return Strategie.Units.TryGetValue(k, out var u) ? new UnitInfo(u.Name, k, u.Kosten) : null;
+    }
 
     public string ImagePath(string key)
     {

@@ -47,6 +47,8 @@ struct StrategieBasis: Codable {
     static let basis: StrategieBasis = (try? JSONDecoder().decode(StrategieBasis.self, from: Data(contentsOf: Daten.ordner.appending(path: "strategie.json"))))
         ?? StrategieBasis(patch: "", augments: [], openers: [], comps: [:], items: [:], units: [:])
 
+    static let nachName = Dictionary(basis.units.map { (champKey($0.value.name), $0.key) }) { min($0, $1) }
+
     func stil(_ c: Comp) -> String {
         if let q = c.quelle, let k = comps[q] { return k.stil }
         return c.stil.lowercased().contains("reroll") ? "reroll" : c.stil.contains("9") ? "fast9" : "fast8"
@@ -59,7 +61,9 @@ extension Daten {
     static func unitName(_ key: String) -> String { unit(fuer: key)?.name ?? StrategieBasis.basis.units[key]?.name ?? key }
 
     static func unitOderStart(_ key: String) -> UnitInfo? {
-        unit(fuer: key) ?? StrategieBasis.basis.units[key].map { UnitInfo(name: $0.name, bild: key, kosten: $0.kosten) }
+        if let u = unit(fuer: key) { return u }
+        let k = StrategieBasis.basis.units[key] == nil ? StrategieBasis.nachName[champKey(key)] ?? champKey(key) : key
+        return StrategieBasis.basis.units[k].map { UnitInfo(name: $0.name, bild: k, kosten: $0.kosten) }
     }
 }
 

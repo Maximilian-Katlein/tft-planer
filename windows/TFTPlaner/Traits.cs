@@ -16,19 +16,21 @@ public sealed class TraitBuch
     private sealed record Datei(
         [property: JsonPropertyName("patch")] string Patch,
         [property: JsonPropertyName("traits")] Dictionary<string, int> Traits,
-        [property: JsonPropertyName("units")] Dictionary<string, List<string>> Units);
+        [property: JsonPropertyName("units")] Dictionary<string, List<string>> Units,
+        [property: JsonPropertyName("rollen")] Dictionary<string, string>? Rollen = null);
 
     private readonly ConcurrentDictionary<string, List<TraitWeg>> _merker = new();
 
     public IReadOnlyDictionary<string, int> Schwellen { get; private init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<string, List<string>> Units { get; private init; } = new Dictionary<string, List<string>>();
+    public IReadOnlyDictionary<string, string> Rollen { get; private init; } = new Dictionary<string, string>();
 
     public static TraitBuch Lade(string ordner)
     {
         try
         {
-            return JsonSerializer.Deserialize<Datei>(File.ReadAllText(Path.Combine(ordner, "traits.json"))) is { Traits: { } t, Units: { } u }
-                ? new TraitBuch { Schwellen = t, Units = u } : new TraitBuch();
+            return JsonSerializer.Deserialize<Datei>(File.ReadAllText(Path.Combine(ordner, "traits.json"))) is { Traits: { } t, Units: { } u } d
+                ? new TraitBuch { Schwellen = t, Units = u, Rollen = d.Rollen ?? [] } : new TraitBuch();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new TraitBuch(); }
     }

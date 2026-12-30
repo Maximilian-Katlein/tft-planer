@@ -184,7 +184,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let treffer: [UnitInfo] = if let ziel, let h = ocrStand {
             ShopAbgleich.treffer(im: h, fuer: ziel, phaseIndex: runde.map { ziel.index(fuer: $0) } ?? 0)
         } else { startLage?.kaeufe ?? shopTreffer }
-        return Einkaufsliste.bilde(r, shop: ocrStand?.shopAlle ?? [], treffer: treffer, comp: ziel ?? (startLage == nil ? comp : nil))
+        let b = ziel == nil && startLage == nil ? brettLage : nil
+        return Einkaufsliste.bilde(r, shop: ocrStand?.shopAlle ?? [], treffer: treffer + (b?.kaeufe ?? []), comp: ziel ?? (startLage == nil ? comp : nil), dazu: b?.erlaubt ?? [])
     }
     private func merkeRatShop(_ shop: [String]) {
         guard ratShopOffen, !shop.isEmpty else { return }
@@ -219,9 +220,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
+    private var figuren: FigurenStand?
+    private var figurenNeu: [Int] = []
     private let quelle = FensterQuelle()
     private let rundenLeser = Lesespeicher<Runde?>()
     private let shopLeser = Lesespeicher<HudStand>()
+    private var hudAlteRunde: HudStand?
     private var platzTakt = PlatzTakt()
     private var gedaechtnis = ItemGedaechtnis() { didSet { if gedaechtnis.bekannt != itemLage { itemLage = gedaechtnis.bekannt } } }
     private var fensterRahmen: CGRect?
@@ -349,6 +353,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         AugmentPlaner.ohneWiderspruch(Freischalt.saeubere(ItemSperre.saeubere(r, comp, itemLage, sprache), freischaltungen), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
     }
 
+    var brettLage: BrettLage? {
+        guard let runde, let level = ocrStand?.level ?? rat?.level else { return nil }
+        return BrettPlaner.lage(BrettFrage(comp: comp, phaseIndex: phase, runde: runde, level: level, gold: ocrStand?.gold, bestand: BrettPlaner.bestand(itemLage, kopien: einkauf.kopien), figuren: figuren.flatMap { BrettPlaner.frisch($0, runde) } ?? [],
+                                           shop: ocrStand?.shopAlle ?? [], gesehen: einkauf.gesehen, items: itemLage, serie: serie))
+    }
+
     var bindung: [StartPassung] {
         StartPlaner.passung(Daten.plan.comps, gekauft: einkauf.gekauft, shop: [], komponenten: StartPlaner.komponenten(itemLage), augments: augments.genommen)
     }
@@ -361,7 +371,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard let ziel else { return r }
         let b = bindung
         let noetig = Planbindung.noetig(ziel, jetzt: compIndex, b, festgelegt: compFest, rivale: rivalenWarnung?.rat == .wechseln)
-        return bisher.mit(ziel, runde.text) >= noetig ? r : Planbindung.halte(r, jetzt: compIndex, ziel: ziel, b, Daten.plan.comps, sprache)
+        return bisher.mit(ziel, runde.text) >= noetig ? r : Planbindung.halte(r, jetzt: compIndex, ziel: ziel, b, Daten.plan.comps, sprache, dazu: brettLage?.erlaubt ?? [])
     }
 
     func klickeAugment(x: Double, y: Double) { augments.klick(x: x, y: y) }
@@ -508,6 +518,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        figuren = nil
+        figurenNeu = []
         serie = nil
         gedaechtnis = ItemGedaechtnis()
         rat = nil
@@ -991,10 +1003,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         rat = nil
         shopTreffer = []
         ocrStand = nil
+        hudAlteRunde = nil
         coachFehler = nil
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        figuren = nil
+        figurenNeu = []
         serie = nil
         gedaechtnis = ItemGedaechtnis()
         vergissPartie()
@@ -1090,6 +1105,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         rekorder.hud(hud)
                         merkeRatShop(hud.shopAlle)
                         if ocrStand != hud { ocrStand = hud }
+                        if gelesen == runde { hudAlteRunde = hud }
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
                         pruefeStart()
@@ -1159,7 +1175,20 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         return s
     }
 
-    func merkeItems(_ s: ItemStand) { gedaechtnis.neu(s, comp: comp, phaseIndex: phase) }
+    func merkeItems(_ s: ItemStand) {
+        gedaechtnis.neu(s, comp: comp, phaseIndex: phase)
+        merkeFiguren(s)
+    }
+
+    private func merkeFiguren(_ s: ItemStand, sofort: Bool = false) {
+        guard let runde, s.imSpiel, !s.kampf, s.brett.count >= 3 else { return }
+        let sterne = s.brett.map(\.sterne).sorted()
+        if sofort || sterne == figurenNeu, figuren != FigurenStand(sterne: sterne, runde: runde) {
+            objectWillChange.send()
+            figuren = FigurenStand(sterne: sterne, runde: runde)
+        }
+        figurenNeu = sterne
+    }
 
     func uebernehme(_ r: Runde) {
         if r != runde { loescheVerkauf() }
@@ -1195,7 +1224,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let zielComp = compIndex
         coachTask = Task {
             if verzoegerungSek > 0 {
-                try? await Task.sleep(for: .seconds(verzoegerungSek))
+                await warteAufShop(hoechstens: verzoegerungSek)
             }
             guard lauf == coachLauf else { return }
             defer {
@@ -1210,12 +1239,14 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 let bild = try await spielBild(maxBreite: 3840)
                 let inhalt = bildInhalt(bild)
                 let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
-                await liesItems(bild, .userInitiated)
+                async let serieGelesen = Task.detached(priority: .userInitiated) { SerieLeser.lies(bild) }.value
+                let gelesen = await liesItems(bild, .userInitiated)
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 let gefragt = gedaechtnis.fraglich
-                let neueSerie = await Task.detached(priority: .userInitiated) { SerieLeser.lies(bild) }.value
+                let neueSerie = await serieGelesen
                 guard lauf == coachLauf, compIndex == zielComp else { return }
                 if ocrStand != nil { merkeSerie(neueSerie) }
+                if let gelesen { merkeFiguren(gelesen, sofort: true) }
                 ratShop = Set(ocrStand?.shopAlle ?? [])
                 ratShopOffen = true
                 let anfrage = CoachAnfrage(
@@ -1246,7 +1277,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                     augments: augments.genommen,
                     augmentWahl: augmentWahl,
                     bindung: bindung,
-                    stil: coachStil
+                    stil: coachStil,
+                    brett: brettLage
                 )
                 var ergebnis = try await coach.analysiere(anfrage) { teil in
                     Task { @MainActor in
@@ -1266,7 +1298,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 if !ergebnis.traeger.isEmpty { gedaechtnis.benannt(gefragt, ergebnis.traeger) }
                 coachFehler = nil
                 if let bank {
-                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps).union(anfrage.start.map { StartPlaner.schutz($0, comps: Daten.plan.comps) } ?? []).union(Freischalt.schutz(anfrage.gesperrt))
+                    let schutz = ClaudeCoach.schutz(comp: comp, phase: anfrage.aktivePhaseIndex, rat: ergebnis, comps: Daten.plan.comps).union(anfrage.start.map { StartPlaner.schutz($0, comps: Daten.plan.comps) } ?? []).union(Freischalt.schutz(anfrage.gesperrt)).union(anfrage.brett?.schutz ?? [])
                     setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: anfrage.gekauft, geschuetzt: schutz, stand: bank.stand), vorlage: bank.stand)
                 }
                 letzteHp = ergebnis.hp ?? letzteHp
@@ -1290,6 +1322,24 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 coachFehler = fehlerText(error, sprache)
                 status = coachFehler!
             }
+        }
+    }
+
+    private func warteAufShop(hoechstens sek: Double) async {
+        let ende = Date().addingTimeInterval(sek), alt = hudAlteRunde
+        var vorher = ocrStand
+        while true {
+            let rest = ende.timeIntervalSinceNow
+            guard rest > 0.02 else { return }
+            try? await Task.sleep(for: .seconds(min(0.2, rest)))
+            guard !Task.isCancelled else { return }
+            guard alt != nil, ende.timeIntervalSinceNow > 0.1, let bild = try? await shopStreifen() else { continue }
+            let hud = await shopLeser.lies(bild, HudScanner.lese)
+            if hud.steht(vorher: vorher, alteRunde: alt) {
+                if !Task.isCancelled, ocrStand != hud { ocrStand = hud }
+                return
+            }
+            vorher = hud
         }
     }
 
@@ -1703,6 +1753,11 @@ func itemTest(_ argumente: [String]) -> Never {
         }) else { print("unlesbar: \(pfad)"); continue }
         print("\(URL(filePath: pfad).lastPathComponent) \(s.kampf ? "KAMPF " : "")\(s.imSpiel ? "" : "KEINE BANK ")\(s.balken) Balken \(Int(Date().timeIntervalSince(start) * 1000))ms")
         for t in s.traeger { print("  \(t.bankplatz.map { "Bank \($0)" } ?? "Feld") \(Int(t.balken.x)),\(Int(t.balken.y)): \(t.items.map(ItemBuch.name).joined(separator: " + "))\(t.unbekannt > 0 ? " +\(t.unbekannt) unbekannt" : "")") }
+        if argumente.contains("--sterne") {
+            let ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height)), k = ganz.width / 1920
+            print("  Sterne: \(s.brett.map { "\($0.sterne)" }.joined(separator: " "))")
+            for f in argumente.contains("--bogen") ? s.brett : [] { if let t = bild.cropping(to: CGRect(x: ganz.minX + (f.balken.x - 26) * k, y: ganz.minY + (f.balken.y - 14) * k, width: 34 * k, height: 34 * k).integral) { kacheln.append((t, "zoe", Double(f.sterne), "\(Int(f.balken.x)),\(Int(f.balken.y))")) } }
+        }
         print("  Lager: \(s.lager.map(ItemBuch.name).joined(separator: ", "))")
     }
     if let i = argumente.firstIndex(of: "--bogen"), argumente.indices.contains(i + 1) {
@@ -1768,20 +1823,25 @@ func itemTest(_ argumente: [String]) -> Never {
             func augments(_ n: String) -> [AugmentInfo] { (wert(n) ?? "").split(separator: ",").compactMap { k in StrategieBasis.basis.augments.first { $0.key == "DA_" + k } } }
             let genommen = augments("--augmente").enumerated().map { GewaehltesAugment(runde: ["2-1", "3-2", "4-2"][min($0, 2)], info: $1, sicher: true) }
             let karten = augments("--angebot").enumerated().map { AugmentKarte(info: $1, x: 0.27 + Double($0) * 0.23) }
-            for (runde, hud, hp) in eigene ?? lagen {
+            let shop = (wert("--shop") ?? "").split(separator: ",").map(String.init)
+            for (runde, hud, hp) in argumente.contains("--zweimal") ? (eigene ?? lagen).flatMap({ [$0, $0] }) : eigene ?? lagen {
                 let phase = eigene == nil ? 2 : Daten.plan.comps[compNr].index(fuer: runde)
                 var gedaechtnis = ItemGedaechtnis()
                 if argumente.contains("--items"), let s = ItemLeser.lesen(cgBild, inhalt: inhalt) { gedaechtnis.neu(s, comp: Daten.plan.comps[compNr], phaseIndex: phase) }
                 let gefragt = Array((gedaechtnis.bekannt?.traeger ?? []).filter { $0.bankplatz == nil }.prefix(8))
+                let figuren = ItemLeser.lesen(cgBild, inhalt: inhalt)?.brett ?? []
+                let bestand = BrettPlaner.bestand(gedaechtnis.bekannt, kopien: Dictionary(gekauft.map { ($0, 1) }) { $1 }.merging(Dictionary(uniqueKeysWithValues: (wert("--kopien") ?? "").split(separator: ",").map { let p = BankPlatz(String($0)); return (p.unit, max(p.sicher, 1)) })) { $1 })
+                let brett = BrettPlaner.lage(BrettFrage(comp: Daten.plan.comps[compNr], phaseIndex: phase, runde: runde, level: hud.level ?? 5, gold: hud.gold, bestand: bestand, figuren: figuren.map(\.sterne), shop: shop, gesehen: [], items: gedaechtnis.bekannt, serie: SerieLeser.lies(cgBild)))
                 let anfrage = CoachAnfrage(
-                    bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: hud,
+                    bild: cgBild, aktiveCompIndex: compNr, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: HudStand(level: hud.level, gold: hud.gold, shopNamen: hud.shopNamen, shopAlle: shop),
                     verlauf: eigene == nil ? ["2-5 (Lv 5 · 34g) -> Leveln"] : [], anbieter: .claude, modell: modell, apiKey: "", sprache: testSprache, hp: hp, bank: bank, gekauft: gekauft,
                     gesperrt: argumente.contains("--start") ? [] : Freischalt.offen(Daten.plan.comps[compNr], phaseIndex: phase, level: hud.level, runde: runde, da: Set((wert("--gesehen") ?? "").split(separator: ",").map(String.init)), gekauft: gekauft), serie: SerieLeser.lies(cgBild), wechsel: gewechselt,
                     itemLage: gedaechtnis.bekannt, gefragt: gefragt, traegerBogen: ItemLeser.bogen(cgBild, inhalt: inhalt, fuer: gefragt),
                     start: argumente.contains("--start") ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.starter ?? [], gekauft: gekauft, shop: Array((wert("--shop") ?? "").split(separator: ",").map(String.init)), items: gedaechtnis.bekannt, festgelegt: nil, augments: genommen) : nil,
                     augments: genommen, augmentWahl: AugmentPlaner.bewerte(karten, runde: runde, comps: Daten.plan.comps, passung: [], aktuell: compNr, fest: true),
                     bindung: StartPlaner.passung(Daten.plan.comps, gekauft: gekauft, shop: [], komponenten: StartPlaner.komponenten(gedaechtnis.bekannt), augments: genommen),
-                    stil: testStil
+                    stil: testStil,
+                    brett: brett
                 )
                 let start = Date()
                 let ersterRat = ErsterZeitpunkt()
@@ -1789,6 +1849,8 @@ func itemTest(_ argumente: [String]) -> Never {
                 let bisRat = ersterRat.zeit.map { Int($0.timeIntervalSince(start) * 1000) }
                 print("OK \(runde.text) (\(modell.rawValue)) Empfehlung \(bisRat.map(String.init) ?? "-")ms, mit Details \(Int(Date().timeIntervalSince(start) * 1000))ms")
                 print("  [\(rat.schritt ?? "-")] \(rat.aktion.rawValue) · \(rat.standKurz ?? "-") · \(rat.kaufen) · \(rat.empfehlung)")
+                print("  brett: \(figuren.map { "\($0.sterne)★" }.joined(separator: " ")) · ablauf \(rat.ablauf)")
+                if let brett { print(BrettPlaner.zeilen(brett, comp: Daten.plan.comps[compNr], level: hud.level ?? 5, offen: argumente.contains("--start")).map { "    " + $0 }.joined(separator: "\n")) }
                 if let s = rat.start { print("  start: \(s.tempo.rawValue) · \(s.comp.map { Daten.plan.comps[$0].name } ?? "-") · \(rat.schritt ?? "-")") }
                 if let bank {
                     let rein = Bank.pruefe(rat.verkaufen, bank: rat.bank, gekauft: gekauft, geschuetzt: Daten.plan.comps[compNr].behalten(ab: phase), stand: bank.stand)
