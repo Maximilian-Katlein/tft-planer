@@ -136,6 +136,7 @@ struct BrettWissen: Hashable {
     var kopien: [String: Int] = [:]
     var traeger: [String] = []
     var gesehen: Set<String> = []
+    var emblem = false
 
     func vor(zuletzt: [String]) -> [String: Double] {
         var v: [String: Double] = [:]
@@ -170,6 +171,6 @@ struct BrettGedaechtnis {
             guard zeit - a.zeit >= 3, meine.count < 3 || neu.intersection(meine).count * 2 >= neu.count || a.runde != runde else { return }
         }
         anwaerter = nil
-        kenntnis = BrettKenntnis(units: s.je, beste: s.units, anteil: s.anteil, traits: l.traits, mehr: l.mehr, ganz: s.ganz, runde: runde)
+        kenntnis = BrettKenntnis(units: s.je, beste: s.units, anteil: s.anteil, traits: l.traits, mehr: l.mehr, ganz: s.ganz && !wissen.emblem, runde: runde)
     }
 }

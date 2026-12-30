@@ -101,6 +101,10 @@ private struct Faelle: Decodable {
         g.neu(TraitLesung(traits: s.traits.map(\.wert), mehr: false, vollstaendig: true), level: s.level, runde: Runde.lesen(s.runde)!, zeit: s.zeit, eigen: s.eigen, wissen: BrettWissen(kopien: s.kopien), buch: buch, kosten: kosten)
         soll(g.kenntnis?.beste == s.erwartet, "Brett-Gedächtnis Schritt \(n)")
     }
+    var e = BrettGedaechtnis()
+    let tafel = TraitLesung(traits: f.gedaechtnis[0].traits.map(\.wert), mehr: false, vollstaendig: true)
+    for zeit in [0.0, 5] { e.neu(tafel, level: 4, runde: Runde(stage: 2, round: 5), zeit: zeit, eigen: true, wissen: BrettWissen(emblem: true), buch: buch, kosten: kosten) }
+    soll(e.kenntnis != nil && e.sicher(Runde(stage: 2, round: 5)).isEmpty, "Brett-Gedächtnis: Mit Emblem auf dem Brett zählt keine Unit als Besitz")
     let k = g.kenntnis
     soll(k != nil && g.sicher(k!.runde) == k!.sicher && g.sicher(Runde(stage: k!.runde.stage + 1, round: k!.runde.round)).isEmpty, "Brett-Gedächtnis: Alte Lesungen verfallen")
     soll(BrettPlaner.bestand(nil, kopien: ["sett": 2], brett: ["zoe", "sett"]) == ["sett": 2, "zoe": 1], "Gelesene Units zählen zum Besitz")

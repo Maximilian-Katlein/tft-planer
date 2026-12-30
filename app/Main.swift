@@ -1185,7 +1185,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     func merkeBrett(_ lesung: TraitLesung, eigen: Bool, zeit: Double = Date().timeIntervalSinceReferenceDate) {
         guard let runde, let level = ocrStand?.level ?? rat?.level else { return }
-        let wissen = BrettWissen(kopien: einkauf.kopien, traeger: (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit), gesehen: einkauf.gesehen)
+        let emblem = (itemLage?.traeger ?? []).contains { $0.bankplatz == nil && $0.items.contains { ItemBuch.nach[$0]?.art == .emblem } }
+        let wissen = BrettWissen(kopien: einkauf.kopien, traeger: (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit), gesehen: einkauf.gesehen, emblem: emblem)
         brettGedaechtnis.neu(lesung, level: level, runde: runde, zeit: zeit, eigen: eigen, wissen: wissen, buch: Traits.buch, kosten: StrategieBasis.basis.units.mapValues(\.kosten))
     }
 
