@@ -552,6 +552,11 @@ private func pruefeSparsam(_ soll: (Bool, String) -> Void) {
 }
 
 func pruefeFensterlage(_ soll: (Bool, String) -> Void) {
+    let hudAlt = HudStand(level: 5, gold: 20, shopNamen: [], shopAlle: ["annie", "zac"]), hudNeu = HudStand(level: 5, gold: 27, shopNamen: [], shopAlle: ["jax", "zoe"])
+    soll(hudNeu.steht(vorher: hudNeu, alteRunde: hudAlt) && !hudNeu.steht(vorher: hudAlt, alteRunde: hudAlt) && !hudAlt.steht(vorher: hudAlt, alteRunde: hudAlt), "Der Coach startet, sobald Gold und Shop neu sind und zweimal gleich gelesen wurden")
+    let halb = HudStand(level: 5, gold: 20, shopNamen: [], shopAlle: ["jax", "zoe"]), ohneGold = HudStand(level: 5, gold: nil, shopNamen: [], shopAlle: ["jax", "zoe"])
+    soll(!halb.steht(vorher: halb, alteRunde: hudAlt) && !ohneGold.steht(vorher: ohneGold, alteRunde: hudAlt) && !hudNeu.steht(vorher: hudNeu, alteRunde: nil), "Altes oder fehlendes Gold wartet weiter")
+    soll(ClaudeCoach.ansporn(geprueft: true).contains("Gold") && !ClaudeCoach.ansporn(geprueft: false).contains("Gold"), "Geprüft heißt es nur, wenn Runde, Level und Gold gelesen sind")
     let schirm = NSRect(x: 0, y: 0, width: 1440, height: 932)
     for coach in [Fensterlage.coach(auf: schirm), NSRect(x: 17, y: 107, width: 427, height: 472), NSRect(x: 17, y: 20, width: 427, height: 880), NSRect(x: 900, y: 20, width: 500, height: 880), NSRect(x: 0, y: 0, width: 1200, height: 900)] {
         let plan = Fensterlage.plan(neben: coach, auf: schirm, skala: 1.1)

@@ -28,12 +28,18 @@ struct ItemTraeger: Hashable {
     var anzahl: Int { items.count + unbekannt }
 }
 
+struct Figur: Hashable {
+    let balken: CGPoint
+    let sterne: Int
+}
+
 struct ItemStand: Hashable {
     let traeger: [ItemTraeger]
     let lager: [String]
     var kampf = false
     var balken = 0
     var imSpiel = true
+    var brett: [Figur] = []
 }
 
 enum ItemLeser {
@@ -166,6 +172,44 @@ enum ItemLeser {
         return funde
     }
 
+    private static func abzeichen(_ px: Pixel, _ p: CGPoint) -> (bronze: Int, silber: Int, gold: Int, dunkel: Int) {
+        var z = (bronze: 0, silber: 0, gold: 0, dunkel: 0)
+        for y in Int(p.y) - 6...Int(p.y) + 8 {
+            for x in Int(p.x) - 21...Int(p.x) - 4 {
+                guard x >= 0, y >= 0, x < px.b, y < px.h else { continue }
+                let k = (y * px.b + x) * 4, r = Int(px.roh[k]), g = Int(px.roh[k + 1]), b = Int(px.roh[k + 2])
+                if r + g + b < 130 { z.dunkel += 1 }
+                else if r > 130, g > 110, g * 5 > r * 4, b * 4 < g * 3 { z.gold += 1 }
+                else if g > 110, b >= r, b * 5 < r * 8, abs(b - g) < 40 { z.silber += 1 }
+                else if r > 85, r * 4 > g * 5, g > b, r * 10 < b * 32 { z.bronze += 1 }
+            }
+        }
+        return z
+    }
+
+    private static func sterne(_ px: Pixel, _ p: CGPoint) -> Int? {
+        let z = abzeichen(px, p)
+        func summe(_ x: Int, _ y: Int) -> Int { let k = (y * px.b + x) * 4; return Int(px.roh[k]) + Int(px.roh[k + 1]) + Int(px.roh[k + 2]) }
+        let bx = Int(p.x), by = Int(p.y)
+        guard bx >= 24, by >= 8, bx + 60 < px.b, by + 10 < px.h else { return nil }
+        let rand = (1...4).map { d in (0..<60).filter { summe(bx + $0, by - d) < 150 }.count }.max()!
+        let gruen = (0..<60).filter { px.gruen(bx + $0, by + 1) }.count
+        let dick = (0..<17).filter { px.gruen(bx + $0, by + 8) }.count
+        guard rand >= 55 || gruen >= 55, gruen >= 17, dick < 12 else { return nil }
+        func gold(_ x: Int, _ y: Int) -> Bool { let k = (y * px.b + x) * 4, r = Int(px.roh[k]), g = Int(px.roh[k + 1]); return r > 130 && g > 110 && Int(px.roh[k + 2]) * 4 < g * 3 }
+        if z.silber >= 42 { return z.dunkel < 138 ? 2 : nil }
+        let rahmen = (by - 5...by - 2).reduce(0) { n, y in n + (bx...bx + 6).filter { gold($0, y) }.count }
+        if z.gold >= 30, z.silber < 30, rahmen >= 6, !(gold(bx - 21, by - 6) && gold(bx - 21, by + 8)) { return 3 }
+        var kupfer = 0
+        for y in by - 1...by + 7 {
+            for x in bx - 12...bx - 5 {
+                let k = (y * px.b + x) * 4, r = Int(px.roh[k])
+                if r > 60, r * 4 > Int(px.roh[k + 2]) * 5 { kupfer += 1 }
+            }
+        }
+        return gruen >= 30 && kupfer >= (rand >= 55 && gruen >= 55 ? 12 : 25) ? 1 : nil
+    }
+
     private static func roteBalken(_ px: Pixel) -> [(Int, Int)] {
         var funde: [(Int, Int)] = []
         for y in stride(from: 130, to: 660, by: 1) {
@@ -278,6 +322,6 @@ enum ItemLeser {
                 if let f, f.wert >= mindestLager { lager.append(f.bild); zeige?(CGRect(x: f.x, y: f.y, width: 37, height: 37), f.bild, f.wert) }
             }
         }
-        return ItemStand(traeger: traeger, lager: lager, kampf: rote.count >= 2, balken: gruene.count)
+        return ItemStand(traeger: traeger, lager: lager, kampf: rote.count >= 2, balken: gruene.count, brett: rote.count >= 2 ? [] : gruene.filter { $0.y <= 660 }.compactMap { p in (0...2).lazy.compactMap { sterne(px, CGPoint(x: p.x, y: p.y + Double($0))) }.first.map { Figur(balken: p, sterne: $0) } })
     }
 }

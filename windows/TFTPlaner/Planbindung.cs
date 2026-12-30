@@ -40,12 +40,12 @@ public static class Planbindung
         return $"BINDUNG: Für {comps[jetzt].Name} sprechen schon {string.Join(", ", zeichen)}. Keine andere Comp passt klar besser. Bleib dabei.";
     }
 
-    public static LiveRat Halte(LiveRat rat, int jetzt, int ziel, IReadOnlyList<StartPassung> passung, IReadOnlyList<Comp> comps, DataStore store, AppLanguage lang)
+    public static LiveRat Halte(LiveRat rat, int jetzt, int ziel, IReadOnlyList<StartPassung> passung, IReadOnlyList<Comp> comps, DataStore store, AppLanguage lang, IEnumerable<string>? dazu = null)
     {
         var comp = comps[jetzt];
         string name = comp.For(lang).Name, neu = comps[ziel].For(lang).Name;
         var units = string.Join(", ", (passung.FirstOrDefault(p => p.Comp == jetzt)?.Units ?? []).Take(3).Select(store.UnitName));
-        var eigene = comp.Board.Concat(comp.Phasen.SelectMany(p => p.Board)).Select(u => u.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var eigene = comp.Board.Concat(comp.Phasen.SelectMany(p => p.Board)).Select(u => u.Name).Concat((dazu ?? []).Select(store.UnitName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return rat with
         {
             Aktion = LiveAktion.Halten, Pivot = new PivotHinweis(false, null, ""), PivotCompIndex = null,

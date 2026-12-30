@@ -164,6 +164,7 @@ public static class Anweisung
         var kaeufe = einkauf.Units;
         var frei = einkauf.VomCoach ? rat?.UnmappedBuys(store).Take(3).ToList() ?? [] : [];
         var gesperrt = state.Freischaltungen;
+        var brett = state.BrettLage;
         var ablauf = rat is null || tipp is not null ? [] : Bildsprache.Offen(Freischalt.Saeubere(rat, gesperrt, store), hud?.Level, store);
         var offen = start is null ? state.Fehlt.Where(u => gesperrt.All(g => g.Unit.Bild != u.Bild) && kaeufe.All(k => k.Bild != u.Bild) && ablauf.All(a => a.Art != AblaufArt.Suchen || a.Unit!.Bild != u.Bild)).ToList() : [];
 
@@ -354,7 +355,7 @@ public static class Anweisung
         if (kaeufe.Count > 0 || frei.Count > 0)
         {
             var reihe = new WrapPanel();
-            foreach (var u in kaeufe) reihe.Children.Add(Unit(u, null));
+            foreach (var u in kaeufe) reihe.Children.Add(Unit(u, start is null && brett?.Statt(u.Bild) is { } statt ? Lang.T($"statt {statt.Name}", $"instead of {statt.Name}", lang) : null));
             foreach (var n in frei)
             {
                 var w = Wort(n, 14.5 * f, FontWeights.Bold, stil.Text);
@@ -382,6 +383,23 @@ public static class Anweisung
             var reihe = new WrapPanel();
             foreach (var o in optionen) reihe.Children.Add(Unit(o.Unit, o.Text(store.Plan.Comps, lang)));
             Dazu(Punkt(Wagen, Lang.T("Hält Comps offen", "Keeps comps open", lang), stil.Blau, reihe));
+        }
+        if (brett?.ZeigtBoard(start is not null) == true)
+        {
+            bool schwach = brett.Urteil == BrettUrteil.Schwach;
+            var reihe = new WrapPanel();
+            foreach (var b in brett.Jetzt)
+                if (store.UnitOderStart(b.Bild) is { } u)
+                {
+                    bool da = brett.Besitz.Contains(b.Bild);
+                    var wort = Wort(da ? new string('★', b.Sterne) : Lang.T("Kaufen", "Buy", lang), 11 * f, FontWeights.Bold, da ? stil.Zweit : stil.Schrift(stil.Gruen));
+                    wort.HorizontalAlignment = HorizontalAlignment.Center;
+                    var teil = new StackPanel { Margin = new Thickness(0, 0, 7 * f, 4 * f), ToolTip = u.Name };
+                    teil.Children.Add(Kachel.Portraet(state, u, 34 * f));
+                    teil.Children.Add(wort);
+                    reihe.Children.Add(teil);
+                }
+            Dazu(Punkt(schwach ? Achtung : Blitz, schwach ? Lang.T("Schwaches Board, so stärker", "Weak board, play this", lang) : Lang.T("Stärkstes Board jetzt", "Strongest board now", lang), schwach ? stil.Rot : stil.Gruen, reihe));
         }
         if (gesperrt.Count > 0)
         {
@@ -470,6 +488,31 @@ public static class Anweisung
         {
             if (fehlt is not null) Dazu(fehlt);
             if (verkauf is not null) Dazu(verkauf);
+        }
+        if (start is null && brett is { Ersatz.Count: > 0 })
+        {
+            var spalte = new StackPanel();
+            foreach (var e in brett.Ersatz)
+            {
+                var zeile = new DockPanel { LastChildFill = true };
+                var weg = (FrameworkElement)Kachel.Portraet(state, e.Fuer, 34 * f);
+                weg.Opacity = 0.5;
+                weg.ToolTip = e.Fuer.Name;
+                weg.VerticalAlignment = VerticalAlignment.Top;
+                var pfeil = Pfeil(17 * f, stil);
+                pfeil.VerticalAlignment = VerticalAlignment.Top;
+                pfeil.Margin = new Thickness(7 * f, 5 * f, 8 * f, 0);
+                DockPanel.SetDock(weg, Dock.Left);
+                DockPanel.SetDock(pfeil, Dock.Left);
+                zeile.Children.Add(weg);
+                zeile.Children.Add(pfeil);
+                var reihe = new WrapPanel();
+                foreach (var u in e.Units)
+                    reihe.Children.Add(Unit(u, brett.Besitz.Contains(u.Bild) ? Lang.T("Gekauft", "Bought", lang) : brett.Shop.Contains(u.Bild) ? Lang.T("Im Shop", "In shop", lang) : $"{u.Kosten} {Lang.T("Gold", "gold", lang)}"));
+                zeile.Children.Add(reihe);
+                spalte.Children.Add(zeile);
+            }
+            Dazu(Punkt(Wechsel, Lang.T("Ersatz", "Stand-ins", lang), stil.Blau, spalte));
         }
         foreach (var w in state.Werkzeuge)
         {

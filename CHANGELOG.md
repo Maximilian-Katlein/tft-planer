@@ -2,6 +2,23 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.17.0 (2026-12-30)
+
+### New
+- **The coach sees when your board is weak.** The app counts the units on your board, their stars and their finished items straight from the game image and compares them with what is usual for the stage. If you are behind, the card says **Weak board, play this** and the coach puts upgrades before the end comp.
+- **Strongest board until the comp is ready.** While your comp still lacks key units, the card shows the strongest board you can field right now from what you bought and what is in the shop.
+- **Stand-ins for missing champions.** No Zoe for Ahri? The card shows up to three replacements that can hold the same items or do the same job, for example Karthus, Ziggs or Neeko, and whether you already bought them or can buy them in the shop.
+- **Faster advice.** In our replay test with 14 game situations the recommendation came after about 3 to 4 seconds instead of about 4 to 4.5. A blind comparison of the answers showed no loss in quality.
+- After a round change the coach starts as soon as gold and shop have settled instead of always waiting a full second.
+
+### Fixed
+- Bank and item details no longer get lost when that part of the answer takes longer than 15 seconds.
+
+### Good to know
+- What counts as a weak board is our own rule of thumb, based on recorded games.
+- A unit you sold can still be listed as bought.
+- Stand-ins and the strongest board need the app to run from the start of the match, because it learns your units from your purchases.
+
 ## Patch 0.16.0 (2026-12-29)
 
 ### New

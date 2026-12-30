@@ -410,7 +410,8 @@ struct OverlayFenster: View {
             rivalen: z.rivalenWarnung,
             liste: z.einkaufsliste,
             augmentWahl: z.augmentWahl,
-            augment: z.augmentDieserRunde
+            augment: z.augmentDieserRunde,
+            brett: z.brettLage
         )
     }
 

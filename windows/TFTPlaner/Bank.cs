@@ -60,11 +60,12 @@ public sealed record BankPlatz(string Unit, int Sicher)
 
 public sealed class Einkauf
 {
-    private readonly HashSet<string> _gekauft = [];
+    private readonly Dictionary<string, int> _kopien = [];
     private List<string> _shop = [];
     private List<string> _zuletzt = [];
 
-    public IReadOnlySet<string> Gekauft => _gekauft;
+    public IReadOnlySet<string> Gekauft => _kopien.Keys.ToHashSet();
+    public IReadOnlyDictionary<string, int> Kopien => _kopien;
     public HashSet<string> Gesehen { get; } = [];
 
     private static List<string> Ohne(List<string> a, List<string> b)
@@ -84,11 +85,13 @@ public sealed class Einkauf
         _shop = jetzt;
         if (dazu.Count == 0)
         {
-            _zuletzt = weg.Where(n => !_gekauft.Contains(n)).ToList();
-            _gekauft.UnionWith(weg);
+            _zuletzt = weg;
+            foreach (var n in weg) _kopien[n] = _kopien.GetValueOrDefault(n) + 1;
             return;
         }
-        if (weg.Count == 0 && Ohne(dazu, _zuletzt).Count == 0) _gekauft.ExceptWith(dazu);
+        if (weg.Count == 0 && Ohne(dazu, _zuletzt).Count == 0)
+            foreach (var n in dazu)
+                if (--_kopien[n] == 0) _kopien.Remove(n);
         _zuletzt = [];
     }
 }

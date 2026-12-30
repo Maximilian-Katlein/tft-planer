@@ -448,9 +448,13 @@ public static class Program
             await RuheAsync();
             Soll(coach.IsVisible && plan.IsVisible && !coach.Rechteck.Schneidet(plan.Rechteck), "Mit Live-Feedback kommt der Coach zur\u00fcck, der Plan weicht aus");
             var (hoch, oben) = (coach.Height, coach.Top);
+            state.Skala = OverlayStil.SchriftMin;
+            await RuheAsync();
+            var klein = coach.Height;
+            Soll(hoch > klein * 1.1 && coach.Top == oben, $"Coach w\u00e4chst mit der Schrift: {klein} auf {hoch}");
             state.Skala = 1.6;
             await RuheAsync();
-            Soll(coach.Height > hoch * 1.2 && coach.Top == oben, $"Coach w\u00e4chst mit der Schrift: {hoch} auf {coach.Height}");
+            Soll(coach.Height >= hoch * 0.95 && coach.Height <= SystemParameters.PrimaryScreenHeight && coach.Top >= 0 && coach.Top + coach.Height <= SystemParameters.PrimaryScreenHeight + 1, $"Gro\u00dfe Schrift bleibt auf dem Bildschirm: {coach.Height} von {SystemParameters.PrimaryScreenHeight}");
             state.Skala = 1.1;
             await RuheAsync();
             Soll(coach.Height == hoch && coach.Top == oben, "Coach schrumpft wieder auf den Inhalt");

@@ -37,7 +37,10 @@ public sealed record ItemTraeger(double X, double Y, IReadOnlyList<string> Items
     public int Anzahl => Items.Count + Unbekannt;
 }
 
-public sealed record ItemStand(IReadOnlyList<ItemTraeger> Traeger, IReadOnlyList<string> Lager, bool Kampf = false, int Balken = 0, bool ImSpiel = true);
+public sealed record ItemStand(IReadOnlyList<ItemTraeger> Traeger, IReadOnlyList<string> Lager, bool Kampf = false, int Balken = 0, bool ImSpiel = true)
+{
+    public IReadOnlyList<int> Sterne { get; init; } = [];
+}
 
 public sealed class ItemLeser
 {
@@ -56,6 +59,7 @@ public sealed class ItemLeser
             return new Pixel(bild.Punkte.ToArray(), bild.Width, bild.Height);
         }
 
+        public Farbpunkt Punkt(int x, int y) => roh[y * b + x];
         public int Summe(int x, int y) { var c = roh[y * b + x]; return c.R + c.G + c.B; }
         public bool Innen(int x, int y) => x >= 0 && y >= 0 && x < b && y < h;
         public bool Gruen(int x, int y) { var c = roh[y * b + x]; return c.G > 110 && c.G * 2 > c.R * 3 && c.G * 2 > c.B * 3; }
@@ -168,6 +172,34 @@ public sealed class ItemLeser
         return funde;
     }
 
+    private static int? Sterne(Pixel px, int bx, int by)
+    {
+        if (bx < 24 || by < 8 || !px.Innen(bx + 60, by + 10)) return null;
+        bool Gold(int x, int y) { var c = px.Punkt(x, y); return c.R > 130 && c.G > 110 && c.B * 4 < c.G * 3; }
+        int rand = Enumerable.Range(1, 4).Max(d => Enumerable.Range(0, 60).Count(i => px.Summe(bx + i, by - d) < 150));
+        int gruen = Enumerable.Range(0, 60).Count(i => px.Gruen(bx + i, by + 1)), dick = Enumerable.Range(0, 17).Count(i => px.Gruen(bx + i, by + 8));
+        if (rand < 55 && gruen < 55 || gruen < 17 || dick >= 12) return null;
+        int silber = 0, gold = 0, dunkel = 0;
+        for (int y = by - 6; y <= by + 8; y++)
+            for (int x = bx - 21; x <= bx - 4; x++)
+            {
+                var c = px.Punkt(x, y);
+                if (c.R + c.G + c.B < 130) dunkel++;
+                else if (c.R > 130 && c.G > 110 && c.G * 5 > c.R * 4 && c.B * 4 < c.G * 3) gold++;
+                else if (c.G > 110 && c.B >= c.R && c.B * 5 < c.R * 8 && Math.Abs(c.B - c.G) < 40) silber++;
+            }
+        if (silber >= 42) return dunkel < 138 ? 2 : null;
+        int rahmen = 0, kupfer = 0;
+        for (int y = by - 5; y <= by - 2; y++)
+            for (int x = bx; x <= bx + 6; x++)
+                if (Gold(x, y)) rahmen++;
+        if (gold >= 30 && silber < 30 && rahmen >= 6 && !(Gold(bx - 21, by - 6) && Gold(bx - 21, by + 8))) return 3;
+        for (int y = by - 1; y <= by + 7; y++)
+            for (int x = bx - 12; x <= bx - 5; x++)
+                if (px.Punkt(x, y) is { R: > 60 } c && c.R * 4 > c.B * 5) kupfer++;
+        return gruen >= 30 && kupfer >= (rand >= 55 && gruen >= 55 ? 12 : 25) ? 1 : null;
+    }
+
     private static int RoteBalken(Pixel px)
     {
         var funde = new List<(int X, int Y)>();
@@ -242,7 +274,10 @@ public sealed class ItemLeser
         for (int spalte = 0; spalte < 2; spalte++)
             for (int reihe = 0; reihe < 10; reihe++)
                 if (Suche(px, 32.5 + 57.0 * spalte - 18.5, 283.5 + 54.0 * reihe - 18.5, 37, 4, true) is { Wert: >= MindestLager } f) lager.Add(f.Bild);
-        return new ItemStand(traeger, lager, kampf, gruene.Count);
+        return new ItemStand(traeger, lager, kampf, gruene.Count)
+        {
+            Sterne = kampf ? [] : gruene.Where(p => p.Y <= 660).Select(p => Sterne(px, p.X, p.Y) ?? Sterne(px, p.X, p.Y + 1) ?? Sterne(px, p.X, p.Y + 2)).OfType<int>().ToList()
+        };
     }
 
     public static string Buchstabe(int i) => ((char)('A' + i)).ToString();

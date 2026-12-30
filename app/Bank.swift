@@ -82,7 +82,8 @@ struct BankPlatz: Hashable {
 }
 
 struct Einkauf {
-    private(set) var gekauft: Set<String> = []
+    private(set) var kopien: [String: Int] = [:]
+    var gekauft: Set<String> { Set(kopien.keys) }
     private(set) var gesehen: Set<String> = []
     private var shop: [String] = []
     private var zuletzt: [String] = []
@@ -99,10 +100,12 @@ struct Einkauf {
         let weg = Self.ohne(shop, jetzt), dazu = Self.ohne(jetzt, shop)
         shop = jetzt
         if dazu.isEmpty {
-            zuletzt = weg.filter { !gekauft.contains($0) }
-            gekauft.formUnion(weg)
+            zuletzt = weg
+            for n in weg { kopien[n, default: 0] += 1 }
         } else {
-            if weg.isEmpty, Self.ohne(dazu, zuletzt).isEmpty { gekauft.subtract(dazu) }
+            if weg.isEmpty, Self.ohne(dazu, zuletzt).isEmpty {
+                for n in dazu { kopien[n] = kopien[n].flatMap { $0 > 1 ? $0 - 1 : nil } }
+            }
             zuletzt = []
         }
     }
@@ -237,7 +240,7 @@ enum Bank {
                 c.draw(bild, in: CGRect(x: x + 3, y: y + 24, width: zelle - 6, height: zelle - 6))
             }
             c.textPosition = CGPoint(x: x + 4, y: y + 7)
-            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: Daten.unit(fuer: k)?.name ?? k, attributes: [.font: schrift])), c)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: Daten.unitName(k), attributes: [.font: schrift])), c)
         }
         return c.makeImage()
     }

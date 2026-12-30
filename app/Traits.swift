@@ -4,6 +4,7 @@ struct TraitBuch: Codable {
     let patch: String
     let traits: [String: Int]
     let units: [String: [String]]
+    var rollen: [String: String]? = nil
 
     static let leer = TraitBuch(patch: "", traits: [:], units: [:])
 }

@@ -34,7 +34,8 @@ public sealed record CoachRequest(
     IReadOnlyList<StartPassung>? Bindung = null,
     CoachStil Stil = CoachStil.Normal,
     IReadOnlyList<FreischaltTipp>? Gesperrt = null,
-    Serie? Serie = null);
+    Serie? Serie = null,
+    BrettLage? Brett = null);
 
 public sealed record BankAnfrage(Pixelbild Streifen, Pixelbild Bild, BankStand Stand, IReadOnlyCollection<string> Gekauft);
 
@@ -252,13 +253,14 @@ public sealed class ClaudeCoach
         return s;
     }
 
-    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null, StartLage? start = null, IReadOnlyList<FreischaltTipp>? gesperrt = null)
+    public static (Pixelbild Bogen, string Hinweis) BankBogen(BankAnfrage bank, Comp comp, int phase, LiveRat? rat, DataStore store, IReadOnlyList<Traeger>? gefragt = null, StartLage? start = null, IReadOnlyList<FreischaltTipp>? gesperrt = null, BrettLage? brett = null)
     {
         var schutz = Schutz(comp, phase, rat, store.Plan.Comps);
         if (start is not null) schutz.UnionWith(StartPlaner.Schutz(start, store.Plan.Comps));
         schutz.UnionWith(Freischalt.Schutz(gesperrt));
+        schutz.UnionWith(brett?.Schutz ?? []);
         var behalten = schutz.Order(StringComparer.Ordinal).ToList();
-        var namen = behalten.Select(k => store.FindUnit(k)?.Name ?? k).ToList();
+        var namen = behalten.Select(store.UnitName).ToList();
         var bogen = TFTPlaner.Bank.Bogen(bank.Streifen, behalten.Select(store.ImagePath).ToList());
         var hinweis = TFTPlaner.Bank.Hinweis(bank.Stand, namen, bank.Gekauft);
         if (gefragt is not { Count: > 0 }) return (bogen, hinweis);
@@ -268,15 +270,18 @@ public sealed class ClaudeCoach
                 + string.Join("; ", gefragt.Select((t, i) => $"{ItemLeser.Buchstabe(i)} trägt {store.Items.Namen(t.Items)}")) + ". Nenne in \"traeger\" für jeden Buchstaben die Unit.");
     }
 
-    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, string jpegB64, Func<LiveRat, (string Jpeg, string Hinweis)?> bankTeil, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
+    public static string Ansporn(bool geprueft, bool details = false) =>
+        "\nAntworte sofort mit dem JSON, ohne vorher nachzudenken." + (details ? " Items, Kopien und Regeln sind schon geprüft. Fülle jedes Feld vollständig, auch bank, traeger, fehlt und aufstellung." : geprueft ? " Runde, Level, Gold, Shop, Items und Regeln sind schon geprüft." : "");
+
+    private static async Task<LiveRat?> AskSessionAsync(CoachSession session, string prompt, bool geprueft, string jpegB64, Func<LiveRat, (string Jpeg, string Hinweis)?> bankTeil, Plan plan, DataStore store, Stopwatch sw, CancellationToken ct, Action<string>? onText)
     {
-        var quick = await session.AskAsync("LAGE\n" + prompt, jpegB64, 10, ct, onText);
+        var quick = await session.AskAsync("LAGE\n" + prompt + Ansporn(geprueft), jpegB64, 10, ct, onText);
         int ms = (int)sw.ElapsedMilliseconds;
         if (LiveRat.Parse(quick, plan.Comps, ms, store) is not { } first) return null;
         try
         {
             var bank = bankTeil(first);
-            var details = await session.AskAsync("DETAILS\n" + (bank?.Hinweis ?? "Kein Bankbild: bank [] und verkaufen []."), bank?.Jpeg, 15, ct);
+            var details = await session.AskAsync("DETAILS\n" + (bank?.Hinweis ?? "Kein Bankbild: bank [] und verkaufen [].") + Ansporn(geprueft, true), bank?.Jpeg, 22, ct);
             return LiveRat.Parse(Merge(quick, details), plan.Comps, ms, store) ?? first;
         }
         catch (CoachException) { return first; }
@@ -346,9 +351,9 @@ public sealed class ClaudeCoach
         8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Red Buff, Morellonomicon und Sunfire Cape geben dieselbe Verbrennung und dasselbe Antiheal (Wound), das stapelt sich nicht: genau eines davon ins Team. Ist eines da, rate nie zu einem zweiten. Fehlt es, passt Red Buff auf Carrys mit Angriffstempo, Morellonomicon auf Magier mit Flächenschaden, Sunfire Cape auf einen Tank. Annie verbrennt und verwundet beim Zaubern selbst: Solange sie auf dem Board steht, hat das Item dafür Zeit. In jeder Partie braucht das Team außerdem eine Resistenz-Senkung passend zum Hauptschaden: Rüstung mit Last Whisper oder Evenshroud, Magieresistenz mit Void Staff oder Ionic Spark. Last Whisper und Void Staff gehören auf Schaden, Evenshroud und Ionic Spark auf einen Tank, sie wirken 2 Felder weit. Eine Quelle je Schadensart reicht. Sagt die Lage, dass sie fehlt, halte die Komponenten dafür zurück und nenne das Item. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "{{(lang == AppLanguage.En ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")}}". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
         9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
         Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
-        10. Nenne nur Units, die im Bild oder in den Comps vorkommen. Was du nicht lesen kannst, ist null.
+        10. Nenne nur Units, die im Bild, in den Comps oder in der Lage vorkommen. Was du nicht lesen kannst, ist null.
         11. PIVOT stellt den ganzen Plan in der App bis zum Ende der Partie um und kostet Gold, HP und Items. Im Zweifel bleib. Rate ab 2-5 nur dazu, wenn beides stimmt: Die gewählte Comp hat keinen Weg mehr (Carry umkämpft, oder nach dem Rollen fehlen noch zu viele Kopien), und eine andere passt klar besser zu den Units und Items, die du schon hast. Kein Grund sind eine verlorene Runde, ein einzelnes Item, ein paar Units im Shop oder ein besserer Rang der anderen Comp. Nein auch bei: Siegesserie, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor. Steht BINDUNG in der Lage, bleib, außer RIVALEN rät zum Wechsel.
-        12. Kein halber Wechsel: Rate zu Units und Items der gewählten Comp. Wer zu einer anderen Comp will, nimmt aktion PIVOT, sonst nicht. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
+        12. Kein halber Wechsel: Rate zu Units und Items der gewählten Comp. Wer zu einer anderen Comp will, nimmt aktion PIVOT, sonst nicht. Ausnahme ist der ÜBERGANG (Punkt 20): Units von dort sind kein Wechsel. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, zeigt der ablauf die wichtigste mit SUCHEN und wie sie kommt: bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
         14. Frühphase: Steht FRÜHPHASE in der Lage, gelten 11, 12 und 13 noch nicht und die aktion ist nie PIVOT. Suche in Board, Bank, Shop, Komponenten und Augments die Comp, zu der dein Start am besten passt. "start.comp" nennt sie erst, wenn mindestens zwei Zeichen zusammenkommen: ein Paar oder zwei Sterne einer ihrer Kernunits, ihr Carry mit passenden Komponenten, ein passendes Augment. Sonst null. Steht BINDUNG in der Lage, passt die gewählte Comp schon: start.comp ist dann diese.
         "start.tempo" ist STARK, wenn du Upgrades hast (eine Unit mit zwei Sternen oder zwei Paare), dazu eine Frontline und ein Item, das jetzt jemand tragen kann: stärkstes Board aufstellen, Upgrades kaufen, Siegesserie halten. SPAREN, wenn ab 2-1 weder Upgrades noch Richtung da sind: nur Paare und Kernunits halten, nicht rollen, nicht vor dem Plan leveln, bis zur nächsten Zehnerstufe sparen, trotzdem jede Runde alles aufstellen, was Leben rettet; spätestens auf 3-5 muss das Board wieder stark sein. Sonst OFFEN. Wirf nie ein Board weg, das gewinnt.
@@ -359,6 +364,7 @@ public sealed class ClaudeCoach
         17. Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
         18. Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Smeech braucht einen Kampf auf Level 9 mit neun aktiven Traits, die mehrere Champions haben. Dafür zählt die Unit, die den fehlenden Trait schließt, nicht die stärkste. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
         19. Serie: Die Flamme rechts neben dem Gold zeigt sie. Rot ist eine Siegesserie, Blau eine Niederlagenserie, Grau mit 0 keine. Die Zahl daneben ist die Länge, ab 2 ist es eine Serie. Steht "SERIE" in der Lage, ist der Wert gemessen und geht vor deinem Bildeindruck. Nenne eine blaue Flamme nie Siegesserie und eine rote nie Niederlagenserie.
+        20. Stärkstes Board: Bis die Comp steht, gewinnt nicht der Plan, sondern das stärkste Board von jetzt. Steht BRETT: SCHWACH in der Lage oder siehst du es (kaum Zwei-Sterne-Units, keine Tanks vorn, keine fertigen Items, Niederlagen), sagt die empfehlung das offen und der schritt behebt es: zuerst Paare zu zwei Sternen machen, dann Tanks, dann ein Item auf den besten Träger, erst danach leveln oder rollen. Ausnahme: Du verlierst in Stage 2 geplant und sparst. Steht ÜBERGANG in der Lage, spiel das STÄRKSTE BOARD, auch mit Units, die nicht zur Comp gehören. Fehlt eine Unit des Plans, warte nicht auf sie: Nimm eine aus ERSATZ, zuerst was du hast, dann was im Shop liegt, nenne sie in "kaufen" oder im ablauf mit STELLEN und lege ihr die Items an, die später der Carry bekommt. Ein Upgrade geht vor einer Plan-Unit mit einem Stern, aber halte Kernunits auf der Bank. Zielcomp und Items bleiben dabei gleich, und Ersatz geht vom Board, sobald die echte Unit mindestens gleich stark ist. Bei BRETT: STARK rolle nicht, sondern spare oder level nach Plan. Die App zählt Units, Sterne und Items selbst aus dem Bild.
 
         ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
         {
@@ -396,7 +402,7 @@ public sealed class ClaudeCoach
         var systemPrompt = BuildSystemPrompt(plan, request.Language, store.WissenFuer(request.Stil), request.Rang, ItemSperre.Block(plan.Comps, store));
         var userPrompt = BuildUserPrompt(request, store);
         (Pixelbild Bogen, string Hinweis)? BankTeil(LiveRat? rat) =>
-            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start, request.Gesperrt);
+            request.Bank is null ? null : BankBogen(request.Bank, comp, request.ActivePhaseIndex, rat, store, request.Gefragt, request.Start, request.Gesperrt, request.Brett);
         (string Jpeg, string Hinweis)? BankJpeg(LiveRat rat)
         {
             if (BankTeil(rat) is not { } t) return null;
@@ -413,7 +419,7 @@ public sealed class ClaudeCoach
         {
             try
             {
-                if (await AskSessionAsync(session, userPrompt, request.JpegBase64, BankJpeg, plan, store, sw, ct, onText) is { } quick) return quick;
+                if (await AskSessionAsync(session, userPrompt, request.DetectedRound is not null && request.HudHint?.Vollstaendig == true, request.JpegBase64, BankJpeg, plan, store, sw, ct, onText) is { } quick) return quick;
             }
             catch (CoachException)
             {
@@ -455,7 +461,9 @@ public sealed class ClaudeCoach
         {
             var parts = new List<string>();
             if (request.HudHint.Kurz is not null) parts.Add(request.HudHint.Kurz);
-            if (request.HudHint.ShopNamen.Count > 0) parts.Add("Shop-OCR: " + string.Join(", ", request.HudHint.ShopNamen));
+            var shop = request.HudHint.ShopAlle.Select(store.UnitName).ToList();
+            shop.AddRange(request.HudHint.ShopNamen.Where(n => !shop.Contains(n)).ToList());
+            if (shop.Count > 0) parts.Add("Shop-OCR: " + string.Join(", ", shop));
             if (parts.Count > 0) contextLines.Add("Lokaler Hinweis: " + string.Join(" | ", parts));
         }
         if (request.Serie is { } serie) contextLines.Add(serie.Zeile);
@@ -466,6 +474,7 @@ public sealed class ClaudeCoach
         contextLines.AddRange(AugmentPlaner.Zeilen(request.Augments ?? [], request.AugmentWahl ?? [], comp, plan.Comps, store.Strategie));
         if (request.Start is not { Festgelegt: true } && request.Rivalen?.Rat != RivalenRat.Wechseln && Planbindung.Zeile(request.ActiveCompIndex, request.Bindung ?? [], plan.Comps, store) is { } bindung) contextLines.Add(bindung);
         if (request.Rivalen is { } rivalen) contextLines.Add(rivalen.Zeile(comp, plan.Comps, store));
+        if (request.Brett is { } brett) contextLines.AddRange(BrettPlaner.Zeilen(brett, comp, request.HudHint?.Level ?? request.LastRat?.Level ?? 0, offen, store));
         if (!offen)
         {
             contextLines.AddRange(comp.ZielZeilen(request.HudHint?.Level ?? request.LastRat?.Level, request.ActivePhaseIndex, request.Fehlt ?? []));

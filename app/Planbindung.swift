@@ -34,10 +34,10 @@ enum Planbindung {
         return "BINDUNG: Für \(comps[jetzt].name) sprechen schon \(zeichen.joined(separator: ", ")). Keine andere Comp passt klar besser. Bleib dabei."
     }
 
-    static func halte(_ rat: LiveRat, jetzt: Int, ziel: Int, _ p: [StartPassung], _ comps: [Comp], _ s: Sprache) -> LiveRat {
+    static func halte(_ rat: LiveRat, jetzt: Int, ziel: Int, _ p: [StartPassung], _ comps: [Comp], _ s: Sprache, dazu: Set<String> = []) -> LiveRat {
         let comp = comps[jetzt], name = comp.fuer(s).name, neu = comps[ziel].fuer(s).name
         let units = (p.first { $0.comp == jetzt }?.units ?? []).prefix(3).map(Daten.unitName).joined(separator: ", ")
-        let eigene = Set((comp.board + comp.phasen.flatMap(\.board)).map { $0.name.lowercased() })
+        let eigene = Set((comp.board + comp.phasen.flatMap(\.board)).map { $0.name.lowercased() } + dazu.map { Daten.unitName($0).lowercased() })
         var r = rat
         r.aktion = .halten
         r.pivot = PivotHinweis(empfohlen: false, comp: nil, grund: "")
