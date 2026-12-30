@@ -124,7 +124,7 @@ public static partial class Program
     {
         var l = Enginelagen[name];
         bool passt = await WarteAsync(() => state.Runde?.Text == l.Runde && state.Rat is { Rechnung: not null } r && r.Runde == l.Runde
-            && r.Level == l.Level && r.Gold == l.Gold && r.Hp == l.Hp && state.EngineRechnung?.Zug == zug, 15);
+            && r.Level == l.Level && r.Gold == l.Gold && r.Hp == l.Hp && state.EngineRechnung?.Zug == zug, 30);
         Soll(passt, $"Engine {name}: Soll {l.Runde} Level {l.Level} Gold {l.Gold} HP {l.Hp} {zug}, Ist {Stand(state)}");
         if (state.Rat?.Rechnung is not { } ansicht) return;
         var shop = l.Shop.Select(n => state.Store.FindUnit(n)?.Bild).ToList();

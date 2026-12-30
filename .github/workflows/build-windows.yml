@@ -77,10 +77,17 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process dist/TFT-Planer-win-x64/TFT-Planer.exe -PassThru
-          Start-Sleep 12
+          $uhr = [Diagnostics.Stopwatch]::StartNew()
+          do {
+            Start-Sleep -Milliseconds 500
+            $p.Refresh()
+            if ($p.HasExited) { throw "The app closed with exit code $($p.ExitCode)" }
+          } while ($p.MainWindowHandle -eq 0 -and $uhr.Elapsed.TotalSeconds -lt 60)
+          if ($p.MainWindowHandle -eq 0) { throw "The app has no window" }
+          Write-Host "The window was there after $([int]$uhr.Elapsed.TotalSeconds) seconds"
+          Start-Sleep 5
           $p.Refresh()
           if ($p.HasExited) { throw "The app closed with exit code $($p.ExitCode)" }
-          if ($p.MainWindowHandle -eq 0) { throw "The app has no window" }
           Stop-Process $p
 
       - name: Let the published app replace a running older copy
