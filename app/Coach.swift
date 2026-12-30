@@ -89,10 +89,12 @@ enum HudScanner {
         let leiste = leseLeiste(bild, req.results ?? [])
         var werte = ShopAbgleich.leiste(leiste.map(\.zeile))
         if werte.gold == nil, let xp = leiste.first(where: { $0.zeile.text.contains(/[0-9] ?\/ ?[0-9]/) }) { werte.gold = leseGold(bild, neben: xp.stelle) }
-        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitLeiste(werte).mitShop(leseNamen(bild))
-        guard hud.level != nil, hud.gold != nil else { return Lesung(wert: hud) }
+        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitLeiste(werte)
+        let unten = leseNamen(bild)
+        let fertig = hud.mitShop(unten.zeilen).mitPlaetzen(unten.woerter, breite: Double(bild.width), hoehe: Double(bild.height))
+        guard fertig.level != nil, fertig.gold != nil else { return Lesung(wert: fertig) }
         let stellen = (req.results ?? []).filter { !($0.topCandidates(1).first?.string.contains("%") ?? true) }.map { stelle($0.boundingBox) }.filter { $0.minY >= 0.3 }
-        return Lesung(wert: hud, stellen: stellen + leiste.filter { !$0.zeile.text.contains("%") }.map(\.stelle) + [namen], sicher: true)
+        return Lesung(wert: fertig, stellen: stellen + leiste.filter { !$0.zeile.text.contains("%") }.map(\.stelle) + [namen], sicher: true)
     }
 
     static func zeilen(_ bild: CGImage) -> [HudZeile] {
@@ -148,15 +150,72 @@ enum HudScanner {
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
-    private static func leseNamen(_ bild: CGImage) -> [String] {
+    private static func leseNamen(_ bild: CGImage) -> (zeilen: [String], woerter: [HudZeile]) {
         let b = Double(bild.width), h = Double(bild.height)
-        guard let teil = bild.cropping(to: CGRect(x: b * namen.minX, y: h * namen.minY, width: b * namen.width, height: h * namen.height).integral) else { return [] }
+        guard let teil = bild.cropping(to: CGRect(x: b * namen.minX, y: h * namen.minY, width: b * namen.width, height: h * namen.height).integral) else { return ([], []) }
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = .accurate
         req.usesLanguageCorrection = false
         req.recognitionLanguages = ["en-US"]
         try? VNImageRequestHandler(cgImage: teil).perform([req])
-        return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        let funde = (req.results ?? []).compactMap { $0.topCandidates(1).first }
+        let woerter = funde.flatMap { c in
+            c.string.split(separator: " ").compactMap { w in
+                (try? c.boundingBox(for: w.startIndex..<w.endIndex)).map { HudZeile(text: String(w), x: $0.boundingBox.midX) }
+            }
+        }
+        return (funde.map(\.string), woerter)
+    }
+}
+
+extension ClaudeCoach {
+    func waermeEngine(modell: CoachModell, patch: String, sprache: Sprache, items: String) {
+        guard let pfad = CliSuche.finde("claude") else { return }
+        let args = Self.claudeArgumente(systemPrompt: EngineKi.sitzungsPrompt(patch: patch, sprache: sprache, items: items), modell: modell, teilweise: true)
+        if let s = sitzung, s.args == args, s.brauchbar { return }
+        kaltstellen()
+        guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"])) else { return }
+        sitzung = s
+        Task { _ = try? await s.frage("START", timeoutSek: 15) }
+    }
+
+    func analysiereEngine(_ anfrage: CoachAnfrage, vorgabe: LiveRat?, schutz: Set<String>) async throws -> LiveRat {
+        abbrechen()
+        guard var jpeg = BildKompressor.zuJpegDaten(anfrage.bild) else { throw CoachFehler.bildKodierungFehlgeschlagen }
+        let plan = Daten.plan
+        let items = ItemSperre.block(plan.comps)
+        var userPrompt = EngineKi.nutzerPrompt(anfrage, vorgabe: vorgabe)
+        let behalten = schutz.sorted()
+        if let b = anfrage.bank, let bogen = Bank.bogen(b.streifen, behalten: behalten) {
+            var hinweis = Bank.hinweis(b.stand, geschuetzt: behalten.map(Daten.unitName), gekauft: anfrage.gekauft)
+            if anfrage.traegerBogen != nil {
+                hinweis += "\nGanz unten stehen Ausschnitte von Units, die Items tragen: \(anfrage.gefragt.enumerated().map { "\(ItemLeser.buchstabe($0)) trägt \($1.items.map(ItemBuch.name).joined(separator: ", "))" }.joined(separator: "; ")). Nenne in \"traeger\" für jeden Buchstaben die Unit."
+            }
+            if let angehaengt = Bank.angehaengt(ItemLeser.untereinander(bogen, anfrage.traegerBogen) ?? bogen, an: anfrage.bild).flatMap({ BildKompressor.zuJpegDaten($0) }) { jpeg = angehaengt }
+            userPrompt += "\nUnten am Bild angehängt: \(hinweis)"
+        } else {
+            userPrompt += "\nKein Bankbild: bank [] und verkaufen []."
+        }
+        let start = Date()
+        let antwort: String
+        if anfrage.anbieter == .claude {
+            waermeEngine(modell: anfrage.modell, patch: plan.patch, sprache: anfrage.sprache, items: items)
+        }
+        if anfrage.anbieter == .claude, let s = sitzung {
+            do {
+                antwort = try await s.frage(userPrompt + Self.ansporn(geprueft: true, details: true), jpeg: jpeg, timeoutSek: 25)
+            } catch {
+                s.beende()
+                if sitzung === s { sitzung = nil }
+                throw error
+            }
+        } else {
+            antwort = try await frage(anbieter: anfrage.anbieter, modell: anfrage.modell, apiKey: anfrage.apiKey,
+                                      systemPrompt: EngineKi.systemPrompt(patch: plan.patch, sprache: anfrage.sprache, items: items),
+                                      userPrompt: userPrompt, jpegs: [jpeg], timeoutSek: anfrage.anbieter == .claude || anfrage.anbieter == .api ? 25 : 30)
+        }
+        guard let rat = EngineKi.lies(antwort, comps: plan.comps, dauerMs: Int(Date().timeIntervalSince(start) * 1000)) else { throw CoachFehler.antwortUnlesbar(antwort) }
+        return rat
     }
 }
 
@@ -877,7 +936,7 @@ actor MetaResearchAgent {
         var slugs = Self.extrahiereTopSlugs(aus: indexHtml, maxAnzahl: 100)
         let ordner = indexHtml.firstMatch(of: /src="([^"]*\/champions)\/da_[^"]+\.webp/).map { String($0.1) } ?? ""
         var champions = Akademie.liesChampions(championHtml, bildOrdner: ordner)
-        for u in Daten.standardPlan.comps.flatMap({ $0.board + $0.phasen.flatMap(\.board) }) + Daten.alleUnits where champions[u.bild] == nil {
+        for u in Daten.standardPlan.comps.flatMap({ $0.board + $0.phasen.flatMap(\.board) }) + Daten.alteUnits where champions[u.bild] == nil {
             champions[u.bild] = Champion(name: u.name, kosten: u.kosten, bildpfad: "")
         }
         let (stand, gelesen) = Akademie.lies(akademieHtml, champions: Set(champions.keys))
@@ -891,7 +950,7 @@ actor MetaResearchAgent {
         var gesucht = guides.map { g in (slug: g.slug, traeger: g.traeger.map(\.key), board: Set(g.final.map(\.key))) }
         if !akademie {
             gesucht = fest.compactMap { f in
-                (Daten.plan.comps + Daten.standardPlan.comps).first { $0.quelle == f }.map { (slug: f, traeger: $0.items.map(\.unit.bild), board: Set($0.board.map(\.bild))) }
+                (Daten.alterPlan.comps + Daten.standardPlan.comps).first { $0.quelle == f }.map { (slug: f, traeger: $0.items.map(\.unit.bild), board: Set($0.board.map(\.bild))) }
             }
         }
         let passend = slugs.filter { s in gesucht.contains { $0.traeger.contains(String(s.split(separator: "-").last ?? "")) } }
@@ -946,7 +1005,7 @@ actor MetaResearchAgent {
             throw CoachFehler.metaQuelleFehlgeschlagen(L("Zu wenige gültige Comp-Seiten geladen.", "Too few valid comp pages loaded.", sprache))
         }
 
-        let patch = akademie && !stand.isEmpty ? stand : rohComps.first(where: { !$0.patch.isEmpty })?.patch ?? Daten.plan.patch
+        let patch = akademie && !stand.isEmpty ? stand : rohComps.first(where: { !$0.patch.isEmpty })?.patch ?? Daten.alterPlan.patch
         fortschritt(L("KI-Agent (\(anbieter.kurz)) erstellt Spielpläne & Pivot-Regeln für Patch \(patch)…", "AI agent (\(anbieter.kurz)) is building game plans & pivot rules for patch \(patch)…", sprache))
 
         let uebersicht = rohComps.enumerated().map { idx, r in
@@ -986,14 +1045,14 @@ actor MetaResearchAgent {
     }
 
     static func baueAkademie(_ rawList: [[String: Any]], html: String, fest: [String]) -> [Comp] {
-        let champions = Dictionary(Daten.alleUnits.map { ($0.bild, Champion(name: $0.name, kosten: $0.kosten, bildpfad: "")) }, uniquingKeysWith: { a, _ in a })
+        let champions = Dictionary(Daten.alteUnits.map { ($0.bild, Champion(name: $0.name, kosten: $0.kosten, bildpfad: "")) }, uniquingKeysWith: { a, _ in a })
         let roh = Akademie.waehle(Akademie.lies(html, champions: Set(champions.keys)).comps, fest: fest, anzahl: anzahl).map { ausAkademie($0, champions, nil) }
-        return Akademie.mitFesten(baueComps(rawList, rohComps: roh, kosten: champions.mapValues(\.kosten), ids: Daten.ladeChampionIds(), fest: fest), fest: fest, quellen: [Daten.plan, Daten.standardPlan])
+        return Akademie.mitFesten(baueComps(rawList, rohComps: roh, kosten: champions.mapValues(\.kosten), ids: Daten.ladeChampionIds(), fest: fest), fest: fest, quellen: [Daten.alterPlan, Daten.standardPlan])
     }
 
     static func bekannteItems(_ kits: [Kit]) -> [String: ItemInfo] {
         var alle: [ItemInfo] = kits.flatMap(\.items)
-        for c in Daten.plan.comps {
+        for c in Daten.alterPlan.comps {
             alle += c.items.flatMap(\.items)
             if let p = c.itemplan { alle += p.reihenfolge + p.alternativen.flatMap(\.items) }
             for p in c.phasen { alle += (p.halter ?? []).flatMap(\.items) }
@@ -1077,7 +1136,7 @@ actor MetaResearchAgent {
 
         let fmt = DateFormatter()
         fmt.dateFormat = "dd.MM.yyyy"
-        return Plan(patch: patch, stand: fmt.string(from: Date()), comps: Akademie.mitFesten(bereinigt, fest: fest, quellen: [Daten.plan, Daten.standardPlan]), quelle: quelle)
+        return Plan(patch: patch, stand: fmt.string(from: Date()), comps: Akademie.mitFesten(bereinigt, fest: fest, quellen: [Daten.alterPlan, Daten.standardPlan]), quelle: quelle)
     }
 
     static func bildUrl(_ pfad: String) -> String? {
@@ -1107,7 +1166,7 @@ actor MetaResearchAgent {
         }
         let itemListe = bekannteItems(rohComps.flatMap(\.kits))
         var championNamen = Set(rohComps.flatMap { $0.board + $0.kits.map(\.unit.name) }.map(champKey))
-        championNamen.formUnion(Daten.alleUnits.map(\.bild))
+        championNamen.formUnion(Daten.alteUnits.map(\.bild))
         championNamen.formUnion(kosten.keys)
         func items(_ roh: Any?) -> [ItemInfo] {
             ((roh as? [Any]) ?? []).compactMap { ($0 as? String).flatMap { itemListe[champKey($0)] } }

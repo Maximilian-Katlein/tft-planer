@@ -568,7 +568,7 @@ public static class Anweisung
             if (fehlt is not null) Dazu(fehlt);
             if (verkauf is not null) Dazu(verkauf);
         }
-        if (start is null && brett is { Ersatz.Count: > 0 })
+        if (start is null && ansicht?.Offen != true && brett is { Ersatz.Count: > 0 })
         {
             var spalte = new StackPanel();
             foreach (var e in brett.Ersatz)

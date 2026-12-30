@@ -85,6 +85,7 @@ struct Einkauf {
     private(set) var kopien: [String: Int] = [:]
     var gekauft: Set<String> { Set(kopien.keys) }
     private(set) var gesehen: Set<String> = []
+    private(set) var gesehenZahl: [String: Int] = [:]
     private var shop: [String] = []
     private var zuletzt: [String] = []
 
@@ -103,7 +104,9 @@ struct Einkauf {
             zuletzt = weg
             for n in weg { kopien[n, default: 0] += 1 }
         } else {
-            if weg.isEmpty, Self.ohne(dazu, zuletzt).isEmpty {
+            let zurueck = weg.isEmpty && Self.ohne(dazu, zuletzt).isEmpty
+            if !zurueck { for n in weg.isEmpty ? dazu : jetzt { gesehenZahl[n, default: 0] += 1 } }
+            if zurueck {
                 for n in dazu { kopien[n] = kopien[n].flatMap { $0 > 1 ? $0 - 1 : nil } }
             }
             zuletzt = []

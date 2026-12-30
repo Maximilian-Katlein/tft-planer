@@ -409,6 +409,7 @@ struct LiveRat: Hashable {
     var start: StartUrteil? = nil
     var shopVorher: Set<String>? = nil
     var ablauf: [String] = []
+    var rechnung: EngineAnsicht? = nil
 
     func ohneVerkauf() -> LiveRat {
         var r = self
@@ -626,6 +627,7 @@ struct HudStand: Hashable {
     let shopNamen: [String]
     var shopAlle: [String] = []
     var xp: Int? = nil
+    var plaetze: [String?]? = nil
 
     static func == (a: HudStand, b: HudStand) -> Bool {
         (a.level, a.gold) == (b.level, b.gold) && a.shopNamen == b.shopNamen && a.shopAlle == b.shopAlle
@@ -649,11 +651,17 @@ struct HudStand: Hashable {
         let keys = zeilen.compactMap { Bank.championKey($0) ?? Bank.championKey($0.replacingOccurrences(of: #"[^A-Za-z]+\d*$"#, with: "", options: .regularExpression)) }
         let bekannt = Set(shopNamen.compactMap { Daten.unit(fuer: $0)?.bild })
         let neu = Set(keys).subtracting(bekannt).sorted().compactMap { Daten.unit(fuer: $0)?.name }
-        return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted(), xp: xp)
+        return HudStand(level: level, gold: gold, shopNamen: shopNamen + neu, shopAlle: keys.sorted(), xp: xp, plaetze: plaetze)
     }
 
     func mitLeiste(_ l: (level: Int?, gold: Int?, xp: Int?)) -> HudStand {
-        HudStand(level: l.level ?? level, gold: l.gold ?? gold, shopNamen: shopNamen, shopAlle: shopAlle, xp: l.xp ?? xp)
+        HudStand(level: l.level ?? level, gold: l.gold ?? gold, shopNamen: shopNamen, shopAlle: shopAlle, xp: l.xp ?? xp, plaetze: plaetze)
+    }
+
+    func mitPlaetzen(_ woerter: [HudZeile], breite: Double, hoehe: Double) -> HudStand {
+        var r = self
+        r.plaetze = ShopAbgleich.plaetze(woerter, breite: breite, hoehe: hoehe)
+        return r
     }
 
     var kurz: String? {
@@ -688,10 +696,21 @@ enum ShopAbgleich {
     private static func xpStand(_ zeilen: [HudZeile], level: Int) -> Int? {
         guard (2..<Engine.xps.count).contains(level) else { return nil }
         let voll = Engine.xps[level], marke = zeilen.first { $0.text.contains(/(?i)(?:lvl?|level|stufe)\.?\s*[0-9]/) }
+        func stand(_ ist: Int, _ soll: Int) -> Int? {
+            soll <= voll && soll >= max(2, voll - 8) && ist < soll ? min(ist + voll - soll, voll - 1) : nil
+        }
         for z in zeilen {
             if let a = z.x, let b = marke?.x, a < b { continue }
             for m in z.text.matches(of: /([0-9]{1,2}) ?\/ ?([0-9]{1,2})/) {
-                if let ist = Int(m.1), let soll = Int(m.2), soll <= voll, soll >= voll - 8, ist < soll { return min(ist + voll - soll, voll - 1) }
+                if let ist = Int(m.1), let soll = Int(m.2), let x = stand(ist, soll) { return x }
+            }
+        }
+        for z in zeilen {
+            let text = z.text.trimmingCharacters(in: .whitespaces)
+            guard !((z.x ?? 0) >= 0.3), text.wholeMatch(of: /[0-9]{3,6}/) != nil else { continue }
+            for soll in stride(from: voll, through: max(2, voll - 8), by: -1) {
+                let ende = "1\(soll)"
+                if text.hasSuffix(ende), (1...2).contains(text.count - ende.count), let ist = Int(text.dropLast(ende.count)), let x = stand(ist, soll) { return x }
             }
         }
         return nil
@@ -738,6 +757,21 @@ enum ShopAbgleich {
             }
         }
         return HudStand(level: level, gold: gold, shopNamen: shop, xp: level.flatMap { xpStand(zeilen, level: $0) })
+    }
+
+    static func plaetze(_ woerter: [HudZeile], breite: Double, hoehe: Double) -> [String?] {
+        let w = breite / 0.84, h = hoehe / 0.26, k = min(w / 1920, h / 1080), links = (w - 1920 * k) / 2 + 486 * k
+        var je = [[(x: Double, text: String)]](repeating: [], count: 5)
+        for z in woerter {
+            guard let x = z.x else { continue }
+            let platz = Int((((0.08 + 0.84 * (0.19 + 0.66 * x)) * w - links) / (201 * k)).rounded(.down))
+            if je.indices.contains(platz) { je[platz].append((x, z.text)) }
+        }
+        return je.map { gruppe in
+            let teile = gruppe.sorted { $0.x < $1.x }.map(\.text)
+            let zusammen = teile.joined(separator: " ").replacingOccurrences(of: #"[^A-Za-z]+\d*$"#, with: "", options: .regularExpression)
+            return Bank.championKey(zusammen) ?? teile.lazy.compactMap(Bank.championKey).first
+        }
     }
 
     static func treffer(im hud: HudStand, fuer comp: Comp, phaseIndex: Int) -> [UnitInfo] {
@@ -811,10 +845,24 @@ enum Daten {
     private static let sperre = NSLock()
     private static var aktuell = Stand(ladePlan())
     private static var cache: [String: NSImage] = [:]
+    private static var engineAktiv = false
+    private static let alleStand: Stand? = (try? Data(contentsOf: ordner.appending(path: "comps_alle.json")))
+        .flatMap { try? JSONDecoder().decode(Plan.self, from: $0) }
+        .flatMap { $0.brauchbar ? Stand($0) : nil }
 
-    private static var stand: Stand { sperre.withLock { aktuell } }
+    private static var stand: Stand { sperre.withLock { engineAktiv ? alleStand ?? aktuell : aktuell } }
+    private static var alterStand: Stand { sperre.withLock { aktuell } }
     static var plan: Plan { stand.plan }
     static var alleUnits: [UnitInfo] { stand.alleUnits }
+    static var alterPlan: Plan { alterStand.plan }
+    static var alteUnits: [UnitInfo] { alterStand.alleUnits }
+
+    static func plan(fuer stil: CoachStil) -> Plan { stil == .engine ? alleStand?.plan ?? alterPlan : alterPlan }
+
+    static func waehle(_ stil: CoachStil) {
+        let an = stil == .engine && alleStand != nil
+        sperre.withLock { engineAktiv = an }
+    }
 
     static var benutzerCompsPfad: URL { benutzerOrdner.appending(path: "comps.json") }
     static var benutzerImgOrdner: URL { benutzerOrdner.appending(path: "img", directoryHint: .isDirectory) }

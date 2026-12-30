@@ -10,7 +10,10 @@ public sealed record EngineAnsicht(string Titel, IReadOnlyList<EngineKauf> Kaeuf
 
 public sealed record Brettkachel(UnitInfo Unit, int Sterne, bool Da, bool Kaufen);
 
-public sealed record EngineKontext(DataStore Store, EngineTexte Texte, AppLanguage Sprache, int CompIndex, bool Fest);
+public sealed record EngineKontext(DataStore Store, EngineTexte Texte, AppLanguage Sprache, int CompIndex, bool Fest)
+{
+    public string? CompName(string quelle) => Store.Plan.Comps.FirstOrDefault(c => c.Quelle == quelle)?.For(Sprache).Name;
+}
 
 public static class EngineRat
 {
@@ -81,13 +84,13 @@ public static class EngineRat
     }
 
     private static List<string> Gruende(VerlaufRat r, bool wechsel, EngineKontext k) =>
-        Passende(r, wechsel).Select(m => k.Texte.Satz(m, k.Sprache)).OfType<string>().ToList();
+        Passende(r, wechsel).Select(m => k.Texte.Satz(m, k.Sprache, k.CompName)).OfType<string>().ToList();
 
     private static string Wechselgrund(VerlaufRat r, string von, EngineKontext k)
     {
         var marker = r.Marker.FirstOrDefault(m => m.Richtung == "WECHSELN" && m.Id == "richtung_dreht")
             ?? new EngineMarker("richtung_dreht", 0, "WECHSELN", new Dictionary<string, object> { ["nach"] = r.Comp, ["von"] = von });
-        return k.Texte.Satz(marker, k.Sprache) ?? "";
+        return k.Texte.Satz(marker, k.Sprache, k.CompName) ?? "";
     }
 
     public static string? Beleg(VerlaufRat r, EngineKontext k)

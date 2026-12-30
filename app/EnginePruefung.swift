@@ -1,6 +1,6 @@
 import Foundation
 
-private enum Json: Decodable, Equatable {
+enum Json: Decodable, Equatable {
     case nichts, ja(Bool), zahl(Double), text(String), liste([Json]), satz([String: Json])
 
     init(from d: Decoder) throws {
@@ -27,7 +27,7 @@ private enum Json: Decodable, Equatable {
     static func von(_ x: [Double]) -> Json { .liste(x.map { .zahl($0) }) }
 }
 
-private struct EngineFaelleDatei: Decodable {
+struct EngineFaelleDatei: Decodable {
     struct Lage: Decodable {
         let level, gold, hp: Int
         let xp, serie, figuren: Int?
@@ -117,6 +117,69 @@ private func compFolge(_ ordner: URL, _ namen: [String]) -> [String] {
         .sorted { $0.1 < $1.1 }.map(\.0)
 }
 
+private struct VerlaufDatei: Decodable {
+    struct Schritt: Decodable {
+        let lage: EngineFaelleDatei.Lage
+        let bonus: [String: Double]?
+        let fest: String?
+        let soll: Json
+    }
+    struct Folge: Decodable {
+        let name: String
+        let start: String?
+        let schritte: [Schritt]
+    }
+    let verlaeufe: [Folge]
+}
+
+private func alsJson(_ m: EngineMarker) -> Json {
+    func wert(_ w: EngineWert) -> Json {
+        switch w {
+        case .zahl(let n): .von(n)
+        case .text(let s): .text(s)
+        case .liste(let l): .liste(l.map { .text($0) })
+        }
+    }
+    return .satz(["id": .text(m.id), "staerke": .zahl(m.staerke), "richtung": .text(m.richtung), "werte": .satz(m.werte.mapValues(wert))])
+}
+
+private func alsJson(_ r: VerlaufRat) -> Json {
+    .satz([
+        "zug": .text(r.zug.rawValue), "comp": .text(r.comp), "wechsel": .ja(r.wechsel), "von": r.von.map { .text($0) } ?? .nichts,
+        "boden": .von(r.boden), "teil": .von(r.teil), "noch": .von(r.noch), "ziellevel": .von(r.ziellevel),
+        "karten": .liste(r.karten.map { .satz(["platz": .von($0.platz), "unit": .text($0.unit), "wert": .zahl($0.wert), "grund": .text($0.grund), "spaeter": .ja($0.spaeter)]) }),
+        "erledigt": .ja(r.erledigt), "marker": .liste(r.marker.map(alsJson)),
+        "faelle": .satz(["n": .von(r.faelle.n), "xp": .von(r.faelle.xp), "roll": .von(r.faelle.roll), "sparen": .von(r.faelle.sparen)]),
+        "kompass": .liste(r.kompass.map { .liste([.text($0.comp), .zahl($0.wert)]) }),
+        "ziel": .satz(["unit": .text(r.ziel.unit), "habe": .von(r.ziel.habe), "will": .von(r.ziel.will)]), "offen": .ja(r.offen)
+    ])
+}
+
+private func pruefeVerlauf(_ soll: (Bool, String) -> Void, _ engine: Engine) {
+    let pfad = URL(filePath: "../windows/TFTPlaner.Tests/engineverlauf.json")
+    let datei: VerlaufDatei
+    do { datei = try JSONDecoder().decode(VerlaufDatei.self, from: Data(contentsOf: pfad)) } catch {
+        soll(false, "Engine Verlauf: \(pfad.path) lesbar (\(error))")
+        return
+    }
+    var schritte = 0, zeiten: [Double] = []
+    for folge in datei.verlaeufe {
+        var verlauf = EngineVerlauf(engine: engine, start: folge.start)
+        for (i, q) in folge.schritte.enumerated() {
+            let start = Date()
+            let rat = verlauf.neu(q.lage.wert, bonus: q.bonus ?? [:], fest: q.fest)
+            zeiten.append(-start.timeIntervalSinceNow * 1000)
+            schritte += 1
+            let ist = alsJson(rat)
+            guard !ist.gleicht(q.soll, 0.0011), case .satz(let x) = ist, case .satz(let y) = q.soll else { continue }
+            let falsch = Set(x.keys).union(y.keys).sorted().filter { k in x[k].map { v in y[k].map { !v.gleicht($0, 0.0011) } ?? true } ?? true }
+            soll(false, "Engine Verlauf \(folge.name) Schritt \(i): \(falsch.joined(separator: ", "))")
+        }
+    }
+    print(String(format: "Engine: %d Verläufe, %d Schritte, je Schritt im Mittel %.2fms, höchstens %.2fms", datei.verlaeufe.count, schritte, zeiten.reduce(0, +) / Double(max(1, zeiten.count)), zeiten.max() ?? 0))
+    soll(datei.verlaeufe.count >= 32 && schritte >= 378, "Engine: alle Verläufe geprüft")
+}
+
 @MainActor func pruefeEngine(_ soll: (Bool, String) -> Void) {
     let pfad = URL(filePath: "../windows/TFTPlaner.Tests/enginefaelle.json")
     guard FileManager.default.fileExists(atPath: pfad.path) else {
@@ -134,6 +197,8 @@ private func compFolge(_ ordner: URL, _ namen: [String]) -> [String] {
         return
     }
     print("Engine: Daten geladen in \(String(format: "%.0f", -ladeStart.timeIntervalSinceNow * 1000))ms")
+    pruefeVerlauf(soll, engine)
+    pruefeEngineApp(soll, engine, texte)
     let folge = compFolge(Daten.ordner, engine.buch.namen)
     soll(folge.count == engine.buch.namen.count, "Engine: Reihenfolge der Comps gelesen")
     guard folge.count == engine.buch.namen.count else { return }

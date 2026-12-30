@@ -87,6 +87,11 @@ struct UnitMarke: View {
     }
 }
 
+struct KlickFlaechen: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+}
+
 struct LiveFeedbackZeile: View {
     let comp: Comp
     let rat: LiveRat?
@@ -115,7 +120,13 @@ struct LiveFeedbackZeile: View {
     var augmentWahl: [AugmentUrteil] = []
     var augment: GewaehltesAugment? = nil
     var brett: BrettLage? = nil
+    var engine = false
+    var engineFehlt = false
+    var kiFehler = false
+    var richtungWahl: (Int) -> Void = { _ in }
     @Environment(\.overlayStil) private var stil
+
+    private var rechnung: EngineAnsicht? { rat?.rechnung }
 
     private var itemsTipp: String? {
         guard let t = rat?.itemsTipp else { return nil }
@@ -135,12 +146,13 @@ struct LiveFeedbackZeile: View {
 
     private var symbol: String {
         if augmentSchritt != nil { return "star.fill" }
-        if laedt { return "sparkle" }
+        if laedt && rechnung == nil { return "sparkle" }
         return rat?.aktion.symbol ?? (shopTreffer.isEmpty ? "eye.fill" : LiveAktion.kaufen.symbol)
     }
 
     private var titel: String {
         if let augmentSchritt { return augmentSchritt }
+        if engine { return rechnung?.titel ?? "Engine" }
         if laedt, rat == nil || sofortTipp != nil { return L("Prüfe…", "Checking…", sprache) }
         if let rat { return rat.schritt ?? rat.aktion.titel(fuer: sprache) }
         return shopTreffer.isEmpty ? "Live-Coach" : L("Im Shop", "In shop", sprache)
@@ -155,14 +167,20 @@ struct LiveFeedbackZeile: View {
     }
 
     private var einkauf: Einkaufsliste { liste ?? Einkaufsliste.bilde(rat, shop: [], treffer: shopTreffer) }
-    private var kaeufe: [UnitInfo] { einkauf.units }
+    private var kaeufe: [UnitInfo] { rechnung.map { $0.kaeufe.filter(\.jetzt).map(\.unit) } ?? einkauf.units }
     private var optionen: [StartOption] { StartPlaner.optionen(start, rat, ohne: kaeufe, comps: Daten.plan.comps) }
-    private var freieKaeufe: [String] { einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
+    private var freieKaeufe: [String] { !engine && einkauf.vomCoach ? Array((rat?.unzugeordneteKaeufe ?? []).prefix(3)) : [] }
     private var offen: [UnitInfo] { fehlt.filter { u in !gesperrt.contains { $0.unit.bild == u.bild } && !kaeufe.contains { $0.bild == u.bild } && !ablauf.contains { $0.art == .suchen && $0.unit?.bild == u.bild } } }
     private var ablauf: [AblaufSchritt] { rat.flatMap { laedt && sofortTipp != nil ? nil : Bildsprache.offen(Freischalt.saeubere($0, gesperrt), level: ocrStand?.level) } ?? [] }
     private var istFehler: Bool { fehler != nil && rat == nil }
 
     private var haupttext: String {
+        if engine {
+            if let rat { return rat.empfehlung }
+            return engineFehlt
+                ? L("Die Engine-Daten fehlen. Bitte die App neu installieren.", "The engine data is missing. Please reinstall the app.", sprache)
+                : L("Die Engine wartet auf Runde, Level und Gold.", "The engine is waiting for round, level and gold.", sprache)
+        }
         if laedt, let sofortTipp { return sofortTipp }
         if let rat { return rat.empfehlung }
         if let fehler { return fehler }
@@ -215,11 +233,11 @@ struct LiveFeedbackZeile: View {
         HStack(spacing: 8 * f) {
             HStack(spacing: 5 * f) {
                 Image(systemName: symbol).font(.system(size: 13 * f, weight: .bold))
-                Text(augmentSchritt != nil ? "Augment" : laedt && rat == nil ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
+                Text(augmentSchritt != nil ? "Augment" : laedt && rat == nil && !engine ? L("Prüfe…", "Checking…", sprache) : rat?.aktion.titel(fuer: sprache) ?? titel).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
             }
             .foregroundStyle(.white).padding(.horizontal, 9 * f).frame(maxHeight: .infinity).background(kopfFarbe)
             ForEach(kaeufe.prefix(2), id: \.self) { UnitBild(unit: $0, groesse: 28 * f) }
-            Text(augmentSchritt ?? rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
+            Text(augmentSchritt ?? rechnung?.titel ?? rat?.schritt.map { laedt && sofortTipp != nil ? haupttext : $0 } ?? haupttext)
                 .font(.system(size: 13.5 * f, weight: .semibold))
                 .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
@@ -232,12 +250,19 @@ struct LiveFeedbackZeile: View {
     @ViewBuilder private func inhalt(_ f: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
-            if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f) }
+            if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f, engine: engine ? rivalenText(rivalen) : nil) }
             if !augmentWahl.isEmpty { AugmentPunkt(wahl: augmentWahl, sprache: sprache, f: f) } else if let augment {
                 hinweis("Augment", "\(augment.info.name). \(augment.info.text.fuer(sprache))" + (augment.sicher ? "" : L(" Falsch erkannt? ⌃⌥A", " Wrong one? ⌃⌥A", sprache)), stil.violett, f)
             }
             if let start { StartPunkt(lage: start, tempo: rat?.start?.tempo, gewaehlt: rat?.start?.comp, sprache: sprache, f: f) }
-            if !kaeufe.isEmpty || !freieKaeufe.isEmpty {
+            if let rechnung, !rechnung.kaeufe.isEmpty {
+                Punkt(symbol: "cart.fill", titel: L("Kaufen", "Buy", sprache), farbe: stil.gruen, f: f) {
+                    FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
+                        ForEach(rechnung.kaeufe, id: \.self) { k in UnitMarke(unit: k.unit, zusatz: k.zusatz, f: f).opacity(k.jetzt ? 1 : 0.65) }
+                    }
+                }
+            }
+            if rechnung == nil, !kaeufe.isEmpty || !freieKaeufe.isEmpty {
                 Punkt(symbol: "cart.fill", titel: einkauf.vomCoach ? L("Kaufen", "Buy", sprache) : L("Im Shop", "In shop", sprache), farbe: stil.gruen, f: f) {
                     FlowLayout(spacing: 12 * f, lineSpacing: 6 * f) {
                         ForEach(kaeufe, id: \.self) { u in UnitMarke(unit: u, zusatz: start == nil ? brett?.statt(u.bild).map { L("statt \($0.name)", "instead of \($0.name)", sprache) } : nil, f: f) }
@@ -253,13 +278,17 @@ struct LiveFeedbackZeile: View {
                     }
                 }
             }
-            if let brett, brett.zeigtBoard(offen: start != nil) { BrettPunkt(lage: brett, sprache: sprache, f: f) }
+            if let brett, brett.zeigtBoard(offen: start != nil) { BrettPunkt(lage: brett, sprache: sprache, f: f, engineKaeufe: engine ? Set(kaeufe.map(\.bild)) : nil) }
             if !gesperrt.isEmpty { FreischaltPunkt(tipps: gesperrt, sprache: sprache, f: f) }
             if !ablauf.isEmpty { AblaufZeile(schritte: ablauf, sprache: sprache, f: f) }
-            Text(haupttext.isEmpty ? " " : haupttext)
-                .font(.system(size: (ablauf.isEmpty ? 16 : 14) * f, weight: ablauf.isEmpty ? .semibold : .medium)).lineSpacing(2 * f)
-                .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
-                .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
+            if let rechnung {
+                engineBegruendung(rechnung, f)
+            } else {
+                Text(haupttext.isEmpty ? " " : haupttext)
+                    .font(.system(size: (ablauf.isEmpty ? 16 : 14) * f, weight: ablauf.isEmpty ? .semibold : .medium)).lineSpacing(2 * f)
+                    .foregroundStyle(istFehler ? stil.schrift(stil.rot) : stil.text)
+                    .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
+            }
             if verfuegbareBreite >= 560 * f, !offen.isEmpty, !verkauf.isEmpty {
                 HStack(alignment: .top, spacing: 16 * f) {
                     fehltPunkt(f).frame(maxWidth: .infinity, alignment: .leading)
@@ -281,14 +310,62 @@ struct LiveFeedbackZeile: View {
                 VStack(alignment: .leading, spacing: 5 * f) {
                     if let bilder = Bildsprache.items(itemsTipp) { ItemBilder(zeichen: bilder, sprache: sprache, f: f).padding(.bottom, 4 * f) } else if let itemsTipp { hinweis("Items", itemsTipp, stil.blau, f) }
                     if let board = rat.boardTipp { hinweis("Board", board, stil.orange, f) }
-                    if rat.pivot.empfohlen, !rat.pivot.grund.isEmpty { hinweis("Pivot", rat.pivot.grund, stil.rot, f) }
+                    if rat.pivot.empfohlen, !rat.pivot.grund.isEmpty, rechnung?.gruende.contains(rat.pivot.grund) != true { hinweis("Pivot", rat.pivot.grund, stil.rot, f) }
                 }
             }
             if !laedt {
-                Text(rat?.dauerMs.map { String(format: "%.1f s · ⌃⌥F", Double($0) / 1000) } ?? "⌃⌥F")
+                Text(kiFehler ? L("KI-Details fehlen · ⌃⌥F", "AI details missing · ⌃⌥F", sprache) : rat?.dauerMs.map { String(format: "%.1f s · ⌃⌥F", Double($0) / 1000) } ?? "⌃⌥F")
                     .font(.system(size: 11 * f).monospacedDigit()).foregroundStyle(stil.zweit).modifier(Lesbar(stil: stil))
             }
         }
+    }
+
+    private func rivalenText(_ w: RivalenWarnung) -> String {
+        w.engineText(comp: comp.name, carry: Rivalen.kern(comp).first?.name ?? comp.name,
+                     alternative: rechnung?.richtungen.first { $0.name != comp.name }?.name, rollt: rechnung?.rollt == true, sprache)
+    }
+
+    @ViewBuilder private func engineBegruendung(_ r: EngineAnsicht, _ f: CGFloat) -> some View {
+        ForEach(r.gruende, id: \.self) { g in
+            Text(g).font(.system(size: 14.5 * f, weight: .semibold)).foregroundStyle(stil.text)
+                .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
+        }
+        if let beleg = r.beleg {
+            Text(beleg).font(.system(size: 12.5 * f, weight: .medium)).foregroundStyle(stil.zweit)
+                .fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
+        }
+        if !r.richtungen.isEmpty {
+            Punkt(symbol: "arrow.triangle.branch", titel: r.offen ? L("Offen für", "Open for", sprache) : L("Richtungen", "Directions", sprache), farbe: stil.blau, f: f) {
+                VStack(spacing: 3 * f) {
+                    ForEach(r.richtungen, id: \.self) { richtungZeile($0, suche: r.suche, f) }
+                }
+            }
+        }
+    }
+
+    private func richtungZeile(_ r: EngineRichtung, suche: Bool, _ f: CGFloat) -> some View {
+        Button { richtungWahl(r.index) } label: {
+            VStack(alignment: .leading, spacing: 3 * f) {
+                HStack(spacing: 7 * f) {
+                    if let u = r.carry { UnitBild(unit: u, groesse: 28 * f) }
+                    Text(r.name).font(.system(size: 13.5 * f, weight: .bold)).lineLimit(1)
+                    if r.fest { Image(systemName: "lock.fill").font(.system(size: 11 * f, weight: .bold)).foregroundStyle(stil.schrift(stil.blau)) }
+                    Spacer(minLength: 4)
+                    if r.anteil >= 0.1 {
+                        Text("\(Int((r.anteil * 100).rounded()))\(sprache == .de ? " %" : "%")").font(.system(size: 12.5 * f, weight: .semibold).monospacedDigit()).foregroundStyle(stil.zweit)
+                    }
+                }.modifier(Lesbar(stil: stil))
+                GeometryReader { g in
+                    Capsule().fill(stil.blau).frame(width: g.size.width * min(1, max(0, r.anteil)))
+                }.frame(height: 3 * f)
+            }
+            .padding(.horizontal, 6 * f).padding(.vertical, 4 * f)
+            .background(r.fest ? stil.blau.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(r.fest ? (suche ? L("Klick löst", "Click to release", sprache) : L("Comp-Suche ist aus", "Comp search is off", sprache)) : L("Klick legt fest", "Click to lock", sprache))
+        .background(GeometryReader { g in Color.clear.preference(key: KlickFlaechen.self, value: [g.frame(in: .global)]) })
     }
 
     @ViewBuilder private func fehltPunkt(_ f: CGFloat) -> some View {
@@ -302,7 +379,7 @@ struct LiveFeedbackZeile: View {
     }
 
     @ViewBuilder private func ersatzPunkt(_ f: CGFloat) -> some View {
-        if start == nil, let brett, !brett.ersatz.isEmpty { ErsatzPunkt(lage: brett, sprache: sprache, f: f) }
+        if start == nil, rechnung?.offen != true, let brett, !brett.ersatz.isEmpty { ErsatzPunkt(lage: brett, sprache: sprache, f: f) }
     }
 
     @ViewBuilder private func verkaufPunkt(_ f: CGFloat) -> some View {

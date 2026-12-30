@@ -194,7 +194,7 @@ public sealed class ScreenService
         return new(spiel.Left + (int)(spiel.Width * feld.X), spiel.Top + (int)(spiel.Height * feld.Y), (int)(spiel.Width * feld.W), (int)(spiel.Height * feld.H));
     }
 
-    public Task<List<HudZeile>> HpWoerterAsync(DrawingBitmap feld, int upscale) => RecognizeLinesAsync(feld, upscale);
+    public Task<List<HudZeile>> HpWoerterAsync(DrawingBitmap feld, int upscale) => RecognizeLinesAsync(feld, upscale, gerade: true);
 
     public async Task<int?> RecognizeHpAsync(DrawingBitmap feld)
     {
@@ -316,7 +316,7 @@ public sealed class ScreenService
         return await _ocrEngine!.RecognizeAsync(softwareBitmap);
     }
 
-    private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale, bool bloecke = false)
+    private async Task<List<HudZeile>> RecognizeLinesAsync(DrawingBitmap bmp, int upscale, bool bloecke = false, bool gerade = false)
     {
         var result = new List<HudZeile>();
         if (_ocrEngine is null) return result;
@@ -325,6 +325,7 @@ public sealed class ScreenService
         {
             var ocrResult = await OcrAsync(bmp, upscale);
             double w = Math.Max(1, bmp.Width * upscale), h = Math.Max(1, bmp.Height * upscale);
+            var (sin, cos) = Math.SinCos((gerade ? ocrResult.TextAngle ?? 0 : 0) * Math.PI / 180);
             foreach (var line in ocrResult.Lines)
             {
                 if (string.IsNullOrWhiteSpace(line.Text)) continue;
@@ -337,7 +338,8 @@ public sealed class ScreenService
                 foreach (var word in line.Words)
                 {
                     var r = word.BoundingRect;
-                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true, Hoehe: r.Height / h, Breite: r.Width / w));
+                    double x = r.X + r.Width / 2 - w / 2, y = r.Y + r.Height / 2 - h / 2;
+                    result.Add(new HudZeile(word.Text, (x * cos - y * sin) / w + 0.5, (x * sin + y * cos) / h + 0.5, NurPosition: true, Hoehe: r.Height / h, Breite: r.Width / w));
                 }
             }
         }

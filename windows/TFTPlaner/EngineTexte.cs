@@ -30,10 +30,10 @@ public sealed class EngineTexte
 
     private static KeyValuePair<string, string> Wert(string k, object v) => new(k, Convert.ToString(v, CultureInfo.InvariantCulture)!);
 
-    public string? Satz(EngineMarker m, AppLanguage sprache) => Setze(_datei.Marker, m.Id, sprache, m.Werte.Select(w => Wert(w.Key, w.Value switch
+    public string? Satz(EngineMarker m, AppLanguage sprache, Func<string, string?>? comp = null) => Setze(_datei.Marker, m.Id, sprache, m.Werte.Select(w => Wert(w.Key, w.Value switch
     {
-        string s => _engine.Anzeigename(s),
-        IEnumerable<string> l => string.Join(", ", l.Select(_engine.Anzeigename)),
+        string s => comp?.Invoke(s) ?? _engine.Anzeigename(s),
+        IEnumerable<string> l => string.Join(", ", l.Select(s => comp?.Invoke(s) ?? _engine.Anzeigename(s))),
         var z => z,
     })));
 

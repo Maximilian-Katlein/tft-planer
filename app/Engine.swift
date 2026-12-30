@@ -1,6 +1,6 @@
 import Foundation
 
-struct EngineLage {
+struct EngineLage: Equatable {
     var level: Int
     var xp: Int?
     var gold: Int

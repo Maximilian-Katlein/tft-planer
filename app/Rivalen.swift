@@ -44,6 +44,16 @@ struct RivalenWarnung: Hashable {
         return gesehen + " " + was
     }
 
+    func engineText(comp: String, carry: String, alternative: String?, rollt: Bool, _ s: Sprache) -> String {
+        var text = gegner > 1
+            ? L("\(gegner) Gegner spielen \(comp).", "\(gegner) rivals are playing \(comp).", s)
+            : L("Ein Gegner spielt \(comp).", "A rival is playing \(comp).", s)
+        text += " " + L("Deine Chance auf \(carry) sinkt.", "Your chance of hitting \(carry) drops.", s)
+        if rat == .wechseln, let alternative { text += " Alternative: \(alternative)." }
+        if rat == .rollen && rollt { text += " " + L("Rolle jetzt.", "Roll now.", s) }
+        return text
+    }
+
     func zeile(_ comp: Comp, _ comps: [Comp]) -> String {
         "RIVALEN: \(gegner == 1 ? "Ein Gegner spielt" : "\(gegner) Gegner spielen") auch \(comp.name). \(text(comps, .de)) Kopien der Kernunits, die auf den Boards zu sehen waren: du \(eigene), stärkster Gegner \(fremde). Entscheide in dieser Runde zwischen PIVOT und sofortigem ROLLEN, zähle dafür auch deine Bank, und nenne den Rivalen in der empfehlung."
     }
@@ -130,11 +140,12 @@ struct RivalenPunkt: View {
     let warnung: RivalenWarnung
     let sprache: Sprache
     let f: CGFloat
+    var engine: String? = nil
     @Environment(\.overlayStil) private var stil
 
     var body: some View {
         Punkt(symbol: "exclamationmark.triangle.fill", titel: warnung.titel(sprache), farbe: stil.rot, f: f) {
-            Text(warnung.text(Daten.plan.comps, sprache) + (warnung.rat == .wechseln ? " ⌃⌥P" : ""))
+            Text(engine ?? warnung.text(Daten.plan.comps, sprache) + (warnung.rat == .wechseln ? " ⌃⌥P" : ""))
                 .font(.system(size: 14.5 * f, weight: .semibold)).fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil))
         }
     }

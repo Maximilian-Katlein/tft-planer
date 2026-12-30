@@ -210,17 +210,33 @@ struct BrettPunkt: View {
     let lage: BrettLage
     let sprache: Sprache
     let f: CGFloat
+    var engineKaeufe: Set<String>? = nil
     @Environment(\.overlayStil) private var stil
 
+    var units: [BrettUnit] {
+        guard let kaufen = engineKaeufe, lage.jetzt.count > 6 else { return lage.jetzt }
+        return lage.jetzt.filter { lage.besitz.contains($0.bild) || kaufen.contains($0.bild) }
+    }
+
+    func wort(_ b: BrettUnit) -> String? {
+        if lage.besitz.contains(b.bild) { return String(repeating: "★", count: b.sterne) }
+        if let kaufen = engineKaeufe, !kaufen.contains(b.bild) { return nil }
+        return L("Kaufen", "Buy", sprache)
+    }
+
     var body: some View {
+        if !units.isEmpty { inhalt }
+    }
+
+    private var inhalt: some View {
         let schwach = lage.urteil == .schwach
-        Punkt(symbol: schwach ? "exclamationmark.triangle.fill" : "bolt.fill", titel: schwach ? L("Schwaches Board, so stärker", "Weak board, play this", sprache) : L("Stärkstes Board jetzt", "Strongest board now", sprache), farbe: schwach ? stil.rot : stil.gruen, f: f) {
+        return Punkt(symbol: schwach ? "exclamationmark.triangle.fill" : "bolt.fill", titel: schwach ? L("Schwaches Board, so stärker", "Weak board, play this", sprache) : L("Stärkstes Board jetzt", "Strongest board now", sprache), farbe: schwach ? stil.rot : stil.gruen, f: f) {
             FlowLayout(spacing: 7 * f, lineSpacing: 6 * f) {
-                ForEach(lage.jetzt, id: \.self) { b in
+                ForEach(units, id: \.self) { b in
                     if let u = Daten.unitOderStart(b.bild) {
                         VStack(spacing: 1 * f) {
                             UnitBild(unit: u, groesse: 34 * f)
-                            Text(lage.besitz.contains(b.bild) ? String(repeating: "★", count: b.sterne) : L("Kaufen", "Buy", sprache))
+                            Text(wort(b) ?? " ")
                                 .font(.system(size: 11 * f, weight: .bold)).foregroundStyle(lage.besitz.contains(b.bild) ? stil.zweit : stil.schrift(stil.gruen))
                         }.modifier(Lesbar(stil: stil)).help(u.name).accessibilityLabel(u.name)
                     }
