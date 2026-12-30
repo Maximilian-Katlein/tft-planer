@@ -180,7 +180,9 @@ public static class Anweisung
         knopf.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         knopf.Padding = new Thickness(4 * f, 3 * f, 6 * f, 3 * f);
         knopf.Margin = new Thickness(0, 0, 0, 3 * f);
-        knopf.ToolTip = r.Fest ? Lang.T("Klick löst", "Click to release", state.Language) : Lang.T("Klick legt fest", "Click to lock", state.Language);
+        knopf.ToolTip = !r.Fest ? Lang.T("Klick legt fest", "Click to lock", state.Language)
+            : state.CompSuche ? Lang.T("Klick löst", "Click to release", state.Language)
+            : Lang.T("Comp-Suche ist aus", "Comp search is off", state.Language);
         System.Windows.Automation.AutomationProperties.SetName(knopf, r.Name);
         return knopf;
     }
@@ -360,7 +362,9 @@ public static class Anweisung
         if (pivot) Dazu((FrameworkElement)PivotTafel(false));
         if (rivalen is not null)
         {
-            var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
+            var warnung = state.MitEngine
+                ? EngineRat.Rivalentext(rivalen, state.EngineRechnung, state.Comp, store.Plan.Comps, lang)
+                : rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
         if (state.AugmentWahl is { Count: > 0 } wahl)
@@ -456,18 +460,22 @@ public static class Anweisung
         {
             bool schwach = brett.Urteil == BrettUrteil.Schwach;
             var reihe = new WrapPanel();
-            foreach (var b in brett.Jetzt)
-                if (store.UnitOderStart(b.Bild) is { } u)
+            var kacheln = state.MitEngine
+                ? EngineRat.Brettkacheln(brett, ansicht, store)
+                : brett.Jetzt.Select(b => store.UnitOderStart(b.Bild) is { } u ? new Brettkachel(u, b.Sterne, brett.Besitz.Contains(b.Bild), !brett.Besitz.Contains(b.Bild)) : null).OfType<Brettkachel>().ToList();
+            foreach (var k in kacheln)
+            {
+                var teil = new StackPanel { Margin = new Thickness(0, 0, 7 * f, 4 * f), ToolTip = k.Unit.Name };
+                teil.Children.Add(Kachel.Portraet(state, k.Unit, 34 * f));
+                if (k.Da || k.Kaufen)
                 {
-                    bool da = brett.Besitz.Contains(b.Bild);
-                    var wort = Wort(da ? new string('★', b.Sterne) : Lang.T("Kaufen", "Buy", lang), 11 * f, FontWeights.Bold, da ? stil.Zweit : stil.Schrift(stil.Gruen));
+                    var wort = Wort(k.Da ? new string('★', k.Sterne) : Lang.T("Kaufen", "Buy", lang), 11 * f, FontWeights.Bold, k.Da ? stil.Zweit : stil.Schrift(stil.Gruen));
                     wort.HorizontalAlignment = HorizontalAlignment.Center;
-                    var teil = new StackPanel { Margin = new Thickness(0, 0, 7 * f, 4 * f), ToolTip = u.Name };
-                    teil.Children.Add(Kachel.Portraet(state, u, 34 * f));
                     teil.Children.Add(wort);
-                    reihe.Children.Add(teil);
                 }
-            Dazu(Punkt(schwach ? Achtung : Blitz, schwach ? Lang.T("Schwaches Board, so stärker", "Weak board, play this", lang) : Lang.T("Stärkstes Board jetzt", "Strongest board now", lang), schwach ? stil.Rot : stil.Gruen, reihe));
+                reihe.Children.Add(teil);
+            }
+            if (reihe.Children.Count > 0) Dazu(Punkt(schwach ? Achtung : Blitz, schwach ? Lang.T("Schwaches Board, so stärker", "Weak board, play this", lang) : Lang.T("Stärkstes Board jetzt", "Strongest board now", lang), schwach ? stil.Rot : stil.Gruen, reihe));
         }
         if (gesperrt.Count > 0)
         {

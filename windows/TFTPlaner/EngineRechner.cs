@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace TFTPlaner;
 
-public sealed record EngineAnfrage(EngineLage Lage, IReadOnlyDictionary<string, double> Bonus, string? Fest, int? Hp);
+public sealed record EngineAnfrage(EngineLage Lage, IReadOnlyDictionary<string, double> Bonus, string? Fest, int? Hp, string? Anfang = null);
 
 public sealed record EngineErgebnis(EngineAnfrage Anfrage, VerlaufRat Rat, int Stand);
 
@@ -15,6 +15,9 @@ public sealed class EngineRechner(Engine engine, Action<EngineErgebnis> fertig, 
     private string? _schluessel;
     private Task _lauf = Task.CompletedTask;
     private int _stand;
+    private bool _begonnen;
+
+    private const int AnfangAbStage = 3;
 
     public bool Aktuell(int stand) => stand == Volatile.Read(ref _stand);
 
@@ -35,6 +38,8 @@ public sealed class EngineRechner(Engine engine, Action<EngineErgebnis> fertig, 
                     lock (_seriell)
                     {
                         if (!Aktuell(stand)) return;
+                        if (!_begonnen) _verlauf.Beginne(anfrage.Lage.Runde.Stage >= AnfangAbStage ? anfrage.Anfang : null);
+                        _begonnen = true;
                         rat = _verlauf.Neu(anfrage.Lage, anfrage.Bonus, anfrage.Fest);
                     }
                     if (Aktuell(stand)) fertig(new EngineErgebnis(anfrage, rat, stand));
@@ -63,6 +68,10 @@ public sealed class EngineRechner(Engine engine, Action<EngineErgebnis> fertig, 
             _schluessel = null;
             Interlocked.Increment(ref _stand);
         }
-        lock (_seriell) _verlauf.Vergiss();
+        lock (_seriell)
+        {
+            _verlauf.Vergiss();
+            _begonnen = false;
+        }
     }
 }

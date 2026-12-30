@@ -8,12 +8,15 @@ public sealed record EngineRichtung(int Index, UnitInfo? Carry, string Name, dou
 
 public sealed record EngineAnsicht(string Titel, IReadOnlyList<EngineKauf> Kaeufe, IReadOnlyList<string> Gruende, string? Beleg, IReadOnlyList<EngineRichtung> Richtungen, bool Offen);
 
+public sealed record Brettkachel(UnitInfo Unit, int Sterne, bool Da, bool Kaufen);
+
 public sealed record EngineKontext(DataStore Store, EngineTexte Texte, AppLanguage Sprache, int CompIndex, bool Fest);
 
 public static class EngineRat
 {
     private const int BelegAb = 12;
     private const int MaxKaeufe = 3;
+    private const int MaxKacheln = 6;
 
     public static LiveRat Baue(VerlaufRat r, EngineLage lage, int? hp, string? von, EngineKontext k)
     {
@@ -25,8 +28,7 @@ public static class EngineRat
         {
             var unit = Unit(karte.Unit, k.Store);
             if (kaeufe.Any(x => x.Unit.Bild == unit.Bild)) continue;
-            if (unit.Kosten == lage.Gold + 1) kaeufe.Add(new(unit, Lang.T("nach dem Kampf", "after the fight", k.Sprache), false));
-            else if (unit.Kosten <= lage.Gold && r.Zug is "LEVEL" or "LEVEL_ROLLEN" or "XP_TEIL") kaeufe.Add(new(unit, Lang.T("nach dem Leveln", "after leveling", k.Sprache), false));
+            if (r.Zug == "SPAREN" && unit.Kosten == lage.Gold + 1) kaeufe.Add(new(unit, Lang.T("nach dem Kampf", "after the fight", k.Sprache), false));
         }
         var gruende = Gruende(r, von is not null, k);
         var ablauf = kaeufe.Where(x => x.Jetzt).Select(x => $"KAUFEN {x.Unit.Name}").ToList();
@@ -110,6 +112,41 @@ public static class EngineRat
         return liste;
     }
 
+    public static List<Brettkachel> Brettkacheln(BrettLage brett, EngineAnsicht? ansicht, DataStore store)
+    {
+        var kaufen = (ansicht?.Kaeufe ?? []).Where(x => x.Jetzt).Select(x => x.Unit.Bild).ToHashSet();
+        var alle = new List<Brettkachel>();
+        foreach (var b in brett.Jetzt)
+            if (store.UnitOderStart(b.Bild) is { } u)
+            {
+                bool da = brett.Besitz.Contains(b.Bild);
+                alle.Add(new Brettkachel(u, b.Sterne, da, !da && kaufen.Contains(u.Bild)));
+            }
+        return alle.Count > MaxKacheln ? alle.Where(x => x.Da || x.Kaufen).ToList() : alle;
+    }
+
+    public static List<Verkauf> OhneKaeufe(IReadOnlyList<Verkauf> verkauf, EngineAnsicht? ansicht, DataStore store)
+    {
+        var kaufen = (ansicht?.Kaeufe ?? []).SelectMany(x => new[] { store.ChampionKey(x.Unit.Name), x.Unit.Bild }).OfType<string>().ToHashSet();
+        return verkauf.Where(v => store.ChampionKey(v.Unit) is not { } k || !kaufen.Contains(k)).ToList();
+    }
+
+    public static string Rivalentext(RivalenWarnung warnung, VerlaufRat? r, Comp comp, IReadOnlyList<Comp> comps, AppLanguage lang)
+    {
+        var name = comp.For(lang).Name;
+        var carry = Rivalen.Kern(comp).FirstOrDefault()?.Name ?? name;
+        var text = warnung.Gegner > 1
+            ? Lang.T($"{warnung.Gegner} Gegner spielen {name}.", $"{warnung.Gegner} rivals are playing {name}.", lang)
+            : Lang.T($"Ein Gegner spielt {name}.", $"A rival is playing {name}.", lang);
+        text += " " + Lang.T($"Deine Chance auf {carry} sinkt.", $"Your chance of hitting {carry} drops.", lang);
+        if (warnung.Rat == RivalenRat.Wechseln
+            && r?.Kompass.Where(a => a.Comp != comp.Quelle).Select(a => comps.FirstOrDefault(c => c.Quelle == a.Comp)).OfType<Comp>().FirstOrDefault() is { } andere)
+            text += $" Alternative: {andere.For(lang).Name}.";
+        if (warnung.Rat == RivalenRat.Rollen && r?.Zug is "ROLLEN" or "LEVEL_ROLLEN")
+            text += " " + Lang.T("Rolle jetzt.", "Roll now.", lang);
+        return text;
+    }
+
     public static LiveRat MitKi(LiveRat engine, LiveRat? ki) => ki is null ? engine : engine with
     {
         Bank = ki.Bank, Verkaufen = ki.Verkaufen, Traeger = ki.Traeger, Fehlt = ki.Fehlt, ItemsTipp = ki.ItemsTipp, BoardTipp = ki.BoardTipp, Aufstellung = ki.Aufstellung
@@ -130,13 +167,15 @@ public sealed class EngineStand
     public EngineLage? Lage => _lage;
     public string? Fehler { get; private set; }
 
+    private const int TafelAbStage = 3;
+
     public bool Setze(EngineErgebnis e, bool fest)
     {
-        var vorher = _rechnung?.Comp;
+        var vorher = _rechnung?.Comp ?? e.Anfrage.Anfang;
         (_rechnung, _lage, _hp) = (e.Rat, e.Anfrage.Lage, e.Anfrage.Hp);
         if (_wechsel is { } w && w.Runde != e.Anfrage.Lage.Runde) _wechsel = null;
         if (vorher is null || vorher == e.Rat.Comp) return false;
-        if (fest || e.Rat.Offen)
+        if (fest || e.Anfrage.Lage.Runde.Stage < TafelAbStage)
         {
             _wechsel = null;
             return false;
@@ -152,6 +191,8 @@ public sealed class EngineStand
     }
 
     public void Gescheitert(string fehler) => Fehler = fehler;
+
+    public void NeueRunde() => Fehler = null;
 
     public void Quittiere() => _wechsel = null;
 

@@ -142,7 +142,7 @@ public sealed class ScreenService
         finally { bmp.UnlockBits(data); }
     }
 
-    public async Task<Lesung<HudStand>> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store)
+    public async Task<Lesung<HudStand>> RecognizeShopAndHudAsync(DrawingBitmap bmp, DataStore store, bool mitXp = false)
     {
         var zeilen = await RecognizeLinesAsync(bmp, upscale: 1);
         var hud = ShopAbgleich.RecognizeHud(zeilen, store);
@@ -150,7 +150,7 @@ public sealed class ScreenService
         var gold = HudFeld.Gold(await FeldtextAsync(bmp, 1612.8, 280.8, 791, 91, 50, 34));
         hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
         hud = hud with { Xp = hud.Level is int stufe ? ShopAbgleich.XpStand(zeilen, stufe) : null };
-        if (hud.Gold is null || hud.Xp is null && hud.Level is null or < 10) hud = await LiesLeisteAsync(bmp, zeilen, hud);
+        if (hud.Gold is null || mitXp && hud.Xp is null && hud.Level is null or < 10) hud = await LiesLeisteAsync(bmp, zeilen, hud);
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
         var namen = await RecognizeLinesAsync(names, upscale: 2);
         hud = hud.WithShop(namen.Where(l => !l.NurPosition).Select(l => l.Text), store) with { Plaetze = ShopAbgleich.Plaetze(namen.Where(l => l.NurPosition), bmp.Width, bmp.Height, store.ChampionKey) };

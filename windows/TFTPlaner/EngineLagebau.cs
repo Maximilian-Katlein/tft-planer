@@ -95,23 +95,38 @@ public sealed class XpGedaechtnis
 
 public sealed class EngineHud
 {
+    private const int SprungRunter = 10, SprungRauf = 20, Bestaetigung = 10;
     private static readonly TimeSpan Warten = TimeSpan.FromSeconds(2.5);
 
     private HudStand? _vorher;
     private DateTime _seit;
+    private int? _anwaerter;
+    private bool _goldOffen, _shopOffen;
 
     public HudStand? Stand { get; private set; }
 
     public void Lies(HudStand hud)
     {
         var alt = Stand;
+        if (!_goldOffen && hud.Gold is int neu && alt?.Gold is int bisher && (bisher - neu > SprungRunter || neu - bisher > SprungRauf))
+        {
+            bool bestaetigt = _anwaerter is int a && (Math.Abs(neu - a) <= Bestaetigung || (a < bisher ? neu < a : neu > a));
+            if (!bestaetigt)
+            {
+                _anwaerter = neu;
+                return;
+            }
+        }
+        if (hud.Gold is not null) (_anwaerter, _goldOffen) = (null, false);
+        bool shopAusRunde = !_shopOffen;
+        if (hud.ShopAlle.Count > 0) _shopOffen = false;
         if (alt is null)
         {
             Stand = hud;
             return;
         }
         int? level = hud.Level ?? alt.Level, gold = hud.Gold ?? alt.Gold;
-        bool shopFehlt = hud.ShopAlle.Count == 0 && gold == alt.Gold;
+        bool shopFehlt = shopAusRunde && hud.ShopAlle.Count == 0 && gold == alt.Gold;
         Stand = hud with
         {
             Level = level, Gold = gold, Xp = hud.Xp,
@@ -121,10 +136,23 @@ public sealed class EngineHud
 
     public void NeueRunde(DateTime jetzt)
     {
-        _vorher = Stand;
-        _seit = jetzt;
+        (_vorher, _seit, _anwaerter, _goldOffen, _shopOffen) = (Stand, jetzt, null, true, true);
     }
 
     public bool Frisch(DateTime jetzt) =>
-        _vorher is null || Stand is null || jetzt - _seit >= Warten || Stand.Gold != _vorher.Gold && !Stand.ShopAlle.SequenceEqual(_vorher.ShopAlle);
+        !_goldOffen && (_vorher is null || Stand is null || jetzt - _seit >= Warten
+            || Stand.Gold != _vorher.Gold && Stand.ShopAlle.Count > 0 && !Stand.ShopAlle.SequenceEqual(_vorher.ShopAlle));
+}
+
+public sealed class RivalenMalus
+{
+    private const double Abzug = .3;
+    private readonly HashSet<string> _gemieden = [];
+
+    public void Wende(Dictionary<string, double> bonus, RivalenWarnung? warnung, string? quelle)
+    {
+        if (warnung?.Rat == RivalenRat.Wechseln && quelle is not null) _gemieden.Add(quelle);
+        foreach (var q in _gemieden)
+            bonus[q] = Math.Max(-1.0, bonus.GetValueOrDefault(q) - Abzug);
+    }
 }

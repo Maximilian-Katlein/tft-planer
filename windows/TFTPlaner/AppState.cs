@@ -138,6 +138,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _rang = RangExtensions.Parse(settings.Rang);
         _metaModell = settings.MetaModell.Equals("sonnet", StringComparison.OrdinalIgnoreCase) ? CoachModell.Sonnet : CoachModell.Opus;
         if (gemerkt is not null) _pivot.Lade(gemerkt);
+        _wechselVonFrueher = MitEngine && gemerkt is not null;
         _status = store.PlanErneuert ? Lang.T("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", _language) : Lang.T("Bereit", "Ready", _language);
     }
 
@@ -918,6 +919,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _sichtungen = Rivalen.Merke(s, _sichtungen);
         OnPropertyChanged(nameof(Sichtungen));
         RefreshOverlays();
+        EngineAnstossen();
     }
 
     private void Spaehe()
@@ -984,6 +986,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _engineStand.Quittiere();
         CompIndex = index;
         MerkeIndex();
+        if (MitEngine) _engineAnfang = Comp.Quelle;
         Kopiert = false;
         PhaseIndex = Runde is not null ? Comp.IndexForRound(Runde) : 0;
         VonHand = false;
@@ -1260,6 +1263,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         VergissItems();
         VergissPartie();
         VergissEngine();
+        _engineAnfang = MitEngine ? Planwahl.Anfang(Settings, Store.Plan, _uebernommen) : null;
         _spiel = null;
         LoescheVerkauf();
         Laeuft = true;
@@ -1430,7 +1434,7 @@ public sealed partial class AppState : INotifyPropertyChanged
                         Serie? serie = null;
                         using (var strip = ScreenService.CaptureShopStrip(game ?? ScreenService.ActiveScreen(region).Bounds))
                         {
-                            hud = await _shopLeser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store));
+                            hud = await _shopLeser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store, MitEngine));
                             if ((hud.Level is not null || hud.Gold is not null) && DateTime.Now - _serieGeprueft > TimeSpan.FromSeconds(5))
                             {
                                 using var farbig = ScreenService.ToImage(strip);
@@ -1468,6 +1472,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         if (r != Runde)
         {
             _engineHud.NeueRunde(DateTime.UtcNow);
+            _engineStand.NeueRunde();
             _hpTakt.NeueRunde(DateTime.UtcNow);
             _kopienRundenStart = new(_einkauf.Kopien);
         }
@@ -1491,7 +1496,7 @@ public sealed partial class AppState : INotifyPropertyChanged
             try
             {
                 using var strip = ScreenService.CaptureShopStrip(GameWindow.FindBounds() ?? ScreenService.ActiveScreen(region).Bounds);
-                hud = await leser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store));
+                hud = await leser.LiesAsync(ScreenService.Grau(strip), DateTime.Now, () => ScreenService.RecognizeShopAndHudAsync(strip, Store, MitEngine));
             }
             catch (Exception e) when (e is not OperationCanceledException) { continue; }
             if (hud.Steht(vorher, alt)) return hud;

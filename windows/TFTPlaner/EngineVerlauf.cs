@@ -6,26 +6,32 @@ public sealed record VerlaufRat(string Zug, string Comp, bool Wechsel, string? V
     IReadOnlyList<VerlaufKarte> Karten, bool Erledigt, IReadOnlyList<EngineMarker> Marker, EngineFaelle Faelle,
     IReadOnlyList<EngineAnteil> Kompass, EngineZiel Ziel, bool Offen, double Anteil);
 
-public sealed class EngineVerlauf(Engine engine)
+public sealed class EngineVerlauf(Engine engine, string? anfang = null)
 {
     private const double Tipp = .2;
 
-    private sealed record Start(int Gold, int Level, int Xp, int Habe);
+    private const int HpSprung = 5;
+    private const int RollSpielraum = 9;
 
-    private string? _comp;
+    private sealed record Start(int Gold, int Level, int Xp, int XpStand);
+
+    private string? _comp = anfang;
     private Runde? _runde, _gewechselt;
     private (string Comp, Runde Runde)? _wunsch;
     private Start? _start;
     private EngineUrteil? _u;
-    private bool _fertig;
+    private bool _fertig, _leer, _brett;
+    private int _hp;
 
     public string? Comp => _comp;
 
     private static int XpGesamt(EngineLage st) => Engine.XpBedarf.Skip(2).Take(Math.Max(0, st.Level - 2)).Sum() + (st.Xp ?? 0);
 
-    public void Vergiss()
+    public void Vergiss() => Beginne(null);
+
+    public void Beginne(string? comp)
     {
-        (_comp, _runde, _gewechselt, _wunsch, _start, _u, _fertig) = (null, null, null, null, null, null, false);
+        (_comp, _runde, _gewechselt, _wunsch, _start, _u, _fertig, _leer, _brett, _hp) = (comp, null, null, null, null, null, false, false, false, 0);
     }
 
     public VerlaufRat Neu(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null, string? fest = null)
@@ -58,23 +64,30 @@ public sealed class EngineVerlauf(Engine engine)
         bool dreht = alt is not null && _comp != alt;
         if (dreht) _gewechselt = r;
         var jetzt = engine.Urteil(st, _comp, bonus, true);
-        if (neu || dreht || _u is null || _start is null || st.Gold > _start.Gold + 8 && (_fertig || _u.Zug == "SPAREN"))
+        if (neu || dreht || _u is null || _start is null || st.Gold >= _start.Gold)
         {
             _runde = r;
-            _start = new Start(st.Gold, st.Level, XpGesamt(st), jetzt.Ziel.Habe);
+            _start = new Start(st.Gold, st.Level, XpGesamt(st), st.Xp ?? 0);
             _u = jetzt;
-            _fertig = false;
+            (_fertig, _leer, _hp, _brett) = (false, false, st.Hp, st.Brett.Count > 0);
+        }
+        else if (!_fertig && (Math.Abs(st.Hp - _hp) >= HpSprung || st.Brett.Count > 0 && !_brett))
+        {
+            _u = engine.Urteil(st with { Gold = _start.Gold, Level = _start.Level, Xp = _start.XpStand }, _comp, bonus, true);
+            (_hp, _brett) = (st.Hp, st.Brett.Count > 0);
         }
         var u = _u;
         var z = u.Zug;
         bool hoch = st.Level > _start.Level;
         bool genug = jetzt.Ziel.Unit == u.Ziel.Unit && u.Ziel.Habe < u.Ziel.Will && u.Ziel.Will <= jetzt.Ziel.Habe;
-        bool unten = st.Gold <= u.Boden + 1 || genug;
-        if (z == "LEVEL" && hoch || z == "XP_TEIL" && (hoch || XpGesamt(st) >= _start.Xp + 4 * u.Teil) || z == "ROLLEN" && unten || z == "LEVEL_ROLLEN" && hoch && unten)
+        if (z == "LEVEL" && hoch || z == "XP_TEIL" && (hoch || XpGesamt(st) >= _start.Xp + 4 * u.Teil) || genug && (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch))
             _fertig = true;
-        var zug = _fertig ? "SPAREN" : z == "LEVEL_ROLLEN" && hoch ? "ROLLEN" : z;
+        if (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch)
+            _leer = st.Gold <= u.Boden + (_leer ? RollSpielraum : 1);
+        bool erledigt = _fertig || _leer;
+        var zug = erledigt ? "SPAREN" : z == "LEVEL_ROLLEN" && hoch ? "ROLLEN" : z;
         int noch = zug is "LEVEL" or "LEVEL_ROLLEN" ? (Math.Min(Engine.XpRest(st.Level, st.Xp ?? 0), 80) + 3) / 4 * 4 : 0;
-        int teil = zug == "XP_TEIL" ? Math.Max(0, (int)Math.Ceiling((_start.Xp + 4 * u.Teil - XpGesamt(st)) / 4.0)) : 0;
+        int teil = zug == "XP_TEIL" ? Math.Min(u.Teil, Math.Max(0, (int)Math.Ceiling((_start.Xp + 4 * u.Teil - XpGesamt(st)) / 4.0))) : 0;
         var karten = new List<VerlaufKarte>();
         int frei = st.Gold - noch - 4 * teil;
         foreach (var k in jetzt.Karten)
@@ -90,7 +103,7 @@ public sealed class EngineVerlauf(Engine engine)
         }
         karten = karten.OrderByDescending(a => a.Wert).ThenBy(a => a.Platz).ToList();
         return new VerlaufRat(zug, _comp!, dreht, dreht ? alt : null, u.Boden, teil, noch, zug is "LEVEL" or "LEVEL_ROLLEN" ? _start.Level + 1 : st.Level,
-            karten, _fertig, (_fertig ? jetzt : u).Marker, u.Faelle,
+            karten, erledigt, (erledigt ? jetzt : u).Marker, u.Faelle,
             ko.Take(3).Select(c => new EngineAnteil(c.Comp, Engine.Runden(c.Wert, 3))).ToList(), jetzt.Ziel, r.Stage == 2 || p[_comp!] < .25, p[_comp!]);
     }
 }

@@ -15,12 +15,17 @@ public sealed partial class AppState
     private EngineRechner? _rechner;
     private bool _engineGeladen;
     private bool _vonHandGewechselt;
+    private bool _wechselVonFrueher;
+    private string? _engineAnfang;
+    private string? _uebernommen;
+    private RivalenMalus _rivalenMalus = new();
     private Dictionary<string, int> _kopienRundenStart = [];
     private (string Runde, string? Schritt)? _engineNotiert;
 
     public bool MitEngine => _coachStil == CoachStil.Engine;
     public bool EngineFehlt => MitEngine && _engineGeladen && _rechner is null;
     public string? EngineKiFehler => _engineStand.Fehler;
+    public VerlaufRat? EngineRechnung => _engineStand.Rechnung;
 
     private bool EngineFest => _compFest || !CompSuche;
 
@@ -69,19 +74,28 @@ public sealed partial class AppState
         var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
-        return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt));
+        _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);
+        return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt, _engineAnfang));
     }
 
     private void Uebernimm(EngineErgebnis e)
     {
-        if (!MitEngine || _rechner is null || !_rechner.Aktuell(e.Stand)) return;
+        if (!MitEngine || _rechner is null || !_rechner.Aktuell(e.Stand) || e.Anfrage.Fest != (EngineFest ? Comp.Quelle : null)) return;
         bool gewechselt = _engineStand.Setze(e, e.Anfrage.Fest is not null);
         int ziel = Store.Plan.Comps.FindIndex(c => c.Quelle == e.Rat.Comp);
         if (ziel >= 0 && ziel != CompIndex)
         {
-            if (gewechselt) Wechsle(ziel); else StelleUm(ziel);
-            MerkeIndex();
+            LoescheVerkauf();
+            if (!gewechselt || _wechselVonFrueher) _pivot.Vergiss();
+            _wechselVonFrueher = false;
+            if (gewechselt) Wechsle(ziel);
+            else
+            {
+                StelleUm(ziel);
+                MerkeWechsel();
+            }
         }
+        if (ziel >= 0 && Settings.EngineComp != e.Rat.Comp) MerkeIndex();
         ZeigeEngineRat();
         if (Rat is { Rechnung: not null } rat && Runde is { } runde && _engineNotiert != (runde.Text, rat.Schritt))
         {
@@ -95,10 +109,21 @@ public sealed partial class AppState
         if (!MitEngine || _engineTexte is null) return;
         if (_engineStand.Rat(new EngineKontext(Store, _engineTexte, Language, CompIndex, EngineFest)) is not { } rat) return;
         if (!EngineRat.Gleich(Rat, rat)) Rat = rat;
+        var bleibt = EngineRat.OhneKaeufe(_verkauf, rat.Rechnung, Store);
+        if (bleibt.Count == _verkauf.Count) return;
+        if (bleibt.Count == 0)
+        {
+            LoescheVerkauf();
+            return;
+        }
+        _verkauf = bleibt;
+        _verkaufSichtbar.IntersectWith(bleibt.Select(v => v.Platz));
+        VerkaufGeaendert();
     }
 
     private void MerkeIndex()
     {
+        _uebernommen = null;
         Planwahl.Merke(Settings, Store.Plan, MitEngine, CompIndex);
         Settings.Save();
     }
@@ -114,11 +139,14 @@ public sealed partial class AppState
         _engineNotiert = null;
         _vonHandGewechselt = false;
         _kopienRundenStart = [];
+        _engineAnfang = null;
+        _rivalenMalus = new();
     }
 
     private void SchalteCoach(CoachStil neu)
     {
         var bisher = Comp;
+        bool fest = _compFest;
         AbortCoach();
         LoescheVerkauf();
         Store.Waehle(neu);
@@ -128,11 +156,13 @@ public sealed partial class AppState
         _planStimmen = new();
         _startLage = null;
         _startStimme = null;
-        _compFest = false;
+        _compFest = Planwahl.BleibtFest(fest, bisher, Comp);
         _sichtungen = [];
         var (hud, xp, hp) = (_engineHud, _xpGedaechtnis, _hpGedaechtnis);
         VergissEngine();
         (_engineHud, _xpGedaechtnis, _hpGedaechtnis) = (hud, xp, hp);
+        _uebernommen = MitEngine && Comp.Quelle == bisher.Quelle ? bisher.Quelle : null;
+        _engineAnfang = MitEngine ? Planwahl.Anfang(Settings, Store.Plan, _uebernommen) : null;
         _rat = null;
         _coachFehler = null;
         _vonHand = false;

@@ -31,12 +31,17 @@ public static class Planwahl
 
     public static int Umschalten(AppSettings s, Comp bisher, Plan neu, bool engine)
     {
-        int i = Math.Max(0, Finde(neu, bisher.Quelle));
+        if (s.Wechsel is { Zu: >= 0 } w) s.CompIndex = w.Zu;
         s.Wechsel = null;
         s.EngineWechsel = null;
-        Merke(s, neu, engine, i);
-        return i;
+        int i = Finde(neu, bisher.Quelle);
+        return i >= 0 ? i : Lade(s, neu, engine).Index;
     }
+
+    public static string? Anfang(AppSettings s, Plan plan, string? uebernommen) =>
+        Finde(plan, uebernommen) >= 0 ? uebernommen : Finde(plan, s.EngineComp) >= 0 ? s.EngineComp : null;
+
+    public static bool BleibtFest(bool fest, Comp bisher, Comp jetzt) => fest && bisher.Quelle is { } q && jetzt.Quelle == q;
 
     public static void NachUpdate(AppSettings s, Plan vorher, Plan neu)
     {

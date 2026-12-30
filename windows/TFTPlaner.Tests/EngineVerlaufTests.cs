@@ -27,7 +27,7 @@ public sealed class EngineVerlaufTests
         int schritte = 0, verlaeufe = 0;
         foreach (var ablauf in daten.GetProperty("verlaeufe").EnumerateArray())
         {
-            var verlauf = new EngineVerlauf(Kern);
+            var verlauf = new EngineVerlauf(Kern, ablauf.GetProperty("start").ValueKind == JsonValueKind.String ? ablauf.GetProperty("start").GetString() : null);
             string name = ablauf.GetProperty("name").GetString()!;
             int n = 0;
             foreach (var s in ablauf.GetProperty("schritte").EnumerateArray())
@@ -40,6 +40,6 @@ public sealed class EngineVerlaufTests
             }
             verlaeufe++;
         }
-        Assert.True(verlaeufe >= 13 && schritte >= 40, $"{verlaeufe} Abläufe, {schritte} Schritte");
+        Assert.True(verlaeufe >= 32 && schritte >= 378, $"{verlaeufe} Abläufe, {schritte} Schritte");
     }
 }

@@ -67,7 +67,7 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         store.Waehle(CoachStil.Engine);
         int i = Planwahl.Umschalten(s, bisher, store.Plan, true);
         Assert.Equal(bisher.Quelle, store.Plan.Comps[i].Quelle);
-        Assert.Equal(bisher.Quelle, s.EngineComp);
+        Assert.Null(s.EngineComp);
         Assert.Null(s.Wechsel);
         Assert.Null(s.EngineWechsel);
         Assert.Equal(3, s.CompIndex);
@@ -75,10 +75,10 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         store.Waehle(CoachStil.Sologesang);
         int zurueck = Planwahl.Umschalten(s, alle.Comps[i], store.Plan, false);
         Assert.Equal(bisher.Quelle, store.Plan.Comps[zurueck].Quelle);
-        Assert.Equal(zurueck, s.CompIndex);
+        Assert.Equal(3, s.CompIndex);
 
         var fremd = alle.Comps.FindIndex(c => alt.Comps.All(a => a.Quelle != c.Quelle));
-        Assert.Equal(0, Planwahl.Umschalten(s, alle.Comps[fremd], alt, false));
+        Assert.Equal(3, Planwahl.Umschalten(s, alle.Comps[fremd], alt, false));
     }
 
     [Fact]
@@ -382,6 +382,8 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         hud.Lies(new HudStand(6, 35, []) { ShopAlle = ["b"] });
         Assert.True(hud.Frisch(t.AddSeconds(1)));
         hud.NeueRunde(t);
+        Assert.False(hud.Frisch(t.AddSeconds(3)));
+        hud.Lies(new HudStand(6, 35, []));
         Assert.True(hud.Frisch(t.AddSeconds(3)));
     }
 
@@ -479,5 +481,232 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         Assert.Contains("gekauft", schutz);
         Assert.All(rat.Rechnung!.Kaeufe, x => Assert.Contains(x.Unit.Bild, schutz));
         Assert.All(rat.Rechnung.Richtungen, x => Assert.Subset(schutz, store.Plan.Comps[x.Index].KeepFrom(0)));
+    }
+
+    private static HudStand Gold(int? gold, params string[] shop) => new(6, gold, []) { ShopAlle = [.. shop] };
+
+    [Fact]
+    public void ABigGoldJumpWithinARoundNeedsASecondReading()
+    {
+        var hud = new EngineHud();
+        int? Nach(int? gold, params string[] shop)
+        {
+            hud.Lies(Gold(gold, shop));
+            return hud.Stand!.Gold;
+        }
+        Assert.Equal(50, Nach(50, "a"));
+        Assert.Equal(50, Nach(30, "b"));
+        Assert.Equal(["a"], hud.Stand!.ShopAlle);
+        Assert.Equal(50, Nach(80, "b"));
+        Assert.Equal(85, Nach(85, "b"));
+        Assert.Equal(85, Nach(74, "b"));
+        Assert.Equal(70, Nach(70, "b"));
+        Assert.Equal(70, Nach(40, "b"));
+        Assert.Equal(20, Nach(20, "b"));
+        Assert.Equal(10, Nach(10, "b"));
+        Assert.Equal(30, Nach(30, "b"));
+        Assert.Equal(30, Nach(51, "b"));
+        Assert.Equal(32, Nach(32, "b"));
+        Assert.Equal(32, Nach(11, "b"));
+        Assert.Equal(32, Nach(null, "b"));
+        Assert.Equal(12, Nach(12, "b"));
+        hud.NeueRunde(new DateTime(2026, 1, 1));
+        Assert.Equal(60, Nach(60, "c"));
+    }
+
+    [Fact]
+    public void NothingIsFreshUntilGoldWasReadInTheNewRoundAndAnOldShopIsNotCarriedOver()
+    {
+        var hud = new EngineHud();
+        var t = new DateTime(2026, 1, 1);
+        hud.Lies(Gold(30, "a"));
+        hud.Lies(Gold(30));
+        Assert.Equal(["a"], hud.Stand!.ShopAlle);
+        hud.NeueRunde(t);
+        Assert.False(hud.Frisch(t.AddSeconds(10)));
+        hud.Lies(Gold(null, "b"));
+        Assert.False(hud.Frisch(t.AddSeconds(10)));
+        hud.NeueRunde(t);
+        hud.Lies(Gold(30));
+        Assert.Empty(hud.Stand!.ShopAlle);
+        Assert.False(hud.Frisch(t.AddSeconds(1)));
+        Assert.True(hud.Frisch(t.AddSeconds(3)));
+        hud.Lies(Gold(30, "c"));
+        hud.Lies(Gold(30));
+        Assert.Equal(["c"], hud.Stand!.ShopAlle);
+    }
+
+    [Fact]
+    public async Task TheStartCompCountsFromStageThreeOnAndShowsTheSwitchAwayFromIt()
+    {
+        var lauf = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "engineverlauf.json"))).RootElement
+            .GetProperty("verlaeufe").EnumerateArray().First(a => a.GetProperty("start").ValueKind == JsonValueKind.String);
+        var comp = lauf.GetProperty("start").GetString()!;
+        var schritt = lauf.GetProperty("schritte")[0];
+        var spaet = new EngineAnfrage(EngineTests.Lage(schritt.GetProperty("lage")), new Dictionary<string, double>(), null, 70, comp);
+        var frueh = spaet with { Lage = spaet.Lage with { Runde = new Runde(2, 3) } };
+
+        async Task<EngineErgebnis> Rechne(EngineRechner rechner, List<EngineErgebnis> raus, EngineAnfrage a)
+        {
+            await rechner.Rechne(a);
+            return raus[^1];
+        }
+        var raus = new List<EngineErgebnis>();
+        var rechner = new EngineRechner(Kern, raus.Add, sammeln: TimeSpan.Zero);
+        var mit = await Rechne(rechner, raus, spaet);
+        Assert.Equal(comp, mit.Rat.Von);
+        Assert.True(new EngineStand().Setze(mit, false));
+        Assert.False(new EngineStand().Setze(mit, true));
+
+        rechner.Vergiss();
+        var ohne = await Rechne(rechner, raus, frueh);
+        Assert.Null(ohne.Rat.Von);
+        Assert.False(new EngineStand().Setze(ohne, false));
+    }
+
+    [Fact]
+    public void SwitchingCoachFallsBackToTheStoredIndexWithoutOverwritingIt()
+    {
+        var store = Speicher(CoachStil.Normal);
+        var alt = store.Plan;
+        var alle = store.PlanFuer(CoachStil.Engine);
+        var fremd = alle.Comps.First(c => alt.Comps.All(a => a.Quelle != c.Quelle));
+
+        var s = new AppSettings { CompIndex = 2, EngineComp = fremd.Quelle };
+        int hin = Planwahl.Umschalten(s, alt.Comps[5], alle, true);
+        Assert.Equal(alt.Comps[5].Quelle, alle.Comps[hin].Quelle);
+        Assert.Equal(fremd.Quelle, s.EngineComp);
+        Assert.Equal(2, Planwahl.Umschalten(s, fremd, alt, false));
+        Assert.Equal(2, s.CompIndex);
+
+        var gewechselt = new AppSettings { CompIndex = 0, Wechsel = new Wechsel(0, 0, 4, "3-2", DateTime.UtcNow) };
+        Assert.Equal(4, Planwahl.Umschalten(gewechselt, fremd, alt, false));
+        Assert.Equal(4, gewechselt.CompIndex);
+
+        Assert.Equal(alt.Comps[5].Quelle, Planwahl.Anfang(s, alle, alt.Comps[5].Quelle));
+        Assert.Equal(fremd.Quelle, Planwahl.Anfang(s, alle, null));
+        Assert.Equal(fremd.Quelle, Planwahl.Anfang(s, alle, "gibt-es-nicht"));
+        Assert.Null(Planwahl.Anfang(new AppSettings(), alle, null));
+
+        Assert.True(Planwahl.BleibtFest(true, alt.Comps[5], alle.Comps[hin]));
+        Assert.False(Planwahl.BleibtFest(false, alt.Comps[5], alle.Comps[hin]));
+        Assert.False(Planwahl.BleibtFest(true, fremd, alt.Comps[0]));
+    }
+
+    [Fact]
+    public void FromStageThreeEveryEngineSwitchShowsThePivotPanelEvenAtASmallShare()
+    {
+        var store = Speicher();
+        var (basis, k) = Beispiel(store);
+        var rat = basis.Rechnung! with { Offen = true };
+        var lage = basis.Lage!;
+        var andere = store.Plan.Comps.First(c => c.Quelle != rat.Comp).Quelle!;
+        EngineErgebnis Ergebnis(string comp, Runde runde) => new(new EngineAnfrage(lage with { Runde = runde }, new Dictionary<string, double>(), null, 70), rat with { Comp = comp }, 0);
+
+        var stand = new EngineStand();
+        Assert.False(stand.Setze(Ergebnis(rat.Comp, new Runde(2, 6)), false));
+        Assert.False(stand.Setze(Ergebnis(andere, new Runde(2, 6)), false));
+        Assert.True(stand.Setze(Ergebnis(rat.Comp, new Runde(3, 2)), false));
+        var karte = stand.Rat(k with { CompIndex = store.Plan.Comps.FindIndex(c => c.Quelle == rat.Comp) })!;
+        Assert.True(karte.Pivot.Empfohlen);
+        Assert.NotEmpty(karte.Pivot.Grund);
+        Assert.False(stand.Setze(Ergebnis(andere, new Runde(3, 3)), true));
+        Assert.False(stand.Rat(k)!.Pivot.Empfohlen);
+    }
+
+    [Fact]
+    public void TheAiErrorIsGoneWithTheNextRound()
+    {
+        var stand = new EngineStand();
+        stand.Gescheitert("x");
+        stand.NeueRunde();
+        Assert.Null(stand.Fehler);
+    }
+
+    [Fact]
+    public void TheCardNeverSaysAfterLevelingAndAfterTheFightOnlyWhenOneGoldIsMissing()
+    {
+        var store = Speicher();
+        int kampf = 0;
+        foreach (var lang in Sprachen)
+            foreach (var (ort, stand, k) in Raete(store, lang))
+                foreach (var kauf in stand.Rat(k)!.Rechnung!.Kaeufe)
+                {
+                    Assert.True(kauf.Zusatz is not ("nach dem Leveln" or "after leveling"), ort);
+                    if (kauf.Zusatz is not ("nach dem Kampf" or "after the fight")) continue;
+                    Assert.True(stand.Rechnung!.Zug == "SPAREN" && kauf.Unit.Kosten == stand.Lage!.Gold + 1 && !kauf.Jetzt, ort);
+                    kampf++;
+                }
+        ausgabe.WriteLine($"nach dem Kampf: {kampf}");
+    }
+
+    [Fact]
+    public void ABuyRecommendationRemovesTheSellMarkOnTheSameUnit()
+    {
+        var store = Speicher();
+        var unit = store.AllUnits.First(u => store.ChampionKey(u.Name) is not null);
+        var andere = store.AllUnits.First(u => store.ChampionKey(u.Name) is not null && u.Bild != unit.Bild);
+        var ansicht = new EngineAnsicht("t", [new EngineKauf(unit, null, true)], [], null, [], false);
+        List<Verkauf> marker = [new(1, unit.Name, "g"), new(2, andere.Name, "g"), new(3, "", "g")];
+        Assert.Equal([2, 3], EngineRat.OhneKaeufe(marker, ansicht, store).Select(v => v.Platz));
+        Assert.Equal(3, EngineRat.OhneKaeufe(marker, null, store).Count);
+    }
+
+    [Fact]
+    public void OnTheStrongestBoardOnlyWhatTheEngineBuysNowSaysBuy()
+    {
+        var store = Speicher();
+        var u = store.AllUnits.Take(8).ToList();
+        var ansicht = new EngineAnsicht("t", [new EngineKauf(u[1], null, true), new EngineKauf(u[2], "nach dem Kampf", false), new EngineKauf(u[3], null, true)], [], null, [], false);
+        BrettLage Brett(int zahl) => new(new[] { u[0].Bild, u[3].Bild }, u.Select(x => x.Bild).ToList()) { Jetzt = u.Take(zahl).Select(x => new BrettUnit(x.Bild, 1)).ToList() };
+
+        var klein = EngineRat.Brettkacheln(Brett(6), ansicht, store);
+        Assert.Equal(6, klein.Count);
+        Assert.Equal([u[1].Bild], klein.Where(k => k.Kaufen).Select(k => k.Unit.Bild));
+        Assert.Equal([u[0].Bild, u[3].Bild], klein.Where(k => k.Da).Select(k => k.Unit.Bild));
+        Assert.Equal([u[0].Bild, u[1].Bild, u[3].Bild], EngineRat.Brettkacheln(Brett(8), ansicht, store).Select(k => k.Unit.Bild));
+        Assert.DoesNotContain(EngineRat.Brettkacheln(Brett(6), null, store), k => k.Kaufen);
+    }
+
+    [Fact]
+    public void TheRivalWarningStatesTheFactAndLeavesTheOrderToTheEngine()
+    {
+        var store = Speicher();
+        var (stand, _) = Beispiel(store);
+        var comp = store.Plan.Comps.First(Rivalen.IstReroll);
+        var carry = Rivalen.Kern(comp)[0].Name;
+        var andere = store.Plan.Comps.First(c => c.Quelle != comp.Quelle);
+        var r = stand.Rechnung! with { Kompass = [new EngineAnteil(comp.Quelle!, .5), new EngineAnteil(andere.Quelle!, .3)], Zug = "SPAREN" };
+        var warnung = new RivalenWarnung(RivalenRat.Wechseln, 2, [], new Runde(3, 2), 1, 4, 0);
+        string Text(RivalenWarnung w, VerlaufRat rat, AppLanguage lang = AppLanguage.De) => EngineRat.Rivalentext(w, rat, comp, store.Plan.Comps, lang);
+
+        Assert.Equal($"2 Gegner spielen {comp.Name}. Deine Chance auf {carry} sinkt. Alternative: {andere.Name}.", Text(warnung, r));
+        Assert.Equal($"Ein Gegner spielt {comp.Name}. Deine Chance auf {carry} sinkt.", Text(warnung with { Gegner = 1, Rat = RivalenRat.Rollen }, r));
+        Assert.EndsWith(" Rolle jetzt.", Text(warnung with { Rat = RivalenRat.Rollen }, r with { Zug = "ROLLEN" }));
+        Assert.EndsWith(" Rolle jetzt.", Text(warnung with { Rat = RivalenRat.Rollen }, r with { Zug = "LEVEL_ROLLEN" }));
+        Assert.DoesNotContain("Rolle", Text(warnung, r with { Zug = "ROLLEN" }));
+        Assert.DoesNotContain("Alternative", Text(warnung with { Rat = RivalenRat.Halten }, r));
+        Assert.StartsWith("2 rivals are playing", Text(warnung, r, AppLanguage.En));
+        Assert.DoesNotContain("Ctrl", Text(warnung, r));
+    }
+
+    [Fact]
+    public void ALeaveAdviceFromRivalsCostsTheCompThirtyPointsForTheRestOfTheGame()
+    {
+        var warnung = new RivalenWarnung(RivalenRat.Wechseln, 1, [], new Runde(3, 2), 1, 4, 0);
+        var malus = new RivalenMalus();
+        Dictionary<string, double> Nach(RivalenWarnung? w, string quelle, double? augment = null)
+        {
+            var bonus = new Dictionary<string, double>();
+            if (augment is double a) bonus[quelle] = a;
+            malus.Wende(bonus, w, quelle);
+            return bonus;
+        }
+        Assert.Empty(Nach(warnung with { Rat = RivalenRat.Halten }, "a"));
+        Assert.Empty(Nach(null, "a"));
+        Assert.Equal(-.3, Nach(warnung, "a")["a"], 9);
+        Assert.Equal(.3, Nach(null, "a", .6)["a"], 9);
+        Assert.Equal(-1.0, Nach(null, "a", -.9)["a"], 9);
+        Assert.Equal(-.3, Nach(null, "b")["a"], 9);
     }
 }
