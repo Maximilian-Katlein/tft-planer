@@ -39,6 +39,8 @@ struct EngineVerlauf {
     private var urteil: EngineUrteil?
     private var wunsch: (comp: String, runde: Runde)?
     private var gewechselt: Runde?
+    private var letzte: [(name: String, wert: Double)]?
+    private var verlassen: Set<String> = []
     private var fertig = false
     private var leer = false
     private var hp = 0
@@ -64,7 +66,8 @@ struct EngineVerlauf {
             vergiss()
             neueRunde = true
         }
-        let ko = engine.kompass(st, bonus: bonus)
+        let ko = letzte.flatMap { r.stage >= 3 && st.brett.isEmpty ? $0 : nil } ?? engine.kompass(st, bonus: bonus)
+        letzte = ko
         let p = Dictionary(ko.map { ($0.name, $0.wert) }) { a, _ in a }
         let top = ko[0].name, alt = comp
         var aktuell: String
@@ -74,7 +77,7 @@ struct EngineVerlauf {
         } else if let c = comp, p[c] != nil {
             aktuell = c
             if top != c, gewechselt != r {
-                let vor = p[top]! - p[c]!, gesperrt = (bonus[c] ?? 0) <= -1
+                let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = (bonus[c] ?? 0) <= -1
                 let gewuenscht = wunsch.map { $0.comp == top && $0.runde != r } ?? false
                 if vor >= 0.3 || gesperrt || (vor >= engine.modell.wechsel && gewuenscht) {
                     aktuell = top
@@ -92,7 +95,10 @@ struct EngineVerlauf {
         }
         comp = aktuell
         let dreht = alt != nil && aktuell != alt
-        if dreht { gewechselt = r }
+        if dreht, let alt {
+            gewechselt = r
+            if r.stage >= 3 { verlassen.insert(alt) }
+        }
         let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true)
         if neueRunde || dreht || urteil == nil || st.gold >= beginn!.gold {
             runde = r

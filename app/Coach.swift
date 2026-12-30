@@ -89,7 +89,8 @@ enum HudScanner {
         let leiste = leseLeiste(bild, req.results ?? [])
         var werte = ShopAbgleich.leiste(leiste.map(\.zeile))
         if werte.gold == nil, let xp = leiste.first(where: { $0.zeile.text.contains(/[0-9] ?\/ ?[0-9]/) }) { werte.gold = leseGold(bild, neben: xp.stelle) }
-        let hud = ShopAbgleich.erkenneHud(aus: zeilen).mitLeiste(werte)
+        let grob = ShopAbgleich.erkenneHud(aus: zeilen).mitLeiste(werte)
+        let hud = grob.mitGold(leseMuenze(bild, neben: leiste.first { $0.zeile.text.contains(/[0-9] ?\/ ?[0-9]/) }?.stelle, gelesen: grob.gold))
         let unten = leseNamen(bild)
         let fertig = hud.mitShop(unten.zeilen).mitPlaetzen(unten.woerter, breite: Double(bild.width), hoehe: Double(bild.height))
         guard fertig.level != nil, fertig.gold != nil else { return Lesung(wert: fertig) }
@@ -106,6 +107,16 @@ enum HudScanner {
         return (req.results ?? []).compactMap { o in
             o.topCandidates(1).first.map { HudZeile(text: $0.string, x: o.boundingBox.midX, y: 1 - o.boundingBox.midY) }
         }
+    }
+
+    private static func leseMuenze(_ bild: CGImage, neben xp: CGRect?, gelesen: Int?) -> Int? {
+        let b = Double(bild.width), h = Double(bild.height), s = SerieLeser.streifen, f = Muenze.feld, hoch: Double = h * f.height / s.height
+        let fest = CGRect(x: b * (f.minX - s.minX) / s.width, y: h * (f.minY - s.minY) / s.height, width: b * f.width / s.width, height: hoch)
+        let neben = xp.map { CGRect(x: b * ($0.midX + 0.305), y: h * $0.midY - hoch * 0.5, width: b * f.width / s.width, height: hoch) }
+        for ort in [fest, neben].compactMap({ $0 }) {
+            if let teil = bild.cropping(to: ort.integral), let fund = Muenze.lies(teil, gelesen: gelesen) { return fund.gold }
+        }
+        return gelesen
     }
 
     private static func leseGold(_ bild: CGImage, neben xp: CGRect) -> Int? {

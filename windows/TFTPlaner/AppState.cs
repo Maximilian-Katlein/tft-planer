@@ -67,6 +67,7 @@ public sealed partial class AppState : INotifyPropertyChanged
     private Rectangle? _spiel;
     private NormRect? _spielFlaeche;
     private Einkauf _einkauf = new();
+    private SerieGedaechtnis _serieGedaechtnis = new();
     private Serie? _serie;
     private DateTime _serieGeprueft;
     private ItemGedaechtnis _gedaechtnis;
@@ -1063,7 +1064,7 @@ public sealed partial class AppState : INotifyPropertyChanged
 
     private void MerkeSerie(Serie? neu)
     {
-        if (neu is null) return;
+        if (neu is null || !_serieGedaechtnis.Gilt(neu, Runde)) return;
         Serie = neu;
         Rekorder.Serie(neu);
     }
@@ -1075,6 +1076,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _serieGedaechtnis = new();
         _brett = new();
         OnPropertyChanged(nameof(BrettKenntnis));
         _figuren = null;
@@ -1255,6 +1257,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _history.Clear();
         _lastHp = null;
         _einkauf = new();
+        _serieGedaechtnis = new();
         _brett = new();
         OnPropertyChanged(nameof(BrettKenntnis));
         _figuren = null;

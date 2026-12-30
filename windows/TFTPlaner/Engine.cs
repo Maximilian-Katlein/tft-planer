@@ -145,6 +145,7 @@ public sealed class Engine
         foreach (var f in m.GetProperty("faelle").EnumerateArray()) _faelle.Add(Zahlen(f).Select(v => (int)v).ToArray());
         foreach (var g in m.GetProperty("goldziel").EnumerateObject()) _goldziel[g.Name] = g.Value.GetInt32();
         _wechsel = m.GetProperty("wechsel").GetDouble();
+        Rueckkehr = m.GetProperty("zurueck").GetDouble();
         _rollschwelle = m.GetProperty("rollschwelle").GetDouble();
     }
 
@@ -161,6 +162,8 @@ public sealed class Engine
     internal static int Zeit(Runde r) => Zeit(r.Stage, r.Round);
 
     internal double Wechselschwelle => _wechsel;
+
+    internal double Rueckkehr { get; }
 
     internal bool ImPlan(string comp, string unit) => _comps.TryGetValue(comp, out var c) && c.Menge.Contains(unit);
 
@@ -271,7 +274,7 @@ public sealed class Engine
         foreach (var t in m.Baeume)
         {
             var k = t[0];
-            while (k.Merkmal >= 0) k = t[x[k.Merkmal] <= k.Wert ? k.Links : k.Rechts];
+            while (k.Merkmal >= 0) k = t[x[k.Merkmal] <= k.Wert + 1e-9 ? k.Links : k.Rechts];
             s += k.Wert;
         }
         return s;
@@ -525,7 +528,7 @@ public sealed class Engine
         if (tf is double a && a >= .5 && aus >= 10) M("treffer_hoch", .5 + .4 * a, "ROLLEN", ("unit", h), ("chance", (int)Math.Round(a * 100)), ("gold", aus));
         if (tf is double b2 && b2 < .25 && aus >= 20) M("treffer_tief", .6, "SPAREN", ("unit", h), ("chance", (int)Math.Round(b2 * 100)), ("gold", aus));
         if (tn is double n2 && n2 > tf + .05) M("level_vor_roll", .7, "LEVEL", ("unit", h), ("jetzt", (int)Math.Round(tf!.Value * 100)), ("danach", (int)Math.Round(n2 * 100)));
-        if (p[top] >= .45 && stage >= 3) M("richtung_klar", .5 + .4 * p[top], halten ? "BLEIBEN" : "WECHSELN", ("comp", top));
+        if (p[top] >= .45 && stage >= 3 && top == plan) M("richtung_klar", .5 + .4 * p[top], halten ? "BLEIBEN" : "WECHSELN", ("comp", top));
         if (p[top] < .2) M("richtung_offen", .6, "OFFEN", ("comp", ko.Take(3).Select(c => c.Comp).ToList()));
         if (!halten) M("richtung_dreht", .9, "WECHSELN", ("von", aktuell), ("nach", top));
         var iw = ko.Take(5).ToDictionary(c => c.Comp, c => Itemwert(st.Komponenten, st.Fertig, _comps[c.Comp].Haupt));

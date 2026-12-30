@@ -107,6 +107,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var ocrStand: HudStand?
     @Published private(set) var serie: Serie?
     private var serieGeprueft = Date.distantPast
+    private var serieGedaechtnis = SerieGedaechtnis()
     @Published var rat: LiveRat?
     @Published var teilRat: LiveRat?
     @Published var sofortTipp: String?
@@ -158,6 +159,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var engineGeladen = false
     private var engineNr = 0
     private var engineNotiert: String?
+    private(set) var engineLage: EngineLage?
+    private(set) var engineBonus: [String: Double] = [:]
     private var vonHandGewechselt = false
     private var kopienRundenStart: [String: Int] = [:]
     private var startStimme: Int?
@@ -540,7 +543,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func merkeSerie(_ neu: Serie?) {
-        guard let neu else { return }
+        guard let neu, serieGedaechtnis.gilt(neu, runde) else { return }
         if neu != serie { serie = neu }
         rekorder.serie(neu)
     }
@@ -552,6 +555,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serieGedaechtnis = SerieGedaechtnis()
         brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
@@ -1093,6 +1097,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serieGedaechtnis = SerieGedaechtnis()
         brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
@@ -1570,12 +1575,40 @@ extension Zustand {
         guard let lage = EngineLagebau.baue(eingabe, kern, merker: &xpGedaechtnis, schluessel: { EngineLagebau.schluessel($0, kern, comp) }) else { return }
         var bonus = EngineLagebau.bonus(augments.genommen, Daten.plan.comps)
         rivalenMalus.wende(&bonus, rivalenWarnung, comp.quelle)
+        (engineLage, engineBonus) = (lage, bonus)
         rechner.rechne(EngineAnfrage(lage: lage, bonus: bonus, fest: engineFest ? comp.quelle : nil, hp: hp, start: engineStart)) { [weak self] e in
             self?.uebernimmEngine(e)
         }
     }
 
     func engineRuhe() async { await engineRechner?.ruhe() }
+
+    func engineAusBild(_ bild: CGImage, sekunde: Double, _ b: inout Bestaetigung) async {
+        let inhalt = bildInhalt(bild), ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height))
+        func teil(_ r: CGRect) -> CGImage? { bild.cropping(to: SpielFeld.auf(r, in: ganz).integral) }
+        let gelesen = teil(CGRect(x: 0.35, y: 0, width: 0.2, height: 0.055)).flatMap { leseRunde($0).wert }
+        let sicher = gelesen.flatMap { g in runde.map { $0.folgt(g) } ?? false ? g : b.neu(g) }
+        let wechselt = sicher != nil && sicher != runde
+        if let sicher, wechselt { uebernehme(sicher) }
+        guard let streifen = teil(SerieLeser.streifen) else { return }
+        let hud = HudScanner.lese(streifen).wert
+        if hud.level != nil, let neu = SerieLeser.lies(streifen, teil: SerieLeser.streifen) { merkeSerie(neu) }
+        einkauf.neu(hud.shopAlle)
+        if ocrStand != hud { ocrStand = hud }
+        for _ in 0..<2 { liesEngineHud(hud) }
+        if let items = ItemLeser.lesen(bild, inhalt: inhalt) {
+            for _ in 0..<2 { merkeItems(items) }
+            if let runde, gelesen == runde, let traits = TraitLeser.lies(bild, inhalt: inhalt) {
+                for n in 0..<2 { merkeBrett(traits, eigen: items.imSpiel && !items.kampf, zeit: sekunde + Double(n) * 4) }
+            }
+        }
+        merkeHp(HpLeser.lies(bild, inhalt: inhalt))
+        if wechselt { try? await Task.sleep(for: .seconds(2.6)) }
+        engineAnstossen()
+        await engineRuhe()
+    }
+
+    var engineRechnung: VerlaufRat? { engineStand.rechnung }
 
     func uebernimmEngine(_ e: EngineErgebnis) {
         guard mitEngine, engineRechner?.aktuell(e.stand) == true, e.anfrage.fest == (engineFest ? comp.quelle : nil) else { return }
@@ -2305,6 +2338,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if a.contains("--analyse-test") { analyseTest(a.filter { $0.hasSuffix(".jpg") }) }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--brett-test"), i + 1 < a.count { brettTest(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--engine-partie"), i + 1 < a.count { MainActor.assumeIsolated { engineTest(Array(a[(i + 1)...])) }; return }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--spaeher-test"), i + 2 < a.count { spaeherTest(a[i + 1], Int(a[i + 2]) ?? 0) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {

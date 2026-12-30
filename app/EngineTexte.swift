@@ -22,13 +22,16 @@ struct EngineTexte {
     }
 
     func satz(_ m: EngineMarker, _ sprache: Sprache, comp: (String) -> String? = { _ in nil }) -> String? {
-        setze(datei.marker[m.id], sprache, m.werte.mapValues {
-            switch $0 {
-            case .zahl(let n): String(n)
+        let anteile: Set = ["chance", "jetzt", "danach"]
+        return setze(datei.marker[m.id], sprache, Dictionary(uniqueKeysWithValues: m.werte.map { ($0.key, text($0.value, anteil: anteile.contains($0.key))) }))
+
+        func text(_ wert: EngineWert, anteil: Bool) -> String {
+            switch wert {
+            case .zahl(let n): anteil && n < 1 ? L("unter 1", "under 1", sprache) : String(n)
             case .text(let s): comp(s) ?? name(s)
             case .liste(let l): l.map { comp($0) ?? name($0) }.joined(separator: ", ")
             }
-        })
+        }
     }
 
     func zug(_ u: EngineUrteil, _ sprache: Sprache) -> String? { zug(u.zug, boden: u.boden, teil: u.teil, sprache) }

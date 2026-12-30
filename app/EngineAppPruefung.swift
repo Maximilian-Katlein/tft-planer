@@ -287,7 +287,7 @@ private func stand(_ gold: Int?, _ shop: [String] = [], level: Int = 6) -> HudSt
     soll(lage.hp == engine.lageTabelle(runde)?.hp[1] && lage.brett.keys.sorted() == ["ahri"] && lage.traits == ["Arcanist": 2] && lage.figuren == 5 && lage.xp == 4, "Lage: HP-Ersatzwert, Brettschwelle, Traits, Figuren, XP")
     soll(lage.kopien == lage.stueck && lage.kopien.values.first == 2 && lage.shop.compactMap { $0 }.count == 2 && lage.shop.count == 5, "Lage: Kopien und Shopplätze")
     eingabe.hp = 41
-    eingabe.brett = BrettKenntnis(units: ["ahri": 0.9], beste: [], anteil: 1, traits: [], mehr: false, ganz: true, runde: Runde(stage: 2, round: 4))
+    eingabe.brett = BrettKenntnis(units: ["ahri": 0.9], beste: [], anteil: 1, traits: [], mehr: false, ganz: true, runde: Runde(stage: 2, round: 1))
     eingabe.figuren = FigurenStand(sterne: [1, 1], runde: runde)
     let alt = EngineLagebau.baue(eingabe, engine, merker: &merker, schluessel: s)
     soll(alt?.hp == 41 && alt?.brett.isEmpty == true && alt?.figuren == nil, "Lage: eigene HP, altes Brett und zu wenige Figuren zählen nicht")
@@ -344,6 +344,41 @@ private func stand(_ gold: Int?, _ shop: [String] = [], level: Int = 6) -> HudSt
     soll(hp("72") == 72 && hp("*72*") == 72 && hp("100") == 100 && hp("0", y: 184 + 75.6 * 7) == 0, "HP lesen")
     soll([hp("1OO"), hp("10o"), hp("O7"), hp("Nova92"), hp("Nova 92"), hp("101"), hp("7%"), hp("2/6"), hp("1,5"), hp("72", x: 955), hp("72", y: 220), hp("72", y: 184 + 75.6 * 8)].allSatisfy { $0 == nil }, "HP: O an der Zahl, Wörter, fremde Zeichen und falsche Lage zählen nicht")
     soll(HpLeser.deute([HudZeile(text: "72", x: 938, y: 184), HudZeile(text: "60", x: 940, y: 260)]) == nil && HpLeser.deute([HudZeile(text: "72", x: 938, y: 184), HudZeile(text: "60", x: 960, y: 260)]) == 72, "HP: nur genau die eigene Zeile")
+    var kappt = HpGedaechtnis()
+    kappt.neu(80)
+    let gehalten = (0..<3).allSatisfy { _ in kappt.neu(8); return kappt.wert == 80 }
+    kappt.neu(78)
+    soll(gehalten && kappt.wert == 78, "Abgeschnittene HP-Zahl ersetzt die echte nicht")
+    var reihe = SerieGedaechtnis()
+    let serie = [(Flamme.niederlage, 3, "4-2", true), (.niederlage, 31, "4-5", false), (.niederlage, 5, "4-5", true), (.sieg, 1, "4-6", true), (.sieg, 11, "4-6", false)].allSatisfy { f, n, r, ja in
+        reihe.gilt(Serie(flamme: f, zahl: n), Runde.lesen(r)) == ja
+    }
+    soll(serie, "Serie wächst nicht schneller als die Runden")
+    for (ziffern, himmel) in [(1, false), (2, false), (3, false), (1, true), (2, true)] {
+        let fund = Muenze.finde(breite: 163, hoehe: 48) { x, y in
+            if himmel && x > 95 + y { return (190, 230, 232) }
+            if (40..<44).contains(y) { return (150, 118, 60) }
+            if (30..<48).contains(x) && (16..<30).contains(y) { return (205, 175, 110) }
+            if (54..<54 + ziffern * 12).contains(x) && (x - 54) % 12 < 10 && (15..<30).contains(y) { return (236, 228, 208) }
+            return (24, 32, 32)
+        }
+        soll(fund?.ziffern == ziffern && fund?.x == 54 && fund?.breite == ziffern * 12 - 2, "Münze ist keine Ziffer: \(ziffern) \(himmel)")
+    }
+    func null(_ kreis: (Int, Int) -> Bool) -> Bool? {
+        Muenze.finde(breite: 163, hoehe: 48) { x, y in
+            if (30..<48).contains(x) && (16..<30).contains(y) { return (205, 175, 110) }
+            return (54..<65).contains(x) && (15..<31).contains(y) && kreis(x - 54, y - 15) ? (236, 228, 208) : (24, 32, 32)
+        }?.null
+    }
+    let ring = { (x: Int, y: Int) in x < 3 || x > 7 || y < 3 || y > 12 }
+    soll(null(ring) == true && null { ring($0, $1) || (7...8).contains($1) } == false && null { x, y in ring(x, y) && !(x < 3 && y > 8) } == false, "Null an der Form erkannt, 8 und 9 nicht")
+    let halb = Muenze.finde(breite: 163, hoehe: 48) { x, y in
+        if (30..<48).contains(x) && (16..<30).contains(y) { return (205, 175, 110) }
+        if (54..<64).contains(x) && (15..<30).contains(y) || (66..<90).contains(x) && (15..<30).contains(y) { return (236, 228, 208) }
+        return (24, 32, 32)
+    }
+    let wiese = Muenze.finde(breite: 163, hoehe: 48) { x, y in (54..<64).contains(x) && (15..<30).contains(y) ? (236, 228, 208) : (170, 140, 90) }
+    soll(halb == nil && wiese == nil, "Verschmolzene Ziffern und Landschaft ergeben keine Münze")
     var g = HpGedaechtnis()
     var verlauf: [Int?] = []
     for wert in [100, nil, 88, 3, 88, 95, 95, 0, 0] as [Int?] {
@@ -493,4 +528,40 @@ private func stand(_ gold: Int?, _ shop: [String] = [], level: Int = 6) -> HudSt
     z.waehle(Daten.plan.comps.firstIndex { c in !Daten.plan(fuer: .normal).comps.contains { $0.quelle == c.quelle } }!)
     z.coachStil = .normal
     soll(Daten.plan.comps.count != 50 && z.compIndex == gewaehlt && z.rat == nil && z.wechsel == nil, "Zurück auf Normal: gespeicherter Index, kein falscher Verweis")
+}
+
+@MainActor func engineTest(_ pfade: [String]) {
+    let name = "engine-partie-\(ProcessInfo.processInfo.processIdentifier)", d = UserDefaults(suiteName: name)!
+    let platz = FileManager.default.temporaryDirectory.appending(path: name)
+    d.set(false, forKey: "autoBeiRunde")
+    d.set(false, forKey: "videoAktiv")
+    d.set(CoachStil.engine.rawValue, forKey: "coachStil")
+    let z = Zustand(d: d, schluesselbund: nil, partien: PartienSpeicher(ordner: platz))
+    z.coachStil = .engine
+    z.liveAktiv = true
+    Task { @MainActor in
+        var b = Bestaetigung()
+        for pfad in pfade {
+            guard let sekunde = Double(URL(filePath: pfad).deletingPathExtension().lastPathComponent),
+                  let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+            await z.engineAusBild(bild, sekunde: sekunde, &b)
+            let r = z.rat, a = r?.rechnung, v = z.engineRechnung
+            let lage = z.engineLage.map { l -> [String: Any] in
+                ["runde": [l.runde.stage, l.runde.round], "level": l.level, "xp": l.xp ?? -1, "gold": l.gold, "hp": l.hp, "serie": l.serie ?? 0, "brett": l.brett, "traits": l.traits, "kopien": l.kopien,
+                 "gesehen": l.gesehen, "komponenten": l.komponenten, "fertig": l.fertig, "figuren": l.figuren ?? -1, "shop": l.shop.map { $0 ?? "" }]
+            }
+            let zeile: [String: Any] = [
+                "lage": lage ?? [:], "bonus": z.engineBonus, "serie": z.serie?.wert ?? 0,
+                "t": Int(sekunde), "runde": z.runde?.text ?? "", "level": r?.level ?? 0, "gold": r?.gold ?? 0, "hp": r?.hp ?? -1, "zug": v?.zug.rawValue ?? "", "titel": a?.titel ?? "",
+                "comp": z.comp.quelle ?? "", "name": z.comp.name, "offen": a?.offen ?? false, "pivot": r?.pivot.empfohlen ?? false, "erledigt": v?.erledigt ?? false,
+                "kaufen": (a?.kaeufe ?? []).filter(\.jetzt).map(\.unit.name), "gruende": a?.gruende ?? [], "richtungen": (a?.richtungen ?? []).map { "\($0.name) \(Int($0.anteil * 100))" },
+                "brett": z.brettKenntnis?.units.filter { $0.value > 0.6 }.keys.sorted() ?? [], "xp": z.ocrStand?.xp ?? -1
+            ]
+            if let j = try? JSONSerialization.data(withJSONObject: zeile, options: [.sortedKeys]) { print(String(decoding: j, as: UTF8.self)); fflush(stdout) }
+        }
+        d.removePersistentDomain(forName: name)
+        try? FileManager.default.removeItem(at: platz)
+        _exit(0)
+    }
+    RunLoop.main.run()
 }

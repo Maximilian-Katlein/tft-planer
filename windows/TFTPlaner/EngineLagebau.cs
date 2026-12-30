@@ -6,7 +6,7 @@ public sealed record EngineEingabe(Runde? Runde, HudStand? Hud, int? Hp, int? Se
 public static class EngineLagebau
 {
     private const double BrettSchwelle = .25;
-    private const int BrettAlter = 2;
+    private const int BrettAlter = 7;
 
     public static EngineLage? Baue(EngineEingabe e, Engine engine, ItemBuch buch, Func<string, string> schluessel)
     {

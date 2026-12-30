@@ -8,6 +8,7 @@ QUELLE = "https://raw.communitydragon.org/latest/cdragon/tft/en_us.json"
 SET = "19"
 EINZIGARTIG = 4
 SCHLUESSEL = {"DA_AkaliKDA19": "akalikda", "DA_Akali_TrueDamage19": "akali_truedamage"}
+STERNE = ["K/DA"]
 ZUFAELLIG = ["Collab"]
 STUFENNAMEN = {"Rising Star": "Indie", "Superstar": "Indie"}
 
@@ -43,7 +44,7 @@ def main():
         einzeln[name] = einzeln[erste]
     if fremd:
         print("ohne Schlüssel:", ", ".join(sorted(set(fremd))))
-    aus = {"patch": SET, "quelle": QUELLE, "traits": dict(sorted(traits.items())), "units": dict(sorted(units.items())), "rollen": dict(sorted(rollen.items())), "einzeln": dict(sorted(einzeln.items())), "zufaellig": ZUFAELLIG}
+    aus = {"patch": SET, "quelle": QUELLE, "traits": dict(sorted(traits.items())), "units": dict(sorted(units.items())), "rollen": dict(sorted(rollen.items())), "einzeln": dict(sorted(einzeln.items())), "sterne": STERNE, "zufaellig": ZUFAELLIG}
     (ORDNER / "traits.json").write_text(json.dumps(aus, ensure_ascii=False, indent=1) + "\n")
     print(len(traits), "Traits,", len(units), "Units,", len(einzeln), "einzelne Traits")
 

@@ -846,6 +846,9 @@ public static class ShopAbgleich
         return new NormRect(0, oben, .62, Math.Min(1 - oben, 2.2 * hoch));
     }
 
+    public static (double X, double Y)? XpOrt(IReadOnlyList<HudZeile> zeilen) =>
+        zeilen.FirstOrDefault(l => l is { X: not null, Y: not null } && XpRegex.IsMatch(l.Text)) is { X: double x, Y: double y } ? (x, y) : null;
+
     public static NormRect? GoldFeld(IReadOnlyList<HudZeile> leiste)
     {
         if (leiste.FirstOrDefault(l => l is { X: not null, Y: not null, Hoehe: > 0 } && XpRegex.IsMatch(l.Text)) is not { X: double x, Y: double y, Hoehe: var h }) return null;

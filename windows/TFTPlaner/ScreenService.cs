@@ -151,6 +151,7 @@ public sealed class ScreenService
         hud = hud with { Level = level ?? hud.Level, Gold = gold ?? hud.Gold };
         hud = hud with { Xp = hud.Level is int stufe ? ShopAbgleich.XpStand(zeilen, stufe) : null };
         if (hud.Gold is null || mitXp && hud.Xp is null && hud.Level is null or < 10) hud = await LiesLeisteAsync(bmp, zeilen, hud);
+        hud = hud with { Gold = await LiesMuenzeAsync(bmp, zeilen, hud.Gold) };
         using var names = bmp.Clone(new DrawingRectangle((int)(bmp.Width * 0.19), (int)(bmp.Height * 0.82), (int)(bmp.Width * 0.66), (int)(bmp.Height * 0.18)), PixelFormat.Format32bppArgb);
         var namen = await RecognizeLinesAsync(names, upscale: 2);
         hud = hud.WithShop(namen.Where(l => !l.NurPosition).Select(l => l.Text), store) with { Plaetze = ShopAbgleich.Plaetze(namen.Where(l => l.NurPosition), bmp.Width, bmp.Height, store.ChampionKey) };
@@ -168,6 +169,26 @@ public sealed class ScreenService
         var gold = hud.Gold ?? werte.Gold;
         if (gold is null && ShopAbgleich.GoldFeld(gelesen) is { } neben) gold = await LiesGoldAsync(bmp, neben);
         return hud with { Level = hud.Level ?? werte.Level, Gold = gold, Xp = hud.Xp ?? werte.Xp };
+    }
+
+    private async Task<int?> LiesMuenzeAsync(DrawingBitmap bmp, IReadOnlyList<HudZeile> zeilen, int? gelesen)
+    {
+        var fest = Muenze.ImStreifen;
+        NormRect? neben = ShopAbgleich.XpOrt(zeilen) is { } xp ? new NormRect(xp.X + .305, Math.Max(0, xp.Y - fest.H / 2), fest.W, fest.H) : null;
+        foreach (var ort in new[] { fest, neben }.OfType<NormRect>())
+        {
+            var feld = Ausschnitt(bmp, ort);
+            if (feld.Width < 8 || feld.Height < 8) continue;
+            using var teil = bmp.Clone(feld, PixelFormat.Format32bppRgb);
+            using var punkte = ToImage(teil);
+            if (Muenze.Finde(punkte) is not { } fund) continue;
+            if (fund.Null) return 0;
+            if (Muenze.Passt(gelesen, fund)) return gelesen;
+            using var gross = Feldbild(teil, DrawingRectangle.Intersect(new(fund.X - 3, fund.Y - 3, fund.Breite + 6, fund.Hoehe + 6), new(0, 0, teil.Width, teil.Height)), 48.0 / fund.Hoehe);
+            var worte = (await RecognizeLinesAsync(gross, upscale: 1)).Where(l => !l.NurPosition).SelectMany(l => l.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            return Muenze.Stimme(worte, fund) ?? (fund.Ziffern == 1 && gelesen is int g ? g % 10 : null);
+        }
+        return gelesen;
     }
 
     private async Task<int?> LiesGoldAsync(DrawingBitmap bmp, NormRect feld)

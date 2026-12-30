@@ -36,11 +36,14 @@ enum HpLeser {
 struct HpGedaechtnis {
     private(set) var wert: Int?
     private var anwaerter: Int?
+    private var mal = 0
 
     mutating func neu(_ gelesen: Int?) {
         guard let g = gelesen else { return }
-        let passt = g > 0 && (wert.map { g >= $0 - 45 && g <= $0 + 2 } ?? true)
-        if passt || anwaerter == g {
+        let gekappt = wert.map { $0 >= 10 && $0 != g && String($0).hasPrefix(String(g)) } ?? false
+        let passt = !gekappt && g > 0 && (wert.map { g >= $0 - 45 && g <= $0 + 2 } ?? true)
+        mal = anwaerter == g ? mal + 1 : 1
+        if passt || mal >= (gekappt ? 4 : 2) {
             wert = g
             anwaerter = nil
         } else {

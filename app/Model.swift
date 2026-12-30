@@ -658,6 +658,10 @@ struct HudStand: Hashable {
         HudStand(level: l.level ?? level, gold: l.gold ?? gold, shopNamen: shopNamen, shopAlle: shopAlle, xp: l.xp ?? xp, plaetze: plaetze)
     }
 
+    func mitGold(_ neu: Int?) -> HudStand {
+        HudStand(level: level, gold: neu, shopNamen: shopNamen, shopAlle: shopAlle, xp: xp, plaetze: plaetze)
+    }
+
     func mitPlaetzen(_ woerter: [HudZeile], breite: Double, hoehe: Double) -> HudStand {
         var r = self
         r.plaetze = ShopAbgleich.plaetze(woerter, breite: breite, hoehe: hoehe)

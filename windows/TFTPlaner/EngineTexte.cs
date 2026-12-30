@@ -34,6 +34,7 @@ public sealed class EngineTexte
     {
         string s => comp?.Invoke(s) ?? _engine.Anzeigename(s),
         IEnumerable<string> l => string.Join(", ", l.Select(s => comp?.Invoke(s) ?? _engine.Anzeigename(s))),
+        int z when z < 1 && w.Key is "chance" or "jetzt" or "danach" => Lang.T("unter 1", "under 1", sprache),
         var z => z,
     })));
 

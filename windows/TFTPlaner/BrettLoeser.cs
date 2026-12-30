@@ -37,7 +37,7 @@ public static class BrettLoeser
         BrettLoesung? beste = null;
         for (int i = 0; i < bekannt.Count; i++)
         {
-            if (bekannt[i].Zahl is not int z || z < 2 || buch.Eindeutig.ContainsKey(bekannt[i].Name)) continue;
+            if (bekannt[i].Zahl is not int z || z < 2 || buch.Eindeutig.ContainsKey(bekannt[i].Name) || buch.Sterne.Contains(bekannt[i].Name)) continue;
             var weniger = bekannt.ToList();
             weniger[i] = bekannt[i] with { Zahl = z - 1 };
             if (Suche(weniger, level, mehr, vor, buch, kosten, figuren, MitEmblem) is { } l && l.Punkte > (beste?.Punkte ?? double.NegativeInfinity) + 1e-9)
@@ -57,7 +57,7 @@ public static class BrettLoeser
         {
             int i = nr[t.Name], min = buch.BrettSchwellen[t.Name];
             sichtbar[i] = true;
-            unten[i] = t.Zahl ?? 1;
+            unten[i] = t.Zahl is int zahl ? buch.Sterne.Contains(t.Name) ? (zahl + 2) / 3 : zahl : 1;
             oben[i] = t.Zahl ?? (t.Aktiv ? min + 3 : min + 1);
         }
         int limit = level < 7 ? 2 + level / 2 : level < 8 ? 5 : 9;
@@ -178,12 +178,14 @@ public sealed record BrettWissen(IReadOnlyDictionary<string, int> Kopien, IReadO
 
 public sealed class BrettGedaechtnis
 {
-    private (IReadOnlyList<TraitStand> Traits, bool Mehr, double Zeit, Runde Runde)? _anwaerter;
+    private (IReadOnlyList<TraitStand> Traits, bool Mehr, HashSet<string> Units, double Zeit, Runde Runde)? _anwaerter;
 
     public BrettKenntnis? Kenntnis { get; private set; }
 
     public IReadOnlyList<string> Sicher(Runde runde) =>
         Kenntnis is { } k && k.Runde.CompareTo(runde) <= 0 && k.Runde.Stage * 7 + k.Runde.Round + 2 >= runde.Stage * 7 + runde.Round ? k.Sicher : [];
+
+    private static int Abstand(HashSet<string> a, HashSet<string> b) => Math.Max(a.Except(b).Count(), b.Except(a).Count());
 
     public void Neu(TraitLesung l, int level, Runde runde, double zeit, bool eigen, BrettWissen wissen, TraitBuch buch, IReadOnlyDictionary<string, int> kosten, int? figuren = null)
     {
@@ -191,12 +193,12 @@ public sealed class BrettGedaechtnis
         if (BrettLoeser.Loese(BrettLoeser.Ohne(wissen.Embleme, l.Traits), level, l.Mehr, wissen.Vor(Kenntnis?.Sicher ?? []), buch, kosten, figuren) is not { } s) return;
         var neu = s.Units.ToHashSet();
         var alt = (Kenntnis?.Beste ?? []).ToHashSet();
-        bool nah = Kenntnis is { } k && (k.Traits.SequenceEqual(l.Traits) && k.Mehr == l.Mehr || Math.Max(neu.Except(alt).Count(), alt.Except(neu).Count()) <= 3);
+        bool nah = Kenntnis is { } k && (k.Traits.SequenceEqual(l.Traits) && k.Mehr == l.Mehr || Abstand(neu, alt) <= 3);
         if (!nah)
         {
-            if (_anwaerter is not { } a || !a.Traits.SequenceEqual(l.Traits) || a.Mehr != l.Mehr)
+            if (_anwaerter is not { } a || (!a.Traits.SequenceEqual(l.Traits) || a.Mehr != l.Mehr) && Abstand(neu, a.Units) > 2)
             {
-                _anwaerter = (l.Traits, l.Mehr, zeit, runde);
+                _anwaerter = (l.Traits, l.Mehr, neu, zeit, runde);
                 return;
             }
             var meine = wissen.Kopien.Where(c => c.Value > 0).Select(c => c.Key).Concat(wissen.Traeger).ToHashSet();

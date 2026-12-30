@@ -79,7 +79,7 @@ public static class EngineRat
     public static IReadOnlyList<EngineMarker> Passende(VerlaufRat r, bool wechsel)
     {
         var richtungen = Richtung(r.Zug).Concat(wechsel ? ["WECHSELN"] : []).ToHashSet();
-        var passend = r.Marker.Where(m => richtungen.Contains(m.Richtung)).OrderByDescending(m => m.Staerke).Take(2).ToList();
+        var passend = r.Marker.Where(m => richtungen.Contains(m.Richtung) && (m.Id != "items_falsch" || Equals(m.Werte.GetValueOrDefault("comp"), r.Comp))).OrderByDescending(m => m.Staerke).Take(2).ToList();
         return passend.Count > 0 ? passend : r.Marker.Where(m => m.Id is "richtung_klar" or "carry_da").OrderByDescending(m => m.Staerke).Take(2).ToList();
     }
 
@@ -111,7 +111,7 @@ public static class EngineRat
             return new EngineRichtung(i, comp.Items.Count > 0 ? comp.Items[0].Unit : null, comp.Name, anteil, k.Fest && quelle == r.Comp);
         }
         var liste = r.Kompass.Select(a => Zeile(a.Comp, a.Wert)).OfType<EngineRichtung>().ToList();
-        if (k.Fest && liste.Count > 0 && liste.All(x => !x.Fest) && Zeile(r.Comp, r.Anteil) is { } eigene) liste[^1] = eigene;
+        if (liste.Count > 0 && r.Kompass.All(a => a.Comp != r.Comp) && Zeile(r.Comp, r.Anteil) is { } eigene) liste[^1] = eigene;
         return liste;
     }
 

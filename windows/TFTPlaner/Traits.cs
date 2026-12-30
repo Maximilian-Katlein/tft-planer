@@ -19,7 +19,8 @@ public sealed class TraitBuch
         [property: JsonPropertyName("units")] Dictionary<string, List<string>> Units,
         [property: JsonPropertyName("rollen")] Dictionary<string, string>? Rollen = null,
         [property: JsonPropertyName("einzeln")] Dictionary<string, string>? Einzeln = null,
-        [property: JsonPropertyName("zufaellig")] List<string>? Zufaellig = null);
+        [property: JsonPropertyName("zufaellig")] List<string>? Zufaellig = null,
+        [property: JsonPropertyName("sterne")] List<string>? Sterne = null);
 
     private readonly ConcurrentDictionary<string, List<TraitWeg>> _merker = new();
 
@@ -30,6 +31,7 @@ public sealed class TraitBuch
     public IReadOnlyDictionary<string, string> Eindeutig { get; private init; } = new Dictionary<string, string>();
     public IReadOnlyDictionary<string, int> BrettSchwellen { get; private init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<string, List<string>> BrettUnits { get; private init; } = new Dictionary<string, List<string>>();
+    public IReadOnlySet<string> Sterne { get; private init; } = new HashSet<string>();
     public IReadOnlyDictionary<string, int> FreiAb { get; private init; } = new Dictionary<string, int>();
 
     public static readonly IReadOnlyDictionary<string, string> Stufennamen = new Dictionary<string, string> { ["Rising Star"] = "Indie", ["Superstar"] = "Indie" };
@@ -48,6 +50,7 @@ public sealed class TraitBuch
         return new TraitBuch
         {
             Schwellen = t, Units = u, Rollen = d.Rollen ?? [], Einzeln = einzeln, Eindeutig = eindeutig, BrettSchwellen = schwellen, BrettUnits = units, FreiAb = frei,
+            Sterne = (d.Sterne ?? []).ToHashSet(),
         };
     }
 

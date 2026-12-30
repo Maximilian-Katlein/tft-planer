@@ -69,12 +69,12 @@
    "en": "{unit} does not show up at level {level}"
   },
   "treffer_hoch": {
-   "de": "{unit} kommt mit {gold} Gold zu {chance} %",
-   "en": "{chance} % to hit {unit} with {gold} gold"
+   "de": "Chance auf {unit} mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} with {gold} gold: {chance} %"
   },
   "treffer_tief": {
-   "de": "{unit} kommt mit {gold} Gold nur zu {chance} %",
-   "en": "Only {chance} % to hit {unit} with {gold} gold"
+   "de": "Chance auf {unit} mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} with {gold} gold: {chance} %"
   },
   "level_vor_roll": {
    "de": "Erst leveln: {unit} dann {danach} % statt {jetzt} %",

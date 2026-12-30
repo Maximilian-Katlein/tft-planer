@@ -7,6 +7,7 @@ struct TraitBuch: Codable {
     var rollen: [String: String]? = nil
     var einzeln: [String: String]? = nil
     var zufaellig: [String]? = nil
+    var sterne: [String]? = nil
 
     static let stufennamen = ["Rising Star": "Indie", "Superstar": "Indie"]
 

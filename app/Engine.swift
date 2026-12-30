@@ -84,7 +84,7 @@ struct EngineBaum: Decodable {
         var s = basis
         for t in baeume {
             var i = 0
-            while t[i][0] >= 0 { i = Int(x[Int(t[i][0])] <= t[i][1] ? t[i][2] : t[i][3]) }
+            while t[i][0] >= 0 { i = Int(x[Int(t[i][0])] <= t[i][1] + 1e-9 ? t[i][2] : t[i][3]) }
             s += t[i][1]
         }
         return s
@@ -106,7 +106,7 @@ struct EngineModell: Decodable {
     let tabelle: [String: Schnitt]
     let faelle: [[Int]]
     let goldziel: [String: Int]
-    let wechsel, rollschwelle: Double
+    let wechsel, zurueck, rollschwelle: Double
 }
 
 struct EngineComp: Decodable {
@@ -518,7 +518,7 @@ struct Engine {
         if let tf, tf >= 0.5, aus >= 10 { m("treffer_hoch", 0.5 + 0.4 * tf, "ROLLEN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus)]) }
         if let tf, tf < 0.25, aus >= 20 { m("treffer_tief", 0.6, "SPAREN", ["unit": .text(h), "chance": .zahl(prozent(tf)), "gold": .zahl(aus)]) }
         if let tn, let tf, tn > tf + 0.05 { m("level_vor_roll", 0.7, "LEVEL", ["unit": .text(h), "jetzt": .zahl(prozent(tf)), "danach": .zahl(prozent(tn))]) }
-        if p[top]! >= 0.45 && stage >= 3 { m("richtung_klar", 0.5 + 0.4 * p[top]!, halten ? "BLEIBEN" : "WECHSELN", ["comp": .text(top)]) }
+        if p[top]! >= 0.45 && stage >= 3 && top == plan { m("richtung_klar", 0.5 + 0.4 * p[top]!, halten ? "BLEIBEN" : "WECHSELN", ["comp": .text(top)]) }
         if p[top]! < 0.2 { m("richtung_offen", 0.6, "OFFEN", ["comp": .liste(ko.prefix(3).map(\.name))]) }
         if !halten { m("richtung_dreht", 0.9, "WECHSELN", ["von": .text(aktuell), "nach": .text(top)]) }
         let iw = Dictionary(uniqueKeysWithValues: ko.prefix(5).map { ($0.name, itemwert(st.komponenten, st.fertig, buch.plaene[$0.name]!.haupt)) })

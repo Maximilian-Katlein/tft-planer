@@ -92,7 +92,7 @@ struct EngineEingabe {
 
 enum EngineLagebau {
     static let brettSchwelle = 0.25
-    static let brettAlter = 2
+    static let brettAlter = 7
 
     static func baue(_ e: EngineEingabe, _ engine: Engine, merker: inout XpGedaechtnis, schluessel: (String) -> String) -> EngineLage? {
         guard let runde = e.runde, let hud = e.hud, let level = hud.level, let gold = hud.gold else { return nil }

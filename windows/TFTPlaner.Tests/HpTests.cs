@@ -124,4 +124,86 @@ public sealed class HpTests
         Assert.False(takt.Faellig(t.AddSeconds(11)));
         Assert.True(takt.Faellig(t.AddSeconds(18)));
     }
+
+    [Fact]
+    public void ACutOffHpNumberDoesNotReplaceTheRealOne()
+    {
+        var g = new HpGedaechtnis();
+        g.Merke(80);
+        foreach (int _ in Enumerable.Range(0, 3)) Assert.Equal(80, g.Merke(8));
+        Assert.Equal(78, g.Merke(78));
+        Assert.Equal(7, new[] { 7, 7, 7, 7 }.Select(h => g.Merke(h)).ToList()[^1]);
+    }
+
+    [Fact]
+    public void AStreakCannotGrowFasterThanTheRounds()
+    {
+        var g = new SerieGedaechtnis();
+        Runde r(string t) => Runde.Parse(t)!;
+        Assert.True(g.Gilt(new(Flamme.Niederlage, 3), r("4-2")));
+        Assert.False(g.Gilt(new(Flamme.Niederlage, 31), r("4-5")));
+        Assert.True(g.Gilt(new(Flamme.Niederlage, 5), r("4-5")));
+        Assert.True(g.Gilt(new(Flamme.Sieg, 1), r("4-6")));
+        Assert.False(g.Gilt(new(Flamme.Sieg, 11), r("4-6")));
+        Assert.Equal([false, false, true], Enumerable.Range(0, 3).Select(_ => g.Gilt(new(Flamme.Sieg, 11), r("4-6"))));
+    }
+
+    private static Pixelbild Leiste(Func<int, int, (byte R, byte G, byte B)> farbe)
+    {
+        const int b = 163, h = 48;
+        var bytes = new byte[b * h * 4];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < b; x++)
+            {
+                var (r, g, bl) = farbe(x, y);
+                (bytes[(y * b + x) * 4], bytes[(y * b + x) * 4 + 1], bytes[(y * b + x) * 4 + 2]) = (bl, g, r);
+            }
+        return Pixelbild.AusBgrx(bytes, b, h);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void TheCoinIsNotReadAsADigit(int ziffern, bool himmel)
+    {
+        using var bild = Leiste((x, y) =>
+            himmel && x > 95 + y ? ((byte)190, (byte)230, (byte)232)
+            : y is >= 40 and < 44 ? ((byte)150, (byte)118, (byte)60)
+            : x is >= 30 and < 48 && y is >= 16 and < 30 ? ((byte)205, (byte)175, (byte)110)
+            : x >= 54 && x < 54 + ziffern * 12 && (x - 54) % 12 < 10 && y is >= 15 and < 30 ? ((byte)236, (byte)228, (byte)208)
+            : ((byte)24, (byte)32, (byte)32));
+        var fund = Muenze.Finde(bild)!.Value;
+        Assert.Equal((ziffern, 54, ziffern * 12 - 2), (fund.Ziffern, fund.X, fund.Breite));
+        Assert.Equal(new[] { 1, 91, 105 }[ziffern - 1], Muenze.Stimme(["1", "91", "105", "Round"], fund));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(8, false)]
+    [InlineData(9, false)]
+    public void ZeroIsRecognisedByItsShape(int zahl, bool istNull)
+    {
+        bool Ring(int x, int y) => x < 3 || x > 7 || y < 3 || y > 12;
+        bool Teil(int x, int y) => zahl switch { 8 => Ring(x, y) || y is 7 or 8, 9 => Ring(x, y) && !(x < 3 && y > 8), _ => Ring(x, y) };
+        using var bild = Leiste((x, y) =>
+            x is >= 30 and < 48 && y is >= 16 and < 30 ? ((byte)205, (byte)175, (byte)110)
+            : x is >= 54 and < 65 && y is >= 15 and < 31 && Teil(x - 54, y - 15) ? ((byte)236, (byte)228, (byte)208)
+            : ((byte)24, (byte)32, (byte)32));
+        Assert.Equal(istNull, Muenze.Finde(bild)!.Value.Null);
+    }
+
+    [Fact]
+    public void MergedDigitsAndSceneryAreNoCoin()
+    {
+        using var halb = Leiste((x, y) =>
+            x is >= 30 and < 48 && y is >= 16 and < 30 ? ((byte)205, (byte)175, (byte)110)
+            : (x is >= 54 and < 64 or >= 66 and < 90) && y is >= 15 and < 30 ? ((byte)236, (byte)228, (byte)208)
+            : ((byte)24, (byte)32, (byte)32));
+        using var wiese = Leiste((x, y) => x is >= 54 and < 64 && y is >= 15 and < 30 ? ((byte)236, (byte)228, (byte)208) : ((byte)170, (byte)140, (byte)90));
+        Assert.Null(Muenze.Finde(halb));
+        Assert.Null(Muenze.Finde(wiese));
+    }
 }

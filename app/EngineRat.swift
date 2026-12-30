@@ -115,7 +115,7 @@ enum EngineRat {
         func beste(_ m: [EngineMarker]) -> [EngineMarker] {
             Array(m.enumerated().sorted { (-$0.element.staerke, $0.offset) < (-$1.element.staerke, $1.offset) }.prefix(2).map(\.element))
         }
-        let passend = beste(r.marker.filter { richtungen.contains($0.richtung) })
+        let passend = beste(r.marker.filter { richtungen.contains($0.richtung) && ($0.id != "items_falsch" || $0.werte["comp"] == .text(r.comp)) })
         return passend.isEmpty ? beste(r.marker.filter { $0.id == "richtung_klar" || $0.id == "carry_da" }) : passend
     }
 
@@ -138,7 +138,7 @@ enum EngineRat {
             return EngineRichtung(index: i, carry: comp.items.first?.unit, name: comp.name, anteil: anteil, fest: k.fest && quelle == r.comp)
         }
         var liste = r.kompass.compactMap { zeile($0.comp, $0.wert) }
-        if k.fest && !liste.isEmpty && liste.allSatisfy({ !$0.fest }), let eigene = zeile(r.comp, r.anteil) { liste[liste.count - 1] = eigene }
+        if !liste.isEmpty && !r.kompass.contains(where: { $0.comp == r.comp }), let eigene = zeile(r.comp, r.anteil) { liste[liste.count - 1] = eigene }
         return liste
     }
 

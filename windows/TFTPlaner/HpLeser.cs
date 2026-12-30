@@ -31,14 +31,17 @@ public static class HpLeser
 public sealed class HpGedaechtnis
 {
     private int? _letzte;
+    private int _mal;
 
     public int? Stand { get; private set; }
 
     public int? Merke(int? gelesen)
     {
         if (gelesen is not int hp) return Stand;
-        bool nah = hp > 0 && (Stand is not int alt || hp >= alt - 45 && hp <= alt + 2);
-        if (nah || hp == _letzte) Stand = hp;
+        bool gekappt = Stand is int voll && voll >= 10 && voll != hp && voll.ToString().StartsWith(hp.ToString(), StringComparison.Ordinal);
+        bool nah = !gekappt && hp > 0 && (Stand is not int alt || hp >= alt - 45 && hp <= alt + 2);
+        _mal = hp == _letzte ? _mal + 1 : 1;
+        if (nah || _mal >= (gekappt ? 4 : 2)) Stand = hp;
         _letzte = hp;
         return Stand;
     }
