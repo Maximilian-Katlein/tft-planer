@@ -1,0 +1,166 @@
+{
+ "marker": {
+  "zins_nah": {
+   "de": "Noch {fehlt} Gold bis zum nächsten Zins",
+   "en": "{fehlt} gold to the next interest"
+  },
+  "zins_voll": {
+   "de": "{gold} Gold, voller Zins ist sicher",
+   "en": "{gold} gold, full interest is safe"
+  },
+  "level_nah": {
+   "de": "Ein XP-Kauf reicht für das Level",
+   "en": "One XP buy reaches the level"
+  },
+  "level_teuer": {
+   "de": "Das Level kostet noch {gold} Gold",
+   "en": "The level still costs {gold} gold"
+  },
+  "level_hinten": {
+   "de": "Profis sind hier Level {profi}, du bist {level}",
+   "en": "Pros are level {profi} here, you are {level}"
+  },
+  "level_vorn": {
+   "de": "Du bist schon Level {level}, Profis {profi}",
+   "en": "You are already level {level}, pros {profi}"
+  },
+  "hp_tief": {
+   "de": "Nur {hp} HP, Profis haben hier {profi}",
+   "en": "Only {hp} HP, pros have {profi} here"
+  },
+  "hp_hoch": {
+   "de": "{hp} HP geben dir Zeit",
+   "en": "{hp} HP gives you time"
+  },
+  "gold_hinten": {
+   "de": "{gold} Gold, Profis haben hier {profi}",
+   "en": "{gold} gold, pros have {profi} here"
+  },
+  "gold_vorn": {
+   "de": "{gold} Gold, mehr als Profis hier halten ({profi})",
+   "en": "{gold} gold, more than pros hold here ({profi})"
+  },
+  "siegesserie": {
+   "de": "{zahl} Siege in Folge, Serie halten",
+   "en": "{zahl} wins in a row, keep the streak"
+  },
+  "niederlagenserie": {
+   "de": "{zahl} Niederlagen in Folge bringen Gold",
+   "en": "{zahl} losses in a row pay gold"
+  },
+  "letzte_chance": {
+   "de": "{hp} HP, jetzt zählt das stärkste Board",
+   "en": "{hp} HP, the strongest board counts now"
+  },
+  "platz_frei": {
+   "de": "Board nicht voll, noch {frei} frei",
+   "en": "Board not full, {frei} open"
+  },
+  "carry_da": {
+   "de": "{unit} steht schon",
+   "en": "{unit} is already on the board"
+  },
+  "carry_fehlt": {
+   "de": "{unit} fehlt noch",
+   "en": "{unit} is still missing"
+  },
+  "odds_null": {
+   "de": "Auf Level {level} gibt es keine {unit}",
+   "en": "{unit} does not show up at level {level}"
+  },
+  "treffer_hoch": {
+   "de": "Chance auf {unit} {stern}★ mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} {stern}★ with {gold} gold: {chance} %"
+  },
+  "treffer_tief": {
+   "de": "Chance auf {unit} {stern}★ mit {gold} Gold: {chance} %",
+   "en": "Odds for {unit} {stern}★ with {gold} gold: {chance} %"
+  },
+  "level_vor_roll": {
+   "de": "Erst leveln: {unit} {stern}★ dann {danach} % statt {jetzt} %",
+   "en": "Level first: {unit} {stern}★ at {danach} % instead of {jetzt} %"
+  },
+  "richtung_klar": {
+   "de": "Board und Items passen klar zu {comp}",
+   "en": "Board and items clearly fit {comp}"
+  },
+  "richtung_offen": {
+   "de": "Mehrere Comps sind offen: {comp}",
+   "en": "Several comps are open: {comp}"
+  },
+  "richtung_dreht": {
+   "de": "{nach} passt jetzt besser als {von}",
+   "en": "{nach} fits better than {von} now"
+  },
+  "items_passen": {
+   "de": "Deine Items passen zu {unit}",
+   "en": "Your items fit {unit}"
+  },
+  "items_falsch": {
+   "de": "Deine Items passen besser zu {comp}",
+   "en": "Your items fit {comp} better"
+  },
+  "traits_aktiv": {
+   "de": "{traits} sind schon aktiv",
+   "en": "{traits} are already active"
+  },
+  "reroll_fenster": {
+   "de": "Level {level} ist das Level zum Rollen für {unit}",
+   "en": "Level {level} is the level to roll for {unit}"
+  },
+  "reroll_level": {
+   "de": "Erst auf Level {level}, dann rollen",
+   "en": "Reach level {level} first, then roll"
+  },
+  "xp_ueberschuss": {
+   "de": "{zahl}-mal XP mit dem Gold über 50, der volle Zins bleibt",
+   "en": "Buy XP {zahl} times with gold above 50, full interest stays"
+  },
+  "gold_ziel": {
+   "de": "Einen Kampf mit {ziel} Gold beenden schaltet {unit} frei",
+   "en": "End a fight with {ziel} gold to unlock {unit}"
+  },
+  "shop_upgrade": {
+   "de": "{unit} im Shop gibt den nächsten Stern",
+   "en": "{unit} in the shop gives the next star"
+  }
+ },
+ "zuege": {
+  "SPAREN": {
+   "de": "Sparen",
+   "en": "Save"
+  },
+  "LEVEL": {
+   "de": "XP kaufen",
+   "en": "Buy XP"
+  },
+  "ROLLEN": {
+   "de": "Rollen bis {boden} Gold",
+   "en": "Roll down to {boden} gold"
+  },
+  "LEVEL_ROLLEN": {
+   "de": "Leveln, dann rollen bis {boden} Gold",
+   "en": "Level up, then roll down to {boden} gold"
+  },
+  "XP_TEIL": {
+   "de": "{zahl}-mal XP kaufen",
+   "en": "Buy XP {zahl} times"
+  },
+  "WECHSEL": {
+   "de": "Wechsel auf {comp}",
+   "en": "Switch to {comp}"
+  },
+  "BELEG_XP": {
+   "de": "In {n} ähnlichen Lagen kauften Profis zu {p} % XP",
+   "en": "In {n} similar spots pros bought XP {p} % of the time"
+  },
+  "BELEG_ROLL": {
+   "de": "In {n} ähnlichen Lagen rollten Profis zu {p} %",
+   "en": "In {n} similar spots pros rolled {p} % of the time"
+  },
+  "BELEG_SPAREN": {
+   "de": "In {n} ähnlichen Lagen sparten Profis zu {p} %",
+   "en": "In {n} similar spots pros saved {p} % of the time"
+  }
+ }
+}

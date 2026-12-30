@@ -45,7 +45,7 @@ public partial class OverlayWindow : Window
             const double edge = 9;
             bool onEdge = p.X < edge || p.X > ActualWidth - edge || p.Y < edge || p.Y > ActualHeight - edge;
             bool onGrip = p.X > ActualWidth - 24 && p.Y > ActualHeight - 24;
-            if (onEdge || onGrip) return;
+            if (onEdge || onGrip || AufKnopf(e.OriginalSource as DependencyObject)) return;
             try
             {
                 DragMove();
@@ -84,6 +84,16 @@ public partial class OverlayWindow : Window
             NativeWin32.ApplyOverlayFlags(hwnd, clickThrough);
         }
         ResizeGrip.Visibility = (_state.Gesperrt && !_state.Einrichten) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static bool AufKnopf(DependencyObject? teil)
+    {
+        while (teil is not null)
+        {
+            if (teil is System.Windows.Controls.Primitives.ButtonBase) return true;
+            teil = teil is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(teil) : LogicalTreeHelper.GetParent(teil);
+        }
+        return false;
     }
 
     private void Sichere() =>

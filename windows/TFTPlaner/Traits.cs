@@ -17,20 +17,51 @@ public sealed class TraitBuch
         [property: JsonPropertyName("patch")] string Patch,
         [property: JsonPropertyName("traits")] Dictionary<string, int> Traits,
         [property: JsonPropertyName("units")] Dictionary<string, List<string>> Units,
-        [property: JsonPropertyName("rollen")] Dictionary<string, string>? Rollen = null);
+        [property: JsonPropertyName("rollen")] Dictionary<string, string>? Rollen = null,
+        [property: JsonPropertyName("einzeln")] Dictionary<string, string>? Einzeln = null,
+        [property: JsonPropertyName("zufaellig")] List<string>? Zufaellig = null,
+        [property: JsonPropertyName("sterne")] List<string>? Sterne = null);
 
     private readonly ConcurrentDictionary<string, List<TraitWeg>> _merker = new();
 
     public IReadOnlyDictionary<string, int> Schwellen { get; private init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<string, List<string>> Units { get; private init; } = new Dictionary<string, List<string>>();
     public IReadOnlyDictionary<string, string> Rollen { get; private init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> Einzeln { get; private init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> Eindeutig { get; private init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, int> BrettSchwellen { get; private init; } = new Dictionary<string, int>();
+    public IReadOnlyDictionary<string, List<string>> BrettUnits { get; private init; } = new Dictionary<string, List<string>>();
+    public IReadOnlySet<string> Sterne { get; private init; } = new HashSet<string>();
+    public IReadOnlyDictionary<string, int> FreiAb { get; private init; } = new Dictionary<string, int>();
+
+    public static readonly IReadOnlyDictionary<string, string> Stufennamen = new Dictionary<string, string> { ["Rising Star"] = "Indie", ["Superstar"] = "Indie" };
+
+    private static TraitBuch Aus(Datei d, Dictionary<string, int> t, Dictionary<string, List<string>> u, IReadOnlyDictionary<string, int> frei)
+    {
+        var einzeln = d.Einzeln ?? [];
+        var eindeutig = einzeln.Where(e => !Stufennamen.ContainsKey(e.Key)).ToDictionary(e => e.Key, e => e.Value);
+        var zufaellig = (d.Zufaellig ?? []).ToHashSet();
+        var schwellen = new Dictionary<string, int>(t);
+        foreach (var name in eindeutig.Keys) schwellen.TryAdd(name, 1);
+        foreach (var name in zufaellig) schwellen.Remove(name);
+        var units = u.ToDictionary(x => x.Key, x => x.Value.Where(n => !zufaellig.Contains(n)).ToList());
+        foreach (var (name, unit) in eindeutig.OrderBy(e => e.Key, StringComparer.Ordinal))
+            if (units.TryGetValue(unit, out var l) && !l.Contains(name)) l.Add(name);
+        return new TraitBuch
+        {
+            Schwellen = t, Units = u, Rollen = d.Rollen ?? [], Einzeln = einzeln, Eindeutig = eindeutig, BrettSchwellen = schwellen, BrettUnits = units, FreiAb = frei,
+            Sterne = (d.Sterne ?? []).ToHashSet(),
+        };
+    }
 
     public static TraitBuch Lade(string ordner)
     {
         try
         {
-            return JsonSerializer.Deserialize<Datei>(File.ReadAllText(Path.Combine(ordner, "traits.json"))) is { Traits: { } t, Units: { } u } d
-                ? new TraitBuch { Schwellen = t, Units = u, Rollen = d.Rollen ?? [] } : new TraitBuch();
+            if (JsonSerializer.Deserialize<Datei>(File.ReadAllText(Path.Combine(ordner, "traits.json"))) is not { Traits: { } t, Units: { } u } d) return new TraitBuch();
+            var (patch, regeln) = Freischalt.Lade(ordner);
+            var frei = d.Patch?.Split('.')[0] == patch.Split('.')[0] ? regeln.ToDictionary(r => r.Key, r => r.Value.Level) : [];
+            return Aus(d, t, u, frei);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new TraitBuch(); }
     }

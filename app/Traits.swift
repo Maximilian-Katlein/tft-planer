@@ -5,6 +5,23 @@ struct TraitBuch: Codable {
     let traits: [String: Int]
     let units: [String: [String]]
     var rollen: [String: String]? = nil
+    var einzeln: [String: String]? = nil
+    var zufaellig: [String]? = nil
+    var sterne: [String]? = nil
+
+    static let stufennamen = ["Rising Star": "Indie", "Superstar": "Indie"]
+
+    var eindeutig: [String: String] { (einzeln ?? [:]).filter { Self.stufennamen[$0.key] == nil } }
+
+    var brettTraits: [String: Int] {
+        traits.merging(eindeutig.mapValues { _ in 1 }) { a, _ in a }.filter { zufaellig?.contains($0.key) != true }
+    }
+
+    var brettUnits: [String: [String]] {
+        var aus = units.mapValues { $0.filter { zufaellig?.contains($0) != true } }
+        for (t, u) in eindeutig.sorted(by: { $0.key < $1.key }) where aus[u]?.contains(t) == false { aus[u]?.append(t) }
+        return aus
+    }
 
     static let leer = TraitBuch(patch: "", traits: [:], units: [:])
 }

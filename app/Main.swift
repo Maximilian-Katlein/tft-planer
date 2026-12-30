@@ -24,6 +24,7 @@ func leseRunde(_ bild: CGImage) -> Lesung<Runde?> {
 final class Panel: NSPanel {
     var direktZiehbar = false
     var teil: OverlayTeil?
+    var klickFlaechen: [CGRect] = []
 
     init(_ rect: NSRect, stil: NSWindow.StyleMask = []) {
         super.init(contentRect: rect, styleMask: stil.union([.borderless, .nonactivatingPanel]), backing: .buffered, defer: false)
@@ -43,7 +44,7 @@ final class Panel: NSPanel {
             let rand: CGFloat = 9
             let amRand = p.x < rand || p.x > sz.width - rand || p.y < rand || p.y > sz.height - rand
             let amGriff = p.x > sz.width - 24 && p.y < 24
-            if !amRand && !amGriff {
+            if !amRand && !amGriff && !klickFlaechen.contains(where: { $0.contains(CGPoint(x: p.x, y: sz.height - p.y)) }) {
                 performDrag(with: event)
                 return
             }
@@ -90,7 +91,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var deckkraft: Double { didSet { d.set(deckkraft, forKey: "deckkraft") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
-    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if leisteSichtbar { zeigeLeisten() }; if liveAktiv { waermeCoachVor() } else { Task { await coach.kaltstellen() } } } }
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if leisteSichtbar { zeigeLeisten() }; if liveAktiv { waermeCoachVor(); engineAnstossen() } else { Task { await coach.kaltstellen() } } } }
     @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
     static func menueSprache(_ s: Sprache) {
         NSApplication.shared.mainMenu?.items.first?.submenu?.items.first?.title = L("TFT-Planer beenden", "Quit TFT-Planer", s)
@@ -98,7 +99,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     @Published var anbieter: AboAnbieter { didSet { d.set(anbieter.rawValue, forKey: "aboAnbieter") } }
     @Published var modell: CoachModell { didSet { d.set(modell.rawValue, forKey: "coachModell") } }
-    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
+    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); zeigeEngineRat(); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
     @Published var apiKey: String { didSet { if apiKey != oldValue { speichereApiKey() } } }
     @Published var shopTreffer: [UnitInfo] = []
     private var ratShop = Set<String>()
@@ -106,6 +107,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var ocrStand: HudStand?
     @Published private(set) var serie: Serie?
     private var serieGeprueft = Date.distantPast
+    private var serieGedaechtnis = SerieGedaechtnis()
     @Published var rat: LiveRat?
     @Published var teilRat: LiveRat?
     @Published var sofortTipp: String?
@@ -128,7 +130,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var verkaufSichtbar: Set<Int> = []
     @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
-    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { sofortTipp = nil; waermeCoachVor() } } }
+    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { if (coachStil == .engine) != (oldValue == .engine) { schaltePlan() }; sofortTipp = nil; waermeCoachVor() } } }
+    var mitEngine: Bool { coachStil == .engine }
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
     let film: FilmRekorder
@@ -136,10 +139,30 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var updateGesucht: Date?
     @Published var festeComps: [String] { didSet { d.set(festeComps, forKey: "festeComps") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
-    @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart() } }
+    @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart(); zeigeEngineRat(); engineAnstossen() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
     private var compFest = false
+    private var engineHud = EngineHud()
+    private var xpGedaechtnis = XpGedaechtnis()
+    private var hpGedaechtnis = HpGedaechtnis()
+    private var hpTakt = HpTakt()
+    private var hpTask: Task<Void, Never>?
+    private var engineStand = EngineStand()
+    private var engineStart: String?
+    private var engineUebernommen: String?
+    private var engineWechselVonFrueher = false
+    private var rivalenMalus = RivalenMalus()
+    private var engineKern: Engine?
+    private var engineTexte: EngineTexte?
+    private var engineRechner: EngineRechner?
+    private var engineGeladen = false
+    private var engineNr = 0
+    private var engineNotiert: String?
+    private(set) var engineLage: EngineLage?
+    private(set) var engineBonus: [String: Double] = [:]
+    private var vonHandGewechselt = false
+    private var kopienRundenStart: [String: Int] = [:]
     private var startStimme: Int?
     private var planStimmen = PlanStimmen()
     @Published private(set) var augments = AugmentGedaechtnis()
@@ -201,7 +224,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var wechsel: Wechsel? {
         didSet {
             guard wechsel != oldValue else { return }
-            if let wechsel, let raw = try? JSONEncoder().encode(wechsel) { d.set(raw, forKey: "wechsel") } else { d.removeObject(forKey: "wechsel") }
+            Planwahl.merkeWechsel(d, engine: mitEngine, wechsel)
         }
     }
     private var verlassen: Set<Int> = []
@@ -220,6 +243,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var bankTask: Task<Void, Never>?
     private var bankVorlage: BankStand?
     private var einkauf = Einkauf()
+    private var brettGedaechtnis = BrettGedaechtnis() { didSet { if brettGedaechtnis.kenntnis != brettKenntnis { brettKenntnis = brettGedaechtnis.kenntnis } } }
+    @Published private(set) var brettKenntnis: BrettKenntnis?
     private var figuren: FigurenStand?
     private var figurenNeu: [Int] = []
     private let quelle = FensterQuelle()
@@ -257,14 +282,17 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         d.set(schrift, forKey: "skala")
         deckkraft = min(max(d.object(forKey: "deckkraft") as? Double ?? 0.95, 0), 1)
         gesperrt = d.bool(forKey: "gesperrt")
-        compIndex = min(max(0, d.integer(forKey: "comp")), max(0, Daten.plan.comps.count - 1))
+        let stil = CoachStil(rawValue: d.string(forKey: "coachStil") ?? "") ?? .normal
+        Daten.waehle(stil)
+        let gewaehlt = Planwahl.lade(d, Daten.plan, engine: stil == .engine)
+        compIndex = gewaehlt.index
         liveAktiv = d.object(forKey: "liveAktiv") as? Bool ?? true
         autoBeiRunde = d.object(forKey: "autoBeiRunde") as? Bool ?? true
         anbieter = AboAnbieter(rawValue: d.string(forKey: "aboAnbieter") ?? "") ?? .claude
         modell = CoachModell.live.first { $0.rawValue == d.string(forKey: "coachModell") } ?? .sonnet
         metaModell = CoachModell.meta.first { $0.rawValue == d.string(forKey: "metaModell") } ?? .opus
         rang = Rang(rawValue: d.string(forKey: "rang") ?? "") ?? .ohne
-        coachStil = CoachStil(rawValue: d.string(forKey: "coachStil") ?? "") ?? .normal
+        coachStil = stil
         sprache = Sprache(rawValue: d.string(forKey: "sprache") ?? "") ?? .de
         apiKey = Self.ladeApiKey(d, schluesselbund)
         boardAktiv = d.object(forKey: "boardAktiv") as? Bool ?? false
@@ -278,11 +306,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
         rekorder.beiSchluss = { [film] in film.beende() }
+        engineStart = mitEngine ? Planwahl.anfang(d, Daten.plan, uebernommen: nil) : nil
+        engineWechselVonFrueher = mitEngine && gewaehlt.wechsel != nil
         status = Daten.plan.comps.isEmpty || !Daten.planErneuert ? L("Bereit", "Ready", sprache) : L("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", sprache)
-        if let raw = d.data(forKey: "wechsel"), let w = try? JSONDecoder().decode(Wechsel.self, from: raw), w.gilt(comps: Daten.plan.comps.count) {
+        if let w = gewaehlt.wechsel {
             wechsel = w
             verlassen = [w.anfang, w.von]
-            compIndex = w.zu
         }
     }
 
@@ -320,17 +349,19 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         wechsel = nil
         verlassen = []
         compIndex = min(max(0, i), max(0, Daten.plan.comps.count - 1))
-        d.set(compIndex, forKey: "comp")
+        merkeIndex()
+        if mitEngine { engineStart = comp.quelle }
         kopiert = false
         phase = runde.map { comp.index(fuer: $0) } ?? 0
         vonHand = false
-        rat = nil
+        if !mitEngine { rat = nil }
         loescheVerkauf()
         coachFehler = nil
         if let h = ocrStand {
             shopTreffer = ShopAbgleich.treffer(im: h, fuer: comp, phaseIndex: phase)
         }
         pruefeStart()
+        engineAnstossen()
     }
 
     var augmentWahl: [AugmentUrteil] { bewerte(augments.angebot) }
@@ -355,7 +386,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     var brettLage: BrettLage? {
         guard let runde, let level = ocrStand?.level ?? rat?.level else { return nil }
-        return BrettPlaner.lage(BrettFrage(comp: comp, phaseIndex: phase, runde: runde, level: level, gold: ocrStand?.gold, bestand: BrettPlaner.bestand(itemLage, kopien: einkauf.kopien), figuren: figuren.flatMap { BrettPlaner.frisch($0, runde) } ?? [],
+        return BrettPlaner.lage(BrettFrage(comp: comp, phaseIndex: phase, runde: runde, level: level, gold: ocrStand?.gold, bestand: BrettPlaner.bestand(itemLage, kopien: einkauf.kopien, brett: brettGedaechtnis.sicher(runde)), figuren: figuren.flatMap { BrettPlaner.frisch($0, runde) } ?? [],
                                            shop: ocrStand?.shopAlle ?? [], gesehen: einkauf.gesehen, items: itemLage, serie: serie))
     }
 
@@ -382,11 +413,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     private func augmentsGeaendert(gewaehlt: Bool) {
         pruefeStart()
+        engineAnstossen()
         guard gewaehlt else { return }
         if wechsel == nil, let l = startLage, !l.festgelegt, let ziel = AugmentPlaner.folge(augments.genommen, Daten.plan.comps, l.passung, aktuell: compIndex),
            !Planbindung.gebunden(compIndex, bindung) || Planbindung.klarBesser(ziel, als: compIndex, bindung) {
             stelleUm(auf: ziel)
-            d.set(ziel, forKey: "comp")
+            merkeIndex()
         }
         if laeuft, liveAktiv { liveAnalyse(grund: "Augment") }
     }
@@ -406,7 +438,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func pruefeStart() {
-        let neu = StartPlaner.frueh(runde, festgelegt: compFest || !compSuche) && wechsel == nil
+        let neu = !mitEngine && StartPlaner.frueh(runde, festgelegt: compFest || !compSuche) && wechsel == nil
             ? StartPlaner.lage(Daten.plan.comps, starter: Wissen.basis.passend(zu: Daten.plan.patch).starter ?? [], gekauft: einkauf.gekauft, shop: ocrStand?.shopAlle ?? [], items: itemLage, festgelegt: compFest || !compSuche ? compIndex : nil, augments: augments.genommen)
             : nil
         if neu != startLage { startLage = neu }
@@ -419,7 +451,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard sicher, ziel != compIndex else { return false }
         if Planbindung.gebunden(compIndex, bindung), !Planbindung.klarBesser(ziel, als: compIndex, bindung) { return false }
         stelleUm(auf: ziel)
-        d.set(ziel, forKey: "comp")
+        merkeIndex()
         return true
     }
 
@@ -429,7 +461,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         return w
     }
 
-    func gesichtet(_ s: Sichtung) { sichtungen = Rivalen.merke(s, in: sichtungen) }
+    func gesichtet(_ s: Sichtung) {
+        sichtungen = Rivalen.merke(s, in: sichtungen)
+        engineAnstossen()
+    }
 
     private func spaehe() {
         guard liveAktiv, let runde, Rivalen.faellig(runde, comp), anbieterBereit(anbieter) else { return }
@@ -454,9 +489,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         gespaeht = nil
         augments = AugmentGedaechtnis()
         augmentFlaeche = nil
+        vergissEngine()
     }
 
     func pivotUmschalten() {
+        guard !mitEngine else { return schalteEnginePivot() }
         if let ziel = rat.flatMap(pivotZiel) {
             wechsle(zu: ziel)
         } else if let w = wechsel {
@@ -506,7 +543,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func merkeSerie(_ neu: Serie?) {
-        guard let neu else { return }
+        guard let neu, serieGedaechtnis.gilt(neu, runde) else { return }
         if neu != serie { serie = neu }
         rekorder.serie(neu)
     }
@@ -518,6 +555,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serieGedaechtnis = SerieGedaechtnis()
+        brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
         serie = nil
@@ -716,6 +755,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         (NSScreen.screens.first { $0.frame.contains(NSPoint(x: r.midX, y: r.maxY - 1)) } ?? NSScreen.screens.first { $0.frame.intersects(r) } ?? schirm).frame
     }
 
+    func merkeKlickFlaechen(_ teil: OverlayTeil, _ flaechen: [CGRect]) {
+        leisten[teil]?.klickFlaechen = flaechen
+    }
+
     func hoechstens(_ teil: OverlayTeil) -> CGFloat {
         guard let p = leisten[teil] else { return 900 }
         return schirmFuer(gespeichert(teil.schluessel, p.frame)).height
@@ -885,9 +928,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 let neuerPlan = try await metaAgent.aktualisiereMeta(anbieter: aktAnbieter, modell: aktModell, apiKey: aktKey, sprache: aktSprache, rang: aktRang, fest: aktFest) { msg in
                     Task { @MainActor in if self.metaLaedt { self.metaStatus = msg } }
                 }
-                let vorher = comp.name
+                let vorher = comp.name, alt = Daten.alterPlan
                 try Daten.speichereBenutzerPlan(neuerPlan)
-                planGewechselt(vorher: vorher)
+                uebernimmNeuenPlan(vorher: vorher, alt: alt)
                 metaStatus = L("Aktualisiert von \(neuerPlan.quelle ?? ""): Patch \(neuerPlan.patch) (\(neuerPlan.comps.count) Comps, Stand \(neuerPlan.stand))", "Updated from \(neuerPlan.quelle ?? ""): patch \(neuerPlan.patch) (\(neuerPlan.comps.count) comps, as of \(neuerPlan.stand))", sprache)
                 status = L("Meta aktualisiert (Patch \(neuerPlan.patch))", "Meta updated (patch \(neuerPlan.patch))", sprache)
             } catch {
@@ -946,19 +989,61 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         do {
             await film.fertigstellung?.value
             let bilder = await FilmBilder.boegen(m, ordner: film.ordner) ?? rekorder.bildBogen(m)
-            analysen.merke(try await analyseAgent.analysiere(p, m, bilder: bilder, plan: Daten.plan, anbieter: anbieter, apiKey: apiKey, rang: rang))
+            analysen.merke(try await analyseAgent.analysiere(p, m, bilder: bilder, plan: Daten.plan(fuer: p.coach ?? .normal), anbieter: anbieter, apiKey: apiKey, rang: rang))
         } catch {
             analysen.gescheitert(p.id, fehlerText(error, sprache))
         }
     }
 
     func stelleStandardMetaWiederHer() {
-        let vorher = comp.name
+        let vorher = comp.name, alt = Daten.alterPlan
         try? FileManager.default.removeItem(at: Daten.benutzerCompsPfad)
         Daten.neuLaden()
-        planGewechselt(vorher: vorher)
-        metaStatus = L("Standard-Meta wiederhergestellt (Patch \(Daten.plan.patch))", "Default meta restored (patch \(Daten.plan.patch))", sprache)
+        uebernimmNeuenPlan(vorher: vorher, alt: alt)
+        metaStatus = L("Standard-Meta wiederhergestellt (Patch \(Daten.alterPlan.patch))", "Default meta restored (patch \(Daten.alterPlan.patch))", sprache)
         status = metaStatus
+    }
+
+    func uebernimmNeuenPlan(vorher: String, alt: Plan) {
+        guard mitEngine else { return planGewechselt(vorher: vorher) }
+        Planwahl.nachUpdate(d, vorher: alt, neu: Daten.alterPlan)
+        planRevision += 1
+    }
+
+    private func merkeIndex() {
+        engineUebernommen = nil
+        Planwahl.merke(d, Daten.plan, engine: mitEngine, index: compIndex)
+    }
+
+    private func schaltePlan() {
+        let bisher = comp
+        let liefCoach = coachLaedt
+        brecheCoachAb()
+        loescheVerkauf()
+        Daten.waehle(coachStil)
+        let behalten = (engineHud, xpGedaechtnis, hpGedaechtnis), warFest = compFest
+        vergissEngine()
+        (engineHud, xpGedaechtnis, hpGedaechtnis) = behalten
+        compIndex = Planwahl.umschalten(d, bisher: bisher, neu: Daten.plan, engine: mitEngine)
+        engineUebernommen = mitEngine && comp.quelle == bisher.quelle ? bisher.quelle : nil
+        engineStart = mitEngine ? Planwahl.anfang(d, Daten.plan, uebernommen: engineUebernommen) : nil
+        wechsel = nil
+        verlassen = []
+        planStimmen = PlanStimmen()
+        startLage = nil
+        startStimme = nil
+        compFest = warFest && comp.quelle == bisher.quelle
+        sichtungen = []
+        rat = nil
+        coachFehler = nil
+        vonHand = false
+        phase = runde.map { comp.index(fuer: $0) } ?? 0
+        kopiert = false
+        shopTreffer = ocrStand.map { ShopAbgleich.treffer(im: $0, fuer: comp, phaseIndex: phase) } ?? []
+        planRevision += 1
+        pruefeStart()
+        engineAnstossen()
+        if liefCoach && liveAktiv && laeuft { liveAnalyse(grund: "Coach") }
     }
 
     private func planGewechselt(vorher: String) {
@@ -967,7 +1052,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         wechsel = nil
         verlassen = []
         compIndex = Daten.plan.comps.firstIndex { $0.name == vorher } ?? min(compIndex, max(0, Daten.plan.comps.count - 1))
-        d.set(compIndex, forKey: "comp")
+        merkeIndex()
         vonHand = false
         phase = runde.map { comp.index(fuer: $0) } ?? 0
         rat = nil
@@ -990,6 +1075,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func waermeCoachVor() {
         guard laeuft, liveAktiv, anbieter == .claude else { return }
         let m = modell, p = Daten.plan, s = sprache, g = rang, t = coachStil
+        if t == .engine {
+            Task { await coach.waermeEngine(modell: m, patch: p.patch, sprache: s, items: ItemSperre.block(p.comps)) }
+            return
+        }
         Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, stil: t) }
     }
 
@@ -1008,11 +1097,14 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         verlauf = []
         letzteHp = nil
         einkauf = Einkauf()
+        serieGedaechtnis = SerieGedaechtnis()
+        brettGedaechtnis = BrettGedaechtnis()
         figuren = nil
         figurenNeu = []
         serie = nil
         gedaechtnis = ItemGedaechtnis()
         vergissPartie()
+        engineStart = mitEngine ? Planwahl.anfang(d, Daten.plan, uebernommen: engineUebernommen) : nil
         loescheVerkauf()
         laeuft = true
         zeigeLeisten()
@@ -1041,6 +1133,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         partienSchleife = nil
         beendePartie()
         brecheCoachAb()
+        engineRechner?.vergiss()
         loescheVerkauf()
         Task {
             await coach.abbrechen()
@@ -1105,6 +1198,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         rekorder.hud(hud)
                         merkeRatShop(hud.shopAlle)
                         if ocrStand != hud { ocrStand = hud }
+                        liesEngineHud(hud)
                         if gelesen == runde { hudAlteRunde = hud }
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
@@ -1131,7 +1225,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if Task.isCancelled { return }
             if let r = runde, r != letzte {
                 letzte = r
-                partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: letzteHp, stil: coachStil)
+                partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: ocrStand?.level, hp: hpJetzt, stil: coachStil)
             }
             rekorder.verbinde(partien.aktive)
             guard partien.laeuft else { continue }
@@ -1170,14 +1264,28 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @discardableResult private func liesItems(_ bild: CGImage, _ vorrang: TaskPriority = .utility) async -> ItemStand? {
         guard fensterRahmen != nil else { return nil }
         let inhalt = bildInhalt(bild)
+        let gelesenIn = runde
+        async let tafel = Task.detached(priority: vorrang, operation: { gelesenIn == nil ? nil : TraitLeser.lies(bild, inhalt: inhalt) }).value
         let s = await Task.detached(priority: vorrang, operation: { ItemLeser.lesen(bild, inhalt: inhalt) }).value
+        let traits = await tafel
         if let s { merkeItems(s); rekorder.items(itemLage) }
+        if let s, let traits, let gelesenIn, gelesenIn == runde { merkeBrett(traits, eigen: s.imSpiel && !s.kampf) }
         return s
+    }
+
+    func merkeBrett(_ lesung: TraitLesung, eigen: Bool, zeit: Double = Date().timeIntervalSinceReferenceDate) {
+        guard let runde, let level = ocrStand?.level ?? rat?.level else { return }
+        let embleme = BrettLoeser.embleme((itemLage?.traeger ?? []).filter { $0.bankplatz == nil }.map(\.items), TraitLeser.embleme)
+        let wissen = BrettWissen(kopien: einkauf.kopien, traeger: (itemLage?.traeger ?? []).filter(\.sicher).compactMap(\.unit), gesehen: einkauf.gesehen, embleme: embleme)
+        let zahl = figuren.flatMap { $0.runde == runde ? min($0.sterne.count, level + 1) : nil }.flatMap { $0 >= level - 2 ? $0 : nil }
+        brettGedaechtnis.neu(lesung, level: level, runde: runde, zeit: zeit, eigen: eigen, wissen: wissen, buch: Traits.buch, kosten: StrategieBasis.basis.units.mapValues(\.kosten), figuren: zahl)
+        engineAnstossen()
     }
 
     func merkeItems(_ s: ItemStand) {
         gedaechtnis.neu(s, comp: comp, phaseIndex: phase)
         merkeFiguren(s)
+        engineAnstossen()
     }
 
     private func merkeFiguren(_ s: ItemStand, sofort: Bool = false) {
@@ -1194,6 +1302,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if r != runde { loescheVerkauf() }
         let vorher = max(runde?.stage ?? 0, wechsel?.stage ?? 0)
         if (r.stage == 1 && vorher > 1) || (r.stage == 2 && vorher >= 4) { neuePartie() }
+        if r != runde {
+            engineHud.neueRunde()
+            hpTakt.neueRunde()
+            engineStand.neueRunde()
+            kopienRundenStart = einkauf.kopien
+        }
         runde = r
         rekorder.neueRunde(r, comp: comp)
         let neu = comp.index(fuer: r)
@@ -1215,6 +1329,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
 
         brecheCoachAb()
+        guard !mitEngine else { return frageEngineKi(grund, verzoegerungSek) }
         let lauf = coachLauf
         coachFehler = nil
         coachLaedt = true
@@ -1427,6 +1542,285 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         default:
             guard laeuft else { return }
             leisteSichtbar ? versteckeLeisten() : zeigeLeisten()
+        }
+    }
+}
+
+extension Zustand {
+    var engineKiFehler: String? { mitEngine ? engineStand.fehler : nil }
+    var engineFehlt: Bool { mitEngine && engineGeladen && engineRechner == nil }
+    var hpJetzt: Int? { mitEngine ? hpGedaechtnis.wert ?? letzteHp : letzteHp }
+    private var engineFest: Bool { compFest || !compSuche }
+
+    private func ladeRechner() -> EngineRechner? {
+        if engineGeladen { return engineRechner }
+        engineGeladen = true
+        engineKern = Engine(ordner: Daten.ordner)
+        engineTexte = engineKern.flatMap { EngineTexte(ordner: Daten.ordner, buch: $0.buch) }
+        if let engineKern, engineTexte != nil { engineRechner = EngineRechner(engineKern) }
+        return engineRechner
+    }
+
+    func liesEngineHud(_ hud: HudStand) {
+        engineHud.lies(hud)
+        liesEngineHp()
+        engineAnstossen()
+    }
+
+    func engineAnstossen() {
+        guard mitEngine, liveAktiv, let rechner = ladeRechner(), let kern = engineKern, engineHud.frisch() else { return }
+        let comp = comp, hp = hpJetzt
+        let eingabe = EngineEingabe(runde: runde, hud: engineHud.stand, hp: hp, serie: serie?.wert, brett: brettKenntnis, kopien: einkauf.kopien,
+                                    gesehen: einkauf.gesehenZahl, items: itemLage, figuren: figuren)
+        guard let lage = EngineLagebau.baue(eingabe, kern, merker: &xpGedaechtnis, schluessel: { EngineLagebau.schluessel($0, kern, comp) }) else { return }
+        var bonus = EngineLagebau.bonus(augments.genommen, Daten.plan.comps)
+        rivalenMalus.wende(&bonus, rivalenWarnung, comp.quelle)
+        (engineLage, engineBonus) = (lage, bonus)
+        rechner.rechne(EngineAnfrage(lage: lage, bonus: bonus, fest: engineFest ? comp.quelle : nil, hp: hp, start: engineStart)) { [weak self] e in
+            self?.uebernimmEngine(e)
+        }
+    }
+
+    func engineRuhe() async { await engineRechner?.ruhe() }
+
+    func engineKi(_ bild: CGImage) async throws -> LiveRat {
+        let inhalt = bildInhalt(bild), vorgabe = rat?.rechnung == nil ? nil : rat, bank = Bank.aufnahme(bild, inhalt: inhalt)
+        if let gelesen = ItemLeser.lesen(bild, inhalt: inhalt) { gedaechtnis.neu(gelesen, comp: comp, phaseIndex: phase) }
+        let gefragt = gedaechtnis.fraglich, gekauft = gekauftRunde, schutz = engineSchutz()
+        let anfrage = CoachAnfrage(
+            bild: bild, aktiveCompIndex: compIndex, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: ocrStand, verlauf: [],
+            anbieter: .claude, modell: .sonnet, apiKey: "", sprache: sprache, hp: hpJetzt, letzterRat: vorgabe, rang: rang, bank: bank,
+            gekauft: gekauft, fehlt: fehlt, gesperrt: freischaltungen, serie: serie, wechsel: wechsel, itemLage: itemLage, gefragt: gefragt,
+            traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt), augments: augments.genommen, stil: coachStil, brett: brettLage)
+        let ergebnis = try await coach.analysiereEngine(anfrage, vorgabe: vorgabe, schutz: schutz)
+        uebernimmKi(ergebnis, runde: runde?.text, comp: comp.name, gefragt: gefragt, stand: bank?.stand, gekauft: gekauft, schutz: schutz)
+        return ergebnis
+    }
+
+    func engineAusBild(_ bild: CGImage, sekunde: Double, _ b: inout Bestaetigung) async {
+        let inhalt = bildInhalt(bild), ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height))
+        func teil(_ r: CGRect) -> CGImage? { bild.cropping(to: SpielFeld.auf(r, in: ganz).integral) }
+        let gelesen = teil(CGRect(x: 0.35, y: 0, width: 0.2, height: 0.055)).flatMap { leseRunde($0).wert }
+        let sicher = gelesen.flatMap { g in runde.map { $0.folgt(g) } ?? false ? g : b.neu(g) }
+        let wechselt = sicher != nil && sicher != runde
+        if let sicher, wechselt { uebernehme(sicher) }
+        guard let streifen = teil(SerieLeser.streifen) else { return }
+        let hud = HudScanner.lese(streifen).wert
+        if hud.level != nil, let neu = SerieLeser.lies(streifen, teil: SerieLeser.streifen) { merkeSerie(neu) }
+        einkauf.neu(hud.shopAlle)
+        if ocrStand != hud { ocrStand = hud }
+        for _ in 0..<2 { liesEngineHud(hud) }
+        if let items = ItemLeser.lesen(bild, inhalt: inhalt) {
+            for _ in 0..<2 { merkeItems(items) }
+            if let runde, gelesen == runde, let traits = TraitLeser.lies(bild, inhalt: inhalt) {
+                for n in 0..<2 { merkeBrett(traits, eigen: items.imSpiel && !items.kampf, zeit: sekunde + Double(n) * 4) }
+            }
+        }
+        merkeHp(HpLeser.lies(bild, inhalt: inhalt))
+        if wechselt { try? await Task.sleep(for: .seconds(2.6)) }
+        engineAnstossen()
+        await engineRuhe()
+    }
+
+    var engineRechnung: VerlaufRat? { engineStand.rechnung }
+
+    func uebernimmEngine(_ e: EngineErgebnis) {
+        guard mitEngine, engineRechner?.aktuell(e.stand) == true, e.anfrage.fest == (engineFest ? comp.quelle : nil) else { return }
+        let gewechselt = engineStand.setze(e, fest: e.anfrage.fest != nil)
+        let ziel = Daten.plan.comps.firstIndex { $0.quelle == e.rat.comp }
+        if let ziel, ziel != compIndex {
+            loescheVerkauf()
+            if !gewechselt || engineWechselVonFrueher {
+                wechsel = nil
+                verlassen = []
+            }
+            engineWechselVonFrueher = false
+            if gewechselt { wechsle(zu: ziel) } else { stelleUm(auf: ziel) }
+        }
+        if ziel != nil && d.string(forKey: "engineComp") != e.rat.comp { merkeIndex() }
+        zeigeEngineRat()
+        if let rat, rat.rechnung != nil, let runde, engineNotiert != "\(runde.text) \(rat.schritt ?? "")" {
+            engineNotiert = "\(runde.text) \(rat.schritt ?? "")"
+            rekorder.rat(rat, runde: runde, comp: comp)
+        }
+    }
+
+    func zeigeEngineRat() {
+        guard mitEngine, let texte = engineTexte,
+              let neu = engineStand.rat(EngineKontext(comps: Daten.plan.comps, texte: texte, sprache: sprache, compIndex: compIndex, fest: engineFest, suche: compSuche)) else { return }
+        if rat != neu { rat = neu }
+        entferneVerkaufteKaeufe()
+    }
+
+    private func entferneVerkaufteKaeufe() {
+        let bleibt = EngineRat.ohneKaeufe(verkauf, rat?.rechnung)
+        guard bleibt.count != verkauf.count else { return }
+        verkauf = bleibt
+        verkaufSichtbar.formIntersection(bleibt.map(\.platz))
+        if boardPanel?.isVisible == true { aktualisiereBoardSichtbarkeit() }
+    }
+
+    func vergissEngine() {
+        engineHud = EngineHud()
+        xpGedaechtnis = XpGedaechtnis()
+        hpGedaechtnis = HpGedaechtnis()
+        hpTakt = HpTakt()
+        engineStand = EngineStand()
+        engineStart = nil
+        rivalenMalus = RivalenMalus()
+        engineRechner?.vergiss()
+        engineNotiert = nil
+        vonHandGewechselt = false
+        kopienRundenStart = [:]
+        engineNr += 1
+    }
+
+    private func liesEngineHp() {
+        guard mitEngine, hpTask == nil, let r = fensterRahmen, hpTakt.faellig() else { return }
+        let teil = SpielFeld.auf(HpLeser.feld, in: SpielFeld.inhalt(breite: r.width, hoehe: r.height, oben: obenAnteil))
+        let nr = engineNr
+        hpTask = Task {
+            defer { hpTask = nil }
+            guard let bild = try? await ausschnitt(teil, maxBreite: 600, maxHoehe: 1800).0 else { return }
+            let hp = await Task.detached(priority: .utility) { HpLeser.liesFeld(bild) }.value
+            guard nr == engineNr else { return }
+            merkeHp(hp)
+        }
+    }
+
+    func merkeHp(_ hp: Int?) {
+        let alt = hpGedaechtnis.wert
+        hpGedaechtnis.neu(hp)
+        if hpGedaechtnis.wert != alt { engineAnstossen() }
+    }
+
+    private func schalteEnginePivot() {
+        engineStand.quittiere()
+        if vonHandGewechselt {
+            vonHandGewechselt = false
+            compFest = false
+            wechsel = nil
+            verlassen = []
+        } else {
+            if let w = wechsel {
+                verlassen.insert(compIndex)
+                verlassen.remove(w.von)
+                stelleUm(auf: w.von)
+                wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
+            } else {
+                wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex))
+            }
+            compFest = true
+            vonHandGewechselt = true
+        }
+        merkeIndex()
+        loescheVerkauf()
+        zeigeEngineRat()
+        engineAnstossen()
+    }
+
+    func waehleRichtung(_ index: Int) {
+        guard mitEngine, Daten.plan.comps.indices.contains(index) else { return }
+        engineStand.quittiere()
+        if compFest && index == compIndex {
+            compFest = false
+        } else {
+            compFest = true
+            wechsel = nil
+            verlassen = []
+            if index != compIndex { stelleUm(auf: index) }
+            merkeIndex()
+            loescheVerkauf()
+        }
+        vonHandGewechselt = false
+        zeigeEngineRat()
+        engineAnstossen()
+    }
+
+    func engineSchutz() -> Set<String> {
+        EngineKi.schutz(rat, phase: phase, runde: runde, comps: Daten.plan.comps, compIndex: compIndex, gekauftRunde: gekauftRunde, gesperrt: freischaltungen, brett: brettLage)
+    }
+
+    private var gekauftRunde: Set<String> { Set(einkauf.kopien.filter { $0.value > kopienRundenStart[$0.key] ?? 0 }.keys) }
+
+    func uebernimmKi(_ ergebnis: LiveRat, runde damals: String?, comp name: String, gefragt: [Traeger], stand: BankStand?, gekauft: Set<String>, schutz: Set<String>) {
+        letzteHp = ergebnis.hp ?? letzteHp
+        if let runde, runde.text == damals, comp.name == name, let quelle = comp.quelle {
+            let sauber = Freischalt.saeubere(ItemSperre.saeubere(ergebnis, comp, itemLage, sprache), freischaltungen)
+            engineStand.details(sauber, runde: runde, comp: quelle)
+            if !sauber.traeger.isEmpty { gedaechtnis.benannt(gefragt, sauber.traeger) }
+            if let stand {
+                setzeVerkauf(Bank.pruefe(ergebnis.verkaufen, bank: ergebnis.bank, gekauft: gekauft, geschuetzt: schutz, stand: stand), vorlage: stand)
+            }
+            zeigeEngineRat()
+        }
+        engineAnstossen()
+    }
+
+    func meldeKiFehler(_ text: String) {
+        engineStand.gescheitert(text)
+        status = L("KI-Details fehlen: ", "AI details missing: ", sprache) + text
+        zeigeEngineRat()
+    }
+
+    private func frageEngineKi(_ grund: String, _ verzoegerungSek: Double) {
+        let lauf = coachLauf
+        coachFehler = nil
+        engineAnstossen()
+        guard let rechner = ladeRechner() else { return }
+        guard anbieterBereit(anbieter) else {
+            status = L("Keine KI eingerichtet, die Engine rechnet allein", "No AI set up, the engine works on its own", sprache)
+            return
+        }
+        coachLaedt = true
+        status = L("KI ergänzt Details (\(grund))…", "AI adding details (\(grund))…", sprache)
+        coachTask = Task {
+            if verzoegerungSek > 0 {
+                await warteAufShop(hoechstens: verzoegerungSek)
+                if lauf == coachLauf, let h = ocrStand { engineHud.lies(h) }
+            }
+            guard lauf == coachLauf else { return }
+            defer {
+                if lauf == coachLauf {
+                    coachLaedt = false
+                    waermeCoachVor()
+                }
+            }
+            do {
+                let bild = try await spielBild(maxBreite: 3840)
+                let inhalt = bildInhalt(bild)
+                let bank = fensterRahmen == nil ? nil : await Task.detached(priority: .userInitiated) { Bank.aufnahme(bild, inhalt: inhalt) }.value
+                async let serieGelesen = Task.detached(priority: .userInitiated) { SerieLeser.lies(bild) }.value
+                let gelesen = await liesItems(bild, .userInitiated)
+                let neueSerie = await serieGelesen
+                guard lauf == coachLauf else { return }
+                if ocrStand != nil { merkeSerie(neueSerie) }
+                if let gelesen { merkeFiguren(gelesen, sofort: true) }
+                for _ in 0..<30 where !engineHud.frisch() { try await Task.sleep(for: .milliseconds(100)) }
+                engineAnstossen()
+                await rechner.ruhe()
+                guard lauf == coachLauf, mitEngine else { return }
+                let gefragt = gelesen == nil ? [] : gedaechtnis.fraglich
+                let gekauft = gekauftRunde
+                let vorgabe = rat?.rechnung == nil ? nil : rat
+                let anfrage = CoachAnfrage(
+                    bild: bild, aktiveCompIndex: compIndex, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: ocrStand, verlauf: [],
+                    anbieter: anbieter, modell: modell, apiKey: apiKey, sprache: sprache, hp: hpJetzt, letzterRat: vorgabe, rang: rang, bank: bank,
+                    gekauft: gekauft, fehlt: fehlt, gesperrt: freischaltungen, serie: serie, wechsel: wechsel, itemLage: itemLage, gefragt: gefragt,
+                    traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt), augments: augments.genommen, stil: coachStil, brett: brettLage)
+                let schutz = engineSchutz()
+                let damals = runde?.text, name = comp.name
+                let ergebnis = try await coach.analysiereEngine(anfrage, vorgabe: vorgabe, schutz: schutz)
+                guard lauf == coachLauf, mitEngine else { return }
+                uebernimmKi(ergebnis, runde: damals, comp: name, gefragt: gefragt, stand: bank?.stand, gekauft: gekauft, schutz: schutz)
+                let zeit = ergebnis.dauerMs.map { String(format: " in %.1fs", Double($0) / 1000) } ?? ""
+                status = L("KI-Details", "AI details", sprache) + zeit
+            } catch is CancellationError {
+                return
+            } catch {
+                guard lauf == coachLauf else { return }
+                meldeKiFehler(fehlerText(error, sprache))
+            }
         }
     }
 }
@@ -1777,6 +2171,33 @@ func itemTest(_ argumente: [String]) -> Never {
     exit(0)
 }
 
+func brettTest(_ argumente: [String]) -> Never {
+    let kosten = StrategieBasis.basis.units.mapValues(\.kosten)
+    var oben: Double?
+    for pfad in argumente where pfad.hasSuffix(".jpg") {
+        guard let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("nicht ladbar: \(pfad)"); continue }
+        oben = SpielFeld.oberkante(bild) ?? oben
+        let inhalt = SpielFeld.inhalt(breite: Double(bild.width), hoehe: Double(bild.height), oben: oben ?? 0)
+        let ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height))
+        let hud = bild.cropping(to: SpielFeld.auf(SerieLeser.streifen, in: ganz).integral).map(HudScanner.leseShopUndHud)
+        var start = Date()
+        let lesung = TraitLeser.lies(bild, inhalt: inhalt, melde: argumente.contains("--laut") ? { print($0) } : nil)
+        let lesen = Int(-start.timeIntervalSinceNow * 1000)
+        let hp = HpLeser.lies(bild, inhalt: inhalt)
+        print("\(URL(filePath: pfad).lastPathComponent) Level \(hud?.level.map(String.init) ?? "-") Gold \(hud?.gold.map(String.init) ?? "-") XP \(hud?.xp.map(String.init) ?? "-") HP \(hp.map(String.init) ?? "-") Lesen \(lesen)ms")
+        guard let lesung else { print("  keine Lesung"); continue }
+        print("  Traits\(lesung.mehr ? " +" : "")\(lesung.vollstaendig ? "" : " UNVOLLSTÄNDIG"): \(lesung.traits.map { "\($0.name) \($0.aktiv ? "an" : "aus") \($0.zahl.map(String.init) ?? "?")" }.joined(separator: ", "))")
+        guard let level = hud?.level else { continue }
+        start = Date()
+        let l = BrettLoeser.loese(lesung.traits, level: level, mehr: lesung.mehr, vor: [:], buch: Traits.buch, kosten: kosten)
+        let loesen = -start.timeIntervalSinceNow * 1000
+        guard let l else { print("  keine Lösung (\(String(format: "%.1f", loesen))ms)"); continue }
+        print("  \(l.units.joined(separator: " ")) p=\(String(format: "%.2f", l.anteil)) n=\(l.loesungen)\(l.ganz ? "" : " ABGESCHNITTEN")\(l.emblem.map { " Emblem " + $0 } ?? "") (\(String(format: "%.1f", loesen))ms)")
+        print("  " + l.je.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(12).map { "\($0.key) \(String(format: "%.2f", $0.value))" }.joined(separator: ", "))
+    }
+    exit(0)
+}
+
 @MainActor func coachTest(_ bildPfad: String, modellName: String) {
     guard let nsBild = NSImage(contentsOfFile: bildPfad),
           let cgBild = nsBild.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -1930,6 +2351,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }
         if a.contains("--analyse-test") { analyseTest(a.filter { $0.hasSuffix(".jpg") }) }
         if let i = a.firstIndex(of: "--item-test"), i + 1 < a.count { itemTest(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--brett-test"), i + 1 < a.count { brettTest(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--engine-partie"), i + 1 < a.count { MainActor.assumeIsolated { engineTest(Array(a[(i + 1)...])) }; return }
         if let i = a.firstIndex(of: "--feld-test"), i + 2 < a.count { feldTest(a[i + 1], a[i + 2]) }
         if let i = a.firstIndex(of: "--spaeher-test"), i + 2 < a.count { spaeherTest(a[i + 1], Int(a[i + 2]) ?? 0) }
         if let i = a.firstIndex(of: "--coach-test"), i + 1 < a.count {

@@ -48,6 +48,7 @@
                 <ListBox x:Name="CoachStilList" Style="{StaticResource Segmente}" HorizontalAlignment="Right" SelectionChanged="CoachStilList_SelectionChanged">
                     <ListBoxItem Content="Normal"/>
                     <ListBoxItem Content="Sologesang"/>
+                    <ListBoxItem Content="Engine"/>
                 </ListBox>
             </DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
@@ -62,6 +63,10 @@
                 <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="13" Foreground="#5A6676" Margin="0,8,0,0"/>
                 <Button x:Name="UpdateBtn" Margin="0,8,0,0" Click="UpdateBtn_Click"/>
             </StackPanel>
+            <Grid x:Name="CompSuchFeld" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+                <TextBox x:Name="CompSuchBox" MinHeight="34" FontSize="13" Padding="8,0" VerticalContentAlignment="Center" BorderBrush="{StaticResource Rand}" TextChanged="CompSuchBox_TextChanged"/>
+                <TextBlock x:Name="CompSuchHinweis" Text="Comp suchen" FontSize="13" Foreground="#5A6676" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="CompListPanel" Orientation="Vertical"/>
             </ScrollViewer>

@@ -24,6 +24,27 @@ public sealed record Serie(Flamme Flamme, int Zahl)
     };
 }
 
+public sealed class SerieGedaechtnis
+{
+    private (Serie Serie, int Zeit)? _letzte;
+    private (Serie Serie, int Mal)? _anwaerter;
+
+    public bool Gilt(Serie neu, Runde? runde)
+    {
+        if (runde is not { } r) return true;
+        int jetzt = r.Stage < 2 ? r.Round : 4 + (r.Stage - 2) * 7 + r.Round;
+        int grenze = _letzte is { } l ? (l.Serie.Flamme == neu.Flamme ? l.Serie.Zahl : 0) + Math.Max(0, jetzt - l.Zeit) + 1 : jetzt;
+        if (neu.Flamme != Flamme.Keine && neu.Zahl > Math.Min(grenze, jetzt))
+        {
+            _anwaerter = (neu, _anwaerter is { } a && a.Serie == neu ? a.Mal + 1 : 1);
+            if (neu.Zahl > jetzt || _anwaerter.Value.Mal < 4) return false;
+        }
+        _anwaerter = null;
+        _letzte = (neu, jetzt);
+        return true;
+    }
+}
+
 public sealed record FlammenOrt(Flamme Flamme, NormRect Zahl);
 
 public static class SerieLeser

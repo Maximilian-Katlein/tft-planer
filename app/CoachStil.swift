@@ -1,16 +1,28 @@
 import Foundation
 
 enum CoachStil: String, CaseIterable, Identifiable, Codable {
-    case normal, sologesang
+    case normal, sologesang, engine
 
     var id: String { rawValue }
-    var titel: String { self == .sologesang ? "Sologesang" : "Normal" }
+    var titel: String {
+        switch self {
+        case .normal: "Normal"
+        case .sologesang: "Sologesang"
+        case .engine: "Engine"
+        }
+    }
 
     func hinweis(_ s: Sprache) -> String {
-        self == .sologesang
-            ? L("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos, dazu Tipps aus einer Coaching-Partie. Kein offizielles Angebot von Sologesang.",
-                "Thinks and decides in Sologesang's play style, based on his public videos, plus tips from a coached game. Not an official Sologesang product.", s)
-            : L("Der bisherige Coach mit dem Standardplan.", "The regular coach with the standard plan.", s)
+        switch self {
+        case .sologesang:
+            L("Denkt und entscheidet nach dem Spielstil von Sologesang, ausgewertet aus seinen öffentlichen Videos, dazu Tipps aus einer Coaching-Partie. Kein offizielles Angebot von Sologesang.",
+              "Thinks and decides in Sologesang's play style, based on his public videos, plus tips from a coached game. Not an official Sologesang product.", s)
+        case .normal:
+            L("Der bisherige Coach mit dem Standardplan.", "The regular coach with the standard plan.", s)
+        case .engine:
+            L("Rechnet jede Lage selbst durch: Tempo, Käufe und Richtung über alle 50 Comps, gelernt aus gemessenen Partien sehr starker Spieler. Die KI ergänzt nur Details.",
+              "Calculates every spot itself: tempo, buys and direction across all 50 comps, learned from measured games of very strong players. The AI only adds details.", s)
+        }
     }
 }
 
@@ -20,7 +32,7 @@ struct StilWissen: Codable {
     let ohne: [String]
 
     static func lade(_ stil: CoachStil) -> StilWissen? {
-        guard stil != .normal, let data = try? Data(contentsOf: Daten.ordner.appending(path: "coach_\(stil.rawValue).json")) else { return nil }
+        guard stil == .sologesang, let data = try? Data(contentsOf: Daten.ordner.appending(path: "coach_\(stil.rawValue).json")) else { return nil }
         return try? JSONDecoder().decode(StilWissen.self, from: data)
     }
 

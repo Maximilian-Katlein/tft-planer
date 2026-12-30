@@ -67,6 +67,13 @@ public sealed class Einkauf
     public IReadOnlySet<string> Gekauft => _kopien.Keys.ToHashSet();
     public IReadOnlyDictionary<string, int> Kopien => _kopien;
     public HashSet<string> Gesehen { get; } = [];
+    private readonly Dictionary<string, int> _gesehenZahl = [];
+    public IReadOnlyDictionary<string, int> GesehenZahl => _gesehenZahl;
+
+    private void Zaehle(IEnumerable<string> namen)
+    {
+        foreach (var n in namen) _gesehenZahl[n] = _gesehenZahl.GetValueOrDefault(n) + 1;
+    }
 
     private static List<string> Ohne(List<string> a, List<string> b)
     {
@@ -89,7 +96,10 @@ public sealed class Einkauf
             foreach (var n in weg) _kopien[n] = _kopien.GetValueOrDefault(n) + 1;
             return;
         }
-        if (weg.Count == 0 && Ohne(dazu, _zuletzt).Count == 0)
+        bool zurueck = weg.Count == 0 && Ohne(dazu, _zuletzt).Count == 0;
+        if (weg.Count > 0) Zaehle(jetzt);
+        else if (!zurueck) Zaehle(dazu);
+        if (zurueck)
             foreach (var n in dazu)
                 if (--_kopien[n] == 0) _kopien.Remove(n);
         _zuletzt = [];

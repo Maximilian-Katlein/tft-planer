@@ -47,11 +47,12 @@ public static class BrettPlaner
     public static IReadOnlyList<int> Frisch(FigurenStand? f, Runde runde) =>
         f is not null && f.Runde.CompareTo(runde) <= 0 && f.Runde.Stage * 7 + f.Runde.Round + 2 >= runde.Stage * 7 + runde.Round ? f.Sterne : [];
 
-    public static Dictionary<string, int> Bestand(ItemLage? items, IReadOnlyDictionary<string, int> kopien)
+    public static Dictionary<string, int> Bestand(ItemLage? items, IReadOnlyDictionary<string, int> kopien, IReadOnlyList<string>? brett = null)
     {
         var aus = new Dictionary<string, int>(kopien);
         foreach (var t in items?.Traeger ?? [])
             if (t is { Sicher: true, Unit: { } u }) aus.TryAdd(u, 1);
+        foreach (var u in brett ?? []) aus.TryAdd(u, 1);
         return aus;
     }
 

@@ -203,9 +203,11 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
-    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, string? items)
+    private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, string? items) =>
+        EnsureSession(model, BuildSessionPrompt(plan, lang, wissen, rang, items));
+
+    private CoachSession? EnsureSession(CoachModell model, string prompt)
     {
-        var prompt = BuildSessionPrompt(plan, lang, wissen, rang, items);
         var key = $"{model}\n{prompt}";
         lock (_procLock)
         {
@@ -259,6 +261,11 @@ public sealed class ClaudeCoach
         if (start is not null) schutz.UnionWith(StartPlaner.Schutz(start, store.Plan.Comps));
         schutz.UnionWith(Freischalt.Schutz(gesperrt));
         schutz.UnionWith(brett?.Schutz ?? []);
+        return Bogen(bank, schutz, store, gefragt);
+    }
+
+    private static (Pixelbild Bogen, string Hinweis) Bogen(BankAnfrage bank, IReadOnlyCollection<string> schutz, DataStore store, IReadOnlyList<Traeger>? gefragt)
+    {
         var behalten = schutz.Order(StringComparer.Ordinal).ToList();
         var namen = behalten.Select(store.UnitName).ToList();
         var bogen = TFTPlaner.Bank.Bogen(bank.Streifen, behalten.Select(store.ImagePath).ToList());
@@ -288,6 +295,145 @@ public sealed class ClaudeCoach
     }
 
     public static string? FindClaudePath() => CliHelper.FindCli("claude");
+
+    public static string BuildEnginePrompt(string patch, AppLanguage lang, string? items)
+    {
+        var answerLang = lang == AppLanguage.En ? "English" : "Deutsch";
+        var itemBlock = string.IsNullOrEmpty(items) ? "" : $"ITEMS JE CHAMPION (nur diese, beste zuerst; alles andere ist falsch):\n{items}\n";
+        return $$"""
+        Du bist ein ultraschneller Challenger-Live-Coach für Teamfight Tactics (Set 19, Patch {{patch}}).
+        Du siehst einen Live-Screenshot vom Bildschirm des Spielers. Aktion, Käufe und Comp hat die App schon entschieden, sie stehen als VORGABE in der Nachricht. Du änderst daran nichts und ergänzt nur die Details, die man im Bild sehen muss.
+
+        {{itemBlock}}
+        {{PositionsRegeln}}
+
+        DEINE AUFGABE:
+        1. Lies aus dem Screenshot: eigenes Board, Bank, Items und Komponenten.
+        2. WICHTIG: Schreibe alle Textfelder ("items", "board", "grund") auf **{{answerLang}}**!
+        3. {{ItemRegel(lang)}}
+        4. {{BankRegel(answerLang)}}
+        {{TraegerRegel}}
+        5. {{NurGenannteRegel}}
+        6. {{WerkzeugRegel}}
+        7. {{FreischaltRegel}}
+
+        ANTWORTFORMAT (AUSSCHLIESSLICH ein valides JSON-Objekt ohne Markdown):
+        {
+          "bank": ["Olaf 85", "FREMD 90", null, null, null, null, null, null, null],
+          "verkaufen": [{"platz": 2, "unit": "Nasus", "grund": "Maximal 40 Zeichen auf {{answerLang}}"}],
+          "traeger": ["Vayne 90", "Zac 85"],
+          "fehlt": ["Unit3"],
+          "items": "Maximal 90 Zeichen: Item auf Unit oder Komponente aufheben" oder null,
+          "board": "Maximal 60 Zeichen auf {{answerLang}}: nur was die aufstellung nicht zeigt" oder null,
+          "aufstellung": [{"unit": "Vayne", "row": 3, "col": 0, "rolle": "carry", "warnung": false}]
+        }
+        """;
+    }
+
+    public static string BuildEngineSessionPrompt(string patch, AppLanguage lang, string? items) =>
+        BuildEnginePrompt(patch, lang, items) + "\n\nBeginnt die Nachricht mit START, antworte nur mit {}.";
+
+    public void WarmUpEngine(CoachModell model, string patch, AppLanguage lang, string? items) => EnsureSession(model, BuildEngineSessionPrompt(patch, lang, items));
+
+    public static string BuildEngineUserPrompt(CoachRequest request, LiveRat? vorgabe, DataStore store)
+    {
+        var plan = store.Plan;
+        var comp = plan.Comps[Math.Clamp(request.ActiveCompIndex, 0, plan.Comps.Count - 1)];
+        var phase = comp.Phasen[Math.Clamp(request.ActivePhaseIndex, 0, comp.Phasen.Count - 1)];
+        var zeilen = EngineKi.Vorgabe(vorgabe).ToList();
+        zeilen.Add($"Comp: {comp.Name} ({comp.Stil})");
+        zeilen.Add($"Aktuelle Plan-Phase: {phase.Ab} [{phase.Aktion}] — {phase.Ziel}");
+        if (request.DetectedRound is not null) zeilen.Add($"Erkannte Runde (OCR): {request.DetectedRound.Text}");
+        if (request.HudHint is { } hud)
+        {
+            var teile = new List<string>();
+            if (hud.Kurz is not null) teile.Add(hud.Kurz);
+            if (hud.ShopAlle.Count > 0) teile.Add("Shop-OCR: " + string.Join(", ", hud.ShopAlle.Select(store.UnitName)));
+            if (teile.Count > 0) zeilen.Add("Lokaler Hinweis: " + string.Join(" | ", teile));
+        }
+        if (request.Serie is { } serie) zeilen.Add(serie.Zeile);
+        int? level = request.HudHint?.Level ?? request.LastRat?.Level;
+        if (request.Brett is { } brett) zeilen.AddRange(BrettPlaner.Zeilen(brett, comp, level ?? 0, false, store));
+        zeilen.AddRange(comp.ZielZeilen(level, request.ActivePhaseIndex, request.Fehlt ?? []));
+        zeilen.AddRange(Freischalt.Zeilen(request.Gesperrt, store));
+        zeilen.AddRange(comp.ItemLines(request.ActivePhaseIndex));
+        if (request.ItemLage is { } lage) zeilen.AddRange(ItemPlaner.Zeilen(lage, ItemPlaner.Rat(comp, request.ActivePhaseIndex, lage, store), store, comp));
+        zeilen.Add("Gib mir jetzt nur die Details als JSON.");
+        return string.Join("\n", zeilen);
+    }
+
+    public async Task<LiveRat> AnalyzeEngineAsync(CoachRequest request, LiveRat? vorgabe, IReadOnlyCollection<string> schutz, DataStore store, CancellationToken ct)
+    {
+        CancelRunning();
+        var plan = store.Plan;
+        var items = ItemSperre.Block(plan.Comps, store);
+        var userPrompt = BuildEngineUserPrompt(request, vorgabe, store);
+        var jpeg = request.JpegBase64;
+        if (request.Bank is { } bank)
+        {
+            var teil = Bogen(bank, schutz, store, request.Gefragt);
+            using var bogen = teil.Bogen;
+            using var ganz = TFTPlaner.Bank.Angehaengt(bogen, bank.Bild);
+            jpeg = TFTPlaner.Bank.Jpeg(ganz);
+            userPrompt += "\nUnten am Bild angehängt: " + teil.Hinweis;
+        }
+        else userPrompt += "\nKein Bankbild: bank [] und verkaufen [].";
+
+        var sw = Stopwatch.StartNew();
+        string answer;
+        if (request.Provider == AboAnbieter.Claude && EnsureSession(request.Model, BuildEngineSessionPrompt(plan.Patch, request.Language, items)) is { } session)
+        {
+            try { answer = await session.AskAsync(userPrompt + Ansporn(true, true), jpeg, 25, ct); }
+            catch (CoachException)
+            {
+                lock (_procLock) { if (ReferenceEquals(_session, session)) _session = null; }
+                session.Dispose();
+                throw;
+            }
+        }
+        else
+        {
+            int timeout = request.Provider is AboAnbieter.Claude or AboAnbieter.Api ? 25 : 30;
+            answer = await AskAsync(request.Provider, request.Model, request.ApiKey, BuildEnginePrompt(plan.Patch, request.Language, items), userPrompt, [jpeg], timeout, ct, null);
+        }
+        return EngineKi.Lies(answer, plan.Comps, store, (int)sw.ElapsedMilliseconds) ?? throw CoachException.Unreadable(answer);
+    }
+
+    private const string PositionsRegeln = """
+        CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
+        1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
+        2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
+        3. Melee-Carries (Qiyana, Jax, Graves) in Reihe 1 (2. Reihe) oder an den äußeren Rand zum Umwickeln.
+        4. Ranged-Carries (Vayne, Draven, Kayle, Seraphine) in die Ecke (r3c0 oder r3c6) — gegen AoE/Hook/Assassin 1 Hex eingerückt (r3c1/r3c5) mit Bait-Unit in der Ecke.
+        5. Niemals 2 wichtige Carries direkt nebeneinander stellen.
+        6. Shred/Sunder/Anti-Heal vor das Ziel des Main-Carrys setzen.
+        7. Counter-Positioning beim Scouten: eine gezielte Änderung mit warnung=true markieren.
+        8. Gargoyle Stoneplate gibt dem Träger je 10 Rüstung und Magieresistenz für jeden Gegner, der ihn anvisiert. Gegner nehmen das nächste Ziel, darum steht er in der ersten Reihe in der Mitte (r0c2 bis r0c4) und zieht dort die meisten Angreifer. Zweiter Tank und Nahkämpfer stehen seitlich mit Abstand oder eine Reihe dahinter, nie näher am Gegner als er. Steht der gegnerische Hauptschaden klar auf einer Seite, rückt er vor diese Seite. Ganz allein vorne nur, wenn er lange hält. Tragen zwei Units Gargoyle, kommen sie auf verschiedene Seiten.
+        """;
+
+    private static string ItemRegel(AppLanguage lang) => $$"""
+        Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Red Buff, Morellonomicon und Sunfire Cape geben dieselbe Verbrennung und dasselbe Antiheal (Wound), das stapelt sich nicht: genau eines davon ins Team. Ist eines da, rate nie zu einem zweiten. Fehlt es, passt Red Buff auf Carrys mit Angriffstempo, Morellonomicon auf Magier mit Flächenschaden, Sunfire Cape auf einen Tank. Annie verbrennt und verwundet beim Zaubern selbst: Solange sie auf dem Board steht, hat das Item dafür Zeit. In jeder Partie braucht das Team außerdem eine Resistenz-Senkung passend zum Hauptschaden: Rüstung mit Last Whisper oder Evenshroud, Magieresistenz mit Void Staff oder Ionic Spark. Last Whisper und Void Staff gehören auf Schaden, Evenshroud und Ionic Spark auf einen Tank, sie wirken 2 Felder weit. Eine Quelle je Schadensart reicht. Sagt die Lage, dass sie fehlt, halte die Komponenten dafür zurück und nenne das Item. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "{{(lang == AppLanguage.En ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")}}". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
+        """;
+
+    private static string BankRegel(string answerLang) => $$"""
+        Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
+        """;
+
+    private const string TraegerRegel = """
+        Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
+        """;
+
+    private const string NurGenannteRegel = """
+        Nenne nur Units, die im Bild, in den Comps oder in der Lage vorkommen. Was du nicht lesen kannst, ist null.
+        """;
+
+    private const string WerkzeugRegel = """
+        Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
+        """;
+
+    private const string FreischaltRegel = """
+        Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Smeech braucht einen Kampf auf Level 9 mit neun aktiven Traits, die mehrere Champions haben. Dafür zählt die Unit, die den fehlenden Trait schließt, nicht die stärkste. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
+        """;
 
     public static string BuildSystemPrompt(Plan plan, AppLanguage lang = AppLanguage.De, WissensBasis? basis = null, Rang rang = Rang.Ohne, string? items = null)
     {
@@ -330,15 +476,7 @@ public sealed class ClaudeCoach
         {{sb}}
 
         {{wissensBlock}}{{denkBlock}}
-        CHALLENGER-POSITIONIERUNGSREGELN (4x7 Hex-Board: row 0=Frontline, 1=2.Reihe, 2=3.Reihe, 3=Backline; col 0=Links..6=Rechts):
-        1. 3 Goldene Regeln: Main-Tank stirbt zuerst (zieht Aggro), Main-Carry greift ununterbrochen an und stirbt zuletzt.
-        2. Frontline bündeln statt aufzufächern; Main-Tank mittig (c2-c4) oder Strong-Side vor dem Carry.
-        3. Melee-Carries (Qiyana, Jax, Graves) in Reihe 1 (2. Reihe) oder an den äußeren Rand zum Umwickeln.
-        4. Ranged-Carries (Vayne, Draven, Kayle, Seraphine) in die Ecke (r3c0 oder r3c6) — gegen AoE/Hook/Assassin 1 Hex eingerückt (r3c1/r3c5) mit Bait-Unit in der Ecke.
-        5. Niemals 2 wichtige Carries direkt nebeneinander stellen.
-        6. Shred/Sunder/Anti-Heal vor das Ziel des Main-Carrys setzen.
-        7. Counter-Positioning beim Scouten: eine gezielte Änderung mit warnung=true markieren.
-        8. Gargoyle Stoneplate gibt dem Träger je 10 Rüstung und Magieresistenz für jeden Gegner, der ihn anvisiert. Gegner nehmen das nächste Ziel, darum steht er in der ersten Reihe in der Mitte (r0c2 bis r0c4) und zieht dort die meisten Angreifer. Zweiter Tank und Nahkämpfer stehen seitlich mit Abstand oder eine Reihe dahinter, nie näher am Gegner als er. Steht der gegnerische Hauptschaden klar auf einer Seite, rückt er vor diese Seite. Ganz allein vorne nur, wenn er lange hält. Tragen zwei Units Gargoyle, kommen sie auf verschiedene Seiten.
+        {{PositionsRegeln}}
 
         DEINE AUFGABE:
         1. Lies direkt aus dem Screenshot: Runde/Stage, Level, Gold, HP, Shop-Karten, eigenes Board, Bank, Items/Komponenten, aktive Traits, Augments (oder Gegnerboard beim Scouten).
@@ -348,10 +486,10 @@ public sealed class ClaudeCoach
         5. WICHTIG: Schreibe alle Textfelder ("empfehlung", "items", "board", "pivot.grund") auf **{{answerLang}}**!
         6. Die mitgeschickten "Regeln für diese Lage" sind für Runde, Level, Gold und HP vorausgewählt. Wende die passende direkt an, statt lange abzuwägen. Widerspricht das Bild einer Regel oder dem lokalen Hinweis, gilt das Bild.
         7. "schritt" ist der nächste Klick und nennt eine Goldgrenze, ein Level oder die Unit. "ablauf" sagt als Bildfolge, was nach schritt und kaufen kommt: 1 bis 4 Einträge in der richtigen Reihenfolge, ohne schritt und kaufen zu wiederholen. Ein Eintrag ist genau eines von: "ROLLEN 20" (bis 20 Gold), "LEVEL 8", "SPAREN 50" (bis 50 Gold), "SUCHEN Mel" oder "SUCHEN Mel 2" (bis zwei Sterne), "KAUFEN Mel", "STELLEN Mel" (aufs Board), "VERKAUFEN Olaf", "SCOUTEN". Mit "@4-1" am Ende gilt er erst ab dieser Runde, z. B. "LEVEL 7 @4-1". "empfehlung" nennt nur, was die Bildfolge nicht zeigt: den Grund oder die Bedingung. Keine Rückfragen, keine Hinweise auf Messfehler.
-        8. Items: Steht in der Lage "Von der App gelesen", sind getragene Items und Item-Bank exakt und gehen vor deinem Bildeindruck. Fordere nie ein Item, das der Träger schon trägt, und kein drittes Teil für volle Units. Red Buff, Morellonomicon und Sunfire Cape geben dieselbe Verbrennung und dasselbe Antiheal (Wound), das stapelt sich nicht: genau eines davon ins Team. Ist eines da, rate nie zu einem zweiten. Fehlt es, passt Red Buff auf Carrys mit Angriffstempo, Morellonomicon auf Magier mit Flächenschaden, Sunfire Cape auf einen Tank. Annie verbrennt und verwundet beim Zaubern selbst: Solange sie auf dem Board steht, hat das Item dafür Zeit. In jeder Partie braucht das Team außerdem eine Resistenz-Senkung passend zum Hauptschaden: Rüstung mit Last Whisper oder Evenshroud, Magieresistenz mit Void Staff oder Ionic Spark. Last Whisper und Void Staff gehören auf Schaden, Evenshroud und Ionic Spark auf einen Tank, sie wirken 2 Felder weit. Eine Quelle je Schadensart reicht. Sagt die Lage, dass sie fehlt, halte die Komponenten dafür zurück und nenne das Item. Die Bauschritte zeigt die App selbst; Schreibe "items" als kurze Befehle mit vollem englischem Itemnamen, getrennt durch Strichpunkt, z. B. "{{(lang == AppLanguage.En ? "Spear of Shojin on Jax; keep Tear of the Goddess" : "Spear of Shojin auf Jax; Tear of the Goddess aufheben")}}". Bei Werkzeugen ein kurzer Satz. "items" nennt dann nur, was darüber hinausgeht: aus übrigen Komponenten ein starkes Item für jetzt (mit beiden Komponenten und Träger) oder was du für welches Item aufhebst, sonst null. Schlage für einen Champion nur Items aus ITEMS JE CHAMPION vor; steht er dort nicht oder passt keines, ist "items" null. Fehlt die gelesene Lage, halte dich an die mitgeschickte Item-Reihenfolge und den Träger dieser Phase und nimm bei fehlender Komponente eine genannte Alternative.
-        9. Bank: Das Bankbild zeigt oben deine Bank und darunter die Portraits der Units, die noch gebraucht werden. Entscheide in "bank" für jeden der 9 Plätze: leer ist null, passt die Figur zu einem Portrait, dessen Name, sonst "FREMD", jeweils mit ehrlicher Sicherheit von 0 bis 100 dahinter. Die Figur trägt dasselbe Kostüm wie das Portrait: vergleiche Haare, Haut, Kleidung, Größe und Waffe. Im Zweifel nimm den ähnlichsten Namen, nicht FREMD. "verkaufen" nennt bis zu 3 FREMD-Plätze, unit ist dabei dein bester Name. Zuerst kommt, was eine Zinsstufe bringt oder eine volle Bank frei macht. Lass einen FREMD-Platz nur weg, wenn dieselbe Figur schon auf dem Board steht und das Paar es jetzt stärker macht. Ohne FREMD-Platz gib [] zurück.
-        Träger: Gibt es Ausschnitte mit Buchstaben, nenne in "traeger" der Reihe nach je Buchstabe die Unit mit Sicherheit von 0 bis 100, verglichen mit den Portraits und dem Board. Ohne Ausschnitte gib [] zurück.
-        10. Nenne nur Units, die im Bild, in den Comps oder in der Lage vorkommen. Was du nicht lesen kannst, ist null.
+        8. {{ItemRegel(lang)}}
+        9. {{BankRegel(answerLang)}}
+        {{TraegerRegel}}
+        10. {{NurGenannteRegel}}
         11. PIVOT stellt den ganzen Plan in der App bis zum Ende der Partie um und kostet Gold, HP und Items. Im Zweifel bleib. Rate ab 2-5 nur dazu, wenn beides stimmt: Die gewählte Comp hat keinen Weg mehr (Carry umkämpft, oder nach dem Rollen fehlen noch zu viele Kopien), und eine andere passt klar besser zu den Units und Items, die du schon hast. Kein Grund sind eine verlorene Runde, ein einzelnes Item, ein paar Units im Shop oder ein besserer Rang der anderen Comp. Nein auch bei: Siegesserie, unter etwa 30 Gold, Carry schon fertig oder eine Kopie davor. Steht BINDUNG in der Lage, bleib, außer RIVALEN rät zum Wechsel.
         12. Kein halber Wechsel: Rate zu Units und Items der gewählten Comp. Wer zu einer anderen Comp will, nimmt aktion PIVOT, sonst nicht. Ausnahme ist der ÜBERGANG (Punkt 20): Units von dort sind kein Wechsel. Steht PLANWECHSEL in der Lage, ist der Wechsel schon gemacht: aktion ist dann nicht noch einmal PIVOT.
         13. Zielboard: Vergleiche ab Stage 3 dein Board und deine Bank mit dem Zielboard aus der Lage. Fehlt eine Unit, zeigt der ablauf die wichtigste mit SUCHEN und wie sie kommt: bis zu welcher Goldgrenze rollen oder welches Level zuerst. Liegt sie im Shop, steht sie in "kaufen". Nenne sie in jeder Lage wieder, bis sie da ist. "fehlt" listet die fehlenden Units des Zielboards, höchstens 3, die wichtigste zuerst; was auf Board oder Bank steht, gehört nicht hinein.
@@ -361,8 +499,8 @@ public sealed class ClaudeCoach
         "kaufen" nennt in der Frühphase, was aus dem Shop jetzt Paare macht, das Board sofort stärkt oder zur passenden Comp gehört, bei SPAREN nur Paare und Kernunits. Ist start.comp null und passen zwei Comps etwa gleich gut, nenne Kernunits beider aus dem Shop, die wichtigste zuerst, soweit Gold und Bank reichen. Passt nichts, ist kaufen [] und der schritt sagt klar, dass du wartest und auf welches Gold.
         15. Steht RIVALEN in der Lage, spielt jemand deine Reroll-Comp. Mit mehr Kopien bleibst du und rollst vor ihm, mit weniger wechselst du, solange Gold da ist.
         16. Augments: Ein genommenes Augment bestimmt den Plan. Steht "Verlangt" oder "Schadet" in der Lage, richten sich Comp, Leveln und Rollen danach. Bei "Widerspruch zur gewählten Comp" prüfe zuerst den Wechsel zu einer genannten Comp, in der Frühphase über start.comp, danach über PIVOT. Steht dazu BINDUNG in der Lage, bleibst du und spielst das Augment so gut es geht in deiner Comp. Verlangt ein Augment Reroll, level nicht schnell auf 8. Steht AUGMENT-WAHL offen, hat die App schon entschieden: Der schritt ist genau der dort genannte, die empfehlung begründet ihn und sagt, wie du danach spielst. Empfiehl kein anderes der Augments. Nimm nie ein Augment, das deinem Plan schadet. Nennt die Lage "Kein PIVOT zu", ist dieser Wechsel verboten, auch wenn das Board dort besser aussieht: Such eine andere passende Comp oder bleib.
-        17. Werkzeuge liegen auf der Item-Bank, sind aber keine Komponenten. Item Remover: Zieh ihn auf eine Unit, alle ihre Items kommen zurück auf die Item-Bank, danach ist er weg. Golden Item Remover: dasselbe, beliebig oft. Reforger: Er nimmt einer Unit alle Items ab und macht daraus zufällig andere gleicher Art und Güte, danach ist er weg. Champion Duplicator: legt eine Kopie der Unit mit einem Stern auf die Bank, der Lesser nur bis 3 Gold Kosten. Im Kampf geht keines davon. Remover: wenn der fertige Carry da ist und seine Items noch auf einem frühen Träger liegen, der bleiben soll. Braucht das Board den Träger nicht mehr, verkaufe ihn, auch das gibt die Items zurück. Reforger: nur auf eine Unit, deren Items alle nicht zum Plan passen, nie auf den Carry mit passenden Items. Duplicator: für die Kopie, die ein Upgrade fertig macht. Liegt eines davon auf der Item-Bank, nennt "items" die Unit und den Zweck oder worauf du wartest. Erfinde keines, das nicht da ist.
-        18. Freischaltung: Steht "GESPERRT" in der Lage, kommt diese Unit trotz Rollen nicht. Zähle die passenden Units und Sterne auf Board und Bank und sag, was konkret noch fehlt. Behalte und stelle sie rechtzeitig auf. Verlangt die Bedingung Level 7, muss ein ganzer Kampf auf Level 7 damit laufen, bevor du auf 4-2 rollst. Smeech braucht einen Kampf auf Level 9 mit neun aktiven Traits, die mehrere Champions haben. Dafür zählt die Unit, die den fehlenden Trait schließt, nicht die stärkste. Eine Comp mit gesperrtem Carry empfiehlst du nur, wenn die Bedingung noch erreichbar ist.
+        17. {{WerkzeugRegel}}
+        18. {{FreischaltRegel}}
         19. Serie: Die Flamme rechts neben dem Gold zeigt sie. Rot ist eine Siegesserie, Blau eine Niederlagenserie, Grau mit 0 keine. Die Zahl daneben ist die Länge, ab 2 ist es eine Serie. Steht "SERIE" in der Lage, ist der Wert gemessen und geht vor deinem Bildeindruck. Nenne eine blaue Flamme nie Siegesserie und eine rote nie Niederlagenserie.
         20. Stärkstes Board: Bis die Comp steht, gewinnt nicht der Plan, sondern das stärkste Board von jetzt. Steht BRETT: SCHWACH in der Lage oder siehst du es (kaum Zwei-Sterne-Units, keine Tanks vorn, keine fertigen Items, Niederlagen), sagt die empfehlung das offen und der schritt behebt es: zuerst Paare zu zwei Sternen machen, dann Tanks, dann ein Item auf den besten Träger, erst danach leveln oder rollen. Ausnahme: Du verlierst in Stage 2 geplant und sparst. Steht ÜBERGANG in der Lage, spiel das STÄRKSTE BOARD, auch mit Units, die nicht zur Comp gehören. Fehlt eine Unit des Plans, warte nicht auf sie: Nimm eine aus ERSATZ, zuerst was du hast, dann was im Shop liegt, nenne sie in "kaufen" oder im ablauf mit STELLEN und lege ihr die Items an, die später der Carry bekommt. Ein Upgrade geht vor einer Plan-Unit mit einem Stern, aber halte Kernunits auf der Bank. Zielcomp und Items bleiben dabei gleich, und Ersatz geht vom Board, sobald die echte Unit mindestens gleich stark ist. Bei BRETT: STARK rolle nicht, sondern spare oder level nach Plan. Die App zählt Units, Sterne und Items selbst aus dem Bild.
 
@@ -817,7 +955,7 @@ public sealed class MetaResearchAgent
             .Select(m => m.Groups[1].Value).Where(s => s.Length >= 4).Distinct().ToList();
         var ordner = Regex.Match(seiten[1], @"src=""([^""]*/champions)/da_[^""]+\.webp").Groups[1].Value;
         var champions = Akademie.LiesChampions(seiten[2], ordner);
-        foreach (var u in store.Standard.Comps.SelectMany(c => c.Board.Concat(c.Phasen.SelectMany(p => p.Board))).Concat(store.AllUnits))
+        foreach (var u in store.Standard.Comps.SelectMany(c => c.Board.Concat(c.Phasen.SelectMany(p => p.Board))).Concat(store.AlteUnits))
             champions.TryAdd(u.Bild, new Champion(u.Name, u.Kosten, ""));
         var (stand, gelesen) = Akademie.Lies(seiten[0], champions.Keys.ToHashSet());
         var guides = Akademie.Waehle(gelesen, fest, Anzahl);
@@ -827,7 +965,7 @@ public sealed class MetaResearchAgent
 
         var gesucht = akademie
             ? guides.Select(g => (g.Slug, Traeger: g.Traeger.Select(u => u.Key).ToList(), Board: g.Final.Select(u => u.Key).ToHashSet())).ToList()
-            : store.Plan.Comps.Concat(store.Standard.Comps).Where(c => c.Quelle is not null && fest.Contains(c.Quelle)).DistinctBy(c => c.Quelle)
+            : store.AlterPlan.Comps.Concat(store.Standard.Comps).Where(c => c.Quelle is not null && fest.Contains(c.Quelle)).DistinctBy(c => c.Quelle)
                 .Select(c => (Slug: c.Quelle!, Traeger: c.Items.Select(k => k.Unit.Bild).ToList(), Board: c.Board.Select(u => u.Bild).ToHashSet())).ToList();
         var passend = slugs.Where(s => gesucht.Any(g => g.Traeger.Contains(s.Split('-')[^1])));
         slugs = (akademie ? passend : slugs.Take(Anzahl).Concat(passend)).Distinct().Take(16).ToList();
@@ -864,13 +1002,13 @@ public sealed class MetaResearchAgent
         var bilder = rawComps.SelectMany(r => r.Hex.Select(h => h.Bild)).Concat(guides.SelectMany(g => g.Frueh.Select(u => u.Key).Concat(g.Spaet))).Select(k => k + ".webp").Concat(rawComps.SelectMany(r => r.ImgUrls.Keys)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (rawComps.Count < 3) throw new CoachException("Zu wenige Comp-Seiten geladen.", "Too few comp pages loaded.");
 
-        var patch = akademie && stand.Length > 0 ? stand : rawComps.FirstOrDefault(r => !string.IsNullOrEmpty(r.Patch))?.Patch ?? store.Plan.Patch;
+        var patch = akademie && stand.Length > 0 ? stand : rawComps.FirstOrDefault(r => !string.IsNullOrEmpty(r.Patch))?.Patch ?? store.AlterPlan.Patch;
         reportProgress(Lang.T($"KI-Agent ({provider.Short()}) erstellt Spielpläne für Patch {patch}…", $"AI Agent ({provider.Short()}) building plans for Patch {patch}…", lang));
 
         var overview = string.Join("\n", rawComps.Select((r, idx) =>
             $"[{idx}] slug={r.Slug} | {r.Title} | avg={(r.Avg.Length > 0 ? r.Avg : "unbekannt")}{r.Zusatz} | Board: {string.Join(", ", r.Board)} | Hex: {string.Join(", ", r.Hex.Select(h => $"{h.Name}(r{h.Row}c{h.Col},{h.Rolle},{h.Kosten} Kosten,{h.Sterne ?? 2} Sterne)"))} | Items: {string.Join(" | ", r.Kits.Select(k => $"{k.Unit.Name}:{string.Join("+", k.Items.Select(i => i.Name))}"))}"));
 
-        var items = KnownItems(rawComps.SelectMany(r => r.Kits), store.Plan);
+        var items = KnownItems(rawComps.SelectMany(r => r.Kits), store.AlterPlan);
         var sysPrompt = BuildMetaPrompt(patch, store.Wissen, rang, items.Values.Select(i => i.Name).Order(StringComparer.Ordinal), quelle, rawComps.Where(r => r.Quelle is not null && fest.Contains(r.Quelle)).Select(r => r.Slug).ToList(), Freischalt.BlockFuer(patch, store));
 
         var answer = await _coach.RunTextPromptAsync(provider, model, apiKey, sysPrompt, $"Top-Comps Patch {patch}:\n{overview}", 600, ct);
@@ -903,7 +1041,7 @@ public sealed class MetaResearchAgent
         catch (JsonException) { throw CoachException.Unreadable(answer); }
         if (comps.Count == 0)
             throw new CoachException("Antwort passt zu keiner geladenen Comp, alter Plan bleibt.", "The answer matches none of the loaded comps, keeping the old plan.");
-        return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), Akademie.MitFesten(comps, fest, store.Plan, store.Standard), Quelle: quelle);
+        return new Plan(patch, DateTime.Now.ToString("dd.MM.yyyy"), Akademie.MitFesten(comps, fest, store.AlterPlan, store.Standard), Quelle: quelle);
     }
 
     private static async Task<string> LadeAsync(string url, CancellationToken ct)
@@ -934,10 +1072,10 @@ public sealed class MetaResearchAgent
 
     public static List<Comp> BaueAkademie(string json, string html, DataStore store, IReadOnlyCollection<string> fest)
     {
-        var champions = store.AllUnits.ToDictionary(u => u.Bild, u => new Champion(u.Name, u.Kosten, ""));
+        var champions = store.AlteUnits.ToDictionary(u => u.Bild, u => new Champion(u.Name, u.Kosten, ""));
         var roh = Akademie.Waehle(Akademie.Lies(html, champions.Keys.ToHashSet()).Comps, fest, Anzahl).Select(g => AusAkademie(g, champions, store.Items, null)).ToList();
         using var doc = JsonDocument.Parse(json);
-        return Akademie.MitFesten(BuildComps(doc.RootElement, roh, champions.ToDictionary(c => c.Key, c => c.Value.Kosten), store.LoadChampionIds(), KnownItems(roh.SelectMany(r => r.Kits), store.Plan), fest), fest, store.Plan, store.Standard);
+        return Akademie.MitFesten(BuildComps(doc.RootElement, roh, champions.ToDictionary(c => c.Key, c => c.Value.Kosten), store.LoadChampionIds(), KnownItems(roh.SelectMany(r => r.Kits), store.AlterPlan), fest), fest, store.AlterPlan, store.Standard);
     }
 
     private static Dictionary<string, ItemInfo> KnownItems(IEnumerable<Kit> kits, Plan? plan)

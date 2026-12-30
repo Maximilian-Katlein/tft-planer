@@ -241,7 +241,7 @@ struct PartienSeite: View {
         var t = [f.string(from: p.beginn), L("bis \(p.runde.text)", "until \(p.runde.text)", s)]
         if let l = p.level { t.append("Level \(l)") }
         t.append("\(p.minuten) min")
-        if let c = p.coaches, c.contains(CoachStil.sologesang.rawValue) { t.append("Coach " + c.compactMap { CoachStil(rawValue: $0)?.titel }.joined(separator: " + ")) }
+        if let c = p.coaches, c.contains(where: { $0 != CoachStil.normal.rawValue }) { t.append("Coach " + c.compactMap { CoachStil(rawValue: $0)?.titel }.joined(separator: " + ")) }
         return t.joined(separator: "  ·  ")
     }
 

@@ -39,6 +39,9 @@
   "akali_truedamage": [
    "True Damage"
   ],
+  "akalikda": [
+   "K/DA"
+  ],
   "alistar": [],
   "alune": [
    "Heartsteel",
@@ -390,6 +393,7 @@
  "rollen": {
   "ahri": "magie",
   "akali_truedamage": "nahap",
+  "akalikda": "nahad",
   "alistar": "tank",
   "alune": "magie",
   "amumu": "tank",
@@ -481,5 +485,34 @@
   "zeri": "schuss",
   "ziggs": "magie",
   "zoe": "magie"
- }
+ },
+ "einzeln": {
+  "8-Bit": "missfortune",
+  "Beat Master": "rell",
+  "Boy Band": "rakan",
+  "Composer": "malzahar",
+  "Country": "alistar",
+  "Disco": "nunu",
+  "Emo": "amumu",
+  "Freestyle": "akali_truedamage",
+  "Goth": "zeri",
+  "Hype Man": "teemo",
+  "Indie": "seraphine",
+  "Mariachi": "nidalee",
+  "Melodic Heart": "gwen",
+  "One Monster Band": "baronnashor",
+  "Producer": "sona",
+  "Record Mogul": "drmundo",
+  "Rising Star": "seraphine",
+  "Superstar": "seraphine",
+  "Synthwave": "garen",
+  "Tango": "twistedfate",
+  "Windblessed": "janna"
+ },
+ "sterne": [
+  "K/DA"
+ ],
+ "zufaellig": [
+  "Collab"
+ ]
 }

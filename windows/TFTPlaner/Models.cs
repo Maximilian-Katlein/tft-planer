@@ -437,6 +437,7 @@ public sealed record LiveRat(
     public IReadOnlyCollection<string>? ShopVorher { get; init; }
     public StartUrteil? Start { get; init; }
     public IReadOnlyList<string> Ablauf { get; init; } = [];
+    public EngineAnsicht? Rechnung { get; init; }
 
     public string? StandKurz
     {
@@ -692,11 +693,16 @@ public static class HudFeld
 
     public static int? Level(string text) => LevelRegex.Match(text) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
 
+    private static readonly Regex GoldToken = new(@"^[^0-9%/]{0,3}([0-9]{1,3})$", RegexOptions.Compiled);
+
+    public static string? GoldZiffern(string text) =>
+        GoldToken.Match(text) is { Success: true } m && int.Parse(m.Groups[1].Value) <= 250 ? m.Groups[1].Value : null;
+
     public static int? Gold(string text)
     {
         var werte = text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(t => t is "O" or "o" or "()" ? "0" : t)
-            .Where(t => t.Length <= 3 && t.All(char.IsAsciiDigit)).ToList();
+            .Select(GoldZiffern).OfType<string>().ToList();
         return werte.Count == 0 ? null : int.Parse(werte.GroupBy(t => t).OrderByDescending(g => g.Count()).First().Key);
     }
 }
@@ -704,6 +710,14 @@ public static class HudFeld
 public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
 {
     public List<string> ShopAlle { get; init; } = [];
+
+    public IReadOnlyList<string?>? Plaetze { get; init; }
+
+    public int? Xp { get; init; }
+
+    public bool Equals(HudStand? b) => b is not null && Level == b.Level && Gold == b.Gold && Equals(ShopNamen, b.ShopNamen) && Equals(ShopAlle, b.ShopAlle);
+
+    public override int GetHashCode() => HashCode.Combine(Level, Gold, ShopNamen, ShopAlle);
 
     public bool Vollstaendig => Level is not null && Gold is not null;
 
@@ -733,7 +747,7 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
     }
 }
 
-public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false, double Hoehe = 0)
+public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false, double Hoehe = 0, double Breite = 0)
 {
     public bool InGoldField => X is >= 0.38 and <= 0.56 && Y is >= 0.18 and <= 0.5;
 }
@@ -742,6 +756,10 @@ public static class ShopAbgleich
 {
     private static readonly Regex LevelRegex = new(@"(?i)(?:lvl?|level|stufe)\.?\s*([1-9]|10)(?:$|[^0-9])", RegexOptions.Compiled);
     private static readonly Regex GoldRegex = new(@"^([0-9]{1,3})g?$", RegexOptions.Compiled);
+    private static readonly Regex XpRegex = new(@"([0-9]{1,2}) ?/ ?([0-9]{1,2})", RegexOptions.Compiled);
+    private static readonly Regex ZifferFolge = new(@"^[0-9]{3,6}$", RegexOptions.Compiled);
+    private static readonly Regex MarkenWort = new(@"(?i)^l?v[l1i|]", RegexOptions.Compiled);
+    private const double XpFeld = .3;
 
     public static HudStand RecognizeHud(IEnumerable<string> lines, DataStore store) =>
         RecognizeHud(lines.Select(l => new HudZeile(l)).ToList(), store);
@@ -751,8 +769,8 @@ public static class ShopAbgleich
 
     public static HudStand RecognizeHud(IReadOnlyList<HudZeile> lines, DataStore store)
     {
-        int? level = null;
-        int? gold = lines.Where(l => l.InGoldField).Select(l => GoldNumber(l.Text)).FirstOrDefault(g => g is not null);
+        int? level = lines.Where(l => !l.NurPosition).Select(l => LevelRegex.Match(l.Text.Trim())).Where(m => m.Success).Select(m => (int?)int.Parse(m.Groups[1].Value)).FirstOrDefault();
+        int? gold = lines.Where(l => l.InGoldField).Select(l => HudFeld.GoldZiffern(l.Text.Trim()) is { } z ? GoldNumber(z) : GoldNumber(l.Text)).FirstOrDefault(g => g is not null);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var shop = new List<string>();
 
@@ -760,14 +778,88 @@ public static class ShopAbgleich
         {
             var line = raw.Text.Trim();
             if (string.IsNullOrEmpty(line)) continue;
-            if (level is null && LevelRegex.Match(line) is { Success: true } lm && int.TryParse(lm.Groups[1].Value, out int l)) level = l;
-            if (gold is null && GoldNumber(line) is int g && (g == 0 || g >= 6)) gold = g;
+            if (gold is null && GoldNumber(line) is int g && (g == 0 || g >= 6) && !AusXpFeld(raw, lines, level)) gold = g;
 
             foreach (var name in NamesIn(line, t => store.FindUnit(t)?.Name))
                 if (seen.Add(store.FindUnit(name)!.Bild)) shop.Add(name);
         }
-        return new HudStand(level, gold, shop);
+        return new HudStand(level, gold, shop) { Xp = level is int lv ? XpStand(lines, lv) : null };
     }
+
+    public static string?[] Plaetze(IEnumerable<HudZeile> woerter, double breite, double hoehe, Func<string, string?> bekannt)
+    {
+        double w = breite / 0.84, h = hoehe / 0.26, k = Math.Min(w / 1920, h / 1080), links = (w - 1920 * k) / 2 + 486 * k;
+        var plaetze = new string?[5];
+        foreach (var gruppe in woerter.Where(z => z.X is not null).GroupBy(z => (int)Math.Floor(((0.08 + 0.84 * (0.19 + 0.66 * z.X!.Value)) * w - links) / (201 * k))))
+            if (gruppe.Key is >= 0 and < 5)
+                plaetze[gruppe.Key] = NamesIn(string.Join(" ", gruppe.OrderBy(z => z.X).Select(z => z.Text)), bekannt).FirstOrDefault();
+        return plaetze;
+    }
+
+    public static int? XpStand(IReadOnlyList<HudZeile> lines, int level)
+    {
+        if (level < 2 || level >= Engine.XpBedarf.Length) return null;
+        int voll = Engine.XpBedarf[level];
+        var marke = lines.FirstOrDefault(l => LevelRegex.IsMatch(l.Text));
+        foreach (var z in lines)
+        {
+            if (z.X < marke?.X) continue;
+            foreach (Match m in XpRegex.Matches(z.Text))
+                if (XpWert(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), voll) is int stand) return stand;
+        }
+        foreach (var z in lines)
+            if (!(Ort(z, lines) >= XpFeld) && OhneStrich(z.Text.Trim(), voll) is int stand) return stand;
+        return null;
+    }
+
+    private static int? XpWert(int ist, int soll, int voll) =>
+        soll >= Math.Max(2, voll - 8) && soll <= voll && ist < soll ? Math.Min(ist + voll - soll, voll - 1) : null;
+
+    private static int? OhneStrich(string text, int voll)
+    {
+        if (!ZifferFolge.IsMatch(text)) return null;
+        for (int soll = voll; soll >= Math.Max(2, voll - 8); soll--)
+        {
+            var ende = "1" + soll;
+            if (text.EndsWith(ende, StringComparison.Ordinal) && text.Length - ende.Length is 1 or 2 && XpWert(int.Parse(text[..^ende.Length]), soll, voll) is int stand) return stand;
+        }
+        return null;
+    }
+
+    private static double? Ort(HudZeile z, IReadOnlyList<HudZeile> lines) =>
+        z.X ?? lines.FirstOrDefault(w => w.X is not null && w.Text == z.Text)?.X;
+
+    private static bool AusXpFeld(HudZeile z, IReadOnlyList<HudZeile> lines, int? level) =>
+        Ort(z, lines) < XpFeld || level is int l && l >= 2 && l < Engine.XpBedarf.Length && OhneStrich(z.Text.Trim(), Engine.XpBedarf[l]) is not null;
+
+    public static (int? Level, int? Gold, int? Xp) Leiste(IReadOnlyList<HudZeile> lines, int? bekannt = null)
+    {
+        var level = lines.Where(l => !l.NurPosition).Select(l => HudFeld.Level(l.Text)).FirstOrDefault(l => l is not null);
+        var gold = lines.Where(l => l.X is >= .44 and <= .56).OrderBy(l => l.X).Select(l => HudFeld.GoldZiffern(l.Text.Trim())).FirstOrDefault(g => g is not null);
+        return (level, gold is null ? null : int.Parse(gold), (level ?? bekannt) is int stufe ? XpStand(lines, stufe) : null);
+    }
+
+    public static NormRect LeistenFeld(IReadOnlyList<HudZeile> lines)
+    {
+        var marke = lines.FirstOrDefault(l => l is { X: not null, Y: not null, Hoehe: > 0 } && l.X < XpFeld && MarkenWort.IsMatch(l.Text));
+        double mitte = marke?.Y ?? .345, hoch = marke?.Hoehe ?? .07, oben = Math.Max(0, mitte - 1.1 * hoch);
+        return new NormRect(0, oben, .62, Math.Min(1 - oben, 2.2 * hoch));
+    }
+
+    public static (double X, double Y)? XpOrt(IReadOnlyList<HudZeile> zeilen) =>
+        zeilen.FirstOrDefault(l => l is { X: not null, Y: not null } && XpRegex.IsMatch(l.Text)) is { X: double x, Y: double y } ? (x, y) : null;
+
+    public static NormRect? GoldFeld(IReadOnlyList<HudZeile> leiste)
+    {
+        if (leiste.FirstOrDefault(l => l is { X: not null, Y: not null, Hoehe: > 0 } && XpRegex.IsMatch(l.Text)) is not { X: double x, Y: double y, Hoehe: var h }) return null;
+        double links = Math.Min(x + .327, .96), oben = Math.Max(0, y - h);
+        return new NormRect(links, oben, .04, Math.Min(1 - oben, 2.2 * h));
+    }
+
+    public static List<HudZeile> ImStreifen(IEnumerable<HudZeile> lines, NormRect feld) => lines.Select(l => l with
+    {
+        X = l.X is double x ? feld.X + x * feld.W : null, Y = l.Y is double y ? feld.Y + y * feld.H : null, Hoehe = l.Hoehe * feld.H
+    }).ToList();
 
     public static List<string> NamesIn(string line, Func<string, string?> known)
     {
@@ -835,16 +927,24 @@ public sealed class DataStore
     private sealed record Snapshot(Plan Plan, List<UnitInfo> AllUnits, Dictionary<string, UnitInfo> ByKey);
 
     private volatile Snapshot _snapshot = null!;
+    private readonly Lazy<Snapshot?> _alle;
+    private volatile bool _engine;
+    private Snapshot Aktiv => _engine && _alle.Value is { } a ? a : _snapshot;
     private readonly Lazy<HashSet<string>> _champions;
     private readonly Lazy<ItemLeser> _itemLeser;
 
     public string? ChampionKey(string name) => TextUtil.Key(name) is { Length: > 1 } k && _champions.Value.Contains(k) ? k : null;
 
-    public Plan Plan => _snapshot.Plan;
+    public Plan Plan => Aktiv.Plan;
+    public Plan AlterPlan => _snapshot.Plan;
+    public Plan? AlleComps => _alle.Value?.Plan;
+    public Plan PlanFuer(CoachStil stil) => stil == CoachStil.Engine && AlleComps is { } a ? a : AlterPlan;
+    public void Waehle(CoachStil stil) => _engine = stil == CoachStil.Engine;
     public Plan Standard { get; }
     public bool PlanErneuert { get; private set; }
     public string AlterPlanPath => Path.Combine(UserDataDir, "comps.alt.json");
-    public List<UnitInfo> AllUnits => _snapshot.AllUnits;
+    public List<UnitInfo> AllUnits => Aktiv.AllUnits;
+    public List<UnitInfo> AlteUnits => _snapshot.AllUnits;
     public WissensBasis Wissen { get; }
     private readonly (string Patch, IReadOnlyDictionary<string, Freischaltung> Regeln) _frei;
     private static readonly IReadOnlyDictionary<string, Freischaltung> KeineFreischaltung = new Dictionary<string, Freischaltung>();
@@ -856,6 +956,8 @@ public sealed class DataStore
     public StrategieBasis Strategie { get; }
     private readonly Dictionary<string, string> _nachName;
     public ItemLeser ItemLeser => _itemLeser.Value;
+    private readonly Lazy<TraitLeser> _traitLeser;
+    public TraitLeser TraitLeser => _traitLeser.Value;
     public string ResourcesDir { get; }
     public string UserDataDir { get; }
     public string UserCompsPath => Path.Combine(UserDataDir, "comps.json");
@@ -865,6 +967,7 @@ public sealed class DataStore
     {
         ResourcesDir = resourcesDir;
         _champions = new(() => LoadChampionIds().Keys.Append("akali").ToHashSet(StringComparer.OrdinalIgnoreCase));
+        _alle = new(LadeAlle);
         Wissen = WissensBasis.Load(resourcesDir);
         _stile = Enum.GetValues<CoachStil>().ToDictionary(s => s, s => StilWissen.Load(resourcesDir, s)?.Auf(Wissen) ?? Wissen);
         Items = ItemBuch.Load(resourcesDir);
@@ -873,6 +976,7 @@ public sealed class DataStore
         _frei = Freischalt.Lade(resourcesDir);
         Traits = TraitBuch.Lade(resourcesDir);
         _itemLeser = new(() => new ItemLeser(Items, ImagePath));
+        _traitLeser = new(() => new TraitLeser(resourcesDir));
         UserDataDir = userDataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFT-Planer");
         var bundlePath = Path.Combine(ResourcesDir, "comps.json");
         Standard = JsonSerializer.Deserialize<Plan>(File.ReadAllText(bundlePath)) ?? throw new InvalidOperationException($"Failed to parse {bundlePath}");
@@ -897,7 +1001,21 @@ public sealed class DataStore
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         if (loaded is null || !loaded.Usable) loaded = Standard;
+        _snapshot = Aufbauen(loaded);
+    }
 
+    private Snapshot? LadeAlle()
+    {
+        try
+        {
+            var plan = JsonSerializer.Deserialize<Plan>(File.ReadAllText(Path.Combine(ResourcesDir, "comps_alle.json")));
+            return plan is { Usable: true } ? Aufbauen(plan) : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static Snapshot Aufbauen(Plan loaded)
+    {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var units = new List<UnitInfo>();
         foreach (var c in loaded.Comps)
@@ -909,7 +1027,7 @@ public sealed class DataStore
             map[u.Bild] = u;
             map[TextUtil.Normalize(u.Name)] = u;
         }
-        _snapshot = new Snapshot(loaded, units, map);
+        return new Snapshot(loaded, units, map);
     }
 
     public void SaveUserPlan(Plan newPlan)
@@ -947,7 +1065,7 @@ public sealed class DataStore
 
     public UnitInfo? FindUnit(string name)
     {
-        var byKey = _snapshot.ByKey;
+        var byKey = Aktiv.ByKey;
         var norm = TextUtil.Normalize(name);
         if (byKey.TryGetValue(norm, out var u)) return u;
         var compact = norm.Replace(" ", "");
@@ -1028,6 +1146,8 @@ public sealed class AppSettings
     public NormRect? BoardBezug { get; set; }
     public bool? RegionManuell { get; set; }
     public Wechsel? Wechsel { get; set; }
+    public string? EngineComp { get; set; }
+    public Wechsel? EngineWechsel { get; set; }
     [JsonIgnore]
     public string ApiKey { get; set; } = "";
     public string? ApiKeyProtected { get; set; }

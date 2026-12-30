@@ -4,7 +4,10 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4);
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4, string? Xp = null, int Hp = 74)
+{
+    public string? XpText => Xp ?? (Level >= 2 && Level < Engine.XpBedarf.Length ? $"{Math.Min(8, Engine.XpBedarf[Level] - 2)}/{Engine.XpBedarf[Level]}" : null);
+}
 
 public static class Zeichner
 {
@@ -18,6 +21,53 @@ public static class Zeichner
         return new Bitmap(bmp);
     }
 
+    private static readonly string[] Mitspieler = ["Nordlicht", "Kupfer", "Wolke", "Ahorn", "Basalt", "Fjord", "Quarz"];
+    private static readonly int[] FremdeHp = [92, 81, 66, 58, 42, 9, 0];
+
+    private static void Spielerliste(Graphics g, int hp, string schriftart)
+    {
+        using var kasten = new SolidBrush(Color.FromArgb(18, 20, 30));
+        using var schild = new SolidBrush(Color.FromArgb(215, 72, 62, 66));
+        using var rand = new Pen(Color.FromArgb(140, 118, 70), 2);
+        using var zahl = new SolidBrush(Color.FromArgb(236, 230, 214));
+        using var bild = new SolidBrush(Color.FromArgb(150, 176, 204));
+        using var mitte = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        using var rechts = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
+        using var gross = new Font(schriftart, 24, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var klein = new Font(schriftart, 14, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var name = new Font("Segoe UI", 16, FontStyle.Bold, GraphicsUnit.Pixel);
+
+        void Kreis(float x, float y, float r, Brush fuellung)
+        {
+            g.FillEllipse(fuellung, x - r, y - r, r * 2, r * 2);
+            g.DrawEllipse(rand, x - r, y - r, r * 2, r * 2);
+        }
+
+        int eigene = FremdeHp.Count(h => h > hp);
+        for (int i = 0, fremd = 0; i <= FremdeHp.Length; i++)
+        {
+            float y = (184 + 75.6f * i) * 1.08f, x = 1880, r = 27;
+            if (i == eigene)
+            {
+                (x, r) = (1868, 34);
+                g.FillRectangle(kasten, 1778, y - 19, 66, 38);
+                g.DrawRectangle(rand, 1778, y - 19, 66, 38);
+                g.DrawString($"{hp}", gross, zahl, 1801, y, mitte);
+            }
+            else
+            {
+                g.FillRectangle(schild, 1700, y - 15, 126, 30);
+                g.DrawString(Mitspieler[fremd], name, Brushes.White, 1812, y, rechts);
+                g.FillRectangle(kasten, 1824, y - 11, 34, 22);
+                g.DrawRectangle(rand, 1824, y - 11, 34, 22);
+                g.DrawString($"{FremdeHp[fremd++]}", klein, zahl, 1839, y, mitte);
+            }
+            Kreis(x, y, r, bild);
+            Kreis(x + r - 5, y + r - 4, 11, kasten);
+            g.DrawString($"{9 - i % 3}", klein, zahl, x + r - 5, y + r - 4, mitte);
+        }
+    }
+
     public static Bitmap Zeichne(DataStore store, Szene s, int breite, int hoehe)
     {
         var bmp = new Bitmap(breite, hoehe);
@@ -28,9 +78,9 @@ public static class Zeichner
         g.ScaleTransform(breite / 1920f, hoehe / 1080f);
         using (var grund = new LinearGradientBrush(new Rectangle(0, 0, 1920, 1080), Color.FromArgb(52, 66, 104), Color.FromArgb(30, 33, 62), 90f)) g.FillRectangle(grund, 0, 0, 1920, 1080);
 
-        void Text(string t, float x, float y, float px, Color farbe, bool mitte = false, string schriftart = "Segoe UI")
+        void Text(string t, float x, float y, float px, Color farbe, bool mitte = false, string schriftart = "Segoe UI", FontStyle stil = FontStyle.Bold)
         {
-            using var schrift = new Font(schriftart, px, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var schrift = new Font(schriftart, px, stil, GraphicsUnit.Pixel);
             using var pinsel = new SolidBrush(farbe);
             using var format = new StringFormat { Alignment = mitte ? StringAlignment.Center : StringAlignment.Near, LineAlignment = StringAlignment.Center };
             g.DrawString(t, schrift, pinsel, x, y, format);
@@ -109,6 +159,8 @@ public static class Zeichner
             }
         }
 
+        Spielerliste(g, s.Hp, s.Schrift);
+
         if (s.Augments is { } augments)
         {
             using var decke = new SolidBrush(Color.FromArgb(150, 10, 12, 24));
@@ -146,7 +198,12 @@ public static class Zeichner
             g.FillEllipse(symbol, 747, 16, 8, 8);
             g.FillRectangle(symbol, 746, 25, 10, 9);
             g.FillRectangle(symbol, 741, 34, 19, 4);
-            g.FillEllipse(symbol, 926, 900, 17, 13);
+        }
+        using (var muenze = new SolidBrush(Color.FromArgb(204, 174, 116)))
+        using (var kerbe = new SolidBrush(Color.FromArgb(18, 32, 34)))
+        {
+            g.FillEllipse(muenze, 927, 900, 16, 16);
+            g.FillEllipse(kerbe, 930, 908, 8, 4);
         }
         string[] farben = ["#7E1022", "#F2B21E", "#2A3A3C", "#8FA9AE", "#2A3A3C", "#2A3A3C", "#8FA9AE"];
         for (int i = 0; i < farben.Length; i++)
@@ -158,7 +215,7 @@ public static class Zeichner
         Text(s.Runde, 766, 28, 22, creme, schriftart: s.Schrift);
         Text("27", 1134, 28, 22, creme, schriftart: s.Schrift);
         Text($"Lvl. {s.Level}", 274, 903, 24, creme, schriftart: s.Schrift);
-        Text("8/36", 404, 903, 18, Color.FromArgb(190, 205, 205));
+        if (s.XpText is { } xp) Text(xp, 420, 903, 20, Color.FromArgb(214, 224, 224), true, s.Schrift, FontStyle.Regular);
         Text($"{s.Gold}", 947, 908, 25, creme, schriftart: s.Schrift);
         using (var schild = new SolidBrush(Color.FromArgb(30, 26, 30)))
             g.FillPolygon(schild, new PointF[] { new(1100, 874), new(1164, 874), new(1181, 891), new(1164, 908), new(1100, 908) });

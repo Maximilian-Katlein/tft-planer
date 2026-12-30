@@ -29,6 +29,24 @@ struct Serie: Hashable {
     }
 }
 
+struct SerieGedaechtnis {
+    private var letzte: (serie: Serie, zeit: Int)?
+    private var anwaerter: (serie: Serie, mal: Int)?
+
+    mutating func gilt(_ neu: Serie, _ runde: Runde?) -> Bool {
+        guard let runde else { return true }
+        let jetzt = runde.stage < 2 ? runde.round : 4 + (runde.stage - 2) * 7 + runde.round
+        let grenze = letzte.map { l in (l.serie.flamme == neu.flamme ? l.serie.zahl : 0) + max(0, jetzt - l.zeit) + 1 } ?? jetzt
+        if neu.flamme != .keine, neu.zahl > min(grenze, jetzt) {
+            anwaerter = (neu, anwaerter?.serie == neu ? anwaerter!.mal + 1 : 1)
+            guard neu.zahl <= jetzt, anwaerter!.mal >= 4 else { return false }
+        }
+        anwaerter = nil
+        letzte = (neu, jetzt)
+        return true
+    }
+}
+
 struct FlammenOrt: Hashable {
     let flamme: Flamme
     let zahl: CGRect

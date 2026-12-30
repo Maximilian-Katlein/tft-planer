@@ -411,7 +411,11 @@ struct OverlayFenster: View {
             liste: z.einkaufsliste,
             augmentWahl: z.augmentWahl,
             augment: z.augmentDieserRunde,
-            brett: z.brettLage
+            brett: z.brettLage,
+            engine: z.mitEngine,
+            engineFehlt: z.engineFehlt,
+            kiFehler: z.engineKiFehler != nil,
+            richtungWahl: { z.waehleRichtung($0) }
         )
     }
 
@@ -449,6 +453,7 @@ struct OverlayFenster: View {
             }
         }
         .onPreferenceChange(InhaltHoehe.self) { h in MainActor.assumeIsolated { z.passeHoeheAn(teil, h) } }
+        .onPreferenceChange(KlickFlaechen.self) { f in MainActor.assumeIsolated { z.merkeKlickFlaechen(teil, f) } }
         .environment(\.overlayStil, OverlayStil(deckkraft: z.deckkraft))
     }
 }
@@ -510,6 +515,11 @@ struct KontoUndMetaSheet: View {
                         }
                     }
 
+                    if z.mitEngine {
+                        Text(L("Ohne KI funktioniert der Engine-Coach vollständig, nur Verkaufsmarker und Trägernamen fehlen.", "Without AI the engine coach works fully, only sell markers and carrier names are missing.", s))
+                            .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+
                     if z.anbieter == .api {
                         SecureField(L("Anthropic (sk-ant-…), Gemini (AIza…) oder OpenAI (sk-…) Key", "Anthropic (sk-ant-…), Gemini (AIza…) or OpenAI (sk-…) key", s), text: $z.apiKey)
                             .textFieldStyle(.roundedBorder)
@@ -549,7 +559,7 @@ struct KontoUndMetaSheet: View {
             Spacer()
         }
         .padding(22)
-        .frame(width: 560, height: 430)
+        .frame(width: 560, height: z.mitEngine ? 466 : 430)
         .foregroundStyle(tinte)
         .background(Color.white)
         .environment(\.colorScheme, .light)
@@ -577,6 +587,33 @@ struct Hauptfenster: View {
 
 struct CompsSeite: View {
     @ObservedObject var z: Zustand
+    @State private var suche = ""
+    @ViewBuilder private func compZeile(_ i: Int) -> some View {
+        let s = z.sprache, c = Daten.plan.comps[i].fuer(s)
+        HStack(spacing: 2) {
+            Button { z.waehle(i) } label: {
+                HStack {
+                    if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
+                    VStack(alignment: .leading) {
+                        Text(c.name).font(.system(size: 15, weight: .semibold))
+                        Text("\(z.mitEngine ? CompListe.stufe(c).map { L("Stufe \($0), ", "Tier \($0), ", s) } ?? "" : "")\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt(fuer: z.rang).replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
+                    }
+                    Spacer()
+                }
+                .padding(8).contentShape(Rectangle())
+                .background(z.compIndex == i ? Color(red: 0.87, green: 0.92, blue: 1) : .clear)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }.buttonStyle(.plain)
+            if !z.mitEngine, let q = c.quelle {
+                let fest = z.festeComps.contains(q)
+                Button { z.schalteFest(c) } label: {
+                    Image(systemName: fest ? "pin.fill" : "pin").font(.system(size: 13)).foregroundStyle(fest ? Color.accentColor : .secondary).padding(7).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .help(fest ? L("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", s) : L("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", s))
+            }
+        }
+    }
+
     var body: some View {
         let s = z.sprache
         let comp = z.comp.fuer(s)
@@ -598,33 +635,18 @@ struct CompsSeite: View {
                     Spacer()
                     Picker("", selection: $z.coachStil) { ForEach(CoachStil.allCases) { Text($0.titel).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 }.help(z.coachStil.hinweis(s)).padding(.bottom, 8)
-                ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in
-                    let c = Daten.plan.comps[i].fuer(s)
-                    HStack(spacing: 2) {
-                    Button { z.waehle(i) } label: {
-                        HStack {
-                            if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
-                            VStack(alignment: .leading) {
-                                Text(c.name).font(.system(size: 15, weight: .semibold))
-                                Text("\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt(fuer: z.rang).replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
-                            }
-                            Spacer()
+                if z.mitEngine {
+                    TextField(L("Comp suchen", "Search comps", s), text: $suche).textFieldStyle(.roundedBorder).font(.system(size: 13))
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(CompListe.engine(Daten.plan, rang: z.rang, suche: suche), id: \.self) { i in compZeile(i) }
                         }
-                        .padding(8).contentShape(Rectangle())
-                        .background(z.compIndex == i ? Color(red: 0.87, green: 0.92, blue: 1) : .clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }.buttonStyle(.plain)
-                    if let q = c.quelle {
-                        let fest = z.festeComps.contains(q)
-                        Button { z.schalteFest(c) } label: {
-                            Image(systemName: fest ? "pin.fill" : "pin").font(.system(size: 13)).foregroundStyle(fest ? Color.accentColor : .secondary).padding(7).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                            .help(fest ? L("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", s) : L("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", s))
                     }
-                    }
+                } else {
+                    ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in compZeile(i) }
                 }
                 Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 10)
-                Spacer()
+                if !z.mitEngine { Spacer() }
                 Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)

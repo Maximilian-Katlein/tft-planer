@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
+using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
 using FontFamily = System.Windows.Media.FontFamily;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
@@ -40,7 +41,7 @@ public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Schloss = "\uE785", Uhr = "\uE916", Minus = "\uE738",
-        Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2";
+        Zu = "\uE72E", Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -83,7 +84,7 @@ public static class Anweisung
                 AblaufArt.Kaufen => (Wagen, stil.Gruen),
                 AblaufArt.Stellen => (Brett, stil.Gruen),
                 AblaufArt.Rollen => (Rollen, new SolidColorBrush(LiveAktion.Rollen.Color())),
-                AblaufArt.Level => (Hoch, new SolidColorBrush(LiveAktion.Leveln.Color())),
+                AblaufArt.Level or AblaufArt.Xp => (Hoch, new SolidColorBrush(LiveAktion.Leveln.Color())),
                 AblaufArt.Sparen => (Geld, stil.Grau),
                 AblaufArt.Verkaufen => (Minus, stil.Rot),
                 AblaufArt.Scouten => (Blick, stil.Violett),
@@ -147,6 +148,45 @@ public static class Anweisung
         return reihe;
     }
 
+    private static Button Richtung(AppState state, EngineRichtung r, double f, OverlayStil stil)
+    {
+        var zeile = new DockPanel { LastChildFill = true };
+        if (r.Carry is { } u)
+        {
+            var bild = Kachel.Portraet(state, u, 28 * f);
+            bild.Margin = new Thickness(0, 0, 7 * f, 0);
+            DockPanel.SetDock(bild, Dock.Left);
+            zeile.Children.Add(bild);
+        }
+        void Rechts(TextBlock t)
+        {
+            t.Margin = new Thickness(8 * f, 0, 0, 0);
+            DockPanel.SetDock(t, Dock.Right);
+            zeile.Children.Add(t);
+        }
+        if (r.Fest) Rechts(Zeichen(Zu, 12 * f, stil.Text));
+        if (r.Anteil >= .1) Rechts(Wort($"{Math.Round(r.Anteil * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture)} %", 12.5 * f, FontWeights.SemiBold, stil.Zweit));
+        var name = Wort(r.Name, 13.5 * f, FontWeights.Bold, stil.Text);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        var balken = new Grid { Height = 3 * f, Margin = new Thickness(0, 3 * f, 0, 0) };
+        balken.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(r.Anteil, 0, 1), GridUnitType.Star) });
+        balken.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - Math.Clamp(r.Anteil, 0, 1), GridUnitType.Star) });
+        balken.Children.Add(new Border { Background = stil.Schrift(stil.Blau), CornerRadius = new CornerRadius(1.5 * f) });
+        var mitte = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        mitte.Children.Add(name);
+        mitte.Children.Add(balken);
+        zeile.Children.Add(mitte);
+        var knopf = Kachel.Knopf(zeile, stil.Hell ? Brushes.Transparent : r.Fest ? Kachel.Gewaehlt : null, 6, () => state.WaehleRichtung(r.Index));
+        knopf.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        knopf.Padding = new Thickness(4 * f, 3 * f, 6 * f, 3 * f);
+        knopf.Margin = new Thickness(0, 0, 0, 3 * f);
+        knopf.ToolTip = !r.Fest ? Lang.T("Klick legt fest", "Click to lock", state.Language)
+            : state.CompSuche ? Lang.T("Klick löst", "Click to release", state.Language)
+            : Lang.T("Comp-Suche ist aus", "Comp search is off", state.Language);
+        System.Windows.Automation.AutomationProperties.SetName(knopf, r.Name);
+        return knopf;
+    }
+
     public static UIElement Karte(AppState state, double breite, double f, OverlayStil stil)
     {
         var lang = state.Language;
@@ -159,6 +199,7 @@ public static class Anweisung
         IReadOnlyList<UnitInfo> treffer = start?.Kaeufe ?? state.ShopTreffer;
         var hud = state.OcrStand;
         bool pivot = rat?.Pivot.Empfohlen == true;
+        var ansicht = state.MitEngine ? rat?.Rechnung : null;
 
         var einkauf = state.Einkaufsliste;
         var kaeufe = einkauf.Units;
@@ -173,10 +214,16 @@ public static class Anweisung
         string zeichen = augmentSchritt is not null ? Stern : laedt ? Uhr : rat is not null ? Symbol(rat.Aktion) : treffer.Count > 0 ? Wagen : Auge;
         string pruefe = Lang.T("Prüfe…", "Checking…", lang);
         string titel = augmentSchritt is not null ? augmentSchritt : laedt && (rat is null || tipp is not null) ? pruefe
+            : ansicht is not null ? ansicht.Titel
             : rat is not null ? rat.Schritt ?? rat.Aktion.Title(lang)
+            : state.MitEngine ? "Engine"
             : treffer.Count > 0 ? Lang.T("Im Shop", "In shop", lang) : "Live-Coach";
         string name = state.Provider.Short();
-        string text = tipp ?? rat?.Empfehlung ?? state.CoachFehler ?? (treffer.Count > 0
+        string text = tipp ?? rat?.Empfehlung ?? state.CoachFehler ?? (state.EngineFehlt
+            ? Lang.T("Die Engine-Daten fehlen. Bitte die App neu installieren.", "The engine data is missing. Please reinstall the app.", lang)
+            : state.MitEngine
+            ? Lang.T("Die Engine wartet auf Runde, Level und Gold.", "The engine is waiting for round, level and gold.", lang)
+            : treffer.Count > 0
             ? Lang.T("Passende Units im Shop. Ctrl+Alt+F prüft Board und Pivot.", "Matching units in shop. Ctrl+Alt+F checks board and pivot.", lang)
             : state.AutoBeiRunde
                 ? Lang.T($"Coach ({name}) bereit. Er prüft bei jedem Rundenwechsel und mit Ctrl+Alt+F.", $"Coach ({name}) ready. It checks on every round change and with Ctrl+Alt+F.", lang)
@@ -230,7 +277,7 @@ public static class Anweisung
                 DockPanel.SetDock(p, Dock.Left);
                 zeile.Children.Add(p);
             }
-            var satz = Wort(augmentSchritt ?? tipp ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
+            var satz = Wort(augmentSchritt ?? tipp ?? ansicht?.Titel ?? rat?.Schritt ?? text, 13.5 * f, FontWeights.SemiBold, textFarbe, umbruch: true);
             satz.Margin = new Thickness(8 * f, 0, 6, 0);
             satz.TextTrimming = TextTrimming.CharacterEllipsis;
             satz.MaxHeight = 40 * f;
@@ -315,7 +362,9 @@ public static class Anweisung
         if (pivot) Dazu((FrameworkElement)PivotTafel(false));
         if (rivalen is not null)
         {
-            var warnung = rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
+            var warnung = state.MitEngine
+                ? EngineRat.Rivalentext(rivalen, state.EngineRechnung, state.Comp, store.Plan.Comps, lang)
+                : rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
         if (state.AugmentWahl is { Count: > 0 } wahl)
@@ -352,7 +401,30 @@ public static class Anweisung
             Dazu(Punkt(tempo == StartTempo.Stark ? Blitz : tempo == StartTempo.Sparen ? Geld : Blick, tempo?.Titel(lang) ?? Lang.T("Passt bisher", "Fits so far", lang),
                 tempo == StartTempo.Stark ? stil.Gruen : tempo == StartTempo.Sparen ? stil.Orange : stil.Blau, reihe));
         }
-        if (kaeufe.Count > 0 || frei.Count > 0)
+        if (ansicht is not null)
+        {
+            if (ansicht.Kaeufe.Count > 0)
+            {
+                var reihe = new WrapPanel();
+                foreach (var k in ansicht.Kaeufe)
+                {
+                    var teil = (FrameworkElement)Unit(k.Unit, k.Zusatz);
+                    if (!k.Jetzt) teil.Opacity = 0.65;
+                    reihe.Children.Add(teil);
+                }
+                Dazu(Punkt(Wagen, Lang.T("Kaufen", "Buy", lang), stil.Gruen, reihe));
+            }
+            if (ablauf.Count > 0) Dazu(Ablauf(state, ablauf, f, stil));
+            foreach (var grund in ansicht.Gruende) Dazu(Wort(grund, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true), 5);
+            if (ansicht.Beleg is { } beleg) Dazu(Wort(beleg, 12.5 * f, FontWeights.Medium, stil.Zweit, umbruch: true));
+            if (ansicht.Richtungen.Count > 0)
+            {
+                var spalte = new StackPanel();
+                foreach (var r in ansicht.Richtungen) spalte.Children.Add(Richtung(state, r, f, stil));
+                Dazu(Punkt(Blick, ansicht.Offen ? Lang.T("Offen für", "Open for", lang) : Lang.T("Richtungen", "Directions", lang), stil.Blau, spalte), 6);
+            }
+        }
+        else if (kaeufe.Count > 0 || frei.Count > 0)
         {
             var reihe = new WrapPanel();
             foreach (var u in kaeufe) reihe.Children.Add(Unit(u, start is null && brett?.Statt(u.Bild) is { } statt ? Lang.T($"statt {statt.Name}", $"instead of {statt.Name}", lang) : null));
@@ -388,18 +460,22 @@ public static class Anweisung
         {
             bool schwach = brett.Urteil == BrettUrteil.Schwach;
             var reihe = new WrapPanel();
-            foreach (var b in brett.Jetzt)
-                if (store.UnitOderStart(b.Bild) is { } u)
+            var kacheln = state.MitEngine
+                ? EngineRat.Brettkacheln(brett, ansicht, store)
+                : brett.Jetzt.Select(b => store.UnitOderStart(b.Bild) is { } u ? new Brettkachel(u, b.Sterne, brett.Besitz.Contains(b.Bild), !brett.Besitz.Contains(b.Bild)) : null).OfType<Brettkachel>().ToList();
+            foreach (var k in kacheln)
+            {
+                var teil = new StackPanel { Margin = new Thickness(0, 0, 7 * f, 4 * f), ToolTip = k.Unit.Name };
+                teil.Children.Add(Kachel.Portraet(state, k.Unit, 34 * f));
+                if (k.Da || k.Kaufen)
                 {
-                    bool da = brett.Besitz.Contains(b.Bild);
-                    var wort = Wort(da ? new string('★', b.Sterne) : Lang.T("Kaufen", "Buy", lang), 11 * f, FontWeights.Bold, da ? stil.Zweit : stil.Schrift(stil.Gruen));
+                    var wort = Wort(k.Da ? new string('★', k.Sterne) : Lang.T("Kaufen", "Buy", lang), 11 * f, FontWeights.Bold, k.Da ? stil.Zweit : stil.Schrift(stil.Gruen));
                     wort.HorizontalAlignment = HorizontalAlignment.Center;
-                    var teil = new StackPanel { Margin = new Thickness(0, 0, 7 * f, 4 * f), ToolTip = u.Name };
-                    teil.Children.Add(Kachel.Portraet(state, u, 34 * f));
                     teil.Children.Add(wort);
-                    reihe.Children.Add(teil);
                 }
-            Dazu(Punkt(schwach ? Achtung : Blitz, schwach ? Lang.T("Schwaches Board, so stärker", "Weak board, play this", lang) : Lang.T("Stärkstes Board jetzt", "Strongest board now", lang), schwach ? stil.Rot : stil.Gruen, reihe));
+                reihe.Children.Add(teil);
+            }
+            if (reihe.Children.Count > 0) Dazu(Punkt(schwach ? Achtung : Blitz, schwach ? Lang.T("Schwaches Board, so stärker", "Weak board, play this", lang) : Lang.T("Stärkstes Board jetzt", "Strongest board now", lang), schwach ? stil.Rot : stil.Gruen, reihe));
         }
         if (gesperrt.Count > 0)
         {
@@ -439,8 +515,11 @@ public static class Anweisung
             }
             Dazu(Punkt(Schloss, Lang.T("Freischalten", "Unlock", lang), stil.Orange, spalte));
         }
-        if (ablauf.Count > 0) Dazu(Ablauf(state, ablauf, f, stil));
-        Dazu(Wort(text.Length == 0 ? " " : text, (ablauf.Count > 0 ? 14 : 16) * f, ablauf.Count > 0 ? FontWeights.Medium : FontWeights.SemiBold, textFarbe, umbruch: true));
+        if (ansicht is null)
+        {
+            if (ablauf.Count > 0) Dazu(Ablauf(state, ablauf, f, stil));
+            Dazu(Wort(text.Length == 0 ? " " : text, (ablauf.Count > 0 ? 14 : 16) * f, ablauf.Count > 0 ? FontWeights.Medium : FontWeights.SemiBold, textFarbe, umbruch: true));
+        }
         FrameworkElement? fehlt = null, verkauf = null;
         if (offen.Count > 0)
         {
@@ -489,7 +568,7 @@ public static class Anweisung
             if (fehlt is not null) Dazu(fehlt);
             if (verkauf is not null) Dazu(verkauf);
         }
-        if (start is null && brett is { Ersatz.Count: > 0 })
+        if (start is null && ansicht?.Offen != true && brett is { Ersatz.Count: > 0 })
         {
             var spalte = new StackPanel();
             foreach (var e in brett.Ersatz)
@@ -541,9 +620,11 @@ public static class Anweisung
             }
             else Hinweis("Items", items, stil.Blau);
             Hinweis("Board", rat.BoardTipp, stil.Orange);
-            if (pivot) Hinweis("Pivot", rat.Pivot.Grund, stil.Rot);
+            if (pivot && ansicht?.Gruende.Contains(rat.Pivot.Grund) != true) Hinweis("Pivot", rat.Pivot.Grund, stil.Rot);
         }
-        if (!laedt) Dazu(Wort(rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Ctrl+Alt+F" : "Ctrl+Alt+F", 11 * f, FontWeights.Normal, stil.Zweit), 7);
+        string fuss = rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Ctrl+Alt+F" : "Ctrl+Alt+F";
+        if (state.MitEngine && state.EngineKiFehler is not null) fuss = Lang.T("KI-Details fehlen · Ctrl+Alt+F", "AI details missing · Ctrl+Alt+F", lang);
+        if (!laedt) Dazu(Wort(fuss, 11 * f, FontWeights.Normal, stil.Zweit), 7);
         return karte;
     }
 }

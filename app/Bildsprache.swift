@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AblaufArt: String {
-    case kaufen = "KAUFEN", rollen = "ROLLEN", level = "LEVEL", sparen = "SPAREN", suchen = "SUCHEN", stellen = "STELLEN", verkaufen = "VERKAUFEN", scouten = "SCOUTEN"
+    case kaufen = "KAUFEN", rollen = "ROLLEN", level = "LEVEL", sparen = "SPAREN", suchen = "SUCHEN", stellen = "STELLEN", verkaufen = "VERKAUFEN", scouten = "SCOUTEN", xp = "XP"
 
     var symbol: String {
         switch self {
@@ -13,6 +13,7 @@ enum AblaufArt: String {
         case .stellen: "square.grid.2x2.fill"
         case .verkaufen: "minus.circle.fill"
         case .scouten: "eye.fill"
+        case .xp: "arrow.up.circle.fill"
         }
     }
 
@@ -25,9 +26,9 @@ struct AblaufSchritt: Hashable {
     var zahl: Int? = nil
     var runde: String? = nil
 
-    init?(_ text: String) {
+    init?(_ text: String, engine: Bool = false) {
         var teile = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let wort = teile.first, let art = AblaufArt(rawValue: wort.uppercased()) else { return nil }
+        guard let wort = teile.first, let art = AblaufArt(rawValue: wort.uppercased()), engine || art != .xp else { return nil }
         self.art = art
         teile.removeFirst()
         if let l = teile.last, l.hasPrefix("@") {
@@ -46,7 +47,7 @@ struct AblaufSchritt: Hashable {
         } else if art == .scouten {
             guard teile.isEmpty else { return nil }
         } else {
-            guard teile.count == 1, let n = Int(teile[0]), (art == .level ? 2...10 : 0...100).contains(n) else { return nil }
+            guard teile.count == 1, let n = Int(teile[0]), (art == .level ? 2...10 : art == .xp ? 1...20 : 0...100).contains(n) else { return nil }
             zahl = n
         }
     }
@@ -62,6 +63,7 @@ struct AblaufSchritt: Hashable {
         case .stellen: L("\(name) aufstellen", "Field \(name)", s)
         case .verkaufen: L("\(name) verkaufen", "Sell \(name)", s)
         case .scouten: L("Gegner ansehen", "Scout", s)
+        case .xp: L("\(n)-mal XP", "XP \(n) times", s)
         }
         return runde.map { L("\(t) auf \($0)", "\(t) on \($0)", s) } ?? t
     }
@@ -75,22 +77,22 @@ struct ItemZeichen: Hashable {
 }
 
 enum Bildsprache {
-    static func lies(_ roh: [String]) -> [AblaufSchritt] { Array(roh.compactMap(AblaufSchritt.init).prefix(4)) }
+    static func lies(_ roh: [String], engine: Bool = false) -> [AblaufSchritt] { Array(roh.compactMap { AblaufSchritt($0, engine: engine) }.prefix(engine ? 5 : 4)) }
 
     static func notiz(_ rat: LiveRat) -> String {
-        let s = lies(rat.ablauf).map { $0.text(.de) }.joined(separator: ", dann ")
+        let s = lies(rat.ablauf, engine: rat.rechnung != nil).map { $0.text(.de) }.joined(separator: ", dann ")
         return s.isEmpty ? rat.empfehlung : "\(s). \(rat.empfehlung)"
     }
 
     static func offen(_ rat: LiveRat, level: Int?) -> [AblaufSchritt] {
-        var s = lies(rat.ablauf).filter { !($0.art == .level && $0.zahl! <= (level ?? rat.level ?? 0)) }
+        var s = lies(rat.ablauf, engine: rat.rechnung != nil).filter { !($0.art == .level && $0.zahl! <= (level ?? rat.level ?? 0)) }
         let gekauft = Set(rat.kaufUnits.map(\.bild))
         while let e = s.first, e.runde == nil {
-            let imTitel = e.zahl.map { n in rat.schritt?.split { !$0.isNumber }.contains { Int($0) == n } == true } ?? false
+            let imTitel = e.zahl.map { n in (rat.rechnung?.titel ?? rat.schritt)?.split { !$0.isNumber }.contains { Int($0) == n } == true } ?? false
             let doppelt = switch e.art {
             case .kaufen: gekauft.contains(e.unit!.bild)
             case .rollen: rat.aktion == .rollen && imTitel
-            case .level: rat.aktion == .leveln && imTitel
+            case .level, .xp: rat.aktion == .leveln && imTitel
             case .sparen: rat.aktion == .halten && imTitel
             default: false
             }
@@ -154,7 +156,7 @@ struct AblaufZeile: View {
         switch a {
         case .kaufen, .stellen: stil.gruen
         case .rollen: LiveAktion.rollen.farbe
-        case .level: LiveAktion.leveln.farbe
+        case .level, .xp: LiveAktion.leveln.farbe
         case .sparen: stil.grau
         case .suchen, .scouten: stil.violett
         case .verkaufen: stil.rot
