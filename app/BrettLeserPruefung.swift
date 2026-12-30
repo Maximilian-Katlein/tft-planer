@@ -29,6 +29,20 @@ private struct Faelle: Decodable {
         let loesungen: Int
         let emblem: String?
         let je: [String: Double]
+        let sicher: [String]?
+    }
+    struct Emblemfall: Decodable {
+        struct Halter: Decodable {
+            let items: [String]
+            let bank: Bool
+        }
+        let name: String
+        let traeger: [Halter]
+        let level: Int
+        let mehr: Bool
+        let traits, rein: [Stand]
+        let embleme: [String: Int]
+        let erwartet: Erwartet?
     }
     struct Loeser: Decodable {
         let traits: [Stand]
@@ -63,6 +77,7 @@ private struct Faelle: Decodable {
     let ziffern: [Ziffer]
     let leser: [Leser]
     let gedaechtnis: [Schritt]
+    let embleme: [Emblemfall]
 }
 
 @MainActor func pruefeBrettLeser(_ soll: (Bool, String) -> Void) {
@@ -101,10 +116,24 @@ private struct Faelle: Decodable {
         g.neu(TraitLesung(traits: s.traits.map(\.wert), mehr: false, vollstaendig: true), level: s.level, runde: Runde.lesen(s.runde)!, zeit: s.zeit, eigen: s.eigen, wissen: BrettWissen(kopien: s.kopien), buch: buch, kosten: kosten)
         soll(g.kenntnis?.beste == s.erwartet, "Brett-Gedächtnis Schritt \(n)")
     }
-    var e = BrettGedaechtnis()
-    let tafel = TraitLesung(traits: f.gedaechtnis[0].traits.map(\.wert), mehr: false, vollstaendig: true)
-    for zeit in [0.0, 5] { e.neu(tafel, level: 4, runde: Runde(stage: 2, round: 5), zeit: zeit, eigen: true, wissen: BrettWissen(emblem: true), buch: buch, kosten: kosten) }
-    soll(e.kenntnis != nil && e.sicher(Runde(stage: 2, round: 5)).isEmpty, "Brett-Gedächtnis: Mit Emblem auf dem Brett zählt keine Unit als Besitz")
+    soll(Set(f.ziffern.compactMap(\.erwartet)).isSuperset(of: [8, 9]), "Trait-Ziffern 8 und 9 sind geprüft")
+    soll(f.embleme.count >= 10, "Emblem-Fälle vorhanden")
+    for q in f.embleme {
+        let n = BrettLoeser.embleme(q.traeger.filter { !$0.bank }.map(\.items), TraitLeser.embleme)
+        let rein = BrettLoeser.ohne(n, q.traits.map(\.wert))
+        soll(n == q.embleme && rein == q.rein.map(\.wert), "Emblem abgezogen: \(q.name)")
+        let l = BrettLoeser.loese(rein, level: q.level, mehr: q.mehr, vor: [:], buch: buch, kosten: kosten)
+        var e = BrettGedaechtnis()
+        for zeit in [0.0, 5] {
+            e.neu(TraitLesung(traits: q.traits.map(\.wert), mehr: q.mehr, vollstaendig: true), level: q.level, runde: Runde(stage: 4, round: 1), zeit: zeit, eigen: true, wissen: BrettWissen(embleme: n), buch: buch, kosten: kosten)
+        }
+        if let w = q.erwartet {
+            soll(l != nil && l!.units == w.units && abs(l!.anteil - w.anteil) < 1e-5 && l!.loesungen == w.loesungen && l!.emblem == w.emblem, "Emblem-Lösung: \(q.name)")
+            if let s = w.sicher { soll(e.sicher(Runde(stage: 4, round: 1)) == s, "Emblem-Besitz: \(q.name)") }
+        } else {
+            soll(l == nil && e.kenntnis == nil, "Emblem ohne Lösung: \(q.name)")
+        }
+    }
     let k = g.kenntnis
     soll(k != nil && g.sicher(k!.runde) == k!.sicher && g.sicher(Runde(stage: k!.runde.stage + 1, round: k!.runde.round)).isEmpty, "Brett-Gedächtnis: Alte Lesungen verfallen")
     soll(BrettPlaner.bestand(nil, kopien: ["sett": 2], brett: ["zoe", "sett"]) == ["sett": 2, "zoe": 1], "Gelesene Units zählen zum Besitz")

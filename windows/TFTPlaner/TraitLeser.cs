@@ -17,6 +17,8 @@ public sealed class TraitLeser
 
     private readonly List<Vorlage> _vorlagen;
 
+    public IReadOnlyDictionary<string, string> Embleme { get; }
+
     public TraitLeser(string ordner)
     {
         try
@@ -24,6 +26,8 @@ public sealed class TraitLeser
             _vorlagen = (JsonSerializer.Deserialize<List<Vorlage>>(File.ReadAllText(Path.Combine(ordner, "trait_ziffern.json"))) ?? []).Where(v => v.Werte is { Length: 104 }).ToList();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { _vorlagen = []; }
+        try { Embleme = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(ordner, "embleme.json"))) ?? []; }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { Embleme = new Dictionary<string, string>(); }
     }
 
     public static double[] Fleck(ReadOnlySpan<byte> grau, int breite, int hoehe, double x, double y, double w, double h)

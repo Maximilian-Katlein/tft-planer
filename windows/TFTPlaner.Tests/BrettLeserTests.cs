@@ -46,6 +46,7 @@ public sealed class BrettLeserTests
     public void DigitTemplatesReadSyntheticPatches()
     {
         var faelle = Liste("ziffern");
+        Assert.Subset(faelle.Select(q => Zahl(q.GetProperty("erwartet"))).ToHashSet(), new HashSet<int?> { 8, 9 });
         for (int n = 0; n < faelle.Count; n++)
         {
             var q = faelle[n];
@@ -89,14 +90,36 @@ public sealed class BrettLeserTests
     }
 
     [Fact]
-    public void AnEmblemOnTheBoardFeedsNoUnits()
+    public void EmblemsOnTheBoardAreSubtractedBeforeSolving()
     {
-        var g = new BrettGedaechtnis();
-        var tafel = new TraitLesung(Staende(Liste("gedaechtnis")[0].GetProperty("traits")), false, true);
-        foreach (double zeit in new[] { 0.0, 5 })
-            g.Neu(tafel, 4, new Runde(2, 5), zeit, true, new BrettWissen(new Dictionary<string, int>(), [], [], true), Store.Traits, Kosten);
-        Assert.NotNull(g.Kenntnis);
-        Assert.Empty(g.Sicher(new Runde(2, 5)));
+        var faelle = Liste("embleme");
+        Assert.True(faelle.Count >= 10);
+        foreach (var q in faelle)
+        {
+            var name = q.GetProperty("name").GetString();
+            var brett = q.GetProperty("traeger").EnumerateArray().Where(t => !t.GetProperty("bank").GetBoolean()).Select(t => Als<List<string>>(t.GetProperty("items")));
+            var n = BrettLoeser.Embleme(brett, Store.TraitLeser.Embleme);
+            var erwartet = Als<Dictionary<string, int>>(q.GetProperty("embleme"));
+            Assert.True(n.Count == erwartet.Count && erwartet.All(p => n.GetValueOrDefault(p.Key) == p.Value), name);
+            var tafel = Staende(q.GetProperty("traits"));
+            var rein = BrettLoeser.Ohne(n, tafel);
+            Assert.True(Staende(q.GetProperty("rein")).SequenceEqual(rein), name);
+            int level = q.GetProperty("level").GetInt32();
+            bool mehr = q.GetProperty("mehr").GetBoolean();
+            var l = BrettLoeser.Loese(rein, level, mehr, new Dictionary<string, double>(), Store.Traits, Kosten);
+            var g = new BrettGedaechtnis();
+            foreach (double zeit in new[] { 0.0, 5 })
+                g.Neu(new TraitLesung(tafel, mehr, true), level, new Runde(4, 1), zeit, true, new BrettWissen(new Dictionary<string, int>(), [], [], n), Store.Traits, Kosten);
+            var w = q.GetProperty("erwartet");
+            if (w.ValueKind == JsonValueKind.Null) { Assert.True(l is null && g.Kenntnis is null, name); continue; }
+            Assert.True(l is not null, name);
+            Assert.Equal(Als<List<string>>(w.GetProperty("units")), l!.Units);
+            Assert.Equal(w.GetProperty("anteil").GetDouble(), l.Anteil, 1e-5);
+            Assert.Equal(w.GetProperty("loesungen").GetInt32(), l.Loesungen);
+            Assert.Equal(w.GetProperty("emblem").GetString(), l.Emblem);
+            if (w.GetProperty("sicher").ValueKind != JsonValueKind.Null)
+                Assert.Equal(Als<List<string>>(w.GetProperty("sicher")), g.Sicher(new Runde(4, 1)));
+        }
     }
 
     [Fact]

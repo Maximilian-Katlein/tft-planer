@@ -27,6 +27,19 @@ enum BrettLoeser {
     static let hoechstens = 4000
     static let mitEmblem = 800
 
+    static func embleme(_ brett: [[String]], _ tabelle: [String: String]) -> [String: Int] {
+        brett.joined().reduce(into: [:]) { n, item in
+            if let t = tabelle[item] { n[t, default: 0] += 1 }
+        }
+    }
+
+    static func ohne(_ embleme: [String: Int], _ traits: [TraitStand]) -> [TraitStand] {
+        traits.compactMap { t in
+            guard let n = embleme[t.name], let z = t.zahl, z > 0 else { return t }
+            return z > n ? TraitStand(name: t.name, aktiv: t.aktiv, zahl: z - n) : nil
+        }
+    }
+
     static func loese(_ traits: [TraitStand], level: Int, mehr: Bool, vor: [String: Double], buch: TraitBuch, kosten: [String: Int]) -> BrettLoesung? {
         let bekannt = traits.filter { buch.traits[$0.name] != nil }.sorted { $0.name < $1.name }
         guard !bekannt.isEmpty, level > 0 else { return nil }
@@ -54,7 +67,7 @@ enum BrettLoeser {
             unten[i] = t.zahl ?? 1
             oben[i] = t.zahl ?? (t.aktiv ? min + 3 : min + 1)
         }
-        let limit = level < 7 ? 2 + level / 2 : 5
+        let limit = level < 7 ? 2 + level / 2 : level < 8 ? 5 : 9
         var units: [String] = [], eigene: [[Int]] = []
         for u in buch.units.keys.sorted() {
             guard let preis = kosten[u], let t = buch.units[u], !t.isEmpty, preis <= limit || vor[u] != nil else { continue }
@@ -129,14 +142,15 @@ struct BrettKenntnis: Hashable {
     let mehr: Bool
     let ganz: Bool
     let runde: Runde
-    var sicher: [String] { ganz ? units.filter { $0.value >= 0.85 }.keys.sorted() : [] }
+    var vorsicht = false
+    var sicher: [String] { ganz ? units.filter { $0.value >= (vorsicht ? 0.95 : 0.85) }.keys.sorted() : [] }
 }
 
 struct BrettWissen: Hashable {
     var kopien: [String: Int] = [:]
     var traeger: [String] = []
     var gesehen: Set<String> = []
-    var emblem = false
+    var embleme: [String: Int] = [:]
 
     func vor(zuletzt: [String]) -> [String: Double] {
         var v: [String: Double] = [:]
@@ -159,7 +173,7 @@ struct BrettGedaechtnis {
 
     mutating func neu(_ l: TraitLesung, level: Int, runde: Runde, zeit: Double, eigen: Bool, wissen: BrettWissen, buch: TraitBuch, kosten: [String: Int]) {
         guard eigen, l.vollstaendig, !l.traits.isEmpty,
-              let s = BrettLoeser.loese(l.traits, level: level, mehr: l.mehr, vor: wissen.vor(zuletzt: kenntnis?.sicher ?? []), buch: buch, kosten: kosten) else { return }
+              let s = BrettLoeser.loese(BrettLoeser.ohne(wissen.embleme, l.traits), level: level, mehr: l.mehr, vor: wissen.vor(zuletzt: kenntnis?.sicher ?? []), buch: buch, kosten: kosten) else { return }
         let neu = Set(s.units), alt = Set(kenntnis?.beste ?? [])
         let nah = kenntnis.map { $0.traits == l.traits && $0.mehr == l.mehr || max(neu.subtracting(alt).count, alt.subtracting(neu).count) <= 3 } ?? false
         if !nah {
@@ -171,6 +185,6 @@ struct BrettGedaechtnis {
             guard zeit - a.zeit >= 3, meine.count < 3 || neu.intersection(meine).count * 2 >= neu.count || a.runde != runde else { return }
         }
         anwaerter = nil
-        kenntnis = BrettKenntnis(units: s.je, beste: s.units, anteil: s.anteil, traits: l.traits, mehr: l.mehr, ganz: s.ganz && !wissen.emblem, runde: runde)
+        kenntnis = BrettKenntnis(units: s.je, beste: s.units, anteil: s.anteil, traits: l.traits, mehr: l.mehr, ganz: s.ganz, runde: runde, vorsicht: s.emblem != nil)
     }
 }

@@ -15,6 +15,7 @@ enum TraitLeser {
         let v = (try? JSONDecoder().decode([V].self, from: Data(contentsOf: Daten.ordner.appending(path: "trait_ziffern.json")))) ?? []
         return v.filter { $0.werte.count == 104 }.map { ($0.zahl, $0.werte) }
     }()
+    static let embleme: [String: String] = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: Daten.ordner.appending(path: "embleme.json")))) ?? [:]
 
     static func fleck(_ grau: [UInt8], breite: Int, hoehe: Int, x: Double, y: Double, w: Double, h: Double) -> [Double] {
         var aus = [Double](repeating: 0, count: 216)

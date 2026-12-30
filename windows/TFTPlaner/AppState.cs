@@ -240,8 +240,8 @@ public sealed class AppState : INotifyPropertyChanged
     {
         if (lesung is null || Runde is not { } runde || (OcrStand?.Level ?? Rat?.Level) is not int level) return;
         var vorher = _brett.Kenntnis;
-        bool emblem = (ItemLage?.Traeger ?? []).Any(t => t.Bankplatz is null && t.Items.Any(Store.Items.IstEmblem));
-        var wissen = new BrettWissen(_einkauf.Kopien, (ItemLage?.Traeger ?? []).Where(t => t.Sicher).Select(t => t.Unit).OfType<string>().ToList(), _einkauf.Gesehen, emblem);
+        var embleme = BrettLoeser.Embleme((ItemLage?.Traeger ?? []).Where(t => t.Bankplatz is null).Select(t => t.Items), Store.TraitLeser.Embleme);
+        var wissen = new BrettWissen(_einkauf.Kopien, (ItemLage?.Traeger ?? []).Where(t => t.Sicher).Select(t => t.Unit).OfType<string>().ToList(), _einkauf.Gesehen, embleme);
         _brett.Neu(lesung, level, runde, Environment.TickCount64 / 1000.0, eigen, wissen, Store.Traits, Store.Strategie.Units.ToDictionary(u => u.Key, u => u.Value.Kosten));
         if (ReferenceEquals(vorher, _brett.Kenntnis)) return;
         OnPropertyChanged(nameof(BrettKenntnis));

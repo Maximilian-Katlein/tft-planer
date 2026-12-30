@@ -10,6 +10,25 @@ public static class BrettLoeser
 {
     private const int Schritte = 60000, Hoechstens = 4000, MitEmblem = 800;
 
+    public static Dictionary<string, int> Embleme(IEnumerable<IEnumerable<string>> brett, IReadOnlyDictionary<string, string> tabelle)
+    {
+        var n = new Dictionary<string, int>();
+        foreach (var item in brett.SelectMany(i => i))
+            if (tabelle.TryGetValue(item, out var t)) n[t] = n.GetValueOrDefault(t) + 1;
+        return n;
+    }
+
+    public static List<TraitStand> Ohne(IReadOnlyDictionary<string, int>? embleme, IEnumerable<TraitStand> traits)
+    {
+        var aus = new List<TraitStand>();
+        foreach (var t in traits)
+        {
+            if (embleme is null || !embleme.TryGetValue(t.Name, out int n) || t.Zahl is not int z || z <= 0) aus.Add(t);
+            else if (z > n) aus.Add(t with { Zahl = z - n });
+        }
+        return aus;
+    }
+
     public static BrettLoesung? Loese(IEnumerable<TraitStand> traits, int level, bool mehr, IReadOnlyDictionary<string, double> vor, TraitBuch buch, IReadOnlyDictionary<string, int> kosten)
     {
         var bekannt = traits.Where(t => buch.Schwellen.ContainsKey(t.Name)).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
@@ -41,7 +60,7 @@ public static class BrettLoeser
             unten[i] = t.Zahl ?? 1;
             oben[i] = t.Zahl ?? (t.Aktiv ? min + 3 : min + 1);
         }
-        int limit = level < 7 ? 2 + level / 2 : 5;
+        int limit = level < 7 ? 2 + level / 2 : level < 8 ? 5 : 9;
         var units = new List<string>();
         var eigene = new List<int[]>();
         foreach (var u in buch.Units.Keys.Order(StringComparer.Ordinal))
@@ -135,12 +154,12 @@ public static class BrettLoeser
     }
 }
 
-public sealed record BrettKenntnis(IReadOnlyDictionary<string, double> Units, IReadOnlyList<string> Beste, double Anteil, IReadOnlyList<TraitStand> Traits, bool Mehr, bool Ganz, Runde Runde)
+public sealed record BrettKenntnis(IReadOnlyDictionary<string, double> Units, IReadOnlyList<string> Beste, double Anteil, IReadOnlyList<TraitStand> Traits, bool Mehr, bool Ganz, Runde Runde, bool Vorsicht = false)
 {
-    public IReadOnlyList<string> Sicher => Ganz ? Units.Where(u => u.Value >= 0.85).Select(u => u.Key).Order(StringComparer.Ordinal).ToList() : [];
+    public IReadOnlyList<string> Sicher => Ganz ? Units.Where(u => u.Value >= (Vorsicht ? 0.95 : 0.85)).Select(u => u.Key).Order(StringComparer.Ordinal).ToList() : [];
 }
 
-public sealed record BrettWissen(IReadOnlyDictionary<string, int> Kopien, IReadOnlyCollection<string> Traeger, IReadOnlyCollection<string> Gesehen, bool Emblem = false)
+public sealed record BrettWissen(IReadOnlyDictionary<string, int> Kopien, IReadOnlyCollection<string> Traeger, IReadOnlyCollection<string> Gesehen, IReadOnlyDictionary<string, int>? Embleme = null)
 {
     public Dictionary<string, double> Vor(IReadOnlyList<string> zuletzt)
     {
@@ -166,7 +185,7 @@ public sealed class BrettGedaechtnis
     public void Neu(TraitLesung l, int level, Runde runde, double zeit, bool eigen, BrettWissen wissen, TraitBuch buch, IReadOnlyDictionary<string, int> kosten)
     {
         if (!eigen || !l.Vollstaendig || l.Traits.Count == 0) return;
-        if (BrettLoeser.Loese(l.Traits, level, l.Mehr, wissen.Vor(Kenntnis?.Sicher ?? []), buch, kosten) is not { } s) return;
+        if (BrettLoeser.Loese(BrettLoeser.Ohne(wissen.Embleme, l.Traits), level, l.Mehr, wissen.Vor(Kenntnis?.Sicher ?? []), buch, kosten) is not { } s) return;
         var neu = s.Units.ToHashSet();
         var alt = (Kenntnis?.Beste ?? []).ToHashSet();
         bool nah = Kenntnis is { } k && (k.Traits.SequenceEqual(l.Traits) && k.Mehr == l.Mehr || Math.Max(neu.Except(alt).Count(), alt.Except(neu).Count()) <= 3);
@@ -181,6 +200,6 @@ public sealed class BrettGedaechtnis
             if (zeit - a.Zeit < 3 || meine.Count >= 3 && neu.Count(meine.Contains) * 2 < neu.Count && a.Runde == runde) return;
         }
         _anwaerter = null;
-        Kenntnis = new BrettKenntnis(s.Je, s.Units, s.Anteil, l.Traits, l.Mehr, s.Ganz && !wissen.Emblem, runde);
+        Kenntnis = new BrettKenntnis(s.Je, s.Units, s.Anteil, l.Traits, l.Mehr, s.Ganz, runde, s.Emblem is not null);
     }
 }
