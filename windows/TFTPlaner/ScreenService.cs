@@ -171,6 +171,13 @@ public sealed class ScreenService
         return hud with { Level = hud.Level ?? werte.Level, Gold = gold, Xp = hud.Xp ?? werte.Xp };
     }
 
+    public string Muenzstand(DrawingBitmap bmp)
+    {
+        using var teil = bmp.Clone(Ausschnitt(bmp, Muenze.ImStreifen), PixelFormat.Format32bppRgb);
+        using var punkte = ToImage(teil);
+        return $"{teil.Width}x{teil.Height} {Muenze.Finde(punkte)}";
+    }
+
     private async Task<int?> LiesMuenzeAsync(DrawingBitmap bmp, IReadOnlyList<HudZeile> zeilen, int? gelesen)
     {
         var fest = Muenze.ImStreifen;

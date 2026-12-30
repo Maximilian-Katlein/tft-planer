@@ -559,6 +559,15 @@ private func stand(_ gold: Int?, _ shop: [String] = [], level: Int = 6) -> HudSt
             ]
             if let j = try? JSONSerialization.data(withJSONObject: zeile, options: [.sortedKeys]) { print(String(decoding: j, as: UTF8.self)); fflush(stdout) }
         }
+        if pfade.contains("--ki"), let pfad = pfade.last(where: { $0 != "--ki" }), let bild = NSImage(contentsOfFile: pfad)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            let vorher = z.rat
+            do {
+                let ki = try await z.engineKi(bild)
+                print("KI \(ki.dauerMs ?? 0)ms gleich \(vorher?.aktion == z.rat?.aktion && vorher?.kaufen == z.rat?.kaufen && vorher?.schritt == z.rat?.schritt)")
+                print("Rat: \(z.rat?.schritt ?? "-") · \(z.rat?.empfehlung ?? "-")\nItems: \(z.rat?.itemsTipp ?? "-")\nBrett: \(z.rat?.boardTipp ?? "-")\nFehlt: \(z.rat?.fehlt ?? [])\nTräger: \(ki.traeger.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" })\nBank: \(ki.bank.map { $0.map { "\($0.unit) \($0.sicher)" } ?? "-" })\nVerkaufen: \(ki.verkaufen.map { "\($0.platz) \($0.unit): \($0.grund)" })")
+            } catch { print("FEHLER: \(error)") }
+            fflush(stdout)
+        }
         d.removePersistentDomain(forName: name)
         try? FileManager.default.removeItem(at: platz)
         _exit(0)

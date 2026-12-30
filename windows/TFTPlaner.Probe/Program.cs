@@ -232,7 +232,12 @@ public static partial class Program
             var hud = (await ocr.RecognizeShopAndHudAsync(unten, store)).Wert;
             if (r == s.Runde) runde++; else fehl.Add($"{s.Runde}:{r}");
             if (hud.Level == s.Level) level++; else fehl.Add($"L{s.Level}:{hud.Level}");
-            if (hud.Gold == s.Gold) gold++; else fehl.Add($"G{s.Gold}:{hud.Gold}");
+            if (hud.Gold == s.Gold) gold++;
+            else
+            {
+                fehl.Add($"G{s.Gold}:{hud.Gold} ({s.Schrift} {b.Height}: {ocr.Muenzstand(unten)})");
+                unten.Save(Path.Combine(Directory.CreateDirectory("probe").FullName, $"gold-{s.Gold}-{s.Schrift}-{b.Height}.png".Replace(' ', '-')), System.Drawing.Imaging.ImageFormat.Png);
+            }
             using var farbig = ScreenService.ToImage(unten);
             var serie = await ocr.RecognizeStreakAsync(unten, farbig, SerieLeser.Streifen);
             if (serie?.Wert == s.Serie) serien++; else fehl.Add($"S{s.Serie}:{serie?.Wert}");

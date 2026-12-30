@@ -9,11 +9,14 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Built from real games.** The engine is based on 163 recorded games of five top players in Set 19, with 3,659 measured situations. On games it had not seen it makes the same leveling decision as the player in 88 of 100 cases. From round 4-5 on it names the final comp in 94 of 100 cases.
 - **50 comps instead of 6.** The engine compares your units, traits, items and augments with 50 comps. In stage 2 it shows three directions with their chances instead of forcing one. Click a direction to lock it, click again to release it.
 - **It says why.** The card gives the reasons with numbers, for example your chance to hit a unit before your gold runs out, and how often top players did the same in similar spots.
+- **It stays calm.** One unclear picture of your board does not change the direction. A switch needs a clear lead or two rounds that point the same way, and going back to a comp you left needs even more. We replayed 23 full games through the app to tune this.
 - **It holds a plan for the round.** While you roll or buy XP the card counts down and stops at the right gold. It only changes its mind for a real reason, such as lost health.
 - **Works without an AI account.** With an AI connected, Engine also marks units to sell and names who carries which item. The AI cannot change the engine's decision.
 
 ### Fixed
-- Gold is read more reliably. The coin next to the number was sometimes read as a digit, and on the Mac 2/6 XP could turn into 216 gold. This helps all three coaches.
+- **Gold is read correctly down to zero.** The coin next to the number was sometimes read as a digit, so 7 gold became 87, and 0 gold was often not read at all, so the app kept the old amount. We checked the new reading on 3,200 game images. On the Mac 2/6 XP could also turn into 216 gold. This helps all three coaches.
+- Health and streak no longer jump when the game cuts off a digit or draws something over it, for example 80 to 8 health or a streak of 3 to 31.
+- **K/DA counts stars.** The number next to the K/DA trait is the sum of the stars, not the number of units. The app now knows that and recognizes these boards instead of guessing an emblem.
 
 ### Good to know
 - Normal and Sologesang get the same instructions as before, so you can compare all three.

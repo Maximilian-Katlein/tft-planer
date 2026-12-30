@@ -1583,6 +1583,20 @@ extension Zustand {
 
     func engineRuhe() async { await engineRechner?.ruhe() }
 
+    func engineKi(_ bild: CGImage) async throws -> LiveRat {
+        let inhalt = bildInhalt(bild), vorgabe = rat?.rechnung == nil ? nil : rat, bank = Bank.aufnahme(bild, inhalt: inhalt)
+        if let gelesen = ItemLeser.lesen(bild, inhalt: inhalt) { gedaechtnis.neu(gelesen, comp: comp, phaseIndex: phase) }
+        let gefragt = gedaechtnis.fraglich, gekauft = gekauftRunde, schutz = engineSchutz()
+        let anfrage = CoachAnfrage(
+            bild: bild, aktiveCompIndex: compIndex, aktivePhaseIndex: phase, erkannteRunde: runde, hudHinweis: ocrStand, verlauf: [],
+            anbieter: .claude, modell: .sonnet, apiKey: "", sprache: sprache, hp: hpJetzt, letzterRat: vorgabe, rang: rang, bank: bank,
+            gekauft: gekauft, fehlt: fehlt, gesperrt: freischaltungen, serie: serie, wechsel: wechsel, itemLage: itemLage, gefragt: gefragt,
+            traegerBogen: ItemLeser.bogen(bild, inhalt: inhalt, fuer: gefragt), augments: augments.genommen, stil: coachStil, brett: brettLage)
+        let ergebnis = try await coach.analysiereEngine(anfrage, vorgabe: vorgabe, schutz: schutz)
+        uebernimmKi(ergebnis, runde: runde?.text, comp: comp.name, gefragt: gefragt, stand: bank?.stand, gekauft: gekauft, schutz: schutz)
+        return ergebnis
+    }
+
     func engineAusBild(_ bild: CGImage, sekunde: Double, _ b: inout Bestaetigung) async {
         let inhalt = bildInhalt(bild), ganz = SpielFeld.auf(inhalt, in: CGRect(x: 0, y: 0, width: bild.width, height: bild.height))
         func teil(_ r: CGRect) -> CGImage? { bild.cropping(to: SpielFeld.auf(r, in: ganz).integral) }
