@@ -747,7 +747,7 @@ public sealed record HudStand(int? Level, int? Gold, List<string> ShopNamen)
     }
 }
 
-public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false, double Hoehe = 0)
+public sealed record HudZeile(string Text, double? X = null, double? Y = null, bool NurPosition = false, double Hoehe = 0, double Breite = 0)
 {
     public bool InGoldField => X is >= 0.38 and <= 0.56 && Y is >= 0.18 and <= 0.5;
 }

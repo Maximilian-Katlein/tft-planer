@@ -194,12 +194,14 @@ public sealed class ScreenService
         return new(spiel.Left + (int)(spiel.Width * feld.X), spiel.Top + (int)(spiel.Height * feld.Y), (int)(spiel.Width * feld.W), (int)(spiel.Height * feld.H));
     }
 
+    public Task<List<HudZeile>> HpWoerterAsync(DrawingBitmap feld, int upscale) => RecognizeLinesAsync(feld, upscale);
+
     public async Task<int?> RecognizeHpAsync(DrawingBitmap feld)
     {
         if (_ocrEngine is null) return null;
         int hoechstens = Math.Max(1, (int)(OcrEngine.MaxImageDimension / (uint)Math.Max(1, feld.Height)));
         foreach (int upscale in new[] { 3, 2, 4 }.Select(n => Math.Min(n, hoechstens)).Distinct())
-            if (HpLeser.Lies(await RecognizeLinesAsync(feld, upscale)) is int hp) return hp;
+            if (HpLeser.Lies(await HpWoerterAsync(feld, upscale)) is int hp) return hp;
         return null;
     }
 
@@ -335,7 +337,7 @@ public sealed class ScreenService
                 foreach (var word in line.Words)
                 {
                     var r = word.BoundingRect;
-                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true, Hoehe: r.Height / h));
+                    result.Add(new HudZeile(word.Text, (r.X + r.Width / 2) / w, (r.Y + r.Height / 2) / h, NurPosition: true, Hoehe: r.Height / h, Breite: r.Width / w));
                 }
             }
         }

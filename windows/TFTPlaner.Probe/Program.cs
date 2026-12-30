@@ -226,7 +226,7 @@ public static partial class Program
             if (mitXp.Xp == sollXp) xp++; else fehlStand.Add($"{ort}: XP Soll {s.Xp} Ist {mitXp.Xp?.ToString() ?? "nichts"} (Level gelesen {mitXp.Level?.ToString() ?? "nichts"})");
             using var liste = b.Clone(ScreenService.HpFeld(new Rectangle(0, 0, b.Width, b.Height)), b.PixelFormat);
             var hp = await ocr.RecognizeHpAsync(liste);
-            if (hp == s.Hp) leben++; else fehlStand.Add($"{ort}: HP Soll {s.Hp} Ist {hp?.ToString() ?? "nichts"}");
+            if (hp == s.Hp) leben++; else fehlStand.Add($"{ort}: HP Soll {s.Hp} Ist {hp?.ToString() ?? "nichts"} aus {string.Join(" ", (await ocr.HpWoerterAsync(liste, 3)).Where(z => z.NurPosition).Select(z => $"[{z.Text}|{885 + z.X * 115:0}|{140 + z.Y * 620:0}|{z.Breite * 115:0}x{z.Hoehe * 620:0}]"))}");
             if (!kern) continue;
             var r = (await ocr.RecognizeRoundAsync(oben)).Wert?.Text;
             var hud = (await ocr.RecognizeShopAndHudAsync(unten, store)).Wert;
