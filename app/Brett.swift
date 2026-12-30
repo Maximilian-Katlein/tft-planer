@@ -74,8 +74,8 @@ enum BrettPlaner {
         f.runde <= runde && f.runde.stage * 7 + f.runde.round + 2 >= runde.stage * 7 + runde.round ? f.sterne : nil
     }
 
-    static func bestand(_ items: ItemLage?, kopien: [String: Int]) -> [String: Int] {
-        (items?.traeger ?? []).filter(\.sicher).compactMap(\.unit).reduce(into: kopien) { $0[$1] = max($0[$1] ?? 0, 1) }
+    static func bestand(_ items: ItemLage?, kopien: [String: Int], brett: [String] = []) -> [String: Int] {
+        ((items?.traeger ?? []).filter(\.sicher).compactMap(\.unit) + brett).reduce(into: kopien) { $0[$1] = max($0[$1] ?? 0, 1) }
     }
 
     static func lage(_ q: BrettFrage) -> BrettLage? {
