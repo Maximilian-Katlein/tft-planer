@@ -30,6 +30,10 @@ public static partial class Program
         return plan with { Bau = new ZugBau(new ItemInfo("Last Whisper", whisper), ["da_component_recurvebow", "da_component_sparringgloves"], Zugunit(store, "Gnar"), 0, 2) };
     }
 
+    private static List<EngineRichtung> Festrichtungen(DataStore store, AppLanguage sprache) =>
+        new[] { (2, .41), (0, .24), (1, .15) }.Select(x => (x.Item1, x.Item2, Comp: store.Plan.Comps[x.Item1].For(sprache)))
+            .Select(x => new EngineRichtung(x.Item1, x.Comp.Items[0].Unit, x.Comp.Name, x.Item2, false)).ToList();
+
     private static Szene Zugszene(DataStore store) => Mitte(store) with
     {
         Gold = 50, Bank = new() { [3] = "kennen", [5] = "lillia", [7] = "camille" }, Ohne = ["taric", "camille"]
@@ -63,7 +67,7 @@ public static partial class Program
 
     private static Border Wegtafel(AppState state, GoldenerWeg weg, OverlayStil stil, double breite, bool senkrecht) => new()
     {
-        Width = breite, Background = stil.Grund(), CornerRadius = new CornerRadius(11), Child = WegKarte.Karte(state, weg, 1, stil, senkrecht)
+        Width = breite, Background = stil.Grund(), CornerRadius = new CornerRadius(11), Child = WegKarte.Karte(state, weg, 1, stil, senkrecht, Festrichtungen(state.Store, state.Language))
     };
 
     private static async Task ZugbilderAsync(string ziel, string arbeit, ScreenService ocr)
@@ -93,6 +97,8 @@ public static partial class Program
                 {
                     var tafel = Wegtafel(state, plan.Weg, stil, breite, senkrecht);
                     var bild = Zeichne(tafel, breite, 2);
+                    var wege = Baum(tafel).OfType<System.Windows.Controls.Button>().ToList();
+                    Soll(wege.Count == 3, $"Weg {name} {art}: drei Richtungen zum Anklicken, {wege.Count} gefunden");
                     Soll(Zugtext(tafel).Contains($"{plan.Weg.Da}/{plan.Weg.Von}") && Zugtext(tafel).Contains("3-2"), $"Weg {name} {art} zeigt Stand und Runde");
                     Schreibe(grund(bild), Path.Combine(ziel, $"zug-{name}-{art}.png"));
                 }

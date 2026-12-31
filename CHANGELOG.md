@@ -8,7 +8,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **One clear move instead of a page of advice.** The **Engine** coach on Windows now gives you orders in the sequence you carry them out: buy, place, sell, build, then what to do with your gold. Each order has its own color and shows portraits. The long reasons and the ranked alternatives are gone from the overlay.
 - **It shows you where.** Cards to buy get a yellow frame in the shop. The hex for a unit lights up on your board with its portrait and name, and an arrow leads there from your bench. Units to sell get a pink ring on the bench. The gold target stands next to your gold.
 - **It knows your own board.** The app now reads your board and your bench, so it tells you to fill an empty slot, takes a unit from the bench or the shop for it and does not send you to a hex that is taken.
-- **The golden path to victory.** A track shows the way from your board now to the finished one: which units you have, which are missing, on which level each step comes, and how many of the final units you already own.
+- **The golden path to victory.** A track shows the way from your board now to the finished one: which units you have, which are missing, on which level each step comes, and how many of the final units you already own. Below it you can click another path, and the coach plans for that comp.
 - **Items when parts pile up.** With three loose components on your bench, the coach names an item you can build right now and the unit on your board that should carry it.
 - **A new look for the overlay.** New type, bigger numbers, strong colors, and nothing on the card that is not an order or a number you need.
 

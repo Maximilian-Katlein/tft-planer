@@ -106,6 +106,8 @@ public static class ZugTexte
     public static string Gegen(string name, AppLanguage lang) => T($"gegen {name}", $"against {name}", lang);
     public static string Naechsterkampf(AppLanguage lang) => T("Nächster Kampf", "Next fight", lang);
 
+    public static string Andere(AppLanguage lang) => T("Andere Wege", "Other paths", lang);
+
     public static string Wegkopf(GoldenerWeg weg, AppLanguage lang) => weg.Offen ? T("Erst stärkstes Board", "Strongest board first", lang) : weg.Comp;
 
     public static string Wegart(GoldArt art, AppLanguage lang) => art switch

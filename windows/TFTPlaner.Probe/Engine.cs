@@ -94,16 +94,12 @@ public static partial class Program
             await KartenAsync(ziel, state, "wechsel", $"Pivot → {state.Comp.For(AppLanguage.De).Name}", $"Pivot → {state.Comp.For(AppLanguage.En).Name}");
 
             var richtung = state.Rat?.Rechnung?.Richtungen.FirstOrDefault(r => r.Index != state.CompIndex);
-            var knopf = richtung is null || Coachfenster() is not { } fenster ? null
-                : Baum(fenster).OfType<System.Windows.Controls.Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == richtung.Name);
-            if (state.Zugplan is null)
-            {
-                Soll(knopf is not null, $"Zeile zum Anklicken gefunden: {richtung?.Name ?? "keine"}");
-                if (knopf is null) return;
-                knopf.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-            }
-            else if (richtung is not null) state.WaehleRichtung(richtung.Index);
-            if (richtung is null) return;
+            await RuheAsync();
+            var knopf = richtung is null ? null : System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Where(w => w.IsVisible).SelectMany(w => Baum(w))
+                .OfType<System.Windows.Controls.Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == richtung.Name);
+            Soll(knopf is not null, $"Richtung zum Anklicken gefunden: {richtung?.Name ?? "keine"}");
+            if (knopf is null) return;
+            knopf.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             bool Fest() => state.CompIndex == richtung!.Index && state.Rat?.Rechnung?.Richtungen.Any(r => r.Index == richtung.Index && r.Fest) == true
                 && state.EngineRechnung?.Comp == state.Comp.Quelle;
             Soll(await WarteAsync(Fest, 10), $"Klick legt die Richtung fest: {state.Comp.Name}");
