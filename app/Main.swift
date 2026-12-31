@@ -2410,6 +2410,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--prognose-leser"), i + 1 < a.count { prognoseLeser(a[i + 1]) }
         if let i = a.firstIndex(of: "--prognose-film"), i + 2 < a.count { prognoseFilm(a[i + 1], a[i + 2], i + 3 < a.count && !a[i + 3].hasPrefix("--") ? a[i + 3] : nil, merken: !a.contains("--ohne-merken")) }
+        if let i = a.firstIndex(of: "--zug-vergleich"), i + 1 < a.count { zugVergleich(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--zug-lesen"), i + 5 < a.count { zugLesen(Array(a[(i + 1)...])) }
         if a.contains("--meta-test") { metaTest() }
         if let i = a.firstIndex(of: "--update-test"), i + 1 < a.count { updateTest(URL(filePath: a[i + 1])) }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }

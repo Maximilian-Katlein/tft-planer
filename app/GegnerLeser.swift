@@ -77,6 +77,28 @@ enum GegnerLeser {
         }
     }
 
+    private static let bankAb = 656
+    private static let bankNah = 48.0
+
+    private static let bankMitten = (1...Bank.anzahl).map { BoardTrapez.standard.punkt(u: Bank.u($0), v: 1.229, in: CGSize(width: 1920, height: 1080)).x - 30 }
+
+    static func bankfiguren(_ px: ItemLeser.Pixel) -> [(figur: GegnerFigur, platz: Int)] {
+        var plaetze: [Int: GegnerFigur] = [:]
+        for b in balken(px, rot: false) {
+            if b.y < bankAb { continue }
+            let platz = (1...Bank.anzahl).min { abs(bankMitten[$0 - 1] - Double(b.x)) < abs(bankMitten[$1 - 1] - Double(b.x)) }!
+            let abstand = abs(bankMitten[platz - 1] - Double(b.x))
+            if abstand >= bankNah || (plaetze[platz].map { $0.abstand <= abstand } ?? false) { continue }
+            plaetze[platz] = GegnerFigur(x: b.x, y: b.y, rot: false, feld: BrettFeld(row: -1, col: -1), abstand: abstand, fuellung: b.breite)
+        }
+        return plaetze.keys.sorted().map { (plaetze[$0]!, $0) }
+    }
+
+    static func ruhig(_ figuren: [GegnerFigur]) -> Bool {
+        let gruen = figuren.filter { !$0.rot }
+        return Double(gruen.filter { $0.abstand < 17 }.count) >= 0.8 * Double(gruen.count)
+    }
+
     static func aufStart(_ f: [GegnerFigur]) -> Bool {
         let r = f.filter(\.rot), g = f.filter { !$0.rot }
         func anteil(_ l: [GegnerFigur], _ p: (GegnerFigur) -> Bool) -> Double { Double(l.filter(p).count) / Double(max(1, l.count)) }
