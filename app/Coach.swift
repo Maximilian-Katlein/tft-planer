@@ -631,13 +631,13 @@ actor ClaudeCoach {
         return Self.extrahiereStreamAntwort(stdout)
     }
 
-    static func claudeArgumente(systemPrompt: String, modell: CoachModell, teilweise: Bool, gruendlich: Bool = false) -> [String] {
+    static func claudeArgumente(systemPrompt: String, modell: CoachModell, teilweise: Bool, gruendlich: Bool = false, aufwand: String? = nil) -> [String] {
         [
             "-p", "--model", modell.cliName,
             "--setting-sources", "", "--strict-mcp-config",
             "--system-prompt", systemPrompt,
             "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", gruendlich ? "high" : modell.effort
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", aufwand ?? (gruendlich ? "high" : modell.effort)
         ] + (teilweise ? ["--include-partial-messages"] : [])
     }
 
@@ -662,6 +662,33 @@ actor ClaudeCoach {
     func kaltstellen() {
         sitzung?.beende()
         sitzung = nil
+    }
+
+    func waermeMitspieler(modell: CoachModell, system: String) { _ = mitspielersitzung(modell, system) }
+
+    private func mitspielersitzung(_ modell: CoachModell, _ system: String) -> CoachSitzung? {
+        guard let pfad = CliSuche.finde("claude") else { return nil }
+        let args = Self.claudeArgumente(systemPrompt: system, modell: modell, teilweise: true, aufwand: "medium")
+        if let s = sitzung, s.args == args, s.brauchbar { return s }
+        kaltstellen()
+        guard let s = try? CoachSitzung(pfad: pfad, args: args, umgebung: Self.umgebung(ohne: ["ANTHROPIC_API_KEY"]), hoechstens: Mitspieler.fragen) else { return nil }
+        sitzung = s
+        Task { _ = try? await s.frage("START", timeoutSek: 15) }
+        return s
+    }
+
+    func frageMitspieler(anbieter: AboAnbieter, modell: CoachModell, apiKey: String, system: String, lage: String) async throws -> String {
+        try Task.checkCancellation()
+        guard anbieter == .claude, let s = mitspielersitzung(modell, system) else {
+            return try await frage(anbieter: anbieter, modell: modell, apiKey: apiKey, systemPrompt: system, userPrompt: lage, jpegs: [], timeoutSek: Mitspieler.zeitlimit)
+        }
+        do {
+            return try await s.frage(lage, timeoutSek: Mitspieler.zeitlimit)
+        } catch let fehler as CoachFehler {
+            s.beende()
+            if sitzung === s { sitzung = nil }
+            throw fehler
+        }
     }
 
     static func codexArgumente(bilder: [String], gruendlich: Bool = false) -> [String] {

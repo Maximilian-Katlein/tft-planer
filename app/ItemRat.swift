@@ -117,6 +117,15 @@ extension Array where Element == String {
 enum Stellung {
     static let gargoyle = "da_gargoylestoneplate"
 
+    static func traegtGargoyle(_ items: [String]) -> Bool { items.contains { $0.hasPrefix(gargoyle) } }
+
+    static func stoertGargoyle(_ pfeile: [StellungPfeil], _ brett: [LeserFigur]) -> Bool {
+        let vorn = Set(brett.filter { $0.row == 0 && traegtGargoyle($0.items) }.map { Hexfeld(row: $0.row, col: $0.col) })
+        return !vorn.isEmpty && pfeile.contains { p in
+            vorn.contains(Hexfeld(row: p.row, col: p.col)) ? p.zielRow > 0 : p.row > 0 && (p.zielRow == 0 || p.tausch && vorn.contains(Hexfeld(row: p.zielRow, col: p.zielCol)))
+        }
+    }
+
     static func richte(_ plaetze: [HexPlatz], _ lage: ItemLage?) -> [HexPlatz] {
         guard let lage else { return plaetze }
         let traeger = Set(lage.traeger.filter { $0.sicher && $0.bankplatz == nil && $0.items.contains { zaehlt($0) == gargoyle } }.compactMap(\.unit))

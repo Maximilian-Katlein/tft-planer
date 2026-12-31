@@ -425,6 +425,7 @@ final class StellungStand {
         guard let antwort, let beantwortet else { return nil }
         guard antwort.sicher == true, let zuege = antwort.zuege, !zuege.isEmpty else { return StellungRat(pfeile: [], gegenFeld: gegenFeld) }
         let p = pfeile
+        if Stellung.stoertGargoyle(p, eigene) { return StellungRat(pfeile: [], gegenFeld: gegenFeld) }
         if p.isEmpty, !StellungZuege.getan(zuege, beantwortet.ich.units, eigene) { return nil }
         return StellungRat(pfeile: p, gegenFeld: gegenFeld)
     }
