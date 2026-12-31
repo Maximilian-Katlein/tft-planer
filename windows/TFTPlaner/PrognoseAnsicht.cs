@@ -262,7 +262,7 @@ public sealed class ChancenView : DockPanel
         var lage = _state.Partien.Laeuft ? _state.Gewinnchance : null;
         var lobby = lage?.Lobby;
         bool kurve = verlauf.Any(t => t.Punkt.Top4 is not null);
-        if (lage?.Top4 is null) alles.Children.Add(ZugStil.Gross(PrognoseTexte.Reiter(lang), 40, Kachel.Tinte));
+        if (lage?.Top4 is null) alles.Children.Add(ZugStil.Gross(PrognoseTexte.Reiter(lang), 30, Kachel.Tinte));
         else alles.Children.Add(Oben(lage, lang));
         if (!kurve && lobby is null) alles.Children.Add(Satz(PrognoseTexte.Leer(lang), 16, Kachel.Tinte));
         if (lobby is not null)

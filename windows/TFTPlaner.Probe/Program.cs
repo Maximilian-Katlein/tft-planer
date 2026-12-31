@@ -338,14 +338,15 @@ public static partial class Program
         return ScreenService.EncodeJpeg(img);
     }
 
-    private static PartienSpeicher DemoVerlauf(DataStore store, string ordner, bool beideCoaches = false)
+    private static PartienSpeicher DemoVerlauf(DataStore store, string ordner, bool beideCoaches = false, bool voll = false)
     {
         var sp = new PartienSpeicher(ordner);
         var c = store.Plan.Comps;
-        var spiele = new (int Comp, int? Danach, int Platz, string Ende, int Level, int Vor, int Dauer)[]
+        var spiele = new (int Comp, int? Danach, int? Platz, string Ende, int Level, int Vor, int Dauer)[]
         {
             (4, null, 6, "5-3", 8, 98, 31), (0, null, 2, "6-5", 9, 75, 37), (1, null, 5, "5-5", 7, 51, 33), (2, 3, 3, "6-2", 8, 27, 35), (2, null, 1, "6-6", 9, 3, 38)
         };
+        if (voll) spiele = [.. Enumerable.Range(5, Math.Min(9, c.Count - 5)).Select(i => (i, i % 4 == 0 ? (int?)(i - 1) : null, i == 7 ? (int?)null : i % 8 + 1, "5-5", 8, 100 + (13 - i) * 4, 33)), .. spiele];
         foreach (var s in spiele)
         {
             var start = new DateTime(2026, 12, 27, 21, 10, 0).AddHours(-s.Vor);
@@ -360,6 +361,7 @@ public static partial class Program
             int zuletzt = s.Danach ?? s.Comp;
             Runde(zuletzt, s.Ende, s.Level, s.Dauer - 1, true);
             var ende = Jpg(store, new Szene(s.Ende, c[zuletzt], 0, [], [], s.Level, 0, s.Platz));
+            if (s.Platz is null) continue;
             sp.Gelesen(s.Platz, () => ende, start.AddMinutes(s.Dauer));
             sp.Gelesen(s.Platz, () => ende, start.AddMinutes(s.Dauer));
         }
@@ -450,6 +452,29 @@ public static partial class Program
         await RuheAsync();
         Schreibe(Render(vergleich, 1), Path.Combine(ziel, "pruef-coach-vergleich.png"));
         vergleich.Close();
+        foreach (var (sprache, breite) in new[] { (AppLanguage.De, 1280), (AppLanguage.En, 1100) })
+        {
+            var kurz = sprache == AppLanguage.De ? "de" : "en";
+            var voll = new AppState(store, ocr, new AppSettings { Sprache = kurz }, Dispatcher.CurrentDispatcher, DemoVerlauf(store, Path.Combine(arbeit, "voll-" + kurz), true, true)) { Seite = Seite.Partien };
+            var fenster = new MainWindow(voll) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, Width = breite };
+            fenster.Show();
+            await RuheAsync();
+            var zeilen = Nachfahren<System.Windows.Controls.DockPanel>(fenster).Where(z => Equals(z.Tag, PartienView.ZeilenMarke)).ToList();
+            var filter = Nachfahren<System.Windows.Controls.StackPanel>(fenster).Single(f => Equals(f.Tag, PartienView.FilterMarke));
+            var sicht = Nachfahren<PartienView>(fenster).Single();
+            var letzter = filter.Children[^1];
+            double rand = letzter.TranslatePoint(new System.Windows.Point(letzter.RenderSize.Width, 0), sicht).X;
+            Soll(zeilen.Count == voll.Partien.Partien.Count && zeilen.All(z => z.ActualHeight <= 57) && filter.ActualHeight <= 33 && rand <= sicht.ActualWidth,
+                $"Verlauf bleibt bei vielen Partien ruhig: {zeilen.Count} Zeilen, höchste {zeilen.Max(z => z.ActualHeight):0}, Filter {filter.ActualHeight:0} hoch bis {rand:0} von {sicht.ActualWidth:0}");
+            Schreibe(Render(fenster, 1), Path.Combine(ziel, $"pruef-verlauf-voll-{kurz}.png"));
+            if (sprache == AppLanguage.En)
+            {
+                ((System.Windows.Controls.Button)filter.Children[1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await RuheAsync();
+                Schreibe(Render(fenster, 1), Path.Combine(ziel, "pruef-verlauf-filter-en.png"));
+            }
+            fenster.Close();
+        }
         wahl.SelectedIndex = 0;
         schau.Seite = Seite.Partien;
         await RuheAsync();

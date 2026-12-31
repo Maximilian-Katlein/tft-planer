@@ -2,6 +2,13 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.23.1 (2026-12-31)
+
+### New
+- **A calmer match history.** Smaller type, less text, and every match takes one row of the same height. If you changed your comp during a match, small portraits show the earlier ones. Round and length of the match appear when you hover over the row.
+- **Filters on one line.** Your comps are portraits now, and the name shows on the one you picked. Comps that do not fit sit behind the last button.
+- **One screenshot per match.** Click it to see all of them.
+
 ## Patch 0.23.0 (2026-12-31)
 
 ### New
