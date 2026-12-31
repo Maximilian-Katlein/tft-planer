@@ -2,6 +2,15 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.24.1 (2026-12-31)
+
+### New
+- **The AI player on the Mac.** The **Engine** coach on the Mac now has everything from 0.24.0: an AI follows your whole match and fills the line **Next round**, components your carry still needs are held, and units step back behind the one that carries Gargoyle Stoneplate.
+
+### Good to know
+- We compared Mac and Windows on 16,208 orders and 1,083 briefings for the AI from recorded games and found no difference.
+- On neither system has the AI player been tested in a real match yet.
+
 ## Patch 0.24.0 (2026-12-31)
 
 ### New
