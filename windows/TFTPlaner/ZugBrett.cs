@@ -79,8 +79,19 @@ public static class ZugBrett
             {
                 Width = w * 0.94, Height = w * 0.38, Stroke = ZugFarben.Pink, StrokeThickness = 5 * k, Fill = ZugFarben.Durchsichtig(ZugFarben.Pink, .35), Tag = Marke
             };
+            double hoch = w * 1.55;
+            var licht = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            licht.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0xFF, 0x3E, 0x86), 0));
+            licht.GradientStops.Add(new GradientStop(Color.FromArgb(0x8C, 0xFF, 0x3E, 0x86), 1));
+            flaeche.Children.Add(new Polygon
+            {
+                Points = [new Point(boden.X - w * .3, boden.Y - hoch), new Point(boden.X + w * .3, boden.Y - hoch), new Point(boden.X + w * .47, boden.Y), new Point(boden.X - w * .47, boden.Y)], Fill = licht, Tag = Marke
+            });
             Setze(ring, boden.X - ring.Width / 2, boden.Y - ring.Height / 2);
-            Schild(ZugTexte.Verkaufwort(lang), boden, boden.Y + ring.Height / 2 + platz % 2 * 4 * k, ZugFarben.Pink, ZugFarben.Tinte, true);
+            var wort = ZugStil.Gross(ZugTexte.Verkaufwort(lang), 19 * k, ZugFarben.Tinte);
+            var schild = new Border { Background = ZugFarben.Pink, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(8 * k, 1 * k, 8 * k, 2 * k), Child = wort };
+            var passend = new Viewbox { Width = w * .98, Child = schild, Stretch = Stretch.Uniform, Tag = Marke };
+            Setze(passend, boden.X - w * .49, boden.Y + ring.Height / 2);
         }
 
         foreach (var s in plan.Stellen)
@@ -99,6 +110,18 @@ public static class ZugBrett
         foreach (var s in plan.Stellen.Where(s => s.VonBank is not null))
         {
             var start = trapez.Project(Bank.U(s.VonBank!.Value), 1.229, size);
+            var mitte = trapez.HexCenter(s.Row, s.Col, size);
+            Bogen(start, Vor(start, mitte, Hexbreite(s.Row, s.Col) * 0.42), ZugFarben.Gelb);
+        }
+
+        foreach (var s in plan.Stellen)
+        {
+            if (s.VonFeld is not var (row, col)) continue;
+            var start = trapez.HexCenter(row, col, size);
+            flaeche.Children.Add(new Polygon
+            {
+                Points = new PointCollection(trapez.HexPolygon(row, col, size, 0.92)), Stroke = ZugFarben.Gelb, StrokeThickness = 3 * k, StrokeDashArray = [3, 2], StrokeLineJoin = PenLineJoin.Round, Tag = Marke
+            });
             var mitte = trapez.HexCenter(s.Row, s.Col, size);
             Bogen(start, Vor(start, mitte, Hexbreite(s.Row, s.Col) * 0.42), ZugFarben.Gelb);
         }

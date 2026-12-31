@@ -4,7 +4,7 @@ public sealed record VerlaufKarte(int Platz, string Unit, double Wert, string Gr
 
 public sealed record VerlaufRat(string Zug, string Comp, bool Wechsel, string? Von, int Boden, int Teil, int Noch, int Ziellevel,
     IReadOnlyList<VerlaufKarte> Karten, bool Erledigt, IReadOnlyList<EngineMarker> Marker, EngineFaelle Faelle,
-    IReadOnlyList<EngineAnteil> Kompass, EngineZiel Ziel, bool Offen, double Anteil);
+    IReadOnlyList<EngineAnteil> Kompass, EngineZiel Ziel, bool Offen, double Anteil, (int Level, Runde Bei)? Fahrplan = null);
 
 public sealed class EngineVerlauf(Engine engine, string? anfang = null)
 {
@@ -116,6 +116,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
         karten = karten.OrderByDescending(a => a.Wert).ThenBy(a => a.Platz).ToList();
         return new VerlaufRat(zug, _comp!, dreht, dreht ? alt : null, u.Boden, teil, noch, zug is "LEVEL" or "LEVEL_ROLLEN" ? _start.Level + 1 : st.Level,
             karten, erledigt, (erledigt ? jetzt : u).Marker, u.Faelle,
-            ko.Take(3).Select(c => new EngineAnteil(c.Comp, Engine.Runden(c.Wert, 3))).ToList(), jetzt.Ziel, r.Stage == 2 || p[_comp!] < .25, p[_comp!]);
+            ko.Take(3).Select(c => new EngineAnteil(c.Comp, Engine.Runden(c.Wert, 3))).ToList(), jetzt.Ziel, r.Stage == 2 || p[_comp!] < .25, p[_comp!],
+            engine.Fahrplan(_comp!, st.Level + 1) is { } f && f.Ueblich > Engine.Zeit(r) ? (st.Level + 1, new Runde((f.Ueblich - 1) / 7, (f.Ueblich - 1) % 7 + 1)) : null);
     }
 }

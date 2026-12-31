@@ -25,7 +25,7 @@ public static partial class Program
             ["olaf", "taric", "ekko", "kayle", "graves"], Bestand.Kopien(stand));
         var plan = ZugPlaner.Baue(new ZugFrage(rat, lage, comp, 2, comp.IndexForRound(runde), stand, [], null, null), store);
         var whisper = store.Items.Alle.FirstOrDefault(i => i.Name == "Last Whisper")?.Bild ?? "da_lastwhisper";
-        Soll(plan.Kaeufe.Count == 2 && plan.Stellen.Count == 2 && plan.Verkaeufe.Count > 0 && plan.Gold.Art == GoldArt.Sparen,
+        Soll(plan.Kaeufe.Count == 2 && plan.Stellen.Count == 3 && plan.Stellen.Count(s => s.VonFeld is not null) == 1 && plan.Verkaeufe.Count == 2 && plan.NachVerkauf == 50 && plan.Gold.Art == GoldArt.Sparen,
             $"Planer nennt Kauf, Platz, Verkauf und Sparen: {plan.Kaeufe.Count} {plan.Stellen.Count} {plan.Verkaeufe.Count} {plan.Gold}");
         return plan with { Bau = new ZugBau(new ItemInfo("Last Whisper", whisper), ["da_component_recurvebow", "da_component_sparringgloves"], Zugunit(store, "Gnar"), 0, 2) };
     }

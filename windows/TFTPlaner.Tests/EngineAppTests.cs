@@ -541,7 +541,7 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
     public async Task TheStartCompCountsFromStageThreeOnAndShowsTheSwitchAwayFromIt()
     {
         var lauf = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "engineverlauf.json"))).RootElement
-            .GetProperty("verlaeufe").EnumerateArray().First(a => a.GetProperty("start").ValueKind == JsonValueKind.String);
+            .GetProperty("verlaeufe").EnumerateArray().First(a => a.GetProperty("start").ValueKind == JsonValueKind.String && a.GetProperty("schritte")[0].GetProperty("soll").GetProperty("wechsel").GetBoolean());
         var comp = lauf.GetProperty("start").GetString()!;
         var schritt = lauf.GetProperty("schritte")[0];
         var spaet = new EngineAnfrage(EngineTests.Lage(schritt.GetProperty("lage")), new Dictionary<string, double>(), null, 70, comp);

@@ -954,6 +954,7 @@ public sealed class DataStore
     public ItemBuch Items { get; }
     public TraitBuch Traits { get; }
     public StrategieBasis Strategie { get; }
+    public Zuglehre Zuglehre { get; }
     private readonly Dictionary<string, string> _nachName;
     public ItemLeser ItemLeser => _itemLeser.Value;
     private readonly Lazy<TraitLeser> _traitLeser;
@@ -972,6 +973,7 @@ public sealed class DataStore
         _stile = Enum.GetValues<CoachStil>().ToDictionary(s => s, s => StilWissen.Load(resourcesDir, s)?.Auf(Wissen) ?? Wissen);
         Items = ItemBuch.Load(resourcesDir);
         Strategie = StrategieBasis.Load(resourcesDir);
+        Zuglehre = Zuglehre.Lade(resourcesDir);
         _nachName = Strategie.Units.GroupBy(u => TextUtil.Key(u.Value.Name)).ToDictionary(g => g.Key, g => g.Select(u => u.Key).Min(StringComparer.Ordinal)!);
         _frei = Freischalt.Lade(resourcesDir);
         Traits = TraitBuch.Lade(resourcesDir);
