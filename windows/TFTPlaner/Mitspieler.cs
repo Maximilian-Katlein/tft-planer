@@ -1,8 +1,9 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TFTPlaner;
 
-public sealed record MitZug(Runde Runde, string? Quelle, string? Item, string? Unit, IReadOnlyList<string> Lager, string? Naechste, string? Warum)
+public sealed record MitZug(Runde Runde, string? Item, string? Unit, IReadOnlyList<string> Lager, string? Naechste, string? Warum)
 {
     public bool Wartet => Item is null;
 }
@@ -10,7 +11,7 @@ public sealed record MitZug(Runde Runde, string? Quelle, string? Item, string? U
 public static class Mitspieler
 {
     public const int Zeitlimit = 40, Fragen = 90, Vorschlaege = 4, Textlaenge = 90, JeRunde = 3;
-    public const double Richtungsbonus = .4;
+    private static readonly Regex Goldwort = new(@"\b(spar\w*|roll\w*|level\w*|zins\w*|gold|sav(e|ing)|interest|econ\w*)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static string System(DataStore store, WissensBasis? wissen, AppLanguage lang)
     {
@@ -27,10 +28,10 @@ public static class Mitspieler
         Du spielst Teamfight Tactics Set 19 als Challenger-Spieler mit. Du siehst eine Partie Runde für Runde und behältst deinen Plan über die ganze Partie im Kopf. Du prüfst ihn an jeder neuen Lage und wechselst ihn nur, wenn die Lage es wirklich verlangt.
 
         AUFGABEN
-        Das Gold hat der RECHNER entschieden, daran änderst du nichts. Du entscheidest Items und Richtung und spielst den nächsten Zug voraus.
-        1. Woran gewinnst oder verlierst du diese Partie gerade: HP, Gold, Board-Stärke, Items, Richtung?
+        Gold und Comp hat der RECHNER entschieden, daran änderst du nichts. Du entscheidest die Items und spielst den nächsten Zug voraus.
+        1. Woran gewinnst oder verlierst du diese Partie gerade: HP, Gold, Board-Stärke, Items?
         2. Spiele den Zug des Rechners zwei bis drei Runden weiter: Gold, Level, HP, was wird stärker?
-        3. Leite daraus ab, welches Item jetzt auf welche Unit gehört oder welche Teile liegen bleiben, und was nächste Runde passiert.
+        3. Leite daraus ab, welches Item jetzt auf welche Unit gehört oder welche Teile liegen bleiben, und was du für die nächste Runde vorbereitest.
 
         GRUNDLAGEN
         {{regeln}}
@@ -56,8 +57,10 @@ public static class Mitspieler
         Eine Comp ist eine Richtung, kein Zwang. Solange sie nicht steht, spielst du das stärkste Board aus dem, was du hast.
 
         ANTWORT: nur ein JSON-Objekt ohne Markdown, in dieser Reihenfolge:
-        {"bauen":{"item":"Name","auf":"Unit auf dem Feld"} oder null,"comp":"Name aus der Liste","warum":"höchstens 10 Wörter","naechste":"höchstens 12 Wörter: was du nächste Runde tust und wovon es abhängt"}
-        "bauen" gilt nur, wenn beide Komponenten auf der Item-Bank liegen oder dort ein fertiges Item liegt. Null heißt: Teile liegen lassen. Schreibe "warum" und "naechste" auf {{sprache}}, einfach und direkt an den Spieler, ohne Regeln zu zitieren.
+        {"bauen":{"item":"Name","auf":"Unit auf dem Feld"} oder null,"warum":"höchstens 10 Wörter","naechste":"höchstens 12 Wörter: worauf du dich für die nächste Runde vorbereitest"}
+        "bauen" gilt nur, wenn beide Komponenten auf der Item-Bank liegen oder dort ein fertiges Item liegt. Null heißt: Teile liegen lassen.
+        "naechste" nennt eine Sache, die der RECHNER nicht sagt: welche Unit du suchst und wen sie ersetzt, auf wen ein Item später wandert, welches Teil du beim Karussell oder bei Monstern brauchst, welcher Tank dahinter rückt. Kein Wort zu Sparen, Rollen, Level, Zinsen oder Gold und nichts, was jetzt sofort zu kaufen oder aufzustellen ist, denn das steht schon darüber.
+        Schreibe "warum" und "naechste" auf {{sprache}}, einfach und direkt an den Spieler, ohne Regeln zu zitieren.
         Beginnt die Nachricht mit START, antworte nur mit {}.
         """;
     }
@@ -107,6 +110,7 @@ public static class Mitspieler
         var ziele = richtungen.Take(2).Select(k => k.Comp!.Items.FirstOrDefault()?.Unit.Bild).OfType<string>()
             .Concat((st.Stueck ?? st.Kopien).Where(k => k.Value >= 2).OrderByDescending(k => k.Value).Select(k => k.Key)).Distinct().Take(4).ToList();
         z.Add("MÖGLICHE ZÜGE:\n" + string.Join("\n", Zuege(st, ziele, kern, store).Select(x => "- " + x)));
+        z.Add($"RECHNER: Comp: {q.Comp.Name}");
         z.Add("RECHNER: Gold: " + ZugTexte.GoldMarke(plan.Gold, AppLanguage.De) + (ZugTexte.Rollziel(plan.Gold, AppLanguage.De) is { } fuer ? " " + fuer : ""));
         var bauten = ZugPlaner.Bauwahl(q, store).Take(Vorschlaege).ToList();
         if (bauten.Count > 0) z.Add("RECHNER: Items: " + string.Join("; ", bauten.Select(b => $"{buch.Name(b.Item)} auf {store.UnitName(b.Unit)}")));
@@ -134,9 +138,8 @@ public static class Mitspieler
                 unit = Text(bau, "auf") is { } auf ? store.ChampionKey(auf.TrimEnd('*', ' ')) : null;
                 if (item is null || unit is null) return null;
             }
-            var comp = Text(w, "comp") is { } c ? store.Plan.Comps.FirstOrDefault(x => x.Name.Equals(c, StringComparison.OrdinalIgnoreCase))?.Quelle : null;
-            var naechste = Text(w, "naechste");
-            return new MitZug(runde, comp, item, unit, lager, naechste is { Length: <= Textlaenge } ? naechste : null, Text(w, "warum"));
+            var naechste = Text(w, "naechste") is { } n && !Goldwort.IsMatch(n) ? n : null;
+            return new MitZug(runde, item, unit, lager, naechste is { Length: <= Textlaenge } ? naechste : null, Text(w, "warum"));
         }
         catch (JsonException) { return null; }
     }

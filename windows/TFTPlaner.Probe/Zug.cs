@@ -44,7 +44,7 @@ public static partial class Program
             $"Gargoyle nach vorn, die anderen dahinter: {string.Join(", ", plan.Stellen.Select(s => $"{s.Unit.Bild} {s.Row}/{s.Col}"))}");
         var ziel = comp.Items[0].Items.First(i => store.Items.Rezept(i.Bild) is { Count: 2 });
         var teile = store.Items.Rezept(ziel.Bild)!;
-        return plan with { Halten = new ZugHalten(ziel, teile[0], teile[1], comp.Items[0].Unit), Naechste = Lang.T("Level 7, dann den zweiten Tank dahinter stellen.", "Level 7, then put the second tank behind.", sprache) };
+        return plan with { Halten = new ZugHalten(ziel, teile[0], teile[1], comp.Items[0].Unit), Naechste = Lang.T("Shen suchen, er ersetzt Gragas hinter Gnar.", "Look for Shen, he replaces Gragas behind Gnar.", sprache) };
     }
 
     private static List<EngineRichtung> Festrichtungen(DataStore store, AppLanguage sprache) =>

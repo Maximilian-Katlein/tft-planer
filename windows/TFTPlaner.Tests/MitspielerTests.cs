@@ -29,8 +29,8 @@ public sealed class MitspielerTests
         return new ZugFrage(rat, lage, Comp, 0, phase, stand, [], items, ItemPlaner.Rat(Comp, phase, items, Store), null, mit);
     }
 
-    private static string Antwort(string bauen, string comp = "", string naechste = "Sparen, dann Level 7") =>
-        $$"""{"bauen":{{bauen}},"comp":"{{comp}}","warum":"passt","naechste":"{{naechste}}"}""";
+    private static string Antwort(string bauen, string naechste = "Shen suchen, er ersetzt Gnar") =>
+        $$"""{"bauen":{{bauen}},"warum":"passt","naechste":"{{naechste}}"}""";
 
     [Fact]
     public void TheBriefingKnowsEveryCompRecipeAndTheAnswerFormat()
@@ -46,7 +46,7 @@ public sealed class MitspielerTests
     public void TheSituationNamesBoardBenchGoldMoveAndCandidates()
     {
         var frage = Frage([.. Store.Items.Rezept(Wunsch.Bild)!]);
-        var text = Mitspieler.Lage(frage, ZugPlaner.Baue(frage, Store), Kern, Store, ["CHANCE AUF TOP 4: 55%"], new MitZug(Runde.Parse("3-1")!, null, null, null, [], "Auf 50 sparen", null));
+        var text = Mitspieler.Lage(frage, ZugPlaner.Baue(frage, Store), Kern, Store, ["CHANCE AUF TOP 4: 55%"], new MitZug(Runde.Parse("3-1")!, null, null, [], "Auf 50 sparen", null));
         Assert.StartsWith("RUNDE 3-2: Level 6, XP 8/36, 34 Gold, 71 HP, 3 Niederlagen in Folge", text);
         foreach (var teil in new[] { "FELD (2 von 6)", "ITEM-BANK: ", "MÖGLICHE ZÜGE:", "RECHNER: Gold: Sparen", "RECHNER: Items: ", "CHANCE AUF TOP 4: 55%", "DEIN PLAN AUS 3-1: Auf 50 sparen", $"{Comp.Name} 80%" }) Assert.Contains(teil, text);
         Assert.Contains("SPAREN: nächste Runde etwa 43 Gold", text);
@@ -57,13 +57,13 @@ public sealed class MitspielerTests
     public void OnlyACompleteAnswerCounts()
     {
         MitZug? Lies(string t) => Mitspieler.Lies(t, R32, [], Store);
-        var gut = Lies("Gern: " + Antwort($$"""{"item":"{{Wunsch.Name}}","auf":"{{Store.UnitName(Carry)}}**"}""", Comp.Name))!;
-        Assert.Equal((Wunsch.Bild, Carry, Comp.Quelle, "Sparen, dann Level 7"), (gut.Item, gut.Unit, gut.Quelle, gut.Naechste));
+        var gut = Lies("Gern: " + Antwort($$"""{"item":"{{Wunsch.Name}}","auf":"{{Store.UnitName(Carry)}}**"}"""))!;
+        Assert.Equal((Wunsch.Bild, Carry, "Shen suchen, er ersetzt Gnar"), (gut.Item, gut.Unit, gut.Naechste));
         Assert.True(Lies(Antwort("null"))!.Wartet);
-        Assert.Null(Lies(Antwort("null"))!.Quelle);
         Assert.Null(Lies(Antwort("""{"item":"Zauberhut","auf":"Niemand"}""")));
         Assert.Null(Lies("{}"));
         Assert.Null(Lies("keine Ahnung"));
+        Assert.Null(Lies(Antwort("null", naechste: "Bis 0 rollen, dann Level 8"))!.Naechste);
         Assert.Null(Lies(Antwort("null", naechste: new string('x', Mitspieler.Textlaenge + 1)))!.Naechste);
     }
 
@@ -73,16 +73,16 @@ public sealed class MitspielerTests
         string[] teile = [.. Store.Items.Rezept(Wunsch.Bild)!];
         var tank = Comp.Items[1].Unit.Bild;
         var wahl = ZugPlaner.Bauwahl(Frage(teile), Store).Last();
-        var plan = ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, wahl.Item, wahl.Unit, teile, "Danach sparen", null)), Store);
+        var plan = ZugPlaner.Baue(Frage(teile, new MitZug(R32, wahl.Item, wahl.Unit, teile, "Danach sparen", null)), Store);
         Assert.Equal((wahl.Item, wahl.Unit, "Danach sparen"), (plan.Bau!.Item.Bild, plan.Bau.Traeger.Bild, plan.Naechste));
 
         var ohne = ZugPlaner.Baue(Frage(teile), Store).Bau;
         Assert.NotNull(ohne);
-        var unmoeglich = ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, "da_warmogsarmor", "gibtsnicht", teile, null, null)), Store).Bau;
+        var unmoeglich = ZugPlaner.Baue(Frage(teile, new MitZug(R32, "da_warmogsarmor", "gibtsnicht", teile, null, null)), Store).Bau;
         Assert.Equal((ohne!.Item.Bild, ohne.Traeger.Bild), (unmoeglich!.Item.Bild, unmoeglich.Traeger.Bild));
 
-        Assert.Null(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, null, teile, null, null)), Store).Bau);
-        Assert.NotNull(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, null, [], null, null)), Store).Bau);
+        Assert.Null(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, teile, null, null)), Store).Bau);
+        Assert.NotNull(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, [], null, null)), Store).Bau);
         Assert.NotEqual(Carry, tank);
     }
 

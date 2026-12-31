@@ -79,7 +79,6 @@ public sealed partial class AppState
         var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis, EigenerStand);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
-        if (_mitRichtung is { } richtung && bonus.GetValueOrDefault(richtung) >= 0) bonus[richtung] = bonus.GetValueOrDefault(richtung) + Mitspieler.Richtungsbonus;
         _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);
         return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt, _engineAnfang));
     }

@@ -275,17 +275,18 @@ public static class ZugPlaner
             var neu = stellen.FirstOrDefault(x => x.Unit.Bild == unit.Bild);
             return new ZugBau(item, teile, unit, neu?.Row ?? feld?.Row, neu?.Col ?? feld?.Col);
         }
-        if (q.Mit is { } mit && q.Stand is not null)
-        {
-            var lager = q.Items?.Lager ?? [];
-            if (mit.Wartet && mit.Lager.Order(StringComparer.Ordinal).SequenceEqual(lager.Order(StringComparer.Ordinal))) return null;
-            if (Bauplaene(q, t, brett).FirstOrDefault(b => b.Item == mit.Item && b.Unit == mit.Unit) is { } wunsch) return Mit(new ItemInfo(t.Store.Items.Name(wunsch.Item), wunsch.Item), wunsch.Teile, t.Info(wunsch.Unit));
-        }
         ZugBau? plan = q.ItemRat?.Naechstes is { Status.Jetzt: true } s ? Mit(s.Item, s.Status.Teile ?? [], s.Unit) : null;
         if (q.Stand is null) return plan;
         if (plan is { Row: null }) plan = null;
         if (plan is { Teile.Count: 0 } && t.Store.Items.Rezept(t.Store.Items.ZaehltAls(plan.Item.Bild)) is not { Count: 2 }) return plan;
-        return Besterbau(q, t, brett) is { } b ? Mit(new ItemInfo(t.Store.Items.Name(b.Item), b.Item), b.Teile, t.Info(b.Unit)) : null;
+        if (Besterbau(q, t, brett) is not { } b) return null;
+        if (q.Mit is { } mit)
+        {
+            var lager = q.Items?.Lager ?? [];
+            if (mit.Wartet && b.Teile.Count > 0 && mit.Lager.Order(StringComparer.Ordinal).SequenceEqual(lager.Order(StringComparer.Ordinal))) return null;
+            b = Bauplaene(q, t, brett).FirstOrDefault(x => x.Item == mit.Item && x.Unit == mit.Unit) ?? b;
+        }
+        return Mit(new ItemInfo(t.Store.Items.Name(b.Item), b.Item), b.Teile, t.Info(b.Unit));
     }
 
     public static IReadOnlyList<Bauplan> Bauwahl(ZugFrage q, DataStore store)

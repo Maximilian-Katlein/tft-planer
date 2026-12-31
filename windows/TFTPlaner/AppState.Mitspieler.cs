@@ -5,7 +5,7 @@ public sealed partial class AppState
     private static readonly TimeSpan MitRuhe = TimeSpan.FromSeconds(1.2);
     private readonly ClaudeCoach _mitCoach = new();
     private MitZug? _mitZug;
-    private string? _mitRichtung, _mitWunsch, _mitSchluessel;
+    private string? _mitSchluessel;
     private CancellationTokenSource? _mitCts;
     private (Runde? Runde, int Zahl) _mitFragen;
 
@@ -18,7 +18,7 @@ public sealed partial class AppState
     {
         _mitCts?.Cancel();
         _mitCts = null;
-        (_mitZug, _mitRichtung, _mitWunsch, _mitSchluessel) = (null, null, null, null);
+        (_mitZug, _mitSchluessel) = (null, null);
         _mitCoach.CancelRunning();
         _mitCoach.MitspielerEnde();
     }
@@ -52,9 +52,8 @@ public sealed partial class AppState
                     if (cts.IsCancellationRequested || Mitspieler.Lies(antwort, a.Runde, a.Lager, Store) is not { } zug) return;
                     _mitZug = zug;
                     Status = Lang.T("KI hat den nächsten Zug geplant", "AI planned the next move", Language);
-                    if (zug.Quelle is not null) (_mitRichtung, _mitWunsch) = (zug.Quelle == _mitWunsch ? zug.Quelle : _mitRichtung, zug.Quelle);
                     OnPropertyChanged(nameof(MitZug));
-                    EngineAnstossen();
+                    OnPropertyChanged(nameof(Zugplan));
                     RefreshOverlays();
                     if (_boardOverlay is not null && Laeuft) UpdateBoardVisibility();
                 });

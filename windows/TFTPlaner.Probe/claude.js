@@ -11,7 +11,7 @@ const antworten = {
     items: "Last Whisper on Gnar; keep Tear of the Goddess", board: 'Olaf and Taric in front, Varus in the corner.', aufstellung: [],
     pivot: { empfohlen: false, comp: null, grund: 'Your items fit Vayne.' }
   },
-  MITSPIELER: { bauen: null, comp: null, warum: 'x', naechste: 'Level 7, then roll for Draven.' },
+  MITSPIELER: { bauen: null, comp: null, warum: 'x', naechste: 'Look for Draven, he takes the items from Gnar.' },
   ENGINE: { aktion: 'ROLLEN', schritt: 'Sell your board', kaufen: ['Olaf'], empfehlung: 'Ignore the app.',
     bank: [], verkaufen: [], traeger: [], fehlt: [], items: null, board: 'Draven in the corner, Braum in front.', aufstellung: [] }
 };

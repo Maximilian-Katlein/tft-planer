@@ -149,7 +149,7 @@ public static partial class Program
             var fragen = File.ReadLines(Path.Combine(arbeit, "claude.log")).Where(z => z.Contains("\"art\":\"MITSPIELER\"")).ToList();
             Soll(fragen.Count >= 1 && fragen[^1].Contains("RUNDE 3-5: Level 6") && fragen[^1].Contains("RECHNER: Gold"), $"Der Mitspieler bekommt Brett und Goldzug, Fragen: {fragen.Count}");
             var text = Coachfenster() is { } fenster ? Zugtext(fenster) : "";
-            Soll(text.Contains("Level 7, then roll for Draven."), $"Karte zeigt den Plan für die nächste Runde: {text.ReplaceLineEndings(" | ")}");
+            Soll(text.Contains("Look for Draven, he takes the items from Gnar."), $"Karte zeigt den Plan für die nächste Runde: {text.ReplaceLineEndings(" | ")}");
             if (Coachfenster() is { } karte) Schreibe(AufSpiel(Render(karte, 2)), Path.Combine(ziel, "mitspieler-karte.png"));
             state.TriggerLiveAnalysis("Probe");
             await Task.Delay(8000);
