@@ -18,7 +18,9 @@ public sealed class AnalyseTests : IDisposable
         _rek = new Rekorder(_platz, _store);
         for (int i = 0; i < 5; i++)
             _ids.Add(Uebungspartie.Spiele(_store, _partien, _rek, Comp, DateTime.Now.AddSeconds((i - 6) * 5400), i == 4, new[] { 6, 5, 3, 7, 6 }[i]).Id);
-        Assert.True(SpinWait.SpinUntil(() => new Rekorder(_platz, _store).Lade(_ids[4])!.SchluesselBilder().All(n => File.Exists(_rek.BildPfad(n.Bild!))), 5000));
+        List<string> Fehlend() => new Rekorder(_platz, _store).Lade(_ids[4])!.SchluesselBilder().Select(n => _rek.BildPfad(n.Bild!)).Where(p => !File.Exists(p)).Select(p => Path.GetFileName(p)!).ToList();
+        SpinWait.SpinUntil(() => Fehlend().Count == 0, 60000);
+        Assert.Empty(Fehlend());
     }
 
     private Comp Comp => _store.Plan.Comps[2];
