@@ -10,7 +10,7 @@ public sealed partial class AppState
     private PrognoseKampf? _kampfchance;
     private GegnerBild? _startbrett;
     private readonly List<string> _gegnernamen = [];
-    private Runde? _listenRunde, _kampfGesehen;
+    private Runde? _listenRunde, _planungGelesen, _kampfGesehen;
     private int _listen, _namensversuche;
     private DateTime _naechsteListe = DateTime.MinValue;
     private string _lageSchluessel = "", _prognoseSchluessel = "";
@@ -76,11 +76,12 @@ public sealed partial class AppState
             }
             if (blick.Phase == GegnerPhase.Kampf || schritt == TaktSchritt.Auswerten)
             {
-                _kampfGesehen = runde;
+                if (_planungGelesen == runde) _kampfGesehen = runde;
                 MerkeKampfchance(modell, runde);
             }
             else if (schritt == TaktSchritt.Planung && _kampfGesehen != runde && (liste ?? bilder.FirstOrDefault()?.Liste) is { Count: > 0 } zeilen && _lobby.Lies(zeilen, runde))
             {
+                _planungGelesen = runde;
                 SpeicherePrognose(null);
                 await RechnePrognoseAsync(modell, runde, ct);
             }
@@ -132,6 +133,7 @@ public sealed partial class AppState
         _startbrett = null;
         _gegnernamen.Clear();
         _listenRunde = null;
+        _planungGelesen = null;
         _kampfGesehen = null;
         _listen = 0;
         _namensversuche = 0;

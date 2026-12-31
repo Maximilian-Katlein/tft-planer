@@ -11,6 +11,7 @@ struct GegnerBlick: Hashable {
     var imSpiel = true
     var start = false
     var rote: [BildPunkt] = []
+    var sieg: Bool? = nil
 }
 
 struct LeserFigur: Hashable {
@@ -27,6 +28,8 @@ struct ListenZeile: Hashable {
     var hp: Int?
     var marke = false
     var eigen = false
+    var level: Int? = nil
+    var sieg: Bool? = nil
 }
 
 struct GegnerBild: Hashable {
@@ -43,6 +46,11 @@ protocol GegnerLeserArt: AnyObject, Sendable {
     func blick(_ bild: CGImage, inhalt: CGRect) -> GegnerBlick
     func lies(_ bild: CGImage, inhalt: CGRect, eigene: Bool, gegner: Bool) -> GegnerBild?
     func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String?
+    func liste(_ bild: CGImage, inhalt: CGRect) -> [ListenZeile]
+}
+
+extension GegnerLeserArt {
+    func liste(_ bild: CGImage, inhalt: CGRect) -> [ListenZeile] { [] }
 }
 
 struct StellungUnit: Codable, Hashable {
@@ -396,6 +404,7 @@ final class StellungStand {
 
     private(set) var gedaechtnis = Gegnergedaechtnis()
     private(set) var kampfGelesen = false
+    private(set) var paarung: Paarung?
     private var namenlos: [GegnerBild] = []
 
     var nameFehlt: Bool { !namenlos.isEmpty }
@@ -445,6 +454,7 @@ final class StellungStand {
         kampfbilder = []
         namenlos = []
         liste = []
+        paarung = nil
         gelesen = nil
         gerechnet = nil
         verwerfe()
@@ -469,6 +479,7 @@ final class StellungStand {
         kampfbilder = []
         namenlos = []
         liste = []
+        paarung = nil
         eigene = []
         gelesen = nil
         gerechnet = nil
@@ -530,6 +541,7 @@ final class StellungStand {
     func abschliessen() {
         guard !kampfGelesen, !kampfbilder.isEmpty, let runde else { return }
         namenlos = gedaechtnis.merke(kampfbilder, marken: liste, runde: runde) == nil ? kampfbilder : []
+        merkePaarung(kampfbilder, liste, runde)
         kampfGelesen = true
         kampfbilder = []
     }
@@ -541,7 +553,13 @@ final class StellungStand {
             n.gegnername = gelesen
             return n
         }
+        merkePaarung(bilder, namenliste, runde)
         if gedaechtnis.merke(bilder, marken: namenliste, runde: runde) != nil { namenlos = [] }
+    }
+
+    private func merkePaarung(_ bilder: [GegnerBild], _ zeilen: [ListenZeile], _ runde: Runde) {
+        guard let name = Namensabgleich.gegner(bilder.map(\.gegnername), zeilen) else { return }
+        paarung = Paarung(runde: runde, name: name, eigen: Gegnergedaechtnis.mische(bilder.map(\.eigene)), gegner: Gegnergedaechtnis.mische(bilder.map(\.gegner)))
     }
 
     @discardableResult func antwort(_ a: StellungAntwort) -> Bool {

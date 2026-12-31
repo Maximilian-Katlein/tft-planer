@@ -100,10 +100,20 @@ public sealed class PrognoseStand
         return true;
     }
 
-    public bool Lies(IReadOnlyList<ListenZeile> liste, Runde runde)
+    public IReadOnlyList<ListenZeile> Berichtigt(IReadOnlyList<ListenZeile> liste)
     {
-        if (PrognoseRunden.Index(runde) is not int index || liste.Count != Spieler || liste.Count(z => z.Eigen) != 1 || liste.All(z => z.Hp is null)) return false;
+        int ich = liste.Select((z, i) => (z, i)).Where(t => t.z.Eigen).Select(t => t.i).DefaultIfEmpty(-1).First();
+        if (ich < 0 || liste[ich].Hp != 10) return liste;
+        var andere = liste.Where(z => !z.Eigen && z.Hp is not null).Select(z => z.Hp!.Value).ToList();
+        if (liste.Take(ich).Any(z => z.Hp < 100) || !andere.Any(h => h > 10) || Letzte(0) != 100 && andere.Any(h => h <= 0)) return liste;
+        return liste.Select((z, i) => i == ich ? z with { Hp = 100 } : z).ToList();
+    }
+
+    public bool Lies(IReadOnlyList<ListenZeile> gelesen, Runde runde)
+    {
+        if (PrognoseRunden.Index(runde) is not int index || gelesen.Count != Spieler || gelesen.Count(z => z.Eigen) != 1 || gelesen.All(z => z.Hp is null)) return false;
         NeueRunde(runde);
+        var liste = Berichtigt(gelesen);
         _letzteRunde = index;
         var wer = Zuordnen(liste);
         var marken = new List<int>();
@@ -252,7 +262,7 @@ public sealed class PrognoseStand
             : [];
         bool partie = r.CompareTo(PrognoseRegeln.PartieAb) >= 0 && lebt[0] && lage.Spieler.All(s => s.Hp.Count > 0);
         int maske = moeglich.Aggregate(0, (m, i) => m | 1 << i);
-        PrognoseSimulation Lauf(bool ohneTagesform) => modell.Spiele(z, r.Stage, r.Round, (ulong)n + 1, maske, faeden: faeden, ct: ct, ohneTagesform: ohneTagesform);
+        PrognoseSimulation Lauf(bool ohneTagesform) => modell.Spiele(z, r.Stage, r.Round, 1UL, maske, faeden: faeden, ct: ct, ohneTagesform: ohneTagesform);
         var sim = partie ? Lauf(false) : null;
         var (beiSieg, beiNiederlage) = sim is not null && kampfrunde
             ? PrognoseModell.Weiche(sim.Plaetze[0].Take(4).Sum(), Lauf(true), PrognoseRegeln.MindestZaehler)

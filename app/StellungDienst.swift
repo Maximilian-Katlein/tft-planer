@@ -37,6 +37,17 @@ struct StellungSpiel: Hashable {
             zeige()
         }
     }
+    var chancen = false {
+        didSet {
+            guard chancen != oldValue else { return }
+            generation += 1
+            prognoseNr += 1
+            prognose.vergiss()
+            naechsteLesung = .distantPast
+            takten()
+            zeige()
+        }
+    }
     var leser: GegnerLeserArt? { didSet { takten() } }
     var aufnahme: (() async -> (CGImage, CGRect)?)? { didSet { takten() } }
     var spiel: () -> StellungSpiel = { StellungSpiel() }
@@ -44,8 +55,15 @@ struct StellungSpiel: Hashable {
     var baue: () -> StellungRechnerArt? = { StellungRechner.mitgeliefert() }
     var beiAenderung: (() -> Void)?
     var beiAusfall: ((RechnerAus) -> Void)?
+    var beiPrognose: (([PrognosePunkt]) -> Void)?
 
     let stand = StellungStand()
+    let prognose = PrognoseStand()
+    private(set) var chance: Prognose?
+    private var prognoseLauf: Task<Void, Never>?
+    private var prognoseNr = 0
+    private var gemeldet: [PrognosePunkt] = []
+    static let listenHoechstens = 3
     private(set) var rat: StellungRat?
     private(set) var karte: StellungKarte?
     private(set) var vorrang: [LeserFigur]?
@@ -61,7 +79,7 @@ struct StellungSpiel: Hashable {
     private static let namenspause = 1.0
 
     var liest: Bool { lauf != nil }
-    private var erlaubt: Bool { aktiv && live && (an || merken) }
+    private var erlaubt: Bool { aktiv && live && (an || merken || chancen) }
 
     func partie(_ laeuft: Bool) {
         aktiv = laeuft
@@ -71,6 +89,10 @@ struct StellungSpiel: Hashable {
 
     func runde(_ r: Runde) {
         stand.neueRunde(r)
+        if chancen {
+            if r != prognose.runde { prognoseNr += 1 }
+            prognose.neueRunde(r)
+        }
         zeige()
     }
 
@@ -98,12 +120,15 @@ struct StellungSpiel: Hashable {
         generation += 1
         rechner?.gibFrei()
         stand.vergiss()
+        prognoseNr += 1
+        prognose.vergiss()
+        gemeldet = []
         abtakt = StellungTakt()
         zeige()
     }
 
     private func takten() {
-        let soll = vonSelbst && erlaubt && (merken || ausgefallen == nil) && leser != nil && aufnahme != nil
+        let soll = vonSelbst && erlaubt && (merken || chancen || ausgefallen == nil) && leser != nil && aufnahme != nil
         guard soll != (lauf != nil) else { return }
         guard soll else {
             lauf?.cancel()
@@ -120,11 +145,16 @@ struct StellungSpiel: Hashable {
 
     @discardableResult func schritt(jetzt: Date = Date()) async -> Double {
         guard let leser, let aufnahme, erlaubt, let r = spiel().runde else { return StellungTakt.ruhe }
-        let g = generation, merkt = merken, rechnet = an && ausgefallen == nil
-        guard merkt || rechnet else { return StellungTakt.ruhe }
+        let g = generation, merkt = merken, rechnet = an && ausgefallen == nil, sagt = chancen
+        guard merkt || rechnet || sagt else { return StellungTakt.ruhe }
         guard let (bild, inhalt) = await aufnahme(), g == generation else { return StellungTakt.ruhe }
         let blick = await Task.detached(priority: .userInitiated) { leser.blick(bild, inhalt: inhalt) }.value
         guard g == generation, spiel().runde == r else { return StellungTakt.ruhe }
+        if sagt {
+            if r != prognose.runde { prognoseNr += 1 }
+            prognose.neueRunde(r)
+            if blick.imSpiel && blick.phase == .kampf { prognose.kampf(r, zeichen: blick.sieg) }
+        }
         let (schritt, pause) = abtakt.weiter(r, blick, merken: merkt, jetzt: jetzt)
         if schritt == .halten {
             standbilder = (abtakt.frisch ? [] : standbilder.prefix(1)) + [(bild, inhalt)]
@@ -139,9 +169,9 @@ struct StellungSpiel: Hashable {
         var gelesen: GegnerBild?
         var kampfbilder: [GegnerBild] = []
         if schritt == .auswerten {
-            kampfbilder = await Task.detached(priority: .userInitiated) { start.compactMap { leser.lies($0.bild, inhalt: $0.inhalt, eigene: false, gegner: merkt) } }.value
+            kampfbilder = await Task.detached(priority: .userInitiated) { start.compactMap { leser.lies($0.bild, inhalt: $0.inhalt, eigene: sagt && merkt, gegner: merkt) } }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
-        } else if schritt == .planung, rechnet || jetzt >= naechsteLesung || !StellungRegeln.kampfrunde(r) || stand.karte == nil {
+        } else if schritt == .planung, rechnet || merkt && (jetzt >= naechsteLesung || !StellungRegeln.kampfrunde(r) || stand.karte == nil) {
             gelesen = await Task.detached(priority: .userInitiated) { leser.lies(bild, inhalt: inhalt, eigene: rechnet, gegner: merkt) }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
             naechsteLesung = jetzt.addingTimeInterval(Self.listenpause)
@@ -149,6 +179,17 @@ struct StellungSpiel: Hashable {
         if rechnet, blick.imSpiel && (blick.phase == .planung || blick.phase == .planungEnde) {
             bereiteRechner()?.vorbereite()
             guard g == generation else { return StellungTakt.ruhe }
+        }
+        let planung = blick.imSpiel && (blick.phase == .planung || blick.phase == .planungEnde)
+        if sagt, planung, let liste = gelesen?.liste, !liste.isEmpty { prognose.lies(liste, r) }
+        if sagt, !merkt, planung, !prognose.planungVorbei, prognose.lesungen < Self.listenHoechstens, jetzt >= prognose.naechsteLesung {
+            let liste = await Task.detached(priority: .utility) { leser.liste(bild, inhalt: inhalt) }.value
+            guard g == generation, spiel().runde == r, erlaubt else { return pause }
+            prognose.naechsteLesung = jetzt.addingTimeInterval(Self.listenpause)
+            if !liste.isEmpty {
+                prognose.lies(liste, r)
+                prognose.lesungen += 1
+            }
         }
         stand.neueRunde(r)
         for b in kampfbilder { stand.kampf(b, r, merken: merkt) }
@@ -159,6 +200,11 @@ struct StellungSpiel: Hashable {
             let name = await Task.detached(priority: .userInitiated) { leser.name(bild, inhalt: inhalt, liste: liste) }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
             if let name { stand.benenne(name) }
+        }
+        if sagt {
+            if let p = stand.paarung { prognose.merke(p) }
+            else if !kampfbilder.isEmpty, let name = Namensabgleich.gegner(kampfbilder.map(\.gegnername), stand.namenliste) { prognose.gegner(name) }
+            rechnePrognose()
         }
         if blick.phase == .kampf {
             rechner?.stopp()
@@ -199,11 +245,31 @@ struct StellungSpiel: Hashable {
         beiAusfall?(grund)
     }
 
+    private func rechnePrognose() {
+        guard let auftrag = prognose.auftrag() else { return }
+        prognoseNr += 1
+        let nr = prognoseNr
+        prognoseLauf = Task { [weak self] in
+            let ergebnis = await Task.detached(priority: .utility) { PrognoseModell.mitgeliefert?.rechne(auftrag.0, vorher: auftrag.1) }.value
+            guard let self, let ergebnis, nr == prognoseNr else { return }
+            prognose.uebernimm(ergebnis)
+            zeige()
+        }
+    }
+
+    func prognoseFertig() async { await prognoseLauf?.value }
+
     private func zeige() {
+        if chancen, prognose.verlauf != gemeldet {
+            gemeldet = prognose.verlauf
+            beiPrognose?(gemeldet)
+        }
+        let neueChance = erlaubt && chancen ? prognose.ergebnis : nil
         let neu = erlaubt && an ? stand.rat : nil
         let felder = neu == nil ? nil : stand.vorrang
         let gegner = erlaubt && merken ? stand.karte : nil
-        guard neu != rat || felder != vorrang || gegner != karte else { return }
+        guard neu != rat || felder != vorrang || gegner != karte || neueChance != chance else { return }
+        chance = neueChance
         rat = neu
         karte = gegner
         vorrang = felder

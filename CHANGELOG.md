@@ -2,6 +2,25 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.20.0 (2026-12-31)
+
+### New
+- **Win chance, live on the coach card.** A bar like in a chess engine shows your chance to finish in the top 4 and your chance to win the match. An arrow shows how it changed since the last round.
+- **Your odds in the next fight.** The card lists the players you can meet next with your chance to beat each of them, the hardest one first. Once the fight starts, the app compares both boards and updates the chance against the player you actually face.
+- **What the fight is worth.** You see your top 4 chance after a win and after a loss, and about how much health a loss costs. If you can be knocked out in the next fight, a red line says how likely that is.
+- **The whole lobby on one page.** The new **Odds** tab shows all eight players with health, level, strength, chance for top 4 and first place, and the risk of going out in the next fight.
+- **Your match as a curve.** Every match in your history now shows how your top 4 chance moved from round to round, and the up to three fights that changed it most.
+- **The app checks itself.** After ten fights the Odds tab shows how many it called right in your own matches.
+- **A new reader for the player list.** It reads health, level and the win or loss mark of all eight players. The old text recognition often missed health below 10.
+
+### Good to know
+- **How good it is.** The model learned from 158 recorded games of very strong players with more than 22,000 fight results. We tested it on games it had not seen. It called 67 of 100 fights right. When it was sure, with 70% or more for one side, it was right in 80 of 100. Your lobby may differ.
+- **Match odds start at 3-1.** Before that, nobody can tell from health and level who finishes in the top 4. In our test the top 4 chance matched reality from stage 3 on. Of the players it gave about 75%, 75 of 100 finished in the top 4.
+- **No AI and no connection needed.** The app plays the rest of your match 20,000 times on your computer, in a fraction of a second.
+- **It does not tell you to level or roll.** We could not show from the recorded games that such advice would be right, so it is not there.
+- The calculation needs the player list on the right side of the screen. It has its own switch, **Win chances** in the main window.
+- To know who you are fighting and to compare both boards, the app uses **Remember opponent boards**. With that switch off you still get the odds from health, level and streaks.
+
 ## Patch 0.19.0 (2026-12-31)
 
 ### New

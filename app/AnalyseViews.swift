@@ -103,8 +103,16 @@ struct PartieAnsicht: View {
                         Spacer(minLength: 0)
                         RundenLeiste(mitschnitt: m, fehler: a?.fehler ?? [], sprache: s, auswahl: Binding(get: { i }, set: { waehle($0, m) })).frame(height: 158)
                     }.frame(width: 590)
-                    ScrollView { bericht(a, m, s).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            if z.chancenAn, PrognoseKurve.hat(partie.prognose) { PartieChancen(punkte: partie.prognose ?? [], sprache: s) }
+                            bericht(a, m, s)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8)
+                    }
                 }
+            } else if z.chancenAn, PrognoseKurve.hat(partie.prognose) {
+                PartieChancen(punkte: partie.prognose ?? [], sprache: s, hoehe: 320)
+                Spacer(minLength: 0)
             }
         }
         .padding(22).frame(width: 1080, height: 760).foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)

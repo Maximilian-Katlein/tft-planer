@@ -246,6 +246,26 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
         Assert.Equal(61, buch.Hp(Spieler(buch, "Kupferkessel")));
     }
 
+    [Theory]
+    [InlineData(0, new[] { 100, 100, 100, 100, 100, 100, 100 }, 100, 100)]
+    [InlineData(7, new[] { 100, 100, 100, 100, 100, 100, 100 }, 100, 100)]
+    [InlineData(3, new[] { 100, 100, -1, 94, 88, 80, 71 }, 100, 100)]
+    [InlineData(6, new[] { 93, 80, 71, 60, 44, 20, 6 }, 100, 10)]
+    [InlineData(7, new[] { 100, 60, 44, 30, 20, 12, 11 }, 100, 10)]
+    [InlineData(0, new[] { 8, 4, 0, 0, 0, 0, 0 }, 100, 10)]
+    [InlineData(1, new[] { 100, 0, 0, 0, 0, 0, 0 }, 25, 10)]
+    public void AFullHealthBarReadAsTenIsToldApartFromARealTenByTheSortedList(int platz, int[] andere, int davor, int erwartet)
+    {
+        var buch = new PrognoseStand();
+        buch.Lies(Liste(davor, Alle(100)), new Runde(2, 1));
+        var liste = Liste(10, andere);
+        var ich = liste[0];
+        liste.RemoveAt(0);
+        liste.Insert(platz, ich);
+        buch.Lies(liste, new Runde(2, 2));
+        Assert.Equal(erwartet, buch.Hp(0));
+    }
+
     [Fact]
     public void AReadingErrorLosesAgainstTheMajorityOfTheRound()
     {

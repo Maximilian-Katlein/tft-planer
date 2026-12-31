@@ -4,12 +4,14 @@ enum Seite: String, CaseIterable, Identifiable {
     case comps
     case partien
     case analyse
+    case chancen
     var id: String { rawValue }
     func titel(_ s: Sprache) -> String {
         switch self {
         case .comps: "Comps"
         case .partien: L("Verlauf", "History", s)
         case .analyse: L("Analyse", "Reviews", s)
+        case .chancen: PrognoseTexte.reiter(s)
         }
     }
 }
@@ -20,7 +22,7 @@ struct TaschenLeiste: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ForEach(Seite.allCases) { seite in
+            ForEach(Seite.allCases.filter { $0 != .chancen || z.chancenAn }) { seite in
                 Button { z.seite = seite } label: {
                     VStack(spacing: 4) {
                         fach(seite)
@@ -63,6 +65,8 @@ struct TaschenLeiste: View {
             Image(systemName: "trophy.fill").font(.system(size: 22)).foregroundStyle(Color(red: 0.76, green: 0.53, blue: 0.08))
         case .analyse:
             Image(systemName: "scope").font(.system(size: 23, weight: .semibold)).foregroundStyle(Color(red: 0.11, green: 0.37, blue: 0.82))
+        case .chancen:
+            Image(systemName: "chart.line.uptrend.xyaxis").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.26))
         }
     }
 }
@@ -229,6 +233,11 @@ struct PartienSeite: View {
         } else if rekorder.lade(p.id) != nil {
             Button { offen = p } label: {
                 Text(analysen.analyse(p.id) == nil ? L("Mitschnitt", "Recording", s) : L("Analyse", "Review", s)).font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 12).frame(height: 32).background(Color(red: 0.87, green: 0.92, blue: 1)).clipShape(RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        } else if z.chancenAn, PrognoseKurve.hat(p.prognose) {
+            Button { offen = p } label: {
+                Text(PrognoseTexte.reiter(s)).font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 12).frame(height: 32).background(Color(red: 0.87, green: 0.92, blue: 1)).clipShape(RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
             }.buttonStyle(.plain)
         }
