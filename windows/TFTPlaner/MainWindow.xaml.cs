@@ -199,8 +199,8 @@ public partial class MainWindow : Window
         AutoRoundCheckBox.Content = Lang.T("Bei jeder neuen Runde prüfen", "Check on every new round", lang);
         AutoRoundCheckBox.IsChecked = _state.AutoBeiRunde;
         AutoRoundCheckBox.IsEnabled = _state.LiveAktiv;
-        BoardHexCheckBox.Content = Lang.T("Felder auf dem Brett markieren", "Mark hexes on the board", lang);
-        BoardHexCheckBox.IsChecked = _state.BoardAktiv;
+        BoardHexCheckBox.Content = _state.MitEngine ? Lang.T("Züge im Spiel markieren", "Mark moves in the game", lang) : Lang.T("Felder auf dem Brett markieren", "Mark hexes on the board", lang);
+        BoardHexCheckBox.IsChecked = _state.Brettmarken;
         StellungCheckBox.Content = StellungTexte.Schalter(lang);
         StellungCheckBox.IsChecked = _state.StellungAktiv;
         StellungCheckBox.IsEnabled = _state.LiveAktiv;
@@ -400,7 +400,7 @@ public partial class MainWindow : Window
     private void ChancenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gewinnchancen = ChancenCheckBox.IsChecked == true; }
     private void LiveCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.LiveAktiv = LiveCheckBox.IsChecked == true; }
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
-    private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }
+    private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Brettmarken = BoardHexCheckBox.IsChecked == true; }
     private void LockCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gesperrt = LockCheckBox.IsChecked == true; }
     private void CoachStilList_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && CoachStilList.SelectedIndex >= 0) _state.CoachStil = (CoachStil)CoachStilList.SelectedIndex; }
     private void RankCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && RankCombo.SelectedIndex >= 0) _state.Rang = (Rang)RankCombo.SelectedIndex; }

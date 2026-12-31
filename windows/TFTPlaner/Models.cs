@@ -1129,6 +1129,7 @@ public sealed class AppSettings
     public bool AutoBeiRunde { get; set; } = true;
     public bool Gesperrt { get; set; } = false;
     public bool BoardAktiv { get; set; } = false;
+    public bool ZugmarkenAus { get; set; }
     public bool StellungAktiv { get; set; } = false;
     public bool GegnerMerken { get; set; } = true;
     public bool Gewinnchancen { get; set; } = true;

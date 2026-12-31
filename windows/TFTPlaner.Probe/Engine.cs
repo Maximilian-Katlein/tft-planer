@@ -52,12 +52,20 @@ public static partial class Program
             Soll(await WarteAsync(() => GameWindow.FindBounds() is not null, 15), "Spielfenster für die Engine gefunden");
             await Task.Delay(1500);
             state.Start();
+            var wache = new Kartenwache(state);
             await EnginerundeAsync(state, "offen", "SPAREN");
             Soll(state.Rat?.Rechnung?.Offen == true, "Stage 2: die Engine hält die Richtung offen");
             await KartenAsync(ziel, state, "offen", "Offen für", "Open for");
 
             spiel.StandardInput.WriteLine("engine sparen");
             await EnginerundeAsync(state, "sparen", "SPAREN");
+            state.HandleHotkey(1);
+            await RuheAsync();
+            Soll(state.VonHand && state.Zuganzeige is { Warten: not null } && Zugtext(Coachfenster()!).Contains(state.CurrentPhase.Ab), $"Blättern von Hand zeigt den neuen Weg: {Zugtext(Coachfenster()!).ReplaceLineEndings(" | ")}");
+            Schreibe(AufSpiel(Render(Coachfenster()!, 2)), Path.Combine(ziel, "engine-blaettern.png"));
+            state.HandleHotkey(3);
+            await RuheAsync();
+            Soll(!state.VonHand && state.Zugplan is not null, "Zurück zur laufenden Runde");
             await KartenAsync(ziel, state, "sparen", "Richtungen", "Directions");
             state.CoachStil = CoachStil.Normal;
             await RuheAsync();
@@ -105,6 +113,7 @@ public static partial class Program
             Soll(await WarteAsync(Fest, 10), $"Klick legt die Richtung fest: {state.Comp.Name}");
             spiel.StandardInput.WriteLine("engine weiter");
             var weiter = Enginelagen["weiter"];
+            Soll(wache.Ende() is var (blicke, wartend, alte) && blicke > 50 && wartend > 0 && alte == 0, $"Mit der Engine nie die alte Karte: {blicke} Blicke, {wartend} beim Rundenwechsel, {alte} alte Karten");
             Soll(await WarteAsync(() => state.Rat?.Runde == weiter.Runde && state.Rat.Gold == weiter.Gold && Fest(), 15), $"Neue Runde, neuer Rat, Richtung bleibt: {Stand(state)}, {state.Comp.Name}");
         }
         finally
@@ -145,6 +154,33 @@ public static partial class Program
         state.MerkeBrett(lesung, true);
         await Task.Delay(3500);
         state.MerkeBrett(lesung, true);
+    }
+
+    private sealed class Kartenwache
+    {
+        private readonly DispatcherTimer _takt = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+        private int _blicke, _wartend, _alte;
+
+        public Kartenwache(AppState state)
+        {
+            _takt.Tick += (_, _) =>
+            {
+                if (!state.MitEngine) return;
+                foreach (var w in System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Where(w => w.IsVisible))
+                {
+                    _blicke++;
+                    if (!Baum(w).OfType<FrameworkElement>().Any(e => Equals(e.Tag, w.Teil == OverlayTeil.Coach ? ZugKarte.Marke : WegKarte.Marke))) _alte++;
+                }
+                if (state.Zuganzeige?.Warten is not null) _wartend++;
+            };
+            _takt.Start();
+        }
+
+        public (int Blicke, int Wartend, int Alte) Ende()
+        {
+            _takt.Stop();
+            return (_blicke, _wartend, _alte);
+        }
     }
 
     private static OverlayWindow? Coachfenster() =>

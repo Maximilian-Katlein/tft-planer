@@ -181,6 +181,7 @@ public sealed partial class AppState
         PruefeStart();
         EngineAnstossen();
         RefreshOverlays();
+        if (_boardOverlay is not null && Laeuft) UpdateBoardVisibility();
     }
 
     private void SchalteEnginePivot()

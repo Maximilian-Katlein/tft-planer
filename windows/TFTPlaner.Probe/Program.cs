@@ -199,6 +199,8 @@ public static partial class Program
         fenster.Waehle(0);
         fenster.Spieler?.Umschalten();
         Soll(await WarteAsync(() => fenster.Spieler is { Bilder: > 0 } s && s.Stelle > TimeSpan.FromSeconds(1), 20), $"Video läuft im Analysefenster: {fenster.Spieler?.Stelle}, {fenster.Spieler?.Fehler ?? "ohne Fehler"}");
+        fenster.Spieler?.Umschalten();
+        fenster.Spieler?.Setze(TimeSpan.FromSeconds(4));
         await RuheAsync();
         Soll(await WarteAsync(() => ZeigtVideo(fenster, Render(fenster, 1)), 10), "Analysefenster zeigt ein echtes Videobild");
         Schreibe(Render(fenster, 1), Path.Combine(ziel, "windows-review.png"));
