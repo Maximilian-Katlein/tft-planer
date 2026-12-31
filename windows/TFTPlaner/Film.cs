@@ -24,26 +24,19 @@ internal static class MedienDienst
 
 public sealed class FilmLeser : IDisposable
 {
-    private readonly IMFSourceReader _leser;
+    private readonly string _pfad;
+    private IMFSourceReader _leser;
     private int _breite, _hoehe;
     private bool _vonUnten;
+    private string _grund = "";
+    private readonly List<string> _ausfaelle = [];
 
     public FilmLeser(string pfad)
     {
+        _pfad = pfad;
         MedienDienst.Starte();
-        using var merkmale = MediaFactory.MFCreateAttributes(1);
-        merkmale.Set(SourceReaderAttributeKeys.EnableVideoProcessing, 1u);
-        _leser = MediaFactory.MFCreateSourceReaderFromURL(pfad, merkmale);
-        try
-        {
-            _leser.SetStreamSelection(SourceReaderIndex.AllStreams, false);
-            _leser.SetStreamSelection(SourceReaderIndex.FirstVideoStream, true);
-            using var art = MediaFactory.MFCreateMediaType();
-            art.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video);
-            art.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.Rgb32);
-            _leser.SetCurrentMediaType(SourceReaderIndex.FirstVideoStream, art);
-            LiesArt();
-        }
+        _leser = Oeffne(pfad);
+        try { LiesArt(); }
         catch
         {
             _leser.Dispose();
@@ -53,6 +46,37 @@ public sealed class FilmLeser : IDisposable
 
     public int Breite => _breite;
     public int Hoehe => _hoehe;
+    public IReadOnlyList<string> Ausfaelle => _ausfaelle;
+
+    private static IMFSourceReader Oeffne(string pfad)
+    {
+        using var merkmale = MediaFactory.MFCreateAttributes(1);
+        merkmale.Set(SourceReaderAttributeKeys.EnableVideoProcessing, 1u);
+        var leser = MediaFactory.MFCreateSourceReaderFromURL(pfad, merkmale);
+        try
+        {
+            leser.SetStreamSelection(SourceReaderIndex.AllStreams, false);
+            leser.SetStreamSelection(SourceReaderIndex.FirstVideoStream, true);
+            using var art = MediaFactory.MFCreateMediaType();
+            art.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video);
+            art.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.Rgb32);
+            leser.SetCurrentMediaType(SourceReaderIndex.FirstVideoStream, art);
+            return leser;
+        }
+        catch
+        {
+            leser.Dispose();
+            throw;
+        }
+    }
+
+    private void OeffneNeu()
+    {
+        var neu = Oeffne(_pfad);
+        _leser.Dispose();
+        _leser = neu;
+        LiesArt();
+    }
 
     private void LiesArt()
     {
@@ -67,6 +91,7 @@ public sealed class FilmLeser : IDisposable
         var probe = _leser.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out var flags, out zeit);
         if ((flags & SourceReaderFlag.CurrentMediaTypeChanged) != 0) LiesArt();
         if ((flags & (SourceReaderFlag.EndOfStream | SourceReaderFlag.Error)) == 0) return probe;
+        _grund += $" {flags} bei {zeit / 1e7:0.00} s";
         probe?.Dispose();
         zeit = -1;
         return null;
@@ -85,9 +110,18 @@ public sealed class FilmLeser : IDisposable
 
     public SKBitmap? Bild(double sekunde)
     {
+        if (Hole(sekunde) is { } bild) return bild;
+        _ausfaelle.Add($"{sekunde:0.00} s:{_grund}");
+        OeffneNeu();
+        return Hole(sekunde) ?? Hole(sekunde - 1);
+    }
+
+    private SKBitmap? Hole(double sekunde)
+    {
+        _grund = "";
         long ziel = (long)(Math.Max(0, sekunde) * 1e7);
         try { _leser.SetCurrentPosition(ziel); }
-        catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or COMException) { }
+        catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or COMException) { _grund = $" Sprung {e.HResult:X8}"; }
         IMFSample? letzte = null;
         while (true)
         {
@@ -107,7 +141,11 @@ public sealed class FilmLeser : IDisposable
         puffer.Lock(out var zeiger, out _, out var laenge);
         try
         {
-            if (_breite <= 0 || _hoehe <= 0 || laenge < _breite * _hoehe * 4) return null;
+            if (_breite <= 0 || _hoehe <= 0 || laenge < _breite * _hoehe * 4)
+            {
+                _grund += $" {laenge} Bytes bei {_breite}x{_hoehe}";
+                return null;
+            }
             int schritt = laenge / _hoehe;
             var bild = new SKBitmap(new SKImageInfo(_breite, _hoehe, SKColorType.Bgra8888, SKAlphaType.Opaque));
             var ziel = bild.GetPixels();

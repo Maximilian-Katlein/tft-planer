@@ -118,6 +118,7 @@ public static partial class Program
             using var roh = new Bitmap(strom);
             bilder.Add(new Bitmap(roh));
         }
+        foreach (var ausfall in leser.Ausfaelle) Console.WriteLine($"Zweiter Versuch für ein Bild: {ausfall}");
         return new FilmBefund(dauer, leser.Breite, leser.Hoehe, new FileInfo(pfad).Length, bilder);
     });
 
@@ -525,6 +526,16 @@ public static partial class Program
                 var f = await PruefeFilmAsync(video, 0, 0.5, 0.9);
                 Soll(f.Dauer > 8 && f.Dauer < dauer + 5, $"Videodauer {f.Dauer:0.0} s bei {dauer:0.0} s Partie");
                 Soll(f.Breite is >= 640 and <= 1920 && f.Breite % 2 == 0 && f.Hoehe % 2 == 0 && f.Bytes > 30_000 && f.Bytes < f.Dauer * 1_500_000 + 1_000_000, $"Video {f.Breite}x{f.Hoehe}, {f.Bytes / 1024} KB");
+                var (geholt, nochmal) = await Task.Run(() =>
+                {
+                    using var leser = new FilmLeser(video);
+                    int da = 0;
+                    for (int i = 0; i < 24; i++)
+                        using (var bild = leser.Bild(i / 24.0 * f.Dauer))
+                            if (bild is not null) da++;
+                    return (da, leser.Ausfaelle);
+                });
+                Soll(geholt == 24, $"Jede Stelle im Video liefert ein Bild: {geholt} von 24, zweiter Versuch {nochmal.Count}{string.Concat(nochmal.Select(z => " | " + z))}");
                 Soll(f.Bilder.Count == 3 && f.Bilder.All(b => !ScreenService.IsBlack(b)), $"Bilder aus dem Video sind nicht schwarz: {f.Bilder.Count}");
                 if (f.Bilder.Count > 0)
                 {

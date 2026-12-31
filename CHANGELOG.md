@@ -13,6 +13,9 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **The app checks itself.** After ten fights the Odds tab shows how many it called right in your own matches.
 - **A new reader for the player list.** It reads health, level and the win or loss mark of all eight players. The old text recognition often missed health below 10.
 
+### Fixed
+- **Match review on Windows: a second try for missing pictures.** Now and then Windows did not return a picture from the recording, and the review went on without it. The app now opens the video again and asks once more.
+
 ### Good to know
 - **How good it is.** The model learned from 158 recorded games of very strong players with more than 22,000 fight results. We tested it on games it had not seen. It called 67 of 100 fights right. When it was sure, with 70% or more for one side, it was right in 80 of 100. Your lobby may differ.
 - **Match odds start at 3-1.** Before that, nobody can tell from health and level who finishes in the top 4. In our test the top 4 chance matched reality from stage 3 on. Of the players it gave about 75%, 75 of 100 finished in the top 4.
