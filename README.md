@@ -49,6 +49,13 @@ The coach that calculates, in stage 2, before a level and on a roll-down:
 |---|---|---|
 | ![Save, three directions with their chances](docs/engine-open.png) | ![Buy XP to level 7, with reasons and directions](docs/engine-level.png) | ![Roll down to 30 gold, with reasons and directions](docs/engine-roll.png) |
 
+### Win Chance
+Your chance for top 4 and first place, your odds in the next fight, and the whole lobby on one page. Players and numbers are made up:
+
+| On the coach card | Odds tab |
+|---|---|
+| ![Top 4 chance, odds against the next opponents, and what a win or a loss changes](docs/win-chance.png) | ![All eight players with health, level, strength and chances](docs/odds-tab.png) |
+
 ### Next Opponent
 The last board you saw of the players you can meet next, and the simulated moves you can switch on as an experiment. Players and boards are made up:
 
@@ -160,6 +167,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Unlock Helper:** Champions such as Vayne, Zac and Kayle only enter the shop after you meet a condition. The card shows the condition and the units you need before your plan reaches them.
 - **Win or Loss Streak:** The app reads the flame next to your gold, red for wins and blue for losses, with its length. The card shows it, and the coach gets the rules that fit the streak.
 - **Gargoyle Placement:** The Gargoyle Stoneplate holder stands in the middle of the front row, where most enemies target it.
+- **Win Chance:** From round 3-1 the card shows your chance to finish in the top 4 and to win the match. As soon as you have fought twice, it also shows your odds against the players you can meet next. The app plays the rest of the match 20,000 times on your computer, without AI. In recorded games it had not seen, it called 67 of 100 fights right. The **Odds** tab shows the whole lobby, and your history keeps the curve of every match.
 - **Next Opponent's Board:** The app remembers the board of every player you fight. Before the next fight the card draws the last boards of the players you can meet, every unit on its hex, with the carry in red, its items and the round. It has its own switch, because Riot's developer site says apps may not track opponents' champions.
 - **Simulated Moves (Experiment, Off by Default):** A fight simulator plays your board against the remembered ones and draws moves as arrows. In 396 real fights we could not show that these moves help. The fight mechanics come from [tft-simulator](https://github.com/hao511/tft-simulator) (MIT).
 - **Rival Warning for Reroll Comps:** From 2-5 to 5-1 the app looks at the board during fights and searches it for the core units of your reroll comp. If the opponent collects the same units, the card says who is ahead and whether to roll now, switch or hold your copies. It only knows the opponents you have fought in the last seven rounds, and it can miss a unit in a crowded fight.

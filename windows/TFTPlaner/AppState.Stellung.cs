@@ -88,7 +88,7 @@ public sealed partial class AppState
     {
         var ordner = StellungOrdner ?? Path.Combine(Store.ResourcesDir, "stellung");
         var leser = await Task.Run(() => GegnerSeher.Lade(ordner, () => Store.ItemLeser,
-            Store.Strategie.Units.Values.Select(u => u.Name).Concat(Store.AllUnits.Select(u => u.Name)), LiesWoerter));
+            Store.Strategie.Units.Values.Select(u => u.Name).Concat(Store.AllUnits.Select(u => u.Name)), LiesWoerter, Prognosemodell?.Zahlen));
         GegnerLeser ??= leser;
     }
 
@@ -126,8 +126,8 @@ public sealed partial class AppState
 
     private async Task<TimeSpan> StellungsschrittAsync(CancellationToken ct)
     {
-        bool merken = GegnerMerken, rechnen = StellungAktiv && StellungGestoert is null;
-        if (GegnerLeser is not { } leser || !(merken || rechnen) || !LiveAktiv || Einrichten || Runde is not { } runde || !Partien.Laeuft)
+        bool merken = GegnerMerken, rechnen = StellungAktiv && StellungGestoert is null, prognose = PrognoseAktiv;
+        if (GegnerLeser is not { } leser || !(merken || rechnen || prognose) || !LiveAktiv || Einrichten || Runde is not { } runde || !Partien.Laeuft)
         {
             if (!Partien.Laeuft || !(merken || rechnen) || !LiveAktiv)
             {
@@ -136,6 +136,7 @@ public sealed partial class AppState
                 _stellung?.NeuRechnen();
                 ZeigeStellung();
             }
+            ZeigePrognose();
             return StellungTakt.Ruhe;
         }
         var region = CurrentRegion;
@@ -143,7 +144,13 @@ public sealed partial class AppState
         var takt = _stellungTakt;
         var gehalten = _standbilder;
         var namen = _stellung is { NameFehlt: true } offen ? offen.Namenliste : null;
-        string? name = null;
+        string? name = null, gegnername = null;
+        NeueListenrunde(runde);
+        var lobbynamen = prognose && merken ? Namensliste : null;
+        bool eigeneListe = prognose && _kampfGesehen != runde && DateTime.UtcNow >= _naechsteListe;
+        int gelesenBisher = _listen;
+        bool listeVersucht = false, nameVersucht = false;
+        IReadOnlyList<ListenZeile>? liste = null;
         var (blick, schritt, pause, bilder) = await Task.Run<(GegnerBlick, TaktSchritt, TimeSpan, List<GegnerBild>)>(async () =>
         {
             using var aufnahme = await GameWindow.CaptureAsync(region, ScreenService);
@@ -167,19 +174,35 @@ public sealed partial class AppState
                     return (blick, schritt, pause, []);
                 }
                 if (namen is not null && blick.Phase == GegnerPhase.Kampf) name = leser.Name(img, inhalt, namen);
+                if (name is null && lobbynamen is not null && blick.Phase == GegnerPhase.Kampf)
+                {
+                    nameVersucht = true;
+                    try { gegnername = leser.Name(img, inhalt, lobbynamen); } catch (Exception) { }
+                }
                 if (schritt == TaktSchritt.Nichts && !takt.Fertig) return (blick, schritt, pause, []);
                 var gelesen = new List<GegnerBild>();
-                if (schritt == TaktSchritt.Planung && faellig && leser.Lies(img, inhalt, rechnen, merken) is { } bild) gelesen.Add(bild);
+                if (schritt == TaktSchritt.Planung && faellig && (rechnen || merken) && leser.Lies(img, inhalt, rechnen, merken) is { } bild) gelesen.Add(bild);
+                if (schritt == TaktSchritt.Planung && eigeneListe && PrognoseRegeln.ListeFaellig(prognose, merken, blick.Phase, gelesenBisher))
+                {
+                    listeVersucht = true;
+                    try { liste = leser.Liste(img, inhalt); } catch (Exception) { }
+                }
                 if (schritt == TaktSchritt.Auswerten)
                     foreach (var (b, i) in Enumerable.Reverse(gehalten))
-                        if (leser.Lies(b, i, false, merken) is { } start) gelesen.Add(start);
+                        if (leser.Lies(b, i, prognose, merken) is { } start) gelesen.Add(start);
                 foreach (var (b, _) in gehalten) b.Dispose();
                 gehalten.Clear();
                 return (blick, schritt, pause, gelesen);
             }
             finally { if (!behalten) img.Dispose(); }
         }, ct);
-        if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || !LiveAktiv) return pause;
+        if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || prognose != PrognoseAktiv || !LiveAktiv) return pause;
+        if (listeVersucht)
+        {
+            _listen++;
+            _naechsteListe = DateTime.UtcNow + PrognoseRegeln.Listenpause;
+        }
+        if (nameVersucht) _namensversuche++;
         var stand = Stellung;
         if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder) stand.Kampf(b, runde, merken);
         if (stand.KampfGelesen) takt.Abschluss();
@@ -196,6 +219,7 @@ public sealed partial class AppState
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);
         }
         ZeigeStellung();
+        if (prognose) await PrognoseschrittAsync(runde, blick, schritt, bilder, liste, gegnername ?? name, ct);
         if (stand.NameFehlt && blick.Phase == GegnerPhase.Kampf) return pause < Namenspause ? pause : Namenspause;
         return schritt == TaktSchritt.Planung && StellungRat is { Passt: false } ? StellungTakt.Schnell : pause;
     }
@@ -229,6 +253,7 @@ public sealed partial class AppState
 
     private void VergissStellung()
     {
+        VergissPrognose();
         _stellungRechner?.Freigeben();
         _stellung?.Vergiss();
         _stellungTakt = new();

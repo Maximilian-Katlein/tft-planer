@@ -144,6 +144,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var sichtungen: [Sichtung] = []
     @Published var stellungAn: Bool { didSet { d.set(stellungAn, forKey: "stellungAn"); stellung.an = stellungAn } }
     @Published var gegnerMerken: Bool { didSet { d.set(gegnerMerken, forKey: "gegnerMerken"); stellung.merken = gegnerMerken } }
+    @Published var chancenAn: Bool { didSet { d.set(chancenAn, forKey: "chancen"); stellung.chancen = chancenAn; if !chancenAn, seite == .chancen { seite = .comps } } }
+    var prognose: Prognose? { stellung.chance }
     let stellung = StellungDienst()
     var gegnerLeser: GegnerLeserArt? {
         get { stellung.leser }
@@ -289,6 +291,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         compSuche = d.object(forKey: "compSuche") as? Bool ?? true
         stellungAn = d.object(forKey: "stellungAn") as? Bool ?? false
         gegnerMerken = d.object(forKey: "gegnerMerken") as? Bool ?? true
+        chancenAn = d.object(forKey: "chancen") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
         festeComps = d.stringArray(forKey: "festeComps") ?? Akademie.standard
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
@@ -504,7 +507,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func verbindeStellung() {
         stellung.an = stellungAn
         stellung.merken = gegnerMerken
+        stellung.chancen = chancenAn
         stellung.live = liveAktiv
+        stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
         stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
         stellung.aufnahme = { [weak self] in
             guard let self, fensterRahmen != nil, let bild = try? await spielBild(maxBreite: 1920) else { return nil }
@@ -2402,6 +2407,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-pruefen"), i + 1 < a.count { stellungPruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-film"), i + 1 < a.count { stellungFilm(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }
+        if let i = a.firstIndex(of: "--prognose-leser"), i + 1 < a.count { prognoseLeser(a[i + 1]) }
+        if let i = a.firstIndex(of: "--prognose-film"), i + 2 < a.count { prognoseFilm(a[i + 1], a[i + 2], i + 3 < a.count && !a[i + 3].hasPrefix("--") ? a[i + 3] : nil, merken: !a.contains("--ohne-merken")) }
         if a.contains("--meta-test") { metaTest() }
         if let i = a.firstIndex(of: "--update-test"), i + 1 < a.count { updateTest(URL(filePath: a[i + 1])) }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }

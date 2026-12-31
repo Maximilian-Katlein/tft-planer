@@ -167,7 +167,12 @@ public sealed class PartieFenster : Window
         var alles = new DockPanel { Margin = new Thickness(22) };
         alles.Children.Add(kopf);
         Content = alles;
-        if (_mitschnitt is null) return;
+        if (_mitschnitt is null)
+        {
+            if (state.Gewinnchancen && PrognoseAnsicht.Detail(partie, lang) is { } detail)
+                alles.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = detail });
+            return;
+        }
 
         var fehler = state.Analysen.Analyse(partie.Id)?.Fehler ?? [];
         if (fehler.FirstOrDefault() is { } erster) _auswahl = Math.Max(0, _mitschnitt.Runden.FindIndex(r => r.Id() == erster.Runde));
@@ -401,6 +406,7 @@ public sealed class PartieFenster : Window
             return feld;
         }
 
+        if (_state.Gewinnchancen && PrognoseAnsicht.Detail(_partie, lang) is { } chancen) alles.Children.Add(chancen);
         if (a is not null)
         {
             Satz(alles, a.Fazit.Text(lang), 17, FontWeights.SemiBold);

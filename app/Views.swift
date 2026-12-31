@@ -409,6 +409,7 @@ struct OverlayFenster: View {
             start: z.startLage,
             rivalen: z.rivalenWarnung,
             karte: z.stellung.karte,
+            prognose: z.prognose,
             stellung: z.stellung.rat,
             liste: z.einkaufsliste,
             augmentWahl: z.augmentWahl,
@@ -579,6 +580,7 @@ struct Hauptfenster: View {
             case .comps: CompsSeite(z: z)
             case .partien: PartienSeite(z: z, speicher: z.partien, analysen: z.analysen, rekorder: z.rekorder)
             case .analyse: AnalyseSeite(z: z, analysen: z.analysen)
+            case .chancen: ChancenSeite(z: z, speicher: z.partien)
             }
         }
         .foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light)
@@ -598,11 +600,11 @@ struct CompsSeite: View {
                     if let u = c.items.first?.unit { UnitBild(unit: u, groesse: 40) }
                     VStack(alignment: .leading) {
                         Text(c.name).font(.system(size: 15, weight: .semibold))
-                        Text("\(z.mitEngine ? CompListe.stufe(c).map { L("Stufe \($0), ", "Tier \($0), ", s) } ?? "" : "")\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt(fuer: z.rang).replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13))
+                        Text("\(z.mitEngine ? CompListe.stufe(c).map { L("Stufe \($0), ", "Tier \($0), ", s) } ?? "" : "")\(c.stil), \(L("Schnitt", "Avg", s)) \(c.schnitt(fuer: z.rang).replacingOccurrences(of: ".", with: s == .de ? "," : "."))").font(.system(size: 13)).lineLimit(z.mitEngine ? nil : 1)
                     }
                     Spacer()
                 }
-                .padding(8).contentShape(Rectangle())
+                .padding(.horizontal, 8).padding(.vertical, z.mitEngine ? 8 : 4).contentShape(Rectangle())
                 .background(z.compIndex == i ? Color(red: 0.87, green: 0.92, blue: 1) : .clear)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }.buttonStyle(.plain)
@@ -627,7 +629,7 @@ struct CompsSeite: View {
                     Picker("", selection: $z.sprache) {
                         ForEach(Sprache.allCases) { sp in Text(sp.kurz).tag(sp) }
                     }.pickerStyle(.segmented).frame(width: 78)
-                }.padding(.bottom, 10)
+                }.padding(.bottom, 6)
                 HStack {
                     Text(L("Rang", "Rank", s)).font(.system(size: 13, weight: .semibold))
                     Picker("", selection: $z.rang) { ForEach(Rang.allCases) { r in Text(r.titel(s)).tag(r) } }.labelsHidden()
@@ -636,7 +638,7 @@ struct CompsSeite: View {
                     Text("Coach").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Picker("", selection: $z.coachStil) { ForEach(CoachStil.allCases) { Text($0.titel).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                }.help(z.coachStil.hinweis(s)).padding(.bottom, 8)
+                }.frame(height: 24).help(z.coachStil.hinweis(s)).padding(.bottom, 8)
                 if z.mitEngine {
                     TextField(L("Comp suchen", "Search comps", s), text: $suche).textFieldStyle(.roundedBorder).font(.system(size: 13))
                     ScrollView {
@@ -645,19 +647,22 @@ struct CompsSeite: View {
                         }
                     }
                 } else {
-                    ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in compZeile(i) }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in compZeile(i) }
+                        }
+                    }.scrollBounceBehavior(.basedOnSize)
                 }
-                Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 10)
-                ForEach([(StellungTexte.merken(s), StellungTexte.merkenHinweis(s), $z.gegnerMerken), (StellungTexte.schalter(s), StellungTexte.schalterHinweis(s), $z.stellungAn)], id: \.0) { name, hinweis, an in
-                    Toggle(name, isOn: an).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).disabled(!z.liveAktiv).padding(.top, 6)
-                    Text(hinweis).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 2).padding(.bottom, 4)
+                Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 6)
+                ForEach([(StellungTexte.merken(s), StellungTexte.merkenHinweis(s), $z.gegnerMerken), (PrognoseTexte.schalter(s), PrognoseTexte.hinweis(PrognoseModell.mitgeliefert?.partien ?? 158, s), $z.chancenAn), (StellungTexte.schalter(s), StellungTexte.schalterHinweis(s), $z.stellungAn)], id: \.0) { name, hinweis, an in
+                    Toggle(name, isOn: an).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).disabled(!z.liveAktiv).padding(.top, 4)
+                    Text(hinweis).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.bottom, 1)
                 }
-                if !z.mitEngine { Spacer() }
                 Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)
                 UpdateZeile(z: z, update: z.update).padding(.bottom, 8)
-                Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\(Daten.plan.quelle.map { " · \($0)" } ?? "")\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13))
+                Text("TFT \(Daten.plan.patch), \(L("Stand", "updated", s)) \(Daten.plan.stand)\(Daten.plan.quelle.map { " · \($0)" } ?? "")\((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { " · App \($0)" } ?? "")").font(.system(size: 13)).lineLimit(z.mitEngine ? nil : 1)
             }
             .id(z.planRevision)
             .padding(24).frame(width: 300)

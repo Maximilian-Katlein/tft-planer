@@ -88,12 +88,17 @@ enum ListenLeser {
             let k = o.boundingBox
             return o.topCandidates(1).first.map { ($0.string, feld.minX + k.minX * feld.width, feld.minX + k.maxX * feld.width, feld.minY + (1 - k.midY) * feld.height) }
         }
+        let zahlen = ZahlenLeser.mitgeliefert
         return (0..<8).map { k in
             let y = Double(l.mitte(k)), hier = worte.filter { abs($0.y - y) < 13 }.sorted { $0.links < $1.links }
             var name = hier.filter { $0.links < 1812 && $0.text.contains(where: \.isLetter) }.map(\.text).joined(separator: " ")
             let ende = hier.filter { $0.rechts > 1822 }.compactMap { $0.text.split(separator: " ").last.flatMap { Int($0.filter(\.isNumber)) } }.last
             if let m = name.firstMatch(of: /\s+[0-9]{1,3}$/) { name.removeSubrange(m.range) }
-            return ListenZeile(name: name.trimmingCharacters(in: .whitespaces), hp: ende.flatMap { $0 <= 100 ? $0 : nil }, marke: k != l.eigen && reihe(px, l.mitte(k)).marke, eigen: k == l.eigen)
+            let eigen = k == l.eigen, mitte = l.mitte(k)
+            let hp = zahlen?.hp(px, mitte, eigen: eigen).map { max(0, $0) } ?? ende.flatMap { $0 <= 100 ? $0 : nil }
+            let level = zahlen?.level(px, mitte, eigen: eigen).map { abs($0) }.flatMap { (1...10).contains($0) ? $0 : nil }
+            return ListenZeile(name: name.trimmingCharacters(in: .whitespaces), hp: hp, marke: !eigen && reihe(px, mitte).marke, eigen: eigen,
+                               level: level, sieg: ZahlenLeser.zeichen(px, mitte, eigen: eigen).sieg)
         }
     }
 }

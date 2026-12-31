@@ -115,7 +115,8 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         let reihen = lage.map { l in (0..<8).map { ListenLeser.reihe(px, l.mitte($0)) } } ?? []
         let marken = reihen.filter(\.marke).count, punkte = reihen.filter(\.punkte).count
         if rote >= 3 || punkte >= 2 {
-            return GegnerBlick(phase: .kampf, roteBalken: rote, start: GegnerLeser.aufStart(figuren), rote: figuren.filter(\.rot).map { BildPunkt(x: $0.x, y: $0.y) })
+            return GegnerBlick(phase: .kampf, roteBalken: rote, start: GegnerLeser.aufStart(figuren), rote: figuren.filter(\.rot).map { BildPunkt(x: $0.x, y: $0.y) },
+                               sieg: lage.flatMap { ZahlenLeser.zeichen(px, $0.mitte($0.eigen), eigen: true).sieg })
         }
         guard marken > 0 || lage != nil else { return GegnerBlick(phase: .unklar, roteBalken: rote) }
         return GegnerBlick(phase: marken > 0 && (rest ?? 1) < 0.17 ? .planungEnde : .planung, roteBalken: rote)
@@ -133,13 +134,21 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         var aus = GegnerBild(phase: stand.phase, eigene: erkannt.filter { !$0.rot }.map(\.figur), startbild: GegnerLeser.aufStart(alle))
         guard gegner else { return aus }
         aus.gegner = erkannt.filter(\.rot).map(\.figur)
-        aus.liste = ListenLeser.lies(klar, px).map { z in
+        aus.liste = liste(klar, px)
+        if stand.phase == .kampf { aus.gegnername = Self.name(klar, aus.liste) }
+        return aus
+    }
+
+    private func liste(_ klar: CGImage, _ px: ItemLeser.Pixel) -> [ListenZeile] {
+        ListenLeser.lies(klar, px).map { z in
             var n = z
             if unitnamen.contains(Namensabgleich.kurz(z.name)) { n.name = "" }
             return n
         }
-        if stand.phase == .kampf { aus.gegnername = Self.name(klar, aus.liste) }
-        return aus
+    }
+
+    func liste(_ bild: CGImage, inhalt: CGRect) -> [ListenZeile] {
+        Self.pixel(bild, inhalt).map { liste($0.0, $0.1) } ?? []
     }
 
     func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String? {

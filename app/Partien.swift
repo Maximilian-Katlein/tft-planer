@@ -38,6 +38,7 @@ struct Partie: Codable, Identifiable, Hashable {
     var aufnahmen: [Aufnahme] = []
     var endbild: String?
     var coaches: [String]?
+    var prognose: [PrognosePunkt]?
 
     var runde: Runde { Runde(stage: stage, round: round) }
     var comp: CompKopf? { comps.last }
@@ -157,6 +158,19 @@ enum PlatzLeser {
     }
 
     var platzErwartet: Bool { kandidat != nil }
+
+    func merkePrognose(_ punkte: [PrognosePunkt]) {
+        guard var p = entwurf, p.zaehlt else { return }
+        var l = p.prognose ?? []
+        for n in punkte where n.index <= Rundenfolge.index(p.runde) + 1 {
+            if let i = l.firstIndex(where: { $0.runde == n.runde }) { l[i] = n.ergaenzt(l[i]) } else { l.append(n) }
+        }
+        l.sort { $0.index < $1.index }
+        guard l != p.prognose ?? [] else { return }
+        p.prognose = l
+        entwurf = p
+        uebernehmen()
+    }
 
     func gesehen(jetzt: Date = Date()) {
         entwurf?.ende = jetzt

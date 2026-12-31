@@ -228,9 +228,10 @@ public sealed class PartienView : DockPanel
             laeuft.Margin = new Thickness(0, 0, 14, 0);
             ziel.Children.Add(laeuft);
         }
-        else if (_state.Rekorder.Lade(p.Id) is not null)
+        else if (_state.Rekorder.Lade(p.Id) is not null || _state.Gewinnchancen && p.Prognose?.Any(x => x?.Top4 is not null) == true)
         {
-            var titel = _state.Analysen.Analyse(p.Id) is null ? Lang.T("Mitschnitt", "Recording", lang) : Lang.T("Analyse", "Review", lang);
+            var titel = _state.Rekorder.Lade(p.Id) is null ? PrognoseTexte.Reiter(lang)
+                : _state.Analysen.Analyse(p.Id) is null ? Lang.T("Mitschnitt", "Recording", lang) : Lang.T("Analyse", "Review", lang);
             var b = Kachel.Knopf(Kachel.Text(titel, 13, FontWeights.SemiBold), Kachel.Gewaehlt, 8, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
             b.Height = 32;
             b.Padding = new Thickness(12, 0, 12, 0);

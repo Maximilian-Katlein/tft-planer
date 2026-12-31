@@ -19,7 +19,7 @@ public readonly record struct GegnerBlick(GegnerPhase Phase, int RoteBalken, boo
 
 public sealed record LeserFigur(string? Unit, int Sterne, IReadOnlyList<string> Items, int Row, int Col, double Sicher);
 
-public sealed record ListenZeile(string Name, int? Hp, bool Marke, bool Eigen);
+public sealed record ListenZeile(string Name, int? Hp, bool Marke, bool Eigen, int? Level = null, bool? Sieg = null);
 
 public sealed record GegnerBild(GegnerPhase Phase, IReadOnlyList<LeserFigur> Eigene, IReadOnlyList<LeserFigur> Gegner, IReadOnlyList<ListenZeile> Liste, string? Gegnername = null, int? GegnerLevel = null, bool Startbild = true);
 
@@ -28,6 +28,7 @@ public interface IGegnerLeser
     GegnerBlick Blick(Pixelbild bild, NormRect inhalt);
     GegnerBild? Lies(Pixelbild bild, NormRect inhalt, bool eigene, bool gegner);
     string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste);
+    IReadOnlyList<ListenZeile>? Liste(Pixelbild bild, NormRect inhalt) => null;
 }
 
 public sealed record StellungUnit(

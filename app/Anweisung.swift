@@ -117,6 +117,7 @@ struct LiveFeedbackZeile: View {
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
     var karte: StellungKarte? = nil
+    var prognose: Prognose? = nil
     var stellung: StellungRat? = nil
     var liste: Einkaufsliste? = nil
     var augmentWahl: [AugmentUrteil] = []
@@ -245,6 +246,7 @@ struct LiveFeedbackZeile: View {
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
             Spacer(minLength: 2)
             if rivalen != nil { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17 * f, weight: .bold)).foregroundStyle(stil.rot).accessibilityLabel(rivalen!.titel(sprache)) }
+            if let prognose { PrognoseKurz(prognose: prognose, sprache: sprache, f: f).padding(.trailing, karte == nil ? 8 * f : 0) }
             if let karte { GegnerMarke(karte: karte, sprache: sprache, f: f) }
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: true).padding(.trailing, 6) }
         }.frame(height: 46 * f)
@@ -252,6 +254,7 @@ struct LiveFeedbackZeile: View {
 
     @ViewBuilder private func inhalt(_ f: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 10 * f) {
+            if let prognose { PrognosePunktAnsicht(prognose: prognose, sprache: sprache, f: f) }
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
             if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f, engine: engine ? rivalenText(rivalen) : nil) }
             if let karte { GegnerPunkt(karte: karte, sprache: sprache, f: f) }
