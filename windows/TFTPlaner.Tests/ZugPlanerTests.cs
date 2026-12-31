@@ -134,6 +134,18 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
+    public void AWeakCardNeverCostsInterestWhileSaving()
+    {
+        var stand = Stand([F(Plan1, 0, 3)], []);
+        VerlaufKarte Karte(double wert) => new(0, Fremd[0], wert, "", false);
+        Assert.Empty(Baue(Rat("SPAREN", [Karte(.3)]), stand, 1, 30).Kaeufe);
+        Assert.Single(Baue(Rat("SPAREN", [Karte(.3)]), stand, 1, 31).Kaeufe);
+        Assert.Single(Baue(Rat("SPAREN", [Karte(.5)]), stand, 1, 30).Kaeufe);
+        Assert.Single(Baue(Rat("SPAREN", [Karte(.3)]), stand, 1, 60).Kaeufe);
+        Assert.Single(Baue(Rat("ROLLEN", [Karte(.3)]), stand, 1, 30).Kaeufe);
+    }
+
+    [Fact]
     public void ALoosePairIsSoldOnlyWhenTheNextTenIsWithinReach()
     {
         BankFigur[] bank = [B(Fremd[0], 1), B(Fremd[0], 2)];

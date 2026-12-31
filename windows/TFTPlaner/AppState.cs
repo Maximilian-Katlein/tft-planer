@@ -474,6 +474,7 @@ public sealed partial class AppState : INotifyPropertyChanged
                 Settings.Sprache = value == AppLanguage.En ? "en" : "de";
                 Settings.Save();
                 if (!Laeuft) Status = Lang.T("Bereit", "Ready", value);
+                else if (Runde is { } r) Status = Lang.T($"Runde {r.Text} erkannt", $"Round {r.Text} detected", value);
                 ZeigeEngineRat();
                 RefreshOverlays();
             }

@@ -4,8 +4,8 @@ public sealed record ZugFrage(VerlaufRat Rat, EngineLage Lage, Comp Comp, int Co
 
 public static class ZugPlaner
 {
-    public const double Tauschfaktor = 2.2, Fehlstellung = 2.5, Baureif = -.26, Senkungswert = .6, Fremditem = .7;
-    public const int BankVoll = 8, Notbauteile = 3, Paarluecke = 2;
+    public const double Tauschfaktor = 2.2, Fehlstellung = 2.5, Baureif = -.26, Senkungswert = .6, Fremditem = .7, Zinskarte = .4;
+    public const int BankVoll = 8, Notbauteile = 3, Paarluecke = 2, Zinsdeckel = 50;
     private const double WKosten = .5, WZweiStern = 2.28, WKostenZweiStern = -.88, WZiel = .46, WEnde = .95, WCarry = .34, WTraits = 1.23, WTiefe = .89, WTank = .68, WSchaden = 1.13;
 
     private sealed record Kandidat(string Unit, int Sterne, int? Bank, bool Shop);
@@ -107,7 +107,7 @@ public static class ZugPlaner
         bool Leistbar(VerlaufKarte k)
         {
             int kosten = t.Kosten(k.Unit);
-            if (kosten > rest) return false;
+            if (kosten > rest || q.Rat.Zug == "SPAREN" && k.Wert < Zinskarte && rest - kosten < Zinsdeckel && rest / 10 > (rest - kosten) / 10) return false;
             rest -= kosten;
             return true;
         }
