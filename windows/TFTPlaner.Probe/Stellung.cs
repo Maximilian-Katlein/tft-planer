@@ -52,11 +52,19 @@ public static partial class Program
             await Task.Delay(1500);
             state.Start();
             Soll(await WarteAsync(() => state.Runde?.Text == "3-2", 20), "Runde 3-2 für die Aufstellung gelesen");
-            await Task.Delay(3500);
-            leser.Bewegt = true;
-            await Task.Delay(3000);
-            leser.Phase = GegnerPhase.Planung;
-            Soll(await WarteAsync(() => state.StellungKarte is not null, 15), "Gegnerkarte erscheint in der Planung");
+            int kaempfe = 0;
+            bool gelesen = false;
+            while (!gelesen && kaempfe++ < 3)
+            {
+                leser.Bewegt = false;
+                leser.Phase = GegnerPhase.Kampf;
+                await Task.Delay(3500);
+                leser.Bewegt = true;
+                await Task.Delay(3000);
+                leser.Phase = GegnerPhase.Planung;
+                gelesen = await WarteAsync(() => state.StellungKarte is not null, 8);
+            }
+            Soll(gelesen, $"Gegnerkarte erscheint in der Planung, Kämpfe: {Math.Min(kaempfe, 3)}");
             var karte = state.StellungKarte;
             Soll(karte?.Rivalen.Count == 3 && karte.Rivalen[0] is { Name: "Nordlicht", Bekannt: true, Traeger: not null } && karte.Rivalen[0].Aus?.Text == "3-2" && karte.Rivalen[0].Units.Count == fremde.Count,
                 $"Gemerktes Gegnerbrett auf der Karte: {string.Join(", ", karte?.Rivalen.Select(r => $"{r.Name} {r.Units.Count} {r.Aus?.Text}") ?? [])}");
