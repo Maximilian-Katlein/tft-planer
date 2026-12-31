@@ -1304,7 +1304,8 @@ public sealed partial class AppState : INotifyPropertyChanged
         var (model, plan, lang, wissen, rang) = (Modell, Store.Plan, Language, CoachWissen, Rang);
         if (MitEngine)
         {
-            _ = Task.Run(() => _coach.WarmUpEngine(model, plan.Patch, lang, ItemSperre.Block(plan.Comps, Store)));
+            var system = MitSystem();
+            _ = Task.Run(() => _mitCoach.MitspielerWarm(model, system));
             return;
         }
         _ = Task.Run(() => _coach.WarmUp(model, plan, lang, wissen, rang, ItemSperre.Block(plan.Comps, Store)));
@@ -1319,6 +1320,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         AbortCoach();
         _coach.CancelRunning();
         _coach.CoolDown();
+        VergissMitspieler();
         _spaeher.CancelRunning();
         _rechner?.Vergiss();
         VergissStellung();

@@ -133,11 +133,11 @@ public static class CliHelper
         return $"/d /s /c \"{string.Join(" ", args.Prepend(path).Select(Quote))}\"";
     }
 
-    public static string[] ClaudeArgs(CoachModell model, string systemPromptFile, bool partial, bool gruendlich = false)
+    public static string[] ClaudeArgs(CoachModell model, string systemPromptFile, bool partial, bool gruendlich = false, string? aufwand = null)
     {
         string[] args = ["-p", "--model", model.CliName(), "--setting-sources", "", "--strict-mcp-config",
             "--system-prompt-file", systemPromptFile, "--input-format", "stream-json", "--output-format", "stream-json",
-            "--verbose", "--tools", "", "--no-session-persistence", "--effort", gruendlich ? "high" : model.Effort()];
+            "--verbose", "--tools", "", "--no-session-persistence", "--effort", aufwand ?? (gruendlich ? "high" : model.Effort())];
         return partial ? [.. args, "--include-partial-messages"] : args;
     }
 
@@ -203,6 +203,41 @@ public sealed class ClaudeCoach
         old?.Dispose();
     }
 
+    private CoachSession? _mitspieler;
+
+    public void MitspielerEnde()
+    {
+        CoachSession? alt;
+        lock (_procLock) { alt = _mitspieler; _mitspieler = null; }
+        alt?.Dispose();
+    }
+
+    public void MitspielerWarm(CoachModell model, string system) => Mitspielersitzung(model, system);
+
+    private CoachSession? Mitspielersitzung(CoachModell model, string system)
+    {
+        var key = $"{model}\n{system}";
+        lock (_procLock)
+        {
+            if (_mitspieler is { Usable: true } s && s.Key == key) return s;
+            _mitspieler?.Dispose();
+            return _mitspieler = Starte(model, system, key, "medium", Mitspieler.Fragen);
+        }
+    }
+
+    public async Task<string> FrageMitspielerAsync(AboAnbieter provider, CoachModell model, string apiKey, string system, string lage, CancellationToken ct)
+    {
+        if (provider != AboAnbieter.Claude || Mitspielersitzung(model, system) is not { } session)
+            return await AskAsync(provider, model, apiKey, system, lage, [], Mitspieler.Zeitlimit, ct, null);
+        try { return await session.AskAsync(lage, null, Mitspieler.Zeitlimit, ct); }
+        catch (CoachException)
+        {
+            lock (_procLock) { if (ReferenceEquals(_mitspieler, session)) _mitspieler = null; }
+            session.Dispose();
+            throw;
+        }
+    }
+
     private CoachSession? EnsureSession(CoachModell model, Plan plan, AppLanguage lang, WissensBasis? wissen, Rang rang, string? items) =>
         EnsureSession(model, BuildSessionPrompt(plan, lang, wissen, rang, items));
 
@@ -214,20 +249,24 @@ public sealed class ClaudeCoach
             if (_session is { Usable: true } s && s.Key == key) return s;
             _session?.Dispose();
             _session = null;
-            if ((ClaudePath ?? FindClaudePath()) is not { } path) return null;
-            var dir = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}");
-            try
-            {
-                Directory.CreateDirectory(dir);
-                var promptFile = Path.Combine(dir, "system.txt");
-                File.WriteAllText(promptFile, prompt, new UTF8Encoding(false));
-                var fresh = new CoachSession(StartInfo(path, CliHelper.ClaudeArgs(model, promptFile, partial: true), true, ["ANTHROPIC_API_KEY"], dir), key, dir);
-                _session = fresh;
-                _ = Task.Run(async () => { try { await fresh.AskAsync("START", null, 15, CancellationToken.None); } catch { } });
-                return fresh;
-            }
-            catch { return null; }
+            return _session = Starte(model, prompt, key);
         }
+    }
+
+    private CoachSession? Starte(CoachModell model, string prompt, string key, string? aufwand = null, int fragen = CoachSession.MaxTurns)
+    {
+        if ((ClaudePath ?? FindClaudePath()) is not { } path) return null;
+        var dir = Path.Combine(Path.GetTempPath(), $"tft-coach-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var promptFile = Path.Combine(dir, "system.txt");
+            File.WriteAllText(promptFile, prompt, new UTF8Encoding(false));
+            var fresh = new CoachSession(StartInfo(path, CliHelper.ClaudeArgs(model, promptFile, partial: true, aufwand: aufwand), true, ["ANTHROPIC_API_KEY"], dir), key, dir, fragen);
+            _ = Task.Run(async () => { try { await fresh.AskAsync("START", null, 15, CancellationToken.None); } catch { } });
+            return fresh;
+        }
+        catch { return null; }
     }
 
     public static string Merge(string quick, string details)
@@ -332,8 +371,6 @@ public sealed class ClaudeCoach
 
     public static string BuildEngineSessionPrompt(string patch, AppLanguage lang, string? items) =>
         BuildEnginePrompt(patch, lang, items) + "\n\nBeginnt die Nachricht mit START, antworte nur mit {}.";
-
-    public void WarmUpEngine(CoachModell model, string patch, AppLanguage lang, string? items) => EnsureSession(model, BuildEngineSessionPrompt(patch, lang, items));
 
     public static string BuildEngineUserPrompt(CoachRequest request, LiveRat? vorgabe, DataStore store)
     {

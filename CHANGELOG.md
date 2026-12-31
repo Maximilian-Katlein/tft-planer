@@ -2,6 +2,20 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.24.0 (2026-12-31)
+
+### New
+- **An AI player follows your whole match.** With the **Engine** coach on Windows, an AI now plays along from the first round to the last. It remembers its plan, looks a few rounds ahead and checks again when your items or your board change. The new line **Next round** on the card tells you what to prepare, for example which component to take from the carousel, who inherits an item later or which unit replaces a weak one.
+- **Hold what your carry needs.** The coach no longer spends a component that your carry still needs for its best items. The card then says **Hold** and shows the part you have, the part that is missing and who gets the item. With four loose components, with less than 40 health or from stage 5 on, it builds anyway.
+- **Room for Gargoyle Stoneplate.** The unit that carries it goes to the front row, and the coach moves your other units behind it, up to three moves at once. Moves that would put another unit next to it are gone.
+
+### Good to know
+- **Who decides what.** The engine decides your gold, your comp, your shop and which item to build. In our test on recorded games of strong players it matched their gold decision in 90 percent of rounds, the AI in about 76 percent. The AI can stop a build when it wants to hold the components, and it plans the next round.
+- **What this changes for items.** We let the AI play through 46 recorded games. It stopped 9 of 133 builds, and the strong players had not built in any of those rounds either. When the AI wanted a different item than the engine, it was not right more often, so the engine keeps that choice.
+- In 487 recorded boards with a Gargoyle carrier, it stood alone in the front row in 60 percent. We found no clear effect on the result of the fight.
+- The AI player uses the AI account and model you picked. It asks at most three times per round, and an answer took about three seconds in our tests. Without an AI account the engine works on its own as before.
+- The AI player has not been tested in a real match yet. The Mac app gets all of this in the next patch.
+
 ## Patch 0.23.1 (2026-12-31)
 
 ### New

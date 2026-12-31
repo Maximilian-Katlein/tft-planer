@@ -84,6 +84,14 @@ public static class Stellung
 {
     public const string Gargoyle = "da_gargoylestoneplate";
 
+    public static bool TraegtGargoyle(IEnumerable<string> items) => items.Any(i => i.StartsWith(Gargoyle, StringComparison.Ordinal));
+
+    public static bool StoertGargoyle(IReadOnlyList<StellungPfeil> pfeile, IReadOnlyList<LeserFigur> brett)
+    {
+        var vorn = brett.Where(f => f.Row == 0 && TraegtGargoyle(f.Items)).Select(f => (f.Row, f.Col)).ToHashSet();
+        return vorn.Count > 0 && pfeile.Any(p => vorn.Contains((p.Row, p.Col)) ? p.ZielRow > 0 : p.Row > 0 && (p.ZielRow == 0 || p.Tausch && vorn.Contains((p.ZielRow, p.ZielCol))));
+    }
+
     public static List<HexPlatz> Richte(List<HexPlatz> plaetze, ItemLage? lage, ItemBuch buch)
     {
         if (lage is null) return plaetze;

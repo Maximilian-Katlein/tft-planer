@@ -102,6 +102,7 @@ public sealed partial class AppState
         }
         if (ziel >= 0 && Settings.EngineComp != e.Rat.Comp) MerkeIndex();
         ZeigeEngineRat();
+        FrageMitspieler();
         if (Rat is { Rechnung: not null } rat && Runde is { } runde && _engineNotiert != (runde.Text, rat.Schritt))
         {
             _engineNotiert = (runde.Text, rat.Schritt);
@@ -148,6 +149,7 @@ public sealed partial class AppState
         _kopienRundenStart = [];
         _engineAnfang = null;
         _rivalenMalus = new();
+        VergissMitspieler();
     }
 
     private void SchalteCoach(CoachStil neu)
@@ -286,6 +288,12 @@ public sealed partial class AppState
                 HashSet<string> rundeGekauft = [];
                 var auftrag = await _dispatcher.InvokeAsync(() =>
                 {
+                    if (run == _coachRun && MitEngine && EigenerStand is { } eigen && Bestand.Verlaesslich(eigen))
+                    {
+                        FrageMitspieler();
+                        if (!MitspielerDenkt) Status = Lang.T("KI spielt mit", "AI is playing along", Language);
+                        return null;
+                    }
                     if (run != _coachRun || !MitEngine) return ((CoachRequest Req, LiveRat? Vorgabe, HashSet<string> Schutz, string Runde, string Comp)?)null;
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     rundeGekauft = _einkauf.Kopien.Where(k => k.Value > _kopienRundenStart.GetValueOrDefault(k.Key)).Select(k => k.Key).ToHashSet();

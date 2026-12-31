@@ -12,6 +12,8 @@ public sealed record ZugVerkauf(UnitInfo Unit, int? Platz, int Gold = 0);
 
 public sealed record ZugBau(ItemInfo Item, IReadOnlyList<string> Teile, UnitInfo Traeger, int? Row, int? Col);
 
+public sealed record ZugHalten(ItemInfo Item, string Habe, string Fehlt, UnitInfo Traeger);
+
 public enum GoldArt { Sparen, Xp, Level, Rollen, LevelRollen }
 
 public sealed record ZugGold(GoldArt Art, int Zahl, int? Level = null, UnitInfo? Bis = null, int BisSterne = 0, (int Level, Runde Bei)? Dann = null);
@@ -27,4 +29,4 @@ public sealed record WegSchritt(string Runde, int Level, GoldArt Art, IReadOnlyL
 public sealed record GoldenerWeg(int CompIndex, string Comp, UnitInfo? Carry, IReadOnlyList<WegSchritt> Schritte, int Da, int Von, bool Offen);
 
 public sealed record Zugplan(Runde Runde, IReadOnlyList<ZugKauf> Kaeufe, IReadOnlyList<ZugStellen> Stellen, IReadOnlyList<ZugVerkauf> Verkaeufe,
-    ZugBau? Bau, ZugGold Gold, GoldenerWeg Weg, string? Hinweis = null, ZugWarten? Warten = null, int? NachVerkauf = null);
+    ZugBau? Bau, ZugGold Gold, GoldenerWeg Weg, string? Hinweis = null, ZugWarten? Warten = null, int? NachVerkauf = null, ZugHalten? Halten = null, string? Naechste = null);

@@ -11,7 +11,7 @@ using Path = System.Windows.Shapes.Path;
 
 namespace TFTPlaner;
 
-public enum ZugTeil { Chancen, Augment, Warten, Kaufen, Stellen, Verkaufen, Bauen, Gold, Hinweis, Naechster }
+public enum ZugTeil { Chancen, Augment, Warten, Kaufen, Stellen, Verkaufen, Bauen, Gold, Vorschau, Hinweis, Naechster }
 
 public sealed record ZugLage(Prognose? Chance, PrognoseKampf? Kampf, IReadOnlyList<AugmentUrteil>? Augments = null, Func<PrognoseGegner, UnitInfo?>? Gesicht = null)
 {
@@ -42,8 +42,9 @@ public static class ZugTexte
         if (plan.Kaeufe.Count > 0) aus.Add(ZugTeil.Kaufen);
         if (!kampf && plan.Warten is null && Stellen(plan).Count > 0) aus.Add(ZugTeil.Stellen);
         if (plan.Verkaeufe.Count > 0) aus.Add(ZugTeil.Verkaufen);
-        if (plan.Bau is not null) aus.Add(ZugTeil.Bauen);
+        if (plan.Bau is not null || !kampf && plan.Warten is null && plan.Halten is not null) aus.Add(ZugTeil.Bauen);
         if (plan.Warten is null) aus.Add(ZugTeil.Gold);
+        if (!string.IsNullOrWhiteSpace(plan.Naechste)) aus.Add(ZugTeil.Vorschau);
         if (!string.IsNullOrWhiteSpace(plan.Hinweis)) aus.Add(ZugTeil.Hinweis);
         if (!kampf && Naechste(lage.Chance).Count > 0) aus.Add(ZugTeil.Naechster);
         return aus;
@@ -105,10 +106,12 @@ public static class ZugTexte
         wahl.FirstOrDefault(u => u.Punkte >= 1.5) is { } nimm ? T($"Nimm {nimm.Karte.Info.Name}", $"Take {nimm.Karte.Info.Name}", lang) : T("Neu rollen", "Reroll", lang);
 
     public static string Kaufwort(bool kampf, AppLanguage lang) => kampf ? T("Dann kaufen", "Buy next", lang) : T("Kaufen", "Buy", lang);
+    public static string Fehlt(string teil, AppLanguage lang) => T($"{teil} fehlt noch", $"{teil} still missing", lang);
+    public static string Vorschauwort(AppLanguage lang) => T("Nächste Runde", "Next round", lang);
     public static string Stellwort(AppLanguage lang) => T("Stellen", "Place", lang);
     public static string Fuer(AppLanguage lang) => T("für", "for", lang);
     public static string Verkaufwort(AppLanguage lang) => T("Verkaufen", "Sell", lang);
-    public static string Bauwort(AppLanguage lang) => T("Bauen", "Build", lang);
+    public static string Bauwort(Zugplan plan, AppLanguage lang) => plan.Bau is null ? T("Aufheben", "Hold", lang) : T("Bauen", "Build", lang);
     public static string Erster(AppLanguage lang) => T("Platz 1", "First", lang);
     public static string Gegen(string name, AppLanguage lang) => T($"gegen {name}", $"against {name}", lang);
     public static string Naechsterkampf(AppLanguage lang) => T("Nächster Kampf", "Next fight", lang);
@@ -254,6 +257,7 @@ public static class ZugKarte
             ZugTeil.Verkaufen => Farbig(ZugFarben.Pink, Verkaufen(), 70),
             ZugTeil.Bauen => Farbig(ZugFarben.Aqua, Bauen(), 70),
             ZugTeil.Gold => Farbig(ZugFarben.Violett, Gold(), 70),
+            ZugTeil.Vorschau => Weiss(Vorschau(), Abstand(Rand, 10, Rand, 10)),
             ZugTeil.Hinweis => Weiss(Hinweis(), Abstand(Rand, 10, Rand, 10)),
             _ => Weiss(Naechste(), Abstand(Rand, 14, Rand, 18))
         };
@@ -441,12 +445,27 @@ public static class ZugKarte
 
         private StackPanel Bauweg(double groesse)
         {
-            var bau = plan.Bau!;
             var weg = new StackPanel { Orientation = Orientation.Horizontal };
             void Dazu(FrameworkElement e, double links = 0)
             {
                 e.Margin = Abstand(links);
                 weg.Children.Add(e);
+            }
+            if (plan.Bau is not { } bau)
+            {
+                var halten = plan.Halten!;
+                Dazu(ZugStil.Item(state, halten.Habe, groesse * f, 8 * f));
+                var fehlt = ZugStil.Item(state, halten.Fehlt, groesse * f, 8 * f);
+                fehlt.Opacity = .38;
+                var platz = new Grid { ToolTip = ZugTexte.Fehlt(state.Store.Items.Name(halten.Fehlt), _lang) };
+                platz.Children.Add(fehlt);
+                platz.Children.Add(new System.Windows.Shapes.Rectangle { Stroke = ZugFarben.Tinte, StrokeThickness = 3 * f, StrokeDashArray = [2, 1.5], RadiusX = 8 * f, RadiusY = 8 * f });
+                Dazu(platz, 6);
+                weg.Children.Add(Pfeil(ZugFarben.Tinte));
+                Dazu(ZugStil.Item(state, halten.Item.Bild, groesse * f, 8 * f));
+                weg.Children.Add(Pfeil(ZugFarben.Tinte));
+                Dazu(Bild(halten.Traeger, groesse));
+                return weg;
             }
             for (int i = 0; i < bau.Teile.Count; i++) Dazu(ZugStil.Item(state, bau.Teile[i], groesse * f, 8 * f), i == 0 ? 0 : 6);
             if (bau.Teile.Count > 0) weg.Children.Add(Pfeil(ZugFarben.Tinte));
@@ -456,7 +475,7 @@ public static class ZugKarte
             return weg;
         }
 
-        private FrameworkElement Bauen() => Zeile(Gross(ZugTexte.Bauwort(_lang), 28, ZugFarben.Tinte), Bauweg(40));
+        private FrameworkElement Bauen() => Zeile(Gross(ZugTexte.Bauwort(plan, _lang), 28, ZugFarben.Tinte), Bauweg(40));
 
         private FrameworkElement Gold()
         {
@@ -474,6 +493,16 @@ public static class ZugKarte
         }
 
         private FrameworkElement Warten() => Zeile(Gross(plan.Warten!.Titel, 28, Brushes.White), Wort(plan.Warten.Text, 18, Brushes.White, FontWeights.SemiBold));
+
+        private FrameworkElement Vorschau()
+        {
+            var spalte = new StackPanel();
+            spalte.Children.Add(Wort(ZugTexte.Vorschauwort(_lang), 15, Hauptfarbe, FontWeights.ExtraBold));
+            var t = Wort(plan.Naechste!, 17, Hauptfarbe, FontWeights.SemiBold);
+            t.TextWrapping = TextWrapping.Wrap;
+            spalte.Children.Add(t);
+            return spalte;
+        }
 
         private FrameworkElement Hinweis()
         {
@@ -568,7 +597,7 @@ public static class ZugKarte
                         Stueck(ZugFarben.Pink, Mit(Gross(ZugTexte.Verkaufwort(_lang), 18, ZugFarben.Tinte), plan.Verkaeufe.Select(v => Bild(v.Unit, 30))));
                         break;
                     case ZugTeil.Bauen:
-                        Stueck(ZugFarben.Aqua, Mit(Gross(ZugTexte.Bauwort(_lang), 18, ZugFarben.Tinte), [Bauweg(28)]));
+                        Stueck(ZugFarben.Aqua, Mit(Gross(ZugTexte.Bauwort(plan, _lang), 18, ZugFarben.Tinte), [Bauweg(28)]));
                         break;
                     case ZugTeil.Gold:
                         Stueck(ZugFarben.Violett, Gross(ZugTexte.GoldMarke(plan.Gold, _lang), 18, Brushes.White));

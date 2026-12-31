@@ -30,6 +30,23 @@ public static partial class Program
         return plan with { Bau = new ZugBau(new ItemInfo("Last Whisper", whisper), ["da_component_recurvebow", "da_component_sparringgloves"], Zugunit(store, "Gnar"), 0, 2) };
     }
 
+    private static Zugplan Gargoyleplan(DataStore store, AppLanguage sprache)
+    {
+        var comp = store.Plan.Comps[2].For(sprache);
+        var runde = Runde.Parse("3-2")!;
+        LeserFigur F(string unit, int row, int col, params string[] items) => new(unit, 2, items, row, col, .9);
+        var stand = new EigenerStand(runde, [F("varus", 3, 6), F("olaf", 0, 3), F("gnar", 1, 2, "da_gargoylestoneplate"), F("gragas", 0, 4), F("taric", 0, 2), F("kennen", 3, 1)], [], true);
+        var rat = new VerlaufRat("SPAREN", comp.Quelle ?? comp.Name, false, null, 50, 0, 0, 0, [], false, [], null!, [], new EngineZiel("", 0, 0), false, 0);
+        var lage = new EngineLage(6, 8, 50, 74, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, runde,
+            [null, null, null, null, null], Bestand.Kopien(stand));
+        var plan = ZugPlaner.Baue(new ZugFrage(rat, lage, comp, 2, comp.IndexForRound(runde), stand, [], null, null), store);
+        Soll(plan.Stellen.Count == ZugPlaner.Umzuege && plan.Stellen[0] is { Unit.Bild: "gnar", Row: 0 } && plan.Stellen.Skip(1).All(s => s.Row > 0),
+            $"Gargoyle nach vorn, die anderen dahinter: {string.Join(", ", plan.Stellen.Select(s => $"{s.Unit.Bild} {s.Row}/{s.Col}"))}");
+        var ziel = comp.Items[0].Items.First(i => store.Items.Rezept(i.Bild) is { Count: 2 });
+        var teile = store.Items.Rezept(ziel.Bild)!;
+        return plan with { Halten = new ZugHalten(ziel, teile[0], teile[1], comp.Items[0].Unit), Naechste = Lang.T("Shen suchen, er ersetzt Gragas hinter Gnar.", "Look for Shen, he replaces Gragas behind Gnar.", sprache) };
+    }
+
     private static List<EngineRichtung> Festrichtungen(DataStore store, AppLanguage sprache) =>
         new[] { (2, .41), (0, .24), (1, .15) }.Select(x => (x.Item1, x.Item2, Comp: store.Plan.Comps[x.Item1].For(sprache)))
             .Select(x => new EngineRichtung(x.Item1, x.Comp.Items[0].Unit, x.Comp.Name, x.Item2, false)).ToList();
@@ -102,6 +119,20 @@ public static partial class Program
                     Soll(Zugtext(tafel).Contains($"{plan.Weg.Da}/{plan.Weg.Von}") && Zugtext(tafel).Contains("3-2"), $"Weg {name} {art} zeigt Stand und Runde");
                     Schreibe(grund(bild), Path.Combine(ziel, $"zug-{name}-{art}.png"));
                 }
+            }
+
+            foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
+            {
+                state.Language = sprache;
+                await RuheAsync();
+                var plan = Gargoyleplan(store, sprache);
+                var lage = Festlage(store);
+                double breite = ZugKarte.Breite(lage, 1);
+                var karte = ZugKarte.Karte(state, plan, lage, breite, 1, new OverlayStil(0.95));
+                var bild = Zeichne(karte, breite, 2);
+                var text = Zugtext(karte);
+                Soll(text.Contains(sprache == AppLanguage.De ? "Aufheben" : "Hold") && text.Contains(plan.Naechste!), $"Gargoyle, Aufheben und nächste Runde: {text.ReplaceLineEndings(" | ")}");
+                Schreibe(AufSpiel(bild), Path.Combine(ziel, $"zug-gargoyle-{(sprache == AppLanguage.De ? "de" : "en")}.png"));
             }
 
             state.Language = AppLanguage.De;
