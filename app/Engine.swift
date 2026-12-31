@@ -8,6 +8,7 @@ struct EngineLage: Equatable {
     var serie: Int?
     var brett: [String: Double] = [:]
     var traits: [String: Int] = [:]
+    var traitFolge: [String] = []
     var kopien: [String: Int] = [:]
     var gesehen: [String: Int] = [:]
     var komponenten: [String] = []

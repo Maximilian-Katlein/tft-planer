@@ -165,6 +165,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var engineStand = EngineStand()
     private var bestand = Bestand()
     private var zugMerker: (frage: ZugFrage, plan: Zugplan)?
+    private static let mitRuhe = Duration.milliseconds(1200)
+    private var mitCoach = ClaudeCoach()
+    private var mitZug: MitZug?
+    private var mitSchluessel: String?
+    private var mitTask: Task<Void, Never>?
+    private var mitNr = 0
+    private var mitFragen: (runde: Runde?, zahl: Int) = (nil, 0)
     private var engineStart: String?
     private var engineUebernommen: String?
     private var engineWechselVonFrueher = false
@@ -1138,7 +1145,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard laeuft, liveAktiv, anbieter == .claude else { return }
         let m = modell, p = Daten.plan, s = sprache, g = rang, t = coachStil
         if t == .engine {
-            Task { await coach.waermeEngine(modell: m, patch: p.patch, sprache: s, items: ItemSperre.block(p.comps)) }
+            let system = mitSystem(), coach = mitCoach
+            Task { await coach.waermeMitspieler(modell: m, system: system) }
             return
         }
         Task { await coach.vorwaermen(modell: m, plan: p, sprache: s, rang: g, stil: t) }
@@ -1202,6 +1210,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             await coach.abbrechen()
             await coach.kaltstellen()
         }
+        vergissMitspieler()
         versteckeLeisten()
         boardPanel?.orderOut(nil)
         laeuft = false
@@ -1632,15 +1641,85 @@ extension Zustand {
     var eigenerStand: EigenerStand? { mitEngine ? bestand.gueltig(runde) : nil }
 
     var zugplan: Zugplan? {
-        guard mitEngine, liveAktiv, !vonHand, let rat = engineStand.rechnung, let lage = engineStand.lage, let runde, lage.runde == runde else { return nil }
-        let items = itemLage
-        let frage = ZugFrage(rat: rat, level: lage.level, gold: lage.gold, runde: runde, shop: lage.shop, stueck: lage.stueck, comp: comp.fuer(sprache), compIndex: compIndex,
-                             phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: items?.lager ?? [], naechstes: itemRat?.naechstes,
-                             hinweis: zughinweis)
+        guard let frage = zugfrage() else { return nil }
         if let m = zugMerker, m.frage == frage { return m.plan }
         let plan = ZugPlaner.baue(frage)
         zugMerker = (frage, plan)
         return plan
+    }
+
+    private func zugfrage() -> ZugFrage? {
+        guard mitEngine, liveAktiv, !vonHand, let rat = engineStand.rechnung, let lage = engineStand.lage, let runde, lage.runde == runde else { return nil }
+        let itemStand = itemRat
+        return ZugFrage(rat: rat, level: lage.level, gold: lage.gold, runde: runde, shop: lage.shop, stueck: lage.stueck, comp: comp.fuer(sprache), compIndex: compIndex,
+                        phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: itemLage?.lager ?? [], naechstes: itemStand?.naechstes,
+                        hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, mit: aktuellerMitZug)
+    }
+
+    private var aktuellerMitZug: MitZug? {
+        guard let m = mitZug, let runde, (0...1).contains(Engine.zeit(runde) - Engine.zeit(m.runde)) else { return nil }
+        return m
+    }
+
+    private func mitSystem() -> String { Mitspieler.system(sprache) }
+
+    private func vergissMitspieler() {
+        mitNr += 1
+        mitTask?.cancel()
+        mitTask = nil
+        (mitZug, mitSchluessel) = (nil, nil)
+        let alt = mitCoach
+        mitCoach = ClaudeCoach()
+        Task {
+            await alt.abbrechen()
+            await alt.kaltstellen()
+        }
+    }
+
+    private func frageMitspieler() {
+        guard mitEngine, laeuft, liveAktiv, !vonHand, mitTask == nil, anbieterBereit(anbieter), let kern = engineKern,
+              let erste = zugfrage(), let vorab = erste.stand, Bestand.verlaesslich(vorab), Mitspieler.schluessel(erste) != mitSchluessel,
+              mitFragen.runde != erste.runde || mitFragen.zahl < Mitspieler.jeRunde else { return }
+        mitNr += 1
+        let nr = mitNr, dienst = anbieter, m = modell, schluessel = apiKey, system = mitSystem(), coach = mitCoach
+        mitTask = Task {
+            var weiter = false
+            do {
+                try await Task.sleep(for: Self.mitRuhe)
+                if nr == mitNr, let frage = zugfrage(), let stand = frage.stand, Bestand.verlaesslich(stand), let lage = engineStand.lage {
+                    mitSchluessel = Mitspieler.schluessel(frage)
+                    mitFragen = (frage.runde, mitFragen.runde == frage.runde ? mitFragen.zahl + 1 : 1)
+                    status = L("KI spielt mit…", "AI is playing along…", sprache)
+                    var ohne = frage
+                    ohne.mit = nil
+                    let text = Mitspieler.lage(frage, lage, ZugPlaner.baue(ohne), kern, zusatz: mitZusatz(), letzter: mitZug)
+                    let antwort = try await coach.frageMitspieler(anbieter: dienst, modell: m, apiKey: schluessel, system: system, lage: text)
+                    weiter = true
+                    if nr == mitNr, let zug = Mitspieler.lies(antwort, frage.runde, frage.lager) {
+                        mitZug = zug
+                        status = L("KI hat den nächsten Zug geplant", "AI planned the next move", sprache)
+                        objectWillChange.send()
+                        if laeuft { aktualisiereBoardSichtbarkeit() }
+                    }
+                }
+            } catch is CancellationError {
+            } catch {
+                if nr == mitNr { engineStand.gescheitert(fehlerText(error, sprache)) }
+            }
+            if nr == mitNr {
+                mitTask = nil
+                if weiter { frageMitspieler() }
+            }
+        }
+    }
+
+    private func mitZusatz() -> [String] {
+        var aus: [String] = []
+        if !augments.genommen.isEmpty { aus.append("AUGMENTS: " + augments.genommen.map(\.info.name).joined(separator: ", ")) }
+        if partien.laeuft, let top4 = prognose?.top4 { aus.append("CHANCE AUF TOP 4: \(Int((100 * top4).rounded(.toNearestOrEven)))%") }
+        if let rivalen = rivalenWarnung { aus.append("RIVALEN: " + rivalen.titel(.de)) }
+        for tipp in freischaltungen.prefix(2) { aus.append("NOCH GESPERRT: \(tipp.unit.name), \(tipp.text(.de))") }
+        return aus
     }
 
     var zuganzeige: Zugplan? {
@@ -1753,6 +1832,7 @@ extension Zustand {
         }
         if ziel != nil && d.string(forKey: "engineComp") != e.rat.comp { merkeIndex() }
         zeigeEngineRat()
+        frageMitspieler()
         objectWillChange.send()
         if laeuft { aktualisiereBoardSichtbarkeit() }
         if let rat, rat.rechnung != nil, let runde, engineNotiert != "\(runde.text) \(rat.schritt ?? "")" {
@@ -1791,6 +1871,7 @@ extension Zustand {
         vonHandGewechselt = false
         kopienRundenStart = [:]
         engineNr += 1
+        vergissMitspieler()
     }
 
     private func liesEngineHp() {
@@ -1918,6 +1999,11 @@ extension Zustand {
                 engineAnstossen()
                 await rechner.ruhe()
                 guard lauf == coachLauf, mitEngine else { return }
+                if let stand = eigenerStand, Bestand.verlaesslich(stand) {
+                    frageMitspieler()
+                    if mitTask == nil { status = L("KI spielt mit", "AI is playing along", sprache) }
+                    return
+                }
                 let gefragt = gelesen == nil ? [] : gedaechtnis.fraglich
                 let gekauft = gekauftRunde
                 let vorgabe = rat?.rechnung == nil ? nil : rat

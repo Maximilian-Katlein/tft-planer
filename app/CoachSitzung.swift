@@ -16,6 +16,7 @@ final class CoachSitzung: @unchecked Sendable {
 
     static let maxZuege = 40
     let args: [String]
+    private let hoechstens: Int
     private let prozess = Process()
     private let eingabe = Pipe()
     private let ausgabe = Pipe()
@@ -25,8 +26,9 @@ final class CoachSitzung: @unchecked Sendable {
     private var anzahl = 0
     private var zu = false
 
-    init(pfad: String, args: [String], umgebung: [String: String]) throws {
+    init(pfad: String, args: [String], umgebung: [String: String], hoechstens: Int = CoachSitzung.maxZuege) throws {
         self.args = args
+        self.hoechstens = hoechstens
         prozess.executableURL = URL(filePath: pfad)
         prozess.arguments = args
         prozess.currentDirectoryURL = URL(filePath: "/tmp")
@@ -57,7 +59,7 @@ final class CoachSitzung: @unchecked Sendable {
 
     deinit { if prozess.isRunning { prozess.terminate() } }
 
-    var brauchbar: Bool { sperre.withLock { !zu && anzahl < Self.maxZuege } }
+    var brauchbar: Bool { sperre.withLock { !zu && anzahl < hoechstens } }
 
     func frage(_ text: String, jpeg: Data? = nil, timeoutSek: Double, melde: (@Sendable (String) -> Void)? = nil) async throws -> String {
         try Task.checkCancellation()

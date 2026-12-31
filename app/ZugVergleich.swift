@@ -50,13 +50,13 @@ private struct Zugfall: Decodable {
         let goldziel: Int?
         let fahrplan: [Json]?
 
-        var wert: VerlaufRat {
+        func wert(_ kompass: [[Json]]) -> VerlaufRat {
             let marker = goldziel.map { [EngineMarker(id: "gold_ziel", staerke: 0, richtung: "", werte: $0 < 0 ? [:] : ["ziel": .zahl($0)])] } ?? []
             return VerlaufRat(zug: EngineZug(rawValue: zug) ?? .sparen, comp: "", wechsel: false, von: nil, boden: Boden, teil: Teil, noch: Noch, ziellevel: Ziellevel,
                               karten: karten.map { k in
                                   VerlaufKarte(platz: k[1].ganz, unit: k[0].wort ?? "", wert: k[3].kommazahl, grund: "", spaeter: k[2] == .ja(true))
                               },
-                              erledigt: false, marker: marker, faelle: EngineFaelle(n: 0, xp: 0, roll: 0, sparen: 0), kompass: [],
+                              erledigt: false, marker: marker, faelle: EngineFaelle(n: 0, xp: 0, roll: 0, sparen: 0), kompass: kompass.map { EngineAnteil(comp: $0[0].wort ?? "", wert: $0[1].kommazahl) },
                               ziel: EngineZiel(unit: ziel[0].wort ?? "", habe: ziel[1].ganz, will: ziel[2].ganz), offen: Offen, anteil: 0, fahrplan: fahrplan.map { ZugDann(level: $0[0].ganz, bei: Runde.lesen($0[1].wort ?? "")!) })
         }
     }
@@ -71,6 +71,41 @@ private struct Zugfall: Decodable {
             let t = teile ?? []
             return ItemSchritt(unit: UnitInfo(name: unit[0].wort ?? "", bild: unit[1].wort ?? "", kosten: unit[2].ganz), item: ItemInfo(name: item[0], bild: item[1]),
                                status: !jetzt ? .fehlt(t) : t.count == 2 ? .bauen(t[0], t[1]) : .anlegen)
+        }
+    }
+
+    struct Mz: Decodable {
+        let r: String
+        let item, unit: String?
+        let lager: [String]
+        let naechste, warum: String?
+
+        var wert: MitZug { MitZug(runde: Runde.lesen(r)!, item: item, unit: unit, lager: lager, naechste: naechste, warum: warum) }
+    }
+
+    struct Variante: Decodable {
+        let mit: Mz
+        let bau, halten: Json?
+        let naechste: String?
+    }
+
+    struct Rundentext: Decodable {
+        let xp, serie: Int?
+        let hp: Int
+        let traits: [[Json]]
+        let zusatz: [String]
+        let letzter: Mz?
+        let soll, schluessel: String
+    }
+
+    struct Antwort: Decodable {
+        let text: String
+        let soll: Mz?
+
+        init(from d: Decoder) throws {
+            var c = try d.unkeyedContainer()
+            text = try c.decode(String.self)
+            soll = try c.decodeNil() ? nil : c.decode(Mz.self)
         }
     }
 
@@ -94,11 +129,24 @@ private struct Zugfall: Decodable {
     let hinweis: String?
     let vorschau: Bool?
     let plan: Json
+    let hp: Int?
+    let mitItemRat: Bool?
+    let kompass: [[Json]]?
+    let varianten: [Variante]?
+    let text: Rundentext?
+    let antworten: [Antwort]?
+    let system: String?
 
     var frage: ZugFrage {
         let c = Daten.plan.comps[min(comp, Daten.plan.comps.count - 1)].fuer(en ? .en : .de)
-        return ZugFrage(rat: rat.wert, level: level, gold: gold, runde: Runde.lesen(runde)!, shop: shop, stueck: stueck, comp: c, compIndex: comp, phaseIndex: phase,
-                        stand: stand?.stand, brettSicher: sicher, lager: lager ?? [], naechstes: nx?.wert, hinweis: hinweis)
+        return ZugFrage(rat: rat.wert(kompass ?? []), level: level, gold: gold, runde: Runde.lesen(runde)!, shop: shop, stueck: stueck, comp: c, compIndex: comp, phaseIndex: phase,
+                        stand: stand?.stand, brettSicher: sicher, lager: lager ?? [], naechstes: nx?.wert, hinweis: hinweis, hp: hp ?? 100, mitItemRat: mitItemRat ?? (nx != nil))
+    }
+
+    func lage(_ t: Rundentext) -> EngineLage {
+        let traits = t.traits.map { ($0[0].wort ?? "", $0[1].ganz) }
+        return EngineLage(level: level, xp: t.xp, gold: gold, hp: t.hp, serie: t.serie, traits: Dictionary(traits) { _, b in b }, traitFolge: traits.map(\.0),
+                          kopien: stueck, runde: Runde.lesen(runde)!, shop: shop, stueck: stueck)
     }
 
     var gebaut: Zugplan {
@@ -122,19 +170,57 @@ extension Zugplan {
             })]),
             "hinweis": .von(hinweis),
             "nachVerkauf": nachVerkauf.map { .von($0) } ?? .nichts,
-            "warten": warten.map { .liste([.text($0.titel), .text($0.text)]) } ?? .nichts
+            "warten": warten.map { .liste([.text($0.titel), .text($0.text)]) } ?? .nichts,
+            "halten": halten.map { h in .liste([.text(h.item.bild), .text(h.item.name), .text(h.habe), .text(h.fehlt), .von(h.traeger)]) } ?? .nichts,
+            "naechste": .von(naechste)
         ])
     }
 }
 
 struct Zugvergleich {
-    var faelle = 0, lesungen = 0
+    var faelle = 0, lesungen = 0, varianten = 0, texte = 0, antworten = 0, systeme = 0
     var plaene: [String] = []
     var bestand: [String] = []
+    var mitspieler: [String] = []
+
+    private mutating func pruefeMitspieler(_ f: Zugfall, _ ort: String, _ kern: Engine?) {
+        let q = f.frage
+        for v in f.varianten ?? [] {
+            varianten += 1
+            var frage = q
+            frage.mit = v.mit.wert
+            guard case .satz(let ist) = ZugPlaner.baue(frage).json else { continue }
+            let soll: [String: Json] = ["bau": v.bau ?? .nichts, "halten": v.halten ?? .nichts, "naechste": .von(v.naechste)]
+            for k in soll.keys.sorted() where !ist[k]!.gleicht(soll[k]!, 0) { mitspieler.append("\(ort): \(v.mit.item ?? "wartet") \(k) \(ist[k]!.kurz) statt \(soll[k]!.kurz)") }
+        }
+        if let t = f.text, let kern {
+            texte += 1
+            let ist = Mitspieler.lage(q, f.lage(t), ZugPlaner.baue(q), kern, zusatz: t.zusatz, letzter: t.letzter?.wert)
+            if Data(ist.utf8) != Data(t.soll.utf8) { mitspieler.append("\(ort): Rundentext \(Self.unterschied(ist, t.soll))") }
+            if Mitspieler.schluessel(q) != t.schluessel { mitspieler.append("\(ort): Schlüssel \(Mitspieler.schluessel(q)) statt \(t.schluessel)") }
+        }
+        for a in f.antworten ?? [] {
+            antworten += 1
+            let ist = Mitspieler.lies(a.text, q.runde, q.lager)
+            if ist != a.soll?.wert { mitspieler.append("\(ort): Antwort \(a.text.prefix(80)) ergibt \(String(describing: ist))") }
+        }
+        if let soll = f.system {
+            systeme += 1
+            let ist = Mitspieler.system(f.en ? .en : .de)
+            if Data(ist.utf8) != Data(soll.utf8) { mitspieler.append("\(ort): Systemtext \(Self.unterschied(ist, soll))") }
+        }
+    }
+
+    private static func unterschied(_ ist: String, _ soll: String) -> String {
+        let a = ist.components(separatedBy: "\n"), b = soll.components(separatedBy: "\n")
+        let i = (0..<max(a.count, b.count)).first { !(a.indices.contains($0) && b.indices.contains($0) && a[$0].utf8.elementsEqual(b[$0].utf8)) } ?? 0
+        return "Zeile \(i + 1): \(a.indices.contains(i) ? a[i] : "-") statt \(b.indices.contains(i) ? b[i] : "-")"
+    }
 
     static func pruefe(_ pfad: String) -> Zugvergleich {
         var aus = Zugvergleich()
         guard let text = try? String(contentsOfFile: pfad, encoding: .utf8) else { return aus }
+        let kern = Engine(ordner: Daten.ordner)
         var spiel = "", merker = Bestand()
         for zeile in text.split(separator: "\n") {
             let f: Zugfall
@@ -156,6 +242,7 @@ struct Zugvergleich {
                 let ist = merker.gueltig(runde), soll = f.gemerkt?.stand
                 if ist != soll { aus.bestand.append("\(ort): \(ist.map(Bestand.schluessel) ?? "-") statt \(soll.map(Bestand.schluessel) ?? "-")") }
             }
+            aus.pruefeMitspieler(f, ort, kern)
             let ist = f.gebaut.json
             if !ist.gleicht(f.plan, 0), case .satz(let a) = ist, case .satz(let b) = f.plan {
                 let teile = a.keys.sorted().filter { !(a[$0]!.gleicht(b[$0] ?? .nichts, 0)) }
@@ -182,16 +269,23 @@ extension Json {
 func zugVergleich(_ pfade: [String]) -> Never {
     Daten.waehle(.engine)
     var faelle = 0, lesungen = 0, plaene: [String] = [], bestand: [String] = []
+    var varianten = 0, texte = 0, antworten = 0, systeme = 0, mitspieler: [String] = []
     for p in pfade {
         let v = Zugvergleich.pruefe(p)
         faelle += v.faelle
         lesungen += v.lesungen
         plaene += v.plaene
         bestand += v.bestand
+        varianten += v.varianten
+        texte += v.texte
+        antworten += v.antworten
+        systeme += v.systeme
+        mitspieler += v.mitspieler
     }
     print("Fälle \(faelle), Abweichungen Zugplan \(plaene.count), Lesungen \(lesungen), Abweichungen Bestand \(bestand.count)")
-    for z in plaene.prefix(15) + bestand.prefix(10) { print(z) }
-    exit(faelle > 0 && plaene.isEmpty && bestand.isEmpty ? 0 : 1)
+    print("Mit KI-Wunsch \(varianten), Rundentexte \(texte), Antworten \(antworten), Systemtexte \(systeme), Abweichungen Mitspieler \(mitspieler.count)")
+    for z in plaene.prefix(15) + bestand.prefix(10) + mitspieler.prefix(15) { print(z) }
+    exit(faelle > 0 && plaene.isEmpty && bestand.isEmpty && mitspieler.isEmpty ? 0 : 1)
 }
 
 func zugLesen(_ argumente: [String]) -> Never {

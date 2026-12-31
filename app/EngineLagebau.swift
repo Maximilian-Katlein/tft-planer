@@ -99,9 +99,11 @@ enum EngineLagebau {
         guard let runde = e.runde, let hud = e.hud, let level = hud.level, let gold = hud.gold else { return nil }
         let kenntnis = e.brett.flatMap { (0...brettAlter).contains(Engine.zeit(runde) - Engine.zeit($0.runde)) ? $0 : nil }
         var brett = (kenntnis?.units ?? [:]).filter { $0.value > brettSchwelle }
-        var traits: [String: Int] = [:]
+        var traits: [String: Int] = [:], traitFolge: [String] = []
         for t in kenntnis?.traits ?? [] {
-            if let zahl = t.zahl { traits[t.name] = zahl }
+            guard let zahl = t.zahl else { continue }
+            if traits[t.name] == nil { traitFolge.append(t.name) }
+            traits[t.name] = zahl
         }
         let items = (e.items?.lager ?? []) + (e.items?.traeger ?? []).flatMap(\.items)
         var figuren: Int? = e.figuren.flatMap { f in
@@ -115,7 +117,7 @@ enum EngineLagebau {
             figuren = min(stand.brett.count, level + 1)
         }
         return EngineLage(level: level, xp: merker.stand(level: level, gelesen: hud.xp, runde: runde), gold: gold,
-                          hp: e.hp ?? engine.lageTabelle(runde)?.hp[1] ?? 100, serie: e.serie, brett: brett, traits: traits, kopien: kopien,
+                          hp: e.hp ?? engine.lageTabelle(runde)?.hp[1] ?? 100, serie: e.serie, brett: brett, traits: traits, traitFolge: traitFolge, kopien: kopien,
                           gesehen: umgeschluesselt(e.gesehen, schluessel), komponenten: items.filter { ItemBuch.nach[$0]?.art == .komponente },
                           fertig: items.filter { ItemBuch.nach[$0].map { $0.art != .komponente && $0.art != .werkzeug } ?? true }.map { ItemBuch.nach[$0]?.zaehltAls ?? $0 },
                           figuren: figuren, runde: runde, shop: shop(hud, schluessel), stueck: kopien)

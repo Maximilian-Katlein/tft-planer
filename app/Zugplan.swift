@@ -61,6 +61,13 @@ struct ZugBau: Hashable {
     var col: Int?
 }
 
+struct ZugHalten: Hashable {
+    var item: ItemInfo
+    var habe: String
+    var fehlt: String
+    var traeger: UnitInfo
+}
+
 enum GoldArt: String { case sparen = "Sparen", xp = "Xp", level = "Level", rollen = "Rollen", levelRollen = "LevelRollen" }
 
 struct ZugGold: Hashable {
@@ -109,4 +116,6 @@ struct Zugplan: Hashable {
     var hinweis: String? = nil
     var warten: ZugWarten? = nil
     var nachVerkauf: Int? = nil
+    var halten: ZugHalten? = nil
+    var naechste: String? = nil
 }

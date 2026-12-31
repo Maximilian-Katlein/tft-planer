@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum ZugTeil: String { case chancen = "Chancen", augment = "Augment", warten = "Warten", kaufen = "Kaufen", stellen = "Stellen", verkaufen = "Verkaufen", bauen = "Bauen", gold = "Gold", hinweis = "Hinweis", naechster = "Naechster" }
+enum ZugTeil: String { case chancen = "Chancen", augment = "Augment", warten = "Warten", kaufen = "Kaufen", stellen = "Stellen", verkaufen = "Verkaufen", bauen = "Bauen", gold = "Gold", vorschau = "Vorschau", hinweis = "Hinweis", naechster = "Naechster" }
 
 struct ZugLage {
     var chance: Prognose? = nil
@@ -35,8 +35,9 @@ enum ZugTexte {
         if !plan.kaeufe.isEmpty { aus.append(.kaufen) }
         if !kampf && plan.warten == nil && !stellen(plan).isEmpty { aus.append(.stellen) }
         if !plan.verkaeufe.isEmpty { aus.append(.verkaufen) }
-        if plan.bau != nil { aus.append(.bauen) }
+        if plan.bau != nil || !kampf && plan.warten == nil && plan.halten != nil { aus.append(.bauen) }
         if plan.warten == nil { aus.append(.gold) }
+        if !(plan.naechste ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { aus.append(.vorschau) }
         if !(plan.hinweis ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { aus.append(.hinweis) }
         if !kampf && !naechste(lage.chance).isEmpty { aus.append(.naechster) }
         return aus
@@ -108,7 +109,9 @@ enum ZugTexte {
     static func stellwort(_ s: Sprache) -> String { L("Stellen", "Place", s) }
     static func fuer(_ s: Sprache) -> String { L("für", "for", s) }
     static func verkaufwort(_ s: Sprache) -> String { L("Verkaufen", "Sell", s) }
-    static func bauwort(_ s: Sprache) -> String { L("Bauen", "Build", s) }
+    static func bauwort(_ plan: Zugplan, _ s: Sprache) -> String { plan.bau == nil ? L("Aufheben", "Hold", s) : L("Bauen", "Build", s) }
+    static func fehlt(_ teil: String, _ s: Sprache) -> String { L("\(teil) fehlt noch", "\(teil) still missing", s) }
+    static func vorschauwort(_ s: Sprache) -> String { L("Nächste Runde", "Next round", s) }
     static func erster(_ s: Sprache) -> String { L("Platz 1", "First", s) }
     static func gegen(_ name: String, _ s: Sprache) -> String { L("gegen \(name)", "against \(name)", s) }
     static func naechsterkampf(_ s: Sprache) -> String { L("Nächster Kampf", "Next fight", s) }
@@ -219,8 +222,9 @@ enum ZugTexte {
         case .kaufen: farbig(form, ZugFarben.gelb, kampf ? 108 : 138) { kaufen }
         case .stellen: stellen(form)
         case .verkaufen: farbig(form, ZugFarben.pink, 70) { verkaufen }
-        case .bauen: farbig(form, ZugFarben.aqua, 70) { zeile(gross(ZugTexte.bauwort(sprache), 28, ZugFarben.tinte), bauweg(40)) }
+        case .bauen: farbig(form, ZugFarben.aqua, 70) { zeile(gross(ZugTexte.bauwort(plan, sprache), 28, ZugFarben.tinte), bauweg(40)) }
         case .gold: farbig(form, ZugFarben.violett, 70) { gold }
+        case .vorschau: weiss(form, oben: 10, unten: 10) { vorschau.fixedSize(horizontal: false, vertical: true) }
         case .hinweis: weiss(form, oben: 10, unten: 10) { hinweis.fixedSize(horizontal: false, vertical: true) }
         case .naechster: weiss(form, oben: 14, unten: 18) { naechste }
         }
@@ -398,16 +402,29 @@ enum ZugTexte {
         })
     }
 
-    private func bauweg(_ groesse: CGFloat) -> some View {
-        let bau = plan.bau!
-        return HStack(spacing: 0) {
-            HStack(spacing: 6 * f) {
-                ForEach(Array(bau.teile.enumerated()), id: \.offset) { _, t in ZugStil.bild(t, groesse * f, 8 * f).help(ItemBuch.name(t)) }
+    @ViewBuilder private func bauweg(_ groesse: CGFloat) -> some View {
+        if let bau = plan.bau {
+            HStack(spacing: 0) {
+                HStack(spacing: 6 * f) {
+                    ForEach(Array(bau.teile.enumerated()), id: \.offset) { _, t in ZugStil.bild(t, groesse * f, 8 * f).help(ItemBuch.name(t)) }
+                }
+                if !bau.teile.isEmpty { pfeil(ZugFarben.tinte) }
+                ZugStil.bild(bau.item.bild, groesse * f, 8 * f).help(bau.item.name)
+                pfeil(ZugFarben.tinte)
+                bild(bau.traeger, groesse)
             }
-            if !bau.teile.isEmpty { pfeil(ZugFarben.tinte) }
-            ZugStil.bild(bau.item.bild, groesse * f, 8 * f).help(bau.item.name)
-            pfeil(ZugFarben.tinte)
-            bild(bau.traeger, groesse)
+        } else if let halten = plan.halten {
+            HStack(spacing: 0) {
+                ZugStil.bild(halten.habe, groesse * f, 8 * f).help(ItemBuch.name(halten.habe))
+                ZugStil.bild(halten.fehlt, groesse * f, 8 * f).opacity(0.38)
+                    .overlay { RoundedRectangle(cornerRadius: 8 * f).strokeBorder(ZugFarben.tinte, style: StrokeStyle(lineWidth: 3 * f, dash: [6 * f, 4.5 * f])) }
+                    .help(ZugTexte.fehlt(ItemBuch.name(halten.fehlt), sprache))
+                    .padding(.leading, 6 * f)
+                pfeil(ZugFarben.tinte)
+                ZugStil.bild(halten.item.bild, groesse * f, 8 * f).help(halten.item.name)
+                pfeil(ZugFarben.tinte)
+                bild(halten.traeger, groesse)
+            }
         }
     }
 
@@ -426,6 +443,13 @@ enum ZugTexte {
                     }
                 }
             })
+        }
+    }
+
+    private var vorschau: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            wort(ZugTexte.vorschauwort(sprache), 15, hauptfarbe)
+            wort(plan.naechste ?? "", 17, hauptfarbe, .halb)
         }
     }
 
@@ -527,12 +551,14 @@ enum ZugTexte {
                 case .bauen:
                     stueck(ZugFarben.aqua) {
                         HStack(spacing: 6 * f) {
-                            gross(ZugTexte.bauwort(sprache), 18, ZugFarben.tinte)
+                            gross(ZugTexte.bauwort(plan, sprache), 18, ZugFarben.tinte)
                             bauweg(28)
                         }
                     }
                 case .gold:
                     stueck(ZugFarben.violett) { gross(ZugTexte.goldMarke(plan.gold, sprache), 18, .white) }
+                case .vorschau:
+                    EmptyView()
                 case .hinweis:
                     stueck(grund) { hinweis.lineLimit(1).truncationMode(.tail).frame(maxWidth: 260 * f).modifier(Lesbar(stil: stil)) }
                 case .naechster:

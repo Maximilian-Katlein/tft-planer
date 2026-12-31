@@ -13,11 +13,17 @@ import SwiftUI
     defer { Daten.waehle(.normal) }
     pruefeZugPlaner(soll)
     pruefeZugRegeln(soll)
+    pruefeZugGargoyle(soll)
+    pruefeZugHalten(soll)
+    pruefeMitspieler(soll)
     pruefeBestand(soll)
     let v = Zugvergleich.pruefe("zugfaelle.jsonl")
     soll(v.faelle > 100 && v.plaene.isEmpty, "Zugplan wie unter Windows: \(v.faelle) Fälle, \(v.plaene.count) Abweichungen \(v.plaene.first ?? "")")
     soll(v.lesungen > 20 && v.bestand.isEmpty, "Brettgedächtnis wie unter Windows: \(v.lesungen) Lesungen, \(v.bestand.count) Abweichungen \(v.bestand.first ?? "")")
+    soll(v.varianten > 500 && v.texte > 40 && v.antworten > 100 && v.systeme == 2 && v.mitspieler.isEmpty,
+         "KI-Spieler wie unter Windows: \(v.varianten) Wünsche, \(v.texte) Rundentexte, \(v.antworten) Antworten, \(v.mitspieler.count) Abweichungen \(v.mitspieler.first ?? "")")
     zugBilder(soll, ordner)
+    halteBild(soll, ordner)
     pruefeZugApp(soll)
 }
 
@@ -81,11 +87,11 @@ private func pruefeZugPlaner(_ soll: (Bool, String) -> Void) {
     let pfad = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], [b(plan2, 1)]), 6, 20).weg
     soll(pfad.compIndex == zugIndex && pfad.da == 2 && pfad.von == zugComp.board.count && pfad.schritte.count == zugComp.phasen.count
          && pfad.schritte.filter { $0.stand == .jetzt }.count == 1, "Goldener Weg hat einen aktuellen Schritt und zählt eigene Units")
-    let teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt"]
+    let teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt", "da_component_negatroncloak"]
     let zwei = stand([f(plan1, 0, 3), f(x[0], 3, 2)], [])
     let bau = baue(zugRat("SPAREN"), zwei, 2, 20, lager: teile).bau
     soll(bau.map { $0.teile.count == 2 && $0.teile.allSatisfy(teile.contains) && ($0.row == 0 && $0.col == 3 || $0.row == 3 && $0.col == 2) } == true
-         && baue(zugRat("SPAREN"), zwei, 2, 20, lager: Array(teile.prefix(2))).bau == nil, "Drei lose Bauteile werden zum Item auf dem Brett")
+         && baue(zugRat("SPAREN"), zwei, 2, 20, lager: Array(teile.prefix(2))).bau == nil, "Vier lose Bauteile werden zum Item auf dem Brett")
     let voll = [f(plan1, 0, 3), f(x[0], 0, 2)]
     soll(baue(zugRat("SPAREN"), stand(voll, [b(plan2, 4)], frei: false), 3, 20).stellen.isEmpty
          && baue(zugRat("SPAREN"), stand(voll, [b(plan2, 4)], frei: true), 2, 20).stellen.count == 1, "Das Zeichen im Spiel schlägt das Zählen")
@@ -149,6 +155,143 @@ private func pruefeZugRegeln(_ soll: (Bool, String) -> Void) {
     ohne.dann = nil
     rollen.art = .rollen
     soll(ZugTexte.dann(gold, .de) == "dann Level 7 bei 3-5" && ZugTexte.dann(ohne, .de) == nil && ZugTexte.dann(rollen, .de) == nil, "Sparen nennt das nächste Level nur, wenn es noch kommt")
+}
+
+private var tanks: [String] {
+    Array(StrategieBasis.basis.units.keys.filter { Traits.buch.units[$0] != nil && BrettPlaner.rolle($0) == "tank" && Zuglehre.buch.feld($0, "ohne") != nil }.sorted().prefix(3))
+}
+
+private let gargoyle = "da_gargoylestoneplate"
+
+private func pruefeZugGargoyle(_ soll: (Bool, String) -> Void) {
+    let t = tanks
+    soll(t.count == 3, "Drei Tanks mit gezählten Feldern für die Prüfung")
+    guard t.count == 3 else { return }
+    let halter = f(t[0], 0, 3, 2, [gargoyle])
+    let dahinter = baue(zugRat("SPAREN"), stand([halter, f(t[1], 0, 2), f(t[2], 0, 4)], []), 3, 20).stellen
+    soll(dahinter.map(\.unit.bild).sorted() == [t[1], t[2]].sorted() && dahinter.allSatisfy { $0.row > 0 && $0.vonFeld != nil } && Set(dahinter.map { Hexfeld(row: $0.row, col: $0.col) }).count == 2,
+         "Neben dem Gargoyle-Halter rücken die anderen Tanks nach hinten")
+    soll(baue(zugRat("SPAREN"), stand([halter] + dahinter.map { f($0.unit.bild, $0.row, $0.col) }, []), 3, 20).stellen.isEmpty
+         && baue(zugRat("SPAREN"), stand([f(t[0], 0, 3, 2), f(t[1], 0, 2), f(t[2], 0, 4)], [], "2-5"), 3, 20, "2-5").stellen.isEmpty, "Danach und ohne Gargoyle bleibt alles stehen")
+    let vor = baue(zugRat("SPAREN"), stand([f(t[0], 2, 3, 2, [gargoyle])], [b(t[1], 4)]), 2, 20).stellen
+    soll(vor.first { $0.unit.bild == t[0] }?.row == 0 && (vor.first { $0.unit.bild == t[1] }?.row ?? 0) > 0, "Gargoyle-Halter geht nach vorne, ein neuer Tank landet dahinter")
+    let brett = [halter, f(t[1], 1, 2), f(t[2], 0, 5)]
+    func stoert(_ row: Int, _ col: Int, _ zr: Int, _ zc: Int, _ tausch: Bool = false, _ auf: [LeserFigur]? = nil) -> Bool {
+        Stellung.stoertGargoyle([StellungPfeil(nr: 1, unit: t[1], row: row, col: col, zielRow: zr, zielCol: zc, tausch: tausch)], auf ?? brett)
+    }
+    soll(stoert(1, 2, 0, 2) && stoert(0, 3, 1, 3) && stoert(1, 2, 0, 3, true) && !stoert(0, 3, 0, 2) && !stoert(1, 2, 2, 2) && !stoert(1, 2, 0, 2, false, [f(t[0], 0, 3)]),
+         "Simulator-Pfeile neben den Gargoyle-Halter fallen weg")
+}
+
+private func pruefeZugHalten(_ soll: (Bool, String) -> Void) {
+    let x = fremd, kit = zugComp.items[0]
+    let plan = Set(zugComp.items.prefix(2).flatMap(\.items).map(\.bild))
+    guard let (teil, fehlt) = kit.items.compactMap({ i -> (String, String)? in ItemBuch.rezept(i.bild).flatMap { $0.count == 2 && $0[0] != $0[1] ? ($0[0], $0[1]) : nil } }).first,
+          let fremdes = ItemBuch.alle.first(where: { i in
+              i.aus.map { $0.count == 2 && $0.contains(teil) && !$0.contains(fehlt) } == true && !plan.contains(i.bild) && Zuglehre.buch.item(kit.unit.bild, i.bild) != nil
+          })?.aus
+    else {
+        soll(false, "Kein Bauteil für die Prüfung der Reserve")
+        return
+    }
+    let s = stand([f(kit.unit.bild, 3, 3, 2), f(x[0], 0, 3)], [])
+    func mit(_ runde: String, _ lager: [String]) -> Zugplan {
+        let r = Runde.lesen(runde)!
+        return ZugPlaner.baue(ZugFrage(rat: zugRat("SPAREN"), level: 2, gold: 20, runde: r, shop: [], stueck: Bestand.kopien(s), comp: zugComp, compIndex: zugIndex, phaseIndex: zugComp.index(fuer: r),
+                                       stand: s, brettSicher: [], lager: lager, naechstes: ItemPlaner.rat(comp: zugComp, phaseIndex: zugComp.index(fuer: r), lage: ItemLage(lager: lager)).naechstes, hp: 80))
+    }
+    let halten = mit("3-2", fremdes)
+    soll(halten.bau == nil && halten.halten.map { h in fremdes.contains(h.habe) && (ItemBuch.rezept(h.item.bild) ?? []).sorted() == [h.habe, h.fehlt].sorted() } == true,
+         "Ein Teil, das der Carry braucht, bleibt liegen")
+    soll(ZugTexte.teile(halten, ZugLage()).contains(.bauen) && ZugTexte.bauwort(halten, .de) == "Aufheben" && ZugTexte.bauwort(halten, .en) == "Hold", "Karte sagt Aufheben")
+    let jetzt = mit("3-2", [teil, fehlt])
+    soll(mit("5-1", fremdes).bau != nil && jetzt.bau != nil && jetzt.halten == nil, "Spät oder mit beiden Teilen wird gebaut")
+    var vorschau = kartenplan()
+    vorschau.naechste = "Shen suchen"
+    soll(ZugTexte.teile(vorschau, ZugLage()) == [.gold, .vorschau], "Nächste Runde steht unter dem Gold")
+}
+
+private func pruefeMitspieler(_ soll: (Bool, String) -> Void) {
+    let kit = zugComp.items[0], carry = kit.unit.bild, wunsch = kit.items[0]
+    let runde = Runde(stage: 3, round: 2), phase = zugComp.index(fuer: runde)
+    func frage(_ lager: [String], _ mit: MitZug? = nil, _ amCarry: [String] = []) -> ZugFrage {
+        let s = stand([f(carry, 3, 3, 2, amCarry), f(zugComp.items[1].unit.bild, 0, 3)], [])
+        let r = zugRat("SPAREN")
+        let rat = VerlaufRat(zug: r.zug, comp: r.comp, wechsel: false, von: nil, boden: 0, teil: 0, noch: 0, ziellevel: 0, karten: [], erledigt: false, marker: [], faelle: r.faelle,
+                             kompass: [EngineAnteil(comp: zugComp.quelle ?? "", wert: 0.8)], ziel: r.ziel, offen: false, anteil: 0)
+        return ZugFrage(rat: rat, level: 6, gold: 34, runde: runde, shop: [nil, carry], stueck: Bestand.kopien(s), comp: zugComp, compIndex: zugIndex, phaseIndex: phase, stand: s, brettSicher: [],
+                        lager: lager, naechstes: ItemPlaner.rat(comp: zugComp, phaseIndex: phase, lage: ItemLage(lager: lager)).naechstes, hp: 71, mit: mit)
+    }
+    let de = Mitspieler.system(.de)
+    soll(Daten.plan.comps.allSatisfy { de.contains("- \($0.name) [") } && de.contains("\"naechste\"") && de.contains("auf Deutsch") && Mitspieler.system(.en).contains("auf English"),
+         "KI-Spieler kennt alle Comps und das Antwortformat")
+    guard let kern = Engine(ordner: Daten.ordner), let teile = ItemBuch.rezept(wunsch.bild) else {
+        soll(false, "Engine oder Rezept für den KI-Spieler fehlt")
+        return
+    }
+    let q = frage(teile)
+    let lage = EngineLage(level: 6, xp: 8, gold: 34, hp: 71, serie: -3, runde: runde, shop: q.shop, stueck: q.stueck)
+    let text = Mitspieler.lage(q, lage, ZugPlaner.baue(q), kern, zusatz: ["CHANCE AUF TOP 4: 55%"], letzter: MitZug(runde: Runde(stage: 3, round: 1), lager: [], naechste: "Auf 50 sparen"))
+    let fehlend = ["FELD (2 von 6)", "ITEM-BANK: ", "MÖGLICHE ZÜGE:", "RECHNER: Gold: Sparen", "RECHNER: Items: ", "CHANCE AUF TOP 4: 55%", "DEIN PLAN AUS 3-1: Auf 50 sparen",
+                   "\(zugComp.name) 80%", "SPAREN: nächste Runde etwa 43 Gold", "LEVEL 7 für 28 Gold: bleiben 6"].filter { !text.contains($0) }
+    soll(text.hasPrefix("RUNDE 3-2: Level 6, XP 8/36, 34 Gold, 71 HP, 3 Niederlagen in Folge") && fehlend.isEmpty, "Rundentext nennt Feld, Bank, Gold, Züge und Kandidaten: \(fehlend)")
+
+    func lies(_ t: String) -> MitZug? { Mitspieler.lies(t, runde, []) }
+    func antwort(_ bauen: String, _ naechste: String = "Shen suchen, er ersetzt Gnar") -> String { #"{"bauen":\#(bauen),"warum":"passt","naechste":"\#(naechste)"}"# }
+    let gut = lies("Gern: " + antwort(#"{"item":"\#(wunsch.name)","auf":"\#(Daten.unitOderStart(carry)?.name ?? carry)**"}"#))
+    soll(gut?.item == wunsch.bild && gut?.unit == carry && gut?.naechste == "Shen suchen, er ersetzt Gnar" && lies(antwort("null"))?.wartet == true,
+         "Vollständige Antwort wird gelesen, null heißt warten")
+    soll(lies(antwort(#"{"item":"Zauberhut","auf":"Niemand"}"#)) == nil && lies("{}") == nil && lies("keine Ahnung") == nil
+         && lies(antwort("null", "Bis 0 rollen, dann Level 8"))?.naechste == nil && lies(antwort("null", String(repeating: "x", count: Mitspieler.textlaenge + 1)))?.naechste == nil,
+         "Unbrauchbares, Gold-Ansagen und zu lange Sätze fallen weg")
+
+    func zug(_ item: String?, _ unit: String?, _ lager: [String]) -> MitZug { MitZug(runde: runde, item: item, unit: unit, lager: lager, naechste: "Shen suchen") }
+    guard let bau = ZugPlaner.baue(q).bau else {
+        soll(false, "Ohne KI wird aus beiden Teilen gebaut")
+        return
+    }
+    func plan(_ m: MitZug) -> (String?, String?, String?) {
+        let p = ZugPlaner.baue(frage(teile, m))
+        return (p.bau?.item.bild, p.bau?.traeger.bild, p.naechste)
+    }
+    soll(plan(zug(bau.item.bild, bau.traeger.bild, teile)) == (bau.item.bild, bau.traeger.bild, "Shen suchen")
+         && plan(zug("da_warmogsarmor", bau.traeger.bild, teile)) == (bau.item.bild, bau.traeger.bild, nil), "Vorschau nur, wenn KI und Rechner dasselbe bauen")
+    soll(plan(zug(nil, nil, teile)) == (nil, nil, "Shen suchen") && plan(zug(nil, nil, [])) == (bau.item.bild, bau.traeger.bild, "Shen suchen"),
+         "KI hält den Bau nur bei unveränderter Item-Bank")
+
+    let a = frage(["da_component_bfsword"])
+    var armer = a
+    armer.gold = 3
+    soll(Mitspieler.schluessel(a) == Mitspieler.schluessel(frage(["da_component_bfsword"])) && Mitspieler.schluessel(a) == Mitspieler.schluessel(armer)
+         && Mitspieler.schluessel(a) != Mitspieler.schluessel(frage(["da_component_chainvest"])) && Mitspieler.schluessel(a) != Mitspieler.schluessel(frage(["da_component_bfsword"], nil, [wunsch.bild])),
+         "Neu gefragt wird nur bei anderen Items oder anderem Brett")
+}
+
+@MainActor private func halteBild(_ soll: (Bool, String) -> Void, _ ordner: String) {
+    let spiel = LinearGradient(colors: [Color(red: 0.25, green: 0.36, blue: 0.38), Color(red: 0.16, green: 0.20, blue: 0.30)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    for sprache in [Sprache.de, .en] {
+        let kuerzel = sprache == .de ? "de" : "en"
+        let comp = Daten.plan.comps[2].fuer(sprache), runde = Runde(stage: 3, round: 2)
+        let s = stand([f("varus", 3, 6), f("olaf", 0, 3), f("gnar", 1, 2, 1, [gargoyle]), f("gragas", 0, 4), f("taric", 0, 2), f("kennen", 3, 1)], [])
+        var plan = ZugPlaner.baue(ZugFrage(rat: zugRat("SPAREN"), level: 6, gold: 50, runde: runde, shop: [], stueck: Bestand.kopien(s), comp: comp, compIndex: 2, phaseIndex: comp.index(fuer: runde),
+                                           stand: s, brettSicher: [], lager: [], naechstes: nil, hp: 74))
+        if sprache == .de {
+            soll(plan.stellen.count == 3 && plan.stellen.first { $0.unit.bild == "gnar" }?.row == 0 && plan.stellen.allSatisfy { $0.unit.bild == "gnar" || $0.row > 0 },
+                 "Gargoyle-Beispiel stellt den Halter vor die anderen: \(plan.stellen.map { "\($0.unit.bild) \($0.row),\($0.col)" })")
+        }
+        guard let kit = comp.items.first, let item = kit.items.first(where: { ItemBuch.rezept($0.bild)?.count == 2 }), let rezept = ItemBuch.rezept(item.bild) else {
+            soll(false, "Kein Carry-Item mit Rezept für das Bild")
+            return
+        }
+        plan.bau = nil
+        plan.halten = ZugHalten(item: item, habe: rezept[0], fehlt: rezept[1], traeger: kit.unit)
+        plan.naechste = L("Shen suchen, er ersetzt Gragas hinter Gnar.", "Look for Shen, he replaces Gragas behind Gnar.", sprache)
+        let lage = zugFestlage()
+        for (name, breite, schmal) in [("halten", ZugKarte.breite(lage, 1), false), ("halten-schmal", CGFloat(520), true)] {
+            let karte = ZugKarte(plan: plan, lage: lage, breite: breite, f: 1, schmal: schmal, sprache: sprache, stil: OverlayStil(deckkraft: 0.95)).frame(width: breite, alignment: .leading)
+            speichere(karte.background(spiel), ordner + "/zug-\(name)-\(kuerzel).png", skala: 2)
+        }
+    }
 }
 
 private func bild(_ brett: [LeserFigur], _ bank: [BankFigur] = [], ruhig: Bool = true, phase: GegnerPhase = .planung) -> GegnerBild {
