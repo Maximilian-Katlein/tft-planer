@@ -645,7 +645,7 @@ public sealed class StellungTests
         if (node is null) return;
         var s = Stand();
         var a = Zweimal(s, Planbild(Meine), Umfeld(R32))!;
-        var stub = Path.Combine(AppContext.BaseDirectory, "stellung-stub", "rechner.js");
+        var stub = Path.Combine(AppContext.BaseDirectory, "stellung", "rechner.js");
         var start = new ProcessStartInfo(node) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardInputEncoding = new System.Text.UTF8Encoding(false) };
         start.ArgumentList.Add("-e");
         start.ArgumentList.Add("globalThis.stellungRueckruf=t=>process.stdout.write(t);require(process.argv[1]);stellung.start('{}',{kerne:4});stellung.rechne(JSON.parse(require('fs').readFileSync(0,'utf8')))");

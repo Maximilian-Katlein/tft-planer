@@ -52,7 +52,7 @@ public static partial class Program
             await Task.Delay(1500);
             state.Start();
             Soll(await WarteAsync(() => state.Runde?.Text == "3-2", 20), "Runde 3-2 für die Aufstellung gelesen");
-            await Task.Delay(1500);
+            await Task.Delay(3500);
             leser.Bewegt = true;
             await Task.Delay(3000);
             leser.Phase = GegnerPhase.Planung;
