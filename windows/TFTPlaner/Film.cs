@@ -29,7 +29,9 @@ public sealed class FilmLeser : IDisposable
     private int _breite, _hoehe;
     private bool _vonUnten;
     private string _grund = "";
-    private double _leerAb = double.MaxValue;
+    private const int NachlaufSekunden = 3;
+    private double _ende = double.MaxValue;
+    private bool _amEnde;
     private readonly List<string> _ausfaelle = [];
 
     public FilmLeser(string pfad)
@@ -91,6 +93,7 @@ public sealed class FilmLeser : IDisposable
     {
         var probe = _leser.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out var flags, out zeit);
         if ((flags & SourceReaderFlag.CurrentMediaTypeChanged) != 0) LiesArt();
+        _amEnde = (flags & SourceReaderFlag.EndOfStream) != 0 && (flags & SourceReaderFlag.Error) == 0;
         if ((flags & (SourceReaderFlag.EndOfStream | SourceReaderFlag.Error)) == 0) return probe;
         _grund += $" {flags} bei {zeit / 1e7:0.00} s";
         probe?.Dispose();
@@ -111,19 +114,21 @@ public sealed class FilmLeser : IDisposable
 
     public SKBitmap? Bild(double sekunde)
     {
+        if (NachDemEnde(sekunde)) return null;
         if (Hole(sekunde) is { } bild) return bild;
-        if (sekunde >= _leerAb) return null;
+        if (NachDemEnde(sekunde)) return null;
         _ausfaelle.Add($"{sekunde:0.00} s:{_grund}");
         OeffneNeu();
-        var nochmal = Hole(sekunde) ?? Hole(sekunde - 1);
-        if (nochmal is null) _leerAb = sekunde;
-        return nochmal;
+        if (Hole(sekunde) is { } nochmal) return nochmal;
+        return NachDemEnde(sekunde) ? null : Hole(sekunde - 1);
     }
+
+    private bool NachDemEnde(double sekunde) => sekunde > _ende + NachlaufSekunden;
 
     private SKBitmap? Hole(double sekunde)
     {
         _grund = "";
-        long ziel = (long)(Math.Max(0, sekunde) * 1e7);
+        long ziel = (long)(Math.Max(0, sekunde) * 1e7), stand = -1;
         try { _leser.SetCurrentPosition(ziel); }
         catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or COMException) { _grund = $" Sprung {e.HResult:X8}"; }
         IMFSample? letzte = null;
@@ -134,9 +139,17 @@ public sealed class FilmLeser : IDisposable
             if (probe is null) continue;
             letzte?.Dispose();
             letzte = probe;
+            stand = zeit;
             if (zeit >= ziel - 100_000) break;
         }
-        using (letzte) return letzte is null ? null : Wandle(letzte);
+        using (letzte)
+        {
+            if (letzte is null) return null;
+            if (stand >= ziel - NachlaufSekunden * 10_000_000L) return Wandle(letzte);
+            _grund += $" letztes Bild {stand / 1e7:0.00} s";
+            if (_amEnde) _ende = stand / 1e7;
+            return null;
+        }
     }
 
     private SKBitmap? Wandle(IMFSample probe)

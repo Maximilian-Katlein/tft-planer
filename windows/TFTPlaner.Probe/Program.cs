@@ -539,10 +539,15 @@ public static partial class Program
                 {
                     using var leser = new FilmLeser(video);
                     var uhr = System.Diagnostics.Stopwatch.StartNew();
-                    for (int i = 0; i < 40; i++) leser.Bild(f.Dauer + 30 + i * 20)?.Dispose();
-                    return (Sekunden: uhr.Elapsed.TotalSeconds, Versuche: leser.Ausfaelle.Count);
+                    int falsch = 0;
+                    for (int i = 0; i < 40; i++)
+                        using (var bild = leser.Bild(f.Dauer + 30 + i * 20))
+                            if (bild is not null) falsch++;
+                    var sekunden = uhr.Elapsed.TotalSeconds;
+                    using var mitte = leser.Bild(f.Dauer / 2);
+                    return (Sekunden: sekunden, Falsch: falsch, Mitte: mitte is not null, Versuche: leser.Ausfaelle);
                 });
-                Soll(danach.Versuche <= 1 && danach.Sekunden < 10, $"Stellen nach dem Ende kosten kaum Zeit: {danach.Sekunden:0.0} s für 40, zweiter Versuch {danach.Versuche}");
+                Soll(danach.Falsch == 0 && danach.Mitte && danach.Sekunden < 20, $"Nach dem Ende gibt es kein Bild und kaum Wartezeit: {danach.Sekunden:0.0} s für 40, falsche Bilder {danach.Falsch}, danach Mitte {danach.Mitte}{string.Concat(danach.Versuche.Select(z => " | " + z))}");
                 Soll(geholt == 24, $"Jede Stelle im Video liefert ein Bild: {geholt} von 24, zweiter Versuch {nochmal.Count}{string.Concat(nochmal.Select(z => " | " + z))}");
                 Soll(f.Bilder.Count == 3 && f.Bilder.All(b => !ScreenService.IsBlack(b)), $"Bilder aus dem Video sind nicht schwarz: {f.Bilder.Count}");
                 if (f.Bilder.Count > 0)

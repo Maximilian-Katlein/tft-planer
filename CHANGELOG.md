@@ -15,6 +15,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 
 ### Fixed
 - **Match review on Windows: a second try for missing pictures.** Now and then Windows did not return a picture from the recording, and the review went on without it. The app now opens the video again and asks once more.
+- **No wrong picture when the recording ended early.** For a round after the end of the video, the review on Windows could get the last picture of the video. It now goes without a picture for that round, and no longer spends time searching for one.
 
 ### Good to know
 - **How good it is.** The model learned from 158 recorded games of very strong players with more than 22,000 fight results. We tested it on games it had not seen. It called 67 of 100 fights right. When it was sure, with 70% or more for one side, it was right in 80 of 100. Your lobby may differ.
