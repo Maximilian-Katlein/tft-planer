@@ -68,22 +68,17 @@ public sealed class MitspielerTests
     }
 
     [Fact]
-    public void ThePlannerFollowsTheAgentOnlyWhereTheMoveIsPossible()
+    public void TheAgentCanHoldABuildAndItsPreviewOnlyShowsWhenBothAgree()
     {
         string[] teile = [.. Store.Items.Rezept(Wunsch.Bild)!];
-        var tank = Comp.Items[1].Unit.Bild;
-        var wahl = ZugPlaner.Bauwahl(Frage(teile), Store).Last();
-        var plan = ZugPlaner.Baue(Frage(teile, new MitZug(R32, wahl.Item, wahl.Unit, teile, "Danach sparen", null)), Store);
-        Assert.Equal((wahl.Item, wahl.Unit, "Danach sparen"), (plan.Bau!.Item.Bild, plan.Bau.Traeger.Bild, plan.Naechste));
+        MitZug Zug(string? item, string? unit, string[] lager) => new(R32, item, unit, lager, "Shen suchen", null);
+        var bau = ZugPlaner.Baue(Frage(teile), Store).Bau!;
+        (string?, string, string?) Plan(MitZug mit) => ZugPlaner.Baue(Frage(teile, mit), Store) is var p ? (p.Bau?.Item.Bild, p.Bau?.Traeger.Bild ?? "", p.Naechste) : default;
 
-        var ohne = ZugPlaner.Baue(Frage(teile), Store).Bau;
-        Assert.NotNull(ohne);
-        var unmoeglich = ZugPlaner.Baue(Frage(teile, new MitZug(R32, "da_warmogsarmor", "gibtsnicht", teile, null, null)), Store).Bau;
-        Assert.Equal((ohne!.Item.Bild, ohne.Traeger.Bild), (unmoeglich!.Item.Bild, unmoeglich.Traeger.Bild));
-
-        Assert.Null(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, teile, null, null)), Store).Bau);
-        Assert.NotNull(ZugPlaner.Baue(Frage(teile, new MitZug(R32, null, null, [], null, null)), Store).Bau);
-        Assert.NotEqual(Carry, tank);
+        Assert.Equal((bau.Item.Bild, bau.Traeger.Bild, "Shen suchen"), Plan(Zug(bau.Item.Bild, bau.Traeger.Bild, teile)));
+        Assert.Equal((bau.Item.Bild, bau.Traeger.Bild, null), Plan(Zug("da_warmogsarmor", bau.Traeger.Bild, teile)));
+        Assert.Equal((null, "", "Shen suchen"), Plan(Zug(null, null, teile)));
+        Assert.Equal((bau.Item.Bild, bau.Traeger.Bild, "Shen suchen"), Plan(Zug(null, null, [])));
     }
 
     [Fact]

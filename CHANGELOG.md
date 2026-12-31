@@ -10,8 +10,8 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Room for Gargoyle Stoneplate.** The unit that carries it goes to the front row, and the coach moves your other units behind it, up to three moves at once. Moves that would put another unit next to it are gone.
 
 ### Good to know
-- **Who decides what.** The engine still decides your gold, your comp and your shop. In our test on recorded games of strong players it matched their gold decision in 90 percent of rounds, the AI in 77 percent. For items, both have to agree that it is time to build.
-- **What this changes for items.** In 46 recorded games the engine with the AI builds a little less often than the engine alone. Its items go to a unit with the right role in 48 percent of cases, before it was 41. The sample is small, so take it as a direction.
+- **Who decides what.** The engine decides your gold, your comp, your shop and which item to build. In our test on recorded games of strong players it matched their gold decision in 90 percent of rounds, the AI in about 76 percent. The AI can stop a build when it wants to hold the components, and it plans the next round.
+- **What this changes for items.** We let the AI play through 46 recorded games. It stopped 9 of 133 builds, and the strong players had not built in any of those rounds either. When the AI wanted a different item than the engine, it was not right more often, so the engine keeps that choice.
 - In 487 recorded boards with a Gargoyle carrier, it stood alone in the front row in 60 percent. We found no clear effect on the result of the fight.
 - The AI player uses the AI account and model you picked. An answer took about three seconds in our tests. Without an AI account the engine works on its own as before.
 - The AI player has not been tested in a real match yet. The Mac app gets all of this in the next patch.

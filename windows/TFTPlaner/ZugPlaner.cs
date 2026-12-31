@@ -78,7 +78,7 @@ public static class ZugPlaner
         var ansage = Gold(q, t, Math.Max(0, gold), danach);
         stellen.AddRange(Umstellen(q, t, brett, stellen));
         var bau = Bau(q, t, brett, stellen);
-        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, bau, ansage, Weg(q.Comp, q.CompIndex, q.PhaseIndex, Besitz(brett, bank, q.Stand is null ? q.Lage.Stueck : null), q.Rat.Offen, ansage), q.Hinweis, null, verkaeufe.Count > 0 ? danach : null, bau is null ? Halten(q, t, brett) : null, q.Mit?.Naechste);
+        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, bau, ansage, Weg(q.Comp, q.CompIndex, q.PhaseIndex, Besitz(brett, bank, q.Stand is null ? q.Lage.Stueck : null), q.Rat.Offen, ansage), q.Hinweis, null, verkaeufe.Count > 0 ? danach : null, bau is null ? Halten(q, t, brett) : null, q.Mit is { } mit && (mit.Wartet || bau is null || (bau.Item.Bild, bau.Traeger.Bild) == (mit.Item, mit.Unit)) ? mit.Naechste : null);
     }
 
     public static Zugplan Warte(Comp comp, int compIndex, int phaseIndex, Runde runde, EigenerStand? stand, bool offen, bool vorschau, ZugWarten warten, string? hinweis)
@@ -280,12 +280,7 @@ public static class ZugPlaner
         if (plan is { Row: null }) plan = null;
         if (plan is { Teile.Count: 0 } && t.Store.Items.Rezept(t.Store.Items.ZaehltAls(plan.Item.Bild)) is not { Count: 2 }) return plan;
         if (Besterbau(q, t, brett) is not { } b) return null;
-        if (q.Mit is { } mit)
-        {
-            var lager = q.Items?.Lager ?? [];
-            if (mit.Wartet && b.Teile.Count > 0 && mit.Lager.Order(StringComparer.Ordinal).SequenceEqual(lager.Order(StringComparer.Ordinal))) return null;
-            b = Bauplaene(q, t, brett).FirstOrDefault(x => x.Item == mit.Item && x.Unit == mit.Unit) ?? b;
-        }
+        if (q.Mit is { Wartet: true } mit && b.Teile.Count > 0 && mit.Lager.Order(StringComparer.Ordinal).SequenceEqual((q.Items?.Lager ?? []).Order(StringComparer.Ordinal))) return null;
         return Mit(new ItemInfo(t.Store.Items.Name(b.Item), b.Item), b.Teile, t.Info(b.Unit));
     }
 
