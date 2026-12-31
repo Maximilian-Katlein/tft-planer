@@ -142,6 +142,10 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         return aus
     }
 
+    func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String? {
+        Self.pixel(bild, inhalt).flatMap { Self.name($0.0, liste) }
+    }
+
     private func figuren(_ px: ItemLeser.Pixel, _ alle: [GegnerFigur]) -> [(rot: Bool, figur: LeserFigur)]? {
         var felder: [String: GegnerFigur] = [:]
         for f in alle {
@@ -160,7 +164,7 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
 
     private static func name(_ bild: CGImage, _ liste: [ListenZeile]) -> String? {
         let namen = liste.filter { !$0.eigen && $0.hp != 0 && Namensabgleich.kurz($0.name).count >= 3 }.map(\.name)
-        guard !namen.isEmpty, let teil = bild.cropping(to: CGRect(x: 300, y: 20, width: 1300, height: 460)) else { return nil }
+        guard !namen.isEmpty, let teil = bild.cropping(to: CGRect(x: 200, y: 0, width: 1360, height: 620)) else { return nil }
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = .accurate
         req.usesLanguageCorrection = false

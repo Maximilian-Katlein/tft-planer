@@ -431,6 +431,29 @@ public sealed class StellungTests
     }
 
     [Fact]
+    public void BrettWartetAufDenNamen()
+    {
+        var s = Stand();
+        s.Planung(Planbild(Meine), Umfeld(R32));
+        for (int i = 0; i < 3; i++) s.Kampf(Kampfbild(null, Fremde), R32, true);
+        Assert.True(s.KampfGelesen && s.NameFehlt);
+        Assert.Empty(s.Gedaechtnis.Bretter);
+        s.Benenne("Ahorn");
+        Assert.True(s.NameFehlt);
+        s.Benenne("Nordlicht");
+        Assert.False(s.NameFehlt);
+        Assert.Equal(R32, s.Gedaechtnis.Finde("Nordlicht")!.Runde);
+
+        s = Stand();
+        s.Planung(Planbild(Meine), Umfeld(R32));
+        for (int i = 0; i < 3; i++) s.Kampf(Kampfbild(null, Fremde), R32, true);
+        s.NeueRunde(R33);
+        s.Benenne("Nordlicht");
+        Assert.False(s.NameFehlt);
+        Assert.Empty(s.Gedaechtnis.Bretter);
+    }
+
+    [Fact]
     public void NurBilderVomKampfbeginnZaehlen()
     {
         var s = Stand();
@@ -623,7 +646,7 @@ public sealed class StellungTests
         var s = Stand();
         var a = Zweimal(s, Planbild(Meine), Umfeld(R32))!;
         var stub = Path.Combine(AppContext.BaseDirectory, "stellung-stub", "rechner.js");
-        var start = new ProcessStartInfo(node) { RedirectStandardInput = true, RedirectStandardOutput = true };
+        var start = new ProcessStartInfo(node) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardInputEncoding = new System.Text.UTF8Encoding(false) };
         start.ArgumentList.Add("-e");
         start.ArgumentList.Add("globalThis.stellungRueckruf=t=>process.stdout.write(t);require(process.argv[1]);stellung.start('{}',{kerne:4});stellung.rechne(JSON.parse(require('fs').readFileSync(0,'utf8')))");
         start.ArgumentList.Add(stub);
@@ -631,8 +654,11 @@ public sealed class StellungTests
         p.StandardInput.Write(a.Json());
         p.StandardInput.Close();
         var text = p.StandardOutput.ReadToEnd();
+        var fehler = p.StandardError.ReadToEnd();
         Assert.True(p.WaitForExit(10000));
+        Assert.True(text.Length > 0, fehler);
         Assert.True(s.Antwort(StellungAntwort.Lies(text)!));
+        Assert.Contains("ZielRow", s.Rat!.Schluessel);
         Assert.Equal((2, 3, 0), (s.Rat!.Pfeile.Count, s.Rat.Pfeile[0].ZielRow, s.Rat.Pfeile[0].ZielCol));
         Assert.True(s.Rat.Pfeile[1].Tausch);
     }

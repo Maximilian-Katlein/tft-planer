@@ -18,6 +18,8 @@ public static partial class Program
         public volatile IReadOnlyList<LeserFigur> Eigene = eigene;
         public volatile bool Bewegt;
 
+        public string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste) => "Nordlicht";
+
         public GegnerBlick Blick(Pixelbild bild, NormRect inhalt) => Phase == GegnerPhase.Kampf
             ? new(Phase, gegner.Count, Start: true) { Rote = gegner.Select(f => new BildPunkt(500 + f.Col * 120 + (Bewegt ? 40 : 0), 400 - f.Row * 80)).ToList() }
             : new(Phase, 0);
@@ -25,7 +27,7 @@ public static partial class Program
         public GegnerBild? Lies(Pixelbild bild, NormRect inhalt, bool eigene, bool mitGegner)
         {
             bool kampf = Phase == GegnerPhase.Kampf;
-            return new(Phase, eigene ? Eigene : [], kampf && mitGegner ? gegner : [], mitGegner ? Liste : [], kampf && mitGegner ? "Nordlicht" : null);
+            return new(Phase, eigene ? Eigene : [], kampf && mitGegner ? gegner : [], mitGegner ? Liste : [], null);
         }
     }
 

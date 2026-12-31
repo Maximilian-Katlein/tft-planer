@@ -15,7 +15,7 @@ public static class ListenLeser
     public readonly record struct Reihe(bool Marke, bool Punkte, bool Fahne);
 
     public static readonly PixelRect Liste = new(1560, 160, 300, 660);
-    public static readonly PixelRect Namensfeld = new(300, 20, 1300, 460);
+    public static readonly PixelRect Namensfeld = new(200, 0, 1360, 620);
 
     private static readonly Regex Endzahl = new(@"\s+[0-9]{1,3}\z", RegexOptions.Compiled);
 

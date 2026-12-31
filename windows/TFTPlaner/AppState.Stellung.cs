@@ -12,7 +12,7 @@ public sealed partial class AppState
     private string _stellungSchluessel = "";
     private bool _stellungPfeile;
     private DateTime _naechsteLesung = DateTime.MinValue;
-    private static readonly TimeSpan Listenpause = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan Listenpause = TimeSpan.FromSeconds(2.5), Namenspause = TimeSpan.FromSeconds(1);
 
     public IGegnerLeser? GegnerLeser { get; set; }
     public string? StellungOrdner { get; set; }
@@ -142,6 +142,8 @@ public sealed partial class AppState
         bool faellig = rechnen || DateTime.UtcNow >= _naechsteLesung || !StellungRegeln.Kampfrunde(runde) || StellungKarte is null;
         var takt = _stellungTakt;
         var gehalten = _standbilder;
+        var namen = _stellung is { NameFehlt: true } offen ? offen.Namenliste : null;
+        string? name = null;
         var (blick, schritt, pause, bilder) = await Task.Run<(GegnerBlick, TaktSchritt, TimeSpan, List<GegnerBild>)>(async () =>
         {
             using var aufnahme = await GameWindow.CaptureAsync(region, ScreenService);
@@ -164,6 +166,7 @@ public sealed partial class AppState
                     behalten = true;
                     return (blick, schritt, pause, []);
                 }
+                if (namen is not null && blick.Phase == GegnerPhase.Kampf) name = leser.Name(img, inhalt, namen);
                 if (schritt == TaktSchritt.Nichts && !takt.Fertig) return (blick, schritt, pause, []);
                 var gelesen = new List<GegnerBild>();
                 if (schritt == TaktSchritt.Planung && faellig && leser.Lies(img, inhalt, rechnen, merken) is { } bild) gelesen.Add(bild);
@@ -181,6 +184,7 @@ public sealed partial class AppState
         if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder) stand.Kampf(b, runde, merken);
         if (stand.KampfGelesen) takt.Abschluss();
         if (takt.Fertig) stand.Abschliessen();
+        if (name is not null) stand.Benenne(name);
         if (blick.Phase == GegnerPhase.Kampf)
         {
             _stellungRechner?.Stopp();
@@ -192,6 +196,7 @@ public sealed partial class AppState
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);
         }
         ZeigeStellung();
+        if (stand.NameFehlt && blick.Phase == GegnerPhase.Kampf) return pause < Namenspause ? pause : Namenspause;
         return schritt == TaktSchritt.Planung && StellungRat is { Passt: false } ? StellungTakt.Schnell : pause;
     }
 

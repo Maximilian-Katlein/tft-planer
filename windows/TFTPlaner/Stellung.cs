@@ -27,6 +27,7 @@ public interface IGegnerLeser
 {
     GegnerBlick Blick(Pixelbild bild, NormRect inhalt);
     GegnerBild? Lies(Pixelbild bild, NormRect inhalt, bool eigene, bool gegner);
+    string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste);
 }
 
 public sealed record StellungUnit(
@@ -260,6 +261,7 @@ public sealed record StellungRivale(string Name, IReadOnlyList<StellungUnit> Uni
 
 public sealed record StellungKarte(IReadOnlyList<StellungRivale> Rivalen)
 {
+    [JsonIgnore]
     public string Schluessel => JsonSerializer.Serialize(this);
 }
 
@@ -267,6 +269,7 @@ public sealed record StellungRat(IReadOnlyList<StellungPfeil> Pfeile, bool Gegen
 {
     public bool Passt => Pfeile.Count == 0;
 
+    [JsonIgnore]
     public string Schluessel => JsonSerializer.Serialize(this);
 }
 
@@ -339,6 +342,12 @@ public sealed class StellungStand(Func<string, int> kosten)
     private bool _offenGegenFeld;
     private bool _geraten;
     private bool _gemerkt;
+    private IReadOnlyList<GegnerBild> _namenlos = [];
+
+    public bool NameFehlt => _namenlos.Count > 0;
+
+    public IReadOnlyList<ListenZeile> Namenliste =>
+        Gegnergedaechtnis.Moegliche(_liste.Count > 0 ? _liste : _namenlos.Select(b => b.Liste).FirstOrDefault(l => l.Count > 0) ?? []).ToList();
 
     public Gegnergedaechtnis Gedaechtnis { get; } = new();
     public bool KampfGelesen => _gemerkt;
@@ -376,6 +385,7 @@ public sealed class StellungStand(Func<string, int> kosten)
         _runde = runde;
         _gemerkt = false;
         _kampf.Clear();
+        _namenlos = [];
         _liste = [];
         _gelesen = null;
         _gerechnet = null;
@@ -402,6 +412,7 @@ public sealed class StellungStand(Func<string, int> kosten)
         _runde = null;
         _gemerkt = false;
         _kampf.Clear();
+        _namenlos = [];
         _liste = [];
         _eigene = [];
         _gelesen = null;
@@ -472,9 +483,15 @@ public sealed class StellungStand(Func<string, int> kosten)
     public void Abschliessen()
     {
         if (_gemerkt || _kampf.Count == 0 || _runde is null) return;
-        Gedaechtnis.Merke(_kampf, _liste, _runde);
+        _namenlos = Gedaechtnis.Merke(_kampf, _liste, _runde) is null ? _kampf.ToList() : [];
         _gemerkt = true;
         _kampf.Clear();
+    }
+
+    public void Benenne(string gelesen)
+    {
+        if (_namenlos.Count == 0 || _runde is null) return;
+        if (Gedaechtnis.Merke(_namenlos.Select(b => b with { Gegnername = gelesen }).ToList(), Namenliste, _runde) is not null) _namenlos = [];
     }
 
     public bool Antwort(StellungAntwort antwort)

@@ -42,6 +42,7 @@ struct GegnerBild: Hashable {
 protocol GegnerLeserArt: AnyObject, Sendable {
     func blick(_ bild: CGImage, inhalt: CGRect) -> GegnerBlick
     func lies(_ bild: CGImage, inhalt: CGRect, eigene: Bool, gegner: Bool) -> GegnerBild?
+    func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String?
 }
 
 struct StellungUnit: Codable, Hashable {
@@ -395,6 +396,14 @@ final class StellungStand {
 
     private(set) var gedaechtnis = Gegnergedaechtnis()
     private(set) var kampfGelesen = false
+    private var namenlos: [GegnerBild] = []
+
+    var nameFehlt: Bool { !namenlos.isEmpty }
+
+    var namenliste: [ListenZeile] {
+        let l = !liste.isEmpty ? liste : namenlos.map(\.liste).first { !$0.isEmpty } ?? []
+        return Gegnergedaechtnis.moegliche(l)
+    }
 
     init(kosten: @escaping (String) -> Int = { Daten.unitOderStart($0)?.kosten ?? 1 }) {
         self.kosten = kosten
@@ -434,6 +443,7 @@ final class StellungStand {
         runde = r
         kampfGelesen = false
         kampfbilder = []
+        namenlos = []
         liste = []
         gelesen = nil
         gerechnet = nil
@@ -457,6 +467,7 @@ final class StellungStand {
         runde = nil
         kampfGelesen = false
         kampfbilder = []
+        namenlos = []
         liste = []
         eigene = []
         gelesen = nil
@@ -518,9 +529,19 @@ final class StellungStand {
 
     func abschliessen() {
         guard !kampfGelesen, !kampfbilder.isEmpty, let runde else { return }
-        gedaechtnis.merke(kampfbilder, marken: liste, runde: runde)
+        namenlos = gedaechtnis.merke(kampfbilder, marken: liste, runde: runde) == nil ? kampfbilder : []
         kampfGelesen = true
         kampfbilder = []
+    }
+
+    func benenne(_ gelesen: String) {
+        guard !namenlos.isEmpty, let runde else { return }
+        let bilder = namenlos.map { b in
+            var n = b
+            n.gegnername = gelesen
+            return n
+        }
+        if gedaechtnis.merke(bilder, marken: namenliste, runde: runde) != nil { namenlos = [] }
     }
 
     @discardableResult func antwort(_ a: StellungAntwort) -> Bool {

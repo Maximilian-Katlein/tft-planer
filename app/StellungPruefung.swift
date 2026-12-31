@@ -27,6 +27,8 @@ private final class ProbeLeser: GegnerLeserArt, @unchecked Sendable {
         }
     }
 
+    func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String? { sperre.withLock { szene.bild.gegnername } }
+
     func lies(_ bild: CGImage, inhalt: CGRect, eigene: Bool, gegner: Bool) -> GegnerBild? {
         sperre.withLock {
             gelesen.append(gegner)
@@ -274,6 +276,21 @@ private func pruefeStand(_ soll: Soll) {
     s.kampf(kampfbild("Nordlicht", [fremde[0], fremde[1]]), r32, merken: true)
     s.abschliessen()
     soll(s.gedaechtnis.bretter.isEmpty && !s.kampfGelesen, "Nur Bilder vom Kampfbeginn mit drei Figuren zählen")
+
+    s = stand()
+    _ = s.planung(planbild(), umfeld(r32))
+    for _ in 0..<3 { s.kampf(kampfbild(nil), r32, merken: true) }
+    let wartet = s.kampfGelesen && s.nameFehlt && s.gedaechtnis.bretter.isEmpty
+    s.benenne("Ahorn")
+    let fremderName = s.nameFehlt && s.gedaechtnis.bretter.isEmpty
+    s.benenne("Nordlicht")
+    soll(wartet && fremderName && !s.nameFehlt && s.gedaechtnis.finde("Nordlicht")?.units.count == 3, "Name fehlt am Start: Brett wartet, nur ein möglicher Gegner zählt")
+    s = stand()
+    _ = s.planung(planbild(), umfeld(r32))
+    for _ in 0..<3 { s.kampf(kampfbild(nil), r32, merken: true) }
+    s.neueRunde(r33)
+    s.benenne("Nordlicht")
+    soll(!s.nameFehlt && s.gedaechtnis.bretter.isEmpty, "Ohne Namen bis zur nächsten Runde: Brett verworfen")
 }
 
 private func pruefeTakt(_ soll: Soll) {
@@ -833,7 +850,7 @@ private func beispielKarte(_ art: Int) -> StellungKarte? {
         }
         d.leser = leser
         d.partie(true)
-        while Int(zeit * 8) < bilder.count, !d.stand.kampfGelesen {
+        while Int(zeit * 8) < bilder.count, !d.stand.kampfGelesen || d.stand.nameFehlt {
             var pause: Double?
             let t = Date(), jetzt = Date(timeIntervalSinceReferenceDate: zeit)
             Task { pause = await d.schritt(jetzt: jetzt) }
@@ -844,6 +861,13 @@ private func beispielKarte(_ art: Int) -> StellungKarte? {
         }
         d.stand.abschliessen()
         let b = d.stand.gedaechtnis.bretter.first
+        if b == nil {
+            let n = min(Int(zeit * 8), bilder.count) - 1
+            for i in stride(from: 0, through: max(n, 0), by: 16) {
+                guard let c = NSImage(contentsOfFile: o + "/" + bilder[i])?.cgImage(forProposedRect: nil, context: nil, hints: nil), let l = leser.lies(c, inhalt: CGRect(x: 0, y: 0, width: 1, height: 1), eigene: false, gegner: true) else { print("   Bild \(i): nicht im Spiel"); continue }
+                print("   Bild \(i): \(l.phase), Start \(l.startbild), Figuren \(l.gegner.count), mit Namen \(l.gegner.filter { $0.unit != nil }.count), Gegnername \(l.gegnername == nil ? "fehlt" : "da"), Liste \(l.liste.count), davon lesbar \(l.liste.filter { !$0.name.isEmpty }.count), Marken \(l.liste.filter(\.marke).count)")
+            }
+        }
         print("\(URL(filePath: o).lastPathComponent) nach \(String(format: "%.1f", zeit)) s, längster Schritt \(Int(laengste * 1000)) ms: \(b.map { b in "\(b.units.count) Units, \(b.units.filter { $0.unit != StellungRegeln.unbekannt }.count) mit Namen" } ?? "kein Brett")")
     }
     exit(0)

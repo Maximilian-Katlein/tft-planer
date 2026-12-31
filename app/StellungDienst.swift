@@ -58,6 +58,7 @@ struct StellungSpiel: Hashable {
     private var generation = 0
     private var naechsteLesung = Date.distantPast
     private static let listenpause = 2.5
+    private static let namenspause = 1.0
 
     var liest: Bool { lauf != nil }
     private var erlaubt: Bool { aktiv && live && (an || merken) }
@@ -153,6 +154,12 @@ struct StellungSpiel: Hashable {
         for b in kampfbilder { stand.kampf(b, r, merken: merkt) }
         if stand.kampfGelesen { abtakt.abschluss() }
         if abtakt.fertig { stand.abschliessen() }
+        if stand.nameFehlt, blick.phase == .kampf {
+            let liste = stand.namenliste
+            let name = await Task.detached(priority: .userInitiated) { leser.name(bild, inhalt: inhalt, liste: liste) }.value
+            guard g == generation, spiel().runde == r, erlaubt else { return pause }
+            if let name { stand.benenne(name) }
+        }
         if blick.phase == .kampf {
             rechner?.stopp()
             stand.verwerfe()
@@ -162,6 +169,7 @@ struct StellungSpiel: Hashable {
             if let anfrage = stand.planung(gelesen, umfeld) { bereiteRechner()?.rechne(anfrage) }
         }
         zeige()
+        if stand.nameFehlt, blick.phase == .kampf { return min(pause, Self.namenspause) }
         return schritt == .planung && rat?.passt == false ? StellungTakt.schnell : pause
     }
 

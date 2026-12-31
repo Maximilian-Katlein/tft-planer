@@ -246,6 +246,8 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
             stand.Phase == GegnerPhase.Kampf ? Gegnername(klar, liste) : null, Startbild: start);
     });
 
+    public string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste) => MitPixeln(bild, inhalt, (klar, _) => Gegnername(klar, liste));
+
     private List<(bool Rot, LeserFigur Figur)>? Erkenne(ItemLeser.Pixel px, IEnumerable<GegnerFigur> alle)
     {
         var felder = new Dictionary<(bool, int, int), GegnerFigur>();
