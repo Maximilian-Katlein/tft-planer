@@ -206,6 +206,7 @@ public static class FilmBilder
 {
     public const int JeBogen = 3;
     public const int MaxRunden = 36;
+    public const int Oeffnungen = 3;
 
     public static List<FilmSzene> Szenen(Mitschnitt m)
     {
@@ -235,6 +236,7 @@ public static class FilmBilder
     public static AnalyseBilder? Boegen(Mitschnitt m, string ordner)
     {
         var quellen = new Dictionary<FilmTeil, FilmLeser?>();
+        var versuche = new Dictionary<FilmTeil, int>();
         var zeilen = new List<(string Runde, SKBitmap? Vorher, SKBitmap? Kampf)>();
 
         SKBitmap? Bild(DateTime d)
@@ -245,8 +247,9 @@ public static class FilmBilder
                 if (!quellen.TryGetValue(s.Teil, out var leser))
                 {
                     var pfad = Path.Combine(ordner, Path.GetFileName(s.Teil.Datei));
-                    quellen[s.Teil] = null;
-                    quellen[s.Teil] = leser = File.Exists(pfad) ? new FilmLeser(pfad) : null;
+                    int versuch = versuche[s.Teil] = versuche.GetValueOrDefault(s.Teil) + 1;
+                    if (versuch >= Oeffnungen || !File.Exists(pfad)) quellen[s.Teil] = null;
+                    if (File.Exists(pfad)) quellen[s.Teil] = leser = new FilmLeser(pfad);
                 }
                 return leser?.Bild(s.Sekunde);
             }

@@ -15,6 +15,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 ### Fixed
 - **Orders you could not pay for.** The coach never lists more cards than your gold allows, after the gold it plans to keep.
 - **Free slots are read from the game.** The app reads the sign the game shows above the shop when your board has room, instead of only counting units.
+- **Match review on Windows: a second try to open the recording.** If Windows could not open the video at once, the review went on without pictures from it. The app now tries again.
 
 ### Good to know
 - **Checked against recorded games.** We ran the new orders on 3,352 shops from recorded games of very strong players. No order pointed to a wrong shop card or a taken hex, and none told you to buy and sell the same unit.

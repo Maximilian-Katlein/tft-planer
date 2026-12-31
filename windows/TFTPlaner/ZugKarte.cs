@@ -452,7 +452,7 @@ public static class ZugKarte
         private FrameworkElement Hinweis()
         {
             var t = Wort(plan.Hinweis!, 17, Hauptfarbe, FontWeights.SemiBold);
-            t.TextTrimming = TextTrimming.CharacterEllipsis;
+            t.TextWrapping = TextWrapping.Wrap;
             t.ToolTip = plan.Hinweis;
             return t;
         }
@@ -547,6 +547,8 @@ public static class ZugKarte
                     case ZugTeil.Hinweis:
                         var hinweis = (TextBlock)Hinweis();
                         hinweis.MaxWidth = 260 * f;
+                        hinweis.TextWrapping = TextWrapping.NoWrap;
+                        hinweis.TextTrimming = TextTrimming.CharacterEllipsis;
                         hinweis.Effect = stil.Schatten;
                         Stueck(stil.Grund(), hinweis);
                         break;
