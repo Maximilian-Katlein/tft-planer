@@ -161,7 +161,7 @@ public static partial class Program
             {
                 Directory.CreateDirectory(state.Film.Ordner);
                 File.Copy(video, Path.Combine(state.Film.Ordner, "probe.mp4"));
-                film = new FilmTeil("probe.mp4", beginn);
+                film = new FilmTeil("probe.mp4", beginn.AddSeconds(15));
             }
             TFTPlaner.Tests.Uebungspartie.Spiele(store, partien, state.Rekorder, store.Plan.Comps[2], beginn, i < 4, new[] { 6, 5, 3, 7, 6 }[i], film);
         }
