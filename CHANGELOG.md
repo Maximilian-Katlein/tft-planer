@@ -2,6 +2,25 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.23.0 (2026-12-31)
+
+### New
+- **Gold advice that follows a plan.** While you save, the **Engine** coach now also names the next level and when to buy it, for example "Save 50, then level 7 at 3-5". The rounds come from recorded games of very strong players and differ for reroll, fast 8 and fast 9 comps.
+- **Selling made clear.** Units to sell stand in a pink beam of light on your bench. The card shows their names and what you get, for example "+2 gold, then 30". While you save, the coach only sells what you need to reach the next ten.
+- **It tells you when a unit stands in the wrong place.** From stage 3 on, a dashed hex and an arrow show which of your units to move and where. Hexes for new units now come from counted boards too, and depend on the items a unit carries.
+- **Better item advice.** The coach now weighs which item fits which unit, how strong the carrier is and what it already holds. Finished items on your item bench come first. It also speaks up with only two components when the item is a good fit.
+
+### Fixed
+- **No more "roll everything" just because your health is low.** From stage 5 on with 20 health or less, the coach used to tell you to spend all your gold on rolling, almost every time. Strong players rolled in only 13 of 90 such rounds. Now it levels when you can afford it and rolls only when the situation calls for it.
+- **Leveling comes on time.** The coach used to miss many rounds in which strong players level.
+- **Weak cards no longer cost you interest.** While saving, the coach skips cards that would drop you below a ten, unless they are really worth it.
+- **Only one antiheal item.** The coach never builds a second one.
+
+### Good to know
+- **Checked against recorded games.** On 2,320 comparable rounds, the coach now finds 104 of the 188 rounds in which strong players leveled, before it was 72, and 38 of the 99 rounds in which they rolled, before it was 32. It tells you to level a little more often than they do.
+- For items, unit and item both match in 39 of 124 cases, before it was 22. The item tables were counted from the same games, so expect a bit less in your own matches.
+- Choosing a hex improved only slightly. Front or back row matches in 79 percent of cases, before it was 77. The coach does not look at your opponent for this.
+
 ## Patch 0.22.0 (2026-12-31)
 
 ### New
