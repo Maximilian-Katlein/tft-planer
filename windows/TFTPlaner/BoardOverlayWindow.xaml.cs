@@ -64,6 +64,8 @@ public partial class BoardOverlayWindow : Window
 
         if (_state.BoardAktiv || _state.BoardKalibrieren) DrawBoard(trapez, plaetze, byCell, size);
         foreach (var v in _state.Verkauf.Where(v => _state.VerkaufSichtbar.Contains(v.Platz))) DrawSale(v, trapez, size);
+        if (!_state.BoardKalibrieren && _state.StellungRat is { } stellung)
+            foreach (var p in stellung.Pfeile) DrawMove(p, trapez, size);
 
         if (_dragging) return;
         DrawHandles(trapez, size);
@@ -97,6 +99,56 @@ public partial class BoardOverlayWindow : Window
         Canvas.SetLeft(pill, floor.X - pill.DesiredSize.Width / 2);
         Canvas.SetTop(pill, floor.Y + w * 0.3 + v.Platz % 2 * 18 - pill.DesiredSize.Height / 2);
         HexCanvas.Children.Add(pill);
+    }
+
+    public const string PfeilMarke = "stellung-pfeil";
+
+    private void DrawMove(StellungPfeil p, BoardTrapez trapez, Size size)
+    {
+        var gold = Color.FromRgb(255, 190, 11);
+        var von = trapez.HexCenter(p.Row, p.Col, size);
+        var nach = trapez.HexCenter(p.ZielRow, p.ZielCol, size);
+        var ziel = new Polygon
+        {
+            Points = new PointCollection(trapez.HexPolygon(p.ZielRow, p.ZielCol, size, 0.94)),
+            Stroke = new SolidColorBrush(gold), StrokeThickness = 4, Fill = new SolidColorBrush(Color.FromArgb(64, gold.R, gold.G, gold.B)),
+            Effect = new DropShadowEffect { Color = gold, BlurRadius = 26, ShadowDepth = 0 }
+        };
+        HexCanvas.Children.Add(ziel);
+
+        var weg = nach - von;
+        if (weg.Length < 1) return;
+        weg.Normalize();
+        var quer = new Vector(-weg.Y, weg.X);
+        double rand = Math.Min(18, (nach - von).Length * 0.18), spitze = 20;
+        Point anfang = von + weg * rand, ende = nach - weg * rand;
+        PathFigure Dreieck(Point a, Vector richtung) => new(a, [new LineSegment(a - richtung * spitze + quer * spitze * 0.6, true), new LineSegment(a - richtung * spitze - quer * spitze * 0.6, true)], true);
+        var strich = new StreamGeometry();
+        using (var g = strich.Open())
+        {
+            g.BeginFigure(p.Tausch ? anfang + weg * spitze * 0.7 : anfang, false, false);
+            g.LineTo(ende - weg * spitze * 0.7, true, false);
+        }
+        var koepfe = new PathGeometry([Dreieck(ende, weg)]);
+        if (p.Tausch) koepfe.Figures.Add(Dreieck(anfang, -weg));
+        foreach (var (breite, farbe) in new[] { (11.0, Colors.White), (6.0, gold) })
+        {
+            var pinsel = new SolidColorBrush(farbe);
+            HexCanvas.Children.Add(new System.Windows.Shapes.Path { Data = strich, Stroke = pinsel, StrokeThickness = breite, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Tag = PfeilMarke });
+            HexCanvas.Children.Add(new System.Windows.Shapes.Path { Data = koepfe, Stroke = pinsel, StrokeThickness = breite - 5, StrokeLineJoin = PenLineJoin.Round, Fill = pinsel });
+        }
+
+        var mitte = anfang + (ende - anfang) * 0.5;
+        var zahl = new Grid { Width = 30, Height = 30 };
+        zahl.Children.Add(new Ellipse { Fill = new SolidColorBrush(gold), Stroke = Brushes.White, StrokeThickness = 3 });
+        zahl.Children.Add(new TextBlock
+        {
+            Text = $"{p.Nr}", FontSize = 16, FontWeight = FontWeights.ExtraBold, Foreground = new SolidColorBrush(Color.FromRgb(23, 32, 43)),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        });
+        Canvas.SetLeft(zahl, mitte.X - 15);
+        Canvas.SetTop(zahl, mitte.Y - 15);
+        HexCanvas.Children.Add(zahl);
     }
 
     private void DrawBoard(BoardTrapez trapez, List<HexPlatz> plaetze, Dictionary<(int, int), HexPlatz> byCell, Size size)

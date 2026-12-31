@@ -148,7 +148,7 @@ public sealed partial class AppState : INotifyPropertyChanged
     public Phase CurrentPhase => Comp.Phasen[Math.Clamp(_phaseIndex, 0, Comp.Phasen.Count - 1)];
 
     public List<HexPlatz> CurrentBoardLayout =>
-        Rat is not null && Rat.Aufstellung.Count > 0 ? Rat.Aufstellung : Comp.CurrentLayout(PhaseIndex);
+        StellungFelder() ?? (Rat is not null && Rat.Aufstellung.Count > 0 ? Rat.Aufstellung : Comp.CurrentLayout(PhaseIndex));
 
     public int CompIndex
     {
@@ -319,6 +319,7 @@ public sealed partial class AppState : INotifyPropertyChanged
                 Settings.Save();
                 if (value) { WarmCoach(); EngineAnstossen(); }
                 else _ = Task.Run(_coach.CoolDown);
+                ZeigeStellung();
                 RefreshOverlays();
                 if (LeisteSichtbar) ZeigeLeisten();
             }
@@ -414,6 +415,7 @@ public sealed partial class AppState : INotifyPropertyChanged
 
     public void BeendePartie()
     {
+        VergissStellung();
         Partien.Beenden();
         SchliesseMitschnitt();
     }
@@ -1087,6 +1089,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         Rat = null;
         MerkeWechsel();
         VergissEngine();
+        VergissStellung();
     }
 
     public void CopyTeamCode() { Clipboard.SetText(Comp.Code); Kopiert = true; }
@@ -1104,7 +1107,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _boardOverlay!.FitToActiveScreen();
         _boardOverlay.ApplyInteraction();
         _boardOverlay.RenderBoard();
-        if ((Laeuft && (BoardAktiv || _verkaufSichtbar.Count > 0)) || BoardKalibrieren)
+        if ((Laeuft && (BoardAktiv || _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
         {
             _boardOverlay.Show();
             if (Laeuft) foreach (var w in _leisten.Where(w => w.IsVisible)) w.Topmost = true;
@@ -1266,6 +1269,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         VergissItems();
         VergissPartie();
         VergissEngine();
+        VergissStellung();
         _engineAnfang = MitEngine ? Planwahl.Anfang(Settings, Store.Plan, _uebernommen) : null;
         _spiel = null;
         LoescheVerkauf();
@@ -1285,6 +1289,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _loopCts = new CancellationTokenSource();
         _ = RunScanLoopAsync(_loopCts.Token);
         _ = TrackGameAsync(_loopCts.Token);
+        _ = BewacheStellungAsync(_loopCts.Token);
         var klickCt = _loopCts.Token;
         _ = Task.Run(() => AchteAufKlickAsync(klickCt));
         WarmCoach();
@@ -1313,6 +1318,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _coach.CoolDown();
         _spaeher.CancelRunning();
         _rechner?.Vergiss();
+        VergissStellung();
         LoescheVerkauf();
         BeendePartie();
         VersteckeLeisten();
@@ -1480,6 +1486,8 @@ public sealed partial class AppState : INotifyPropertyChanged
             _kopienRundenStart = new(_einkauf.Kopien);
         }
         Runde = r;
+        _stellung?.NeueRunde(r);
+        ZeigeStellung();
         Rekorder.NeueRunde(r, Comp);
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;

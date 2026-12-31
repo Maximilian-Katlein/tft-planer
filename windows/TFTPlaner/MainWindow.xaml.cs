@@ -53,6 +53,7 @@ public partial class MainWindow : Window
 
         SyncUi();
         _ = _state.BewacheAnalysenAsync();
+        _ = _state.LadeGegnerLeserAsync();
         _ = _state.BewacheUpdatesAsync();
 
         if (Environment.GetCommandLineArgs().Contains("--leiste", StringComparer.OrdinalIgnoreCase))
@@ -180,6 +181,14 @@ public partial class MainWindow : Window
             BoardHexCheckBox.IsChecked = _state.BoardAktiv;
             LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
             LockCheckBox.IsChecked = _state.Gesperrt;
+            StellungCheckBox.Content = StellungTexte.Schalter(lang);
+            StellungCheckBox.IsChecked = _state.StellungAktiv;
+            StellungCheckBox.IsEnabled = _state.LiveAktiv;
+            StellungHinweisText.Text = StellungTexte.SchalterHinweis(lang);
+            MerkenCheckBox.Content = StellungTexte.Merken(lang);
+            MerkenCheckBox.IsChecked = _state.GegnerMerken;
+            MerkenCheckBox.IsEnabled = _state.LiveAktiv;
+            MerkenHinweisText.Text = StellungTexte.MerkenHinweis(lang);
             SizeLabel.Text = Lang.T("Schriftgröße im Overlay", "Overlay text size", lang);
             ScaleSlider.Value = _state.Skala;
             ScaleText.Text = $"{Math.Round(_state.Skala * 100)} %";
@@ -411,6 +420,8 @@ public partial class MainWindow : Window
     private void AutoBoardBtn_Click(object sender, RoutedEventArgs e) => _state.DetectBoardViaVision();
     private void AccountMetaBtn_Click(object sender, RoutedEventArgs e) { new AccountMetaWindow(_state) { Owner = this }.ShowDialog(); }
     private void CompSucheCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.CompSuche = CompSucheCheckBox.IsChecked == true; }
+    private void StellungCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.StellungAktiv = StellungCheckBox.IsChecked == true; }
+    private void MerkenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.GegnerMerken = MerkenCheckBox.IsChecked == true; }
     private void LiveCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.LiveAktiv = LiveCheckBox.IsChecked == true; }
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
     private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }

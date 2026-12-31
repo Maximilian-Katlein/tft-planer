@@ -9,12 +9,14 @@
     <AssemblyName>TFT-Planer</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>TFTPlaner</RootNamespace>
-    <Version>0.18.0</Version>
+    <Version>0.19.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
@@ -22,9 +24,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\app\Resources\**\*">
+    <Content Include="..\..\app\Resources\**\*" Exclude="..\..\app\Resources\stellung\*.mlmodelc\**\*">
       <Link>Resources\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="Netze\*.onnx">
+      <Link>Resources\stellung\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
   </ItemGroup>
 </Project>

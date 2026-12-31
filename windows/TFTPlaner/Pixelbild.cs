@@ -133,6 +133,66 @@ public sealed class Pixelbild : IDisposable
         return ziel;
     }
 
+    public void Felder(PixelRect teil, int breite, int hoehe, ReadOnlySpan<PixelRect> felder, Span<Farbpunkt> ziel)
+    {
+        if (teil.Width < 1 || teil.Height < 1 || !Bounds.Contains(teil)) throw new ArgumentOutOfRangeException(nameof(teil));
+        var (vonX, gewX, jeX) = Kern(teil.Width, breite, Abtastung.Dreieck);
+        var (vonY, gewY, jeY) = Kern(teil.Height, hoehe, Abtastung.Dreieck);
+        var ein = Punkte;
+        var zeile = ArrayPool<Vector4>.Shared.Rent(Math.Max(breite, teil.Width));
+        try
+        {
+            foreach (var feld in felder)
+            {
+                int oben = vonY[feld.Top], unten = vonY[feld.Bottom - 1] + jeY;
+                int links = vonX[feld.Left], rechts = vonX[feld.Right - 1] + jeX;
+                var zwischen = ArrayPool<Vector4>.Shared.Rent(checked(feld.Width * (unten - oben)));
+                try
+                {
+                    var z = zeile.AsSpan();
+                    for (int y = oben; y < unten; y++)
+                    {
+                        var quelle = ein.Slice((teil.Y + y) * Width + teil.X, teil.Width);
+                        for (int x = links; x < rechts; x++)
+                        {
+                            var c = quelle[x];
+                            z[x] = new Vector4(c.R, c.G, c.B, 255);
+                        }
+                        var nach = zwischen.AsSpan((y - oben) * feld.Width, feld.Width);
+                        for (int x = 0; x < feld.Width; x++)
+                        {
+                            var g = gewX.AsSpan((feld.X + x) * jeX, jeX);
+                            var werte = z.Slice(vonX[feld.X + x], jeX);
+                            var s = Vector4.Zero;
+                            for (int i = 0; i < g.Length; i++) s += werte[i] * g[i];
+                            nach[x] = s;
+                        }
+                    }
+                    for (int y = feld.Top; y < feld.Bottom; y++)
+                    {
+                        var summe = z[..feld.Width];
+                        summe.Clear();
+                        for (int i = 0; i < jeY; i++)
+                        {
+                            float g = gewY[y * jeY + i];
+                            if (g == 0) continue;
+                            var von = zwischen.AsSpan((vonY[y] + i - oben) * feld.Width, feld.Width);
+                            for (int x = 0; x < von.Length; x++) summe[x] += von[x] * g;
+                        }
+                        var nach = ziel.Slice(y * breite + feld.X, feld.Width);
+                        for (int x = 0; x < nach.Length; x++)
+                        {
+                            var v = Vector4.Clamp(summe[x] + new Vector4(0.5f), Vector4.Zero, new Vector4(255));
+                            nach[x] = new Farbpunkt((byte)v.X, (byte)v.Y, (byte)v.Z);
+                        }
+                    }
+                }
+                finally { ArrayPool<Vector4>.Shared.Return(zwischen); }
+            }
+        }
+        finally { ArrayPool<Vector4>.Shared.Return(zeile); }
+    }
+
     private static (int[] Von, float[] Gewicht, int Je) Kern(int ein, int aus, Abtastung art)
     {
         double schritt = ein / (double)aus, skala = Math.Max(1, schritt);

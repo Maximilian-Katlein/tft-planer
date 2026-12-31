@@ -17,5 +17,6 @@
     <ProjectReference Include="..\TFTPlaner\TFTPlaner.csproj" />
     <None Include="claude.cmd;claude.js" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\TFTPlaner.Tests\Uebungspartie.cs" Link="Uebungspartie.cs" />
+    <Content Include="..\TFTPlaner.Tests\stellung\*" LinkBase="stellung-stub" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

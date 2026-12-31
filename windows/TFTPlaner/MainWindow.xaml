@@ -85,6 +85,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Header -->
@@ -122,8 +123,24 @@
                 </StackPanel>
             </DockPanel>
 
+            <Grid Grid.Row="6" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <CheckBox x:Name="MerkenCheckBox" Click="MerkenCheckBox_Click"/>
+                    <TextBlock x:Name="MerkenHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <CheckBox x:Name="StellungCheckBox" Click="StellungCheckBox_Click"/>
+                    <TextBlock x:Name="StellungHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+
             <!-- Row 2: Region, Board Calibration, Lock, Scale, Status -->
-            <DockPanel Grid.Row="6" Margin="0,0,0,8">
+            <DockPanel Grid.Row="7" Margin="0,0,0,8">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="RegionBtn" Content="Runden-Rahmen" Margin="0,0,8,0" Click="RegionBtn_Click"/>
                     <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Margin="0,0,8,0" Click="BoardCalibBtn_Click"/>
@@ -133,7 +150,7 @@
                 <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
 
-            <StackPanel Grid.Row="7" Orientation="Horizontal" Margin="0,0,0,8">
+            <StackPanel Grid.Row="8" Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="2" Width="140" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
                 <TextBlock x:Name="ScaleText" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="42"/>
@@ -142,7 +159,7 @@
             </StackPanel>
 
             <!-- Hotkey legend -->
-            <TextBlock x:Name="HotkeyLegendText" Grid.Row="8" TextWrapping="Wrap" FontSize="11.5" Foreground="#5A6676"
+            <TextBlock x:Name="HotkeyLegendText" Grid.Row="9" TextWrapping="Wrap" FontSize="11.5" Foreground="#5A6676"
                        Text="Fenster an allen Kanten frei skalierbar &amp; ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden"/>
         </Grid>
         </Grid>

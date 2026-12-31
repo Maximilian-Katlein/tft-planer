@@ -68,6 +68,11 @@ enum ItemLeser {
             (self.b, self.h, roh) = (b, h, px)
         }
 
+        func bild() -> CGImage? {
+            guard let d = CGDataProvider(data: Data(roh) as CFData) else { return nil }
+            return CGImage(width: b, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: b * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: d, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        }
+
         func gruen(_ x: Int, _ y: Int) -> Bool {
             let i = (y * b + x) * 4
             let r = Int(roh[i]), g = Int(roh[i + 1]), bl = Int(roh[i + 2])
@@ -78,6 +83,12 @@ enum ItemLeser {
             let i = (y * b + x) * 4
             let r = Int(roh[i]), g = Int(roh[i + 1]), bl = Int(roh[i + 2])
             return r > 105 && r * 2 > g * 5 && r * 2 > bl * 5
+        }
+
+        func rotBalken(_ x: Int, _ y: Int) -> Bool {
+            let i = (y * b + x) * 4
+            let r = Int(roh[i]), g = Int(roh[i + 1]), bl = Int(roh[i + 2])
+            return r > 95 && r * 2 > g * 5 && r * 2 > bl * 5
         }
 
         func feld(x: Double, y: Double, seite: Double, punkte: Int) -> [Float]? {
@@ -187,14 +198,15 @@ enum ItemLeser {
         return z
     }
 
-    private static func sterne(_ px: Pixel, _ p: CGPoint) -> Int? {
+    private static func sterne(_ px: Pixel, _ p: CGPoint, rot: Bool = false) -> Int? {
         let z = abzeichen(px, p)
         func summe(_ x: Int, _ y: Int) -> Int { let k = (y * px.b + x) * 4; return Int(px.roh[k]) + Int(px.roh[k + 1]) + Int(px.roh[k + 2]) }
         let bx = Int(p.x), by = Int(p.y)
         guard bx >= 24, by >= 8, bx + 60 < px.b, by + 10 < px.h else { return nil }
         let rand = (1...4).map { d in (0..<60).filter { summe(bx + $0, by - d) < 150 }.count }.max()!
-        let gruen = (0..<60).filter { px.gruen(bx + $0, by + 1) }.count
-        let dick = (0..<17).filter { px.gruen(bx + $0, by + 8) }.count
+        func farbig(_ x: Int, _ y: Int) -> Bool { rot ? px.rotBalken(x, y) : px.gruen(x, y) }
+        let gruen = (0..<60).filter { farbig(bx + $0, by + 1) }.count
+        let dick = (0..<17).filter { farbig(bx + $0, by + 8) }.count
         guard rand >= 55 || gruen >= 55, gruen >= 17, dick < 12 else { return nil }
         func gold(_ x: Int, _ y: Int) -> Bool { let k = (y * px.b + x) * 4, r = Int(px.roh[k]), g = Int(px.roh[k + 1]); return r > 130 && g > 110 && Int(px.roh[k + 2]) * 4 < g * 3 }
         if z.silber >= 42 { return z.dunkel < 138 ? 2 : nil }
@@ -208,6 +220,36 @@ enum ItemLeser {
             }
         }
         return gruen >= 30 && kupfer >= (rand >= 55 && gruen >= 55 ? 12 : 25) ? 1 : nil
+    }
+
+    struct Ausruestung: Hashable { var sterne: Int?; var items: [String]; var unbekannt: Int }
+
+    static func ausruestung(_ px: Pixel, x: Int, y: Int, rot: Bool) -> Ausruestung {
+        var a = Ausruestung(sterne: (0...2).lazy.compactMap { sterne(px, CGPoint(x: x, y: y + $0), rot: rot) }.first, items: [], unbekannt: 0)
+        if a.sterne == 3, sattesGold(px, x: x, y: y) < 4 { a.sterne = 1 }
+        var xx = Double(x) - 8, yy = Double(y) + 13, fest = false
+        var offen = 0
+        for _ in 0..<3 {
+            let f = suche(px, x: xx, y: yy, seite: 23.5, spiel: fest ? 1 : 4)
+            if let f, f.wert >= mindest {
+                a.items.append(f.bild)
+                a.unbekannt += offen
+                (xx, yy, fest, offen) = (f.x, f.y, true, 0)
+            } else if rahmen(px, x: xx - 1, y: yy - 1) { a.unbekannt += offen + 1; offen = 0 } else { offen += 1 }
+            xx += 25.8
+        }
+        return a
+    }
+
+    private static func sattesGold(_ px: Pixel, x: Int, y: Int) -> Int {
+        var n = 0
+        for yy in max(0, y - 6)..<min(px.h, y + 9) {
+            for xx in max(0, x - 34)..<max(1, x - 3) {
+                let k = (yy * px.b + xx) * 4
+                if px.roh[k] > 170, px.roh[k + 1] > 135, Int(px.roh[k + 2]) * 2 < Int(px.roh[k + 1]) { n += 1 }
+            }
+        }
+        return n
     }
 
     private static func roteBalken(_ px: Pixel) -> [(Int, Int)] {

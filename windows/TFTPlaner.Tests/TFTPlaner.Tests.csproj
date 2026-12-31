@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Content Include="tftacademy.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="stellung\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="brettfaelle.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="enginefaelle.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="engineverlauf.json" CopyToOutputDirectory="PreserveNewest" />

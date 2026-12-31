@@ -86,6 +86,7 @@ import SwiftUI
     pruefeBrett(soll, ordner)
     pruefeBrettLeser(soll)
     pruefeEngine(soll)
+    pruefeStellung(soll, ordner)
     pruefePlanbindung(soll, d, ordner)
 
     var ruhe = Bestaetigt()

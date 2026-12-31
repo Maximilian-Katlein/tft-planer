@@ -52,8 +52,11 @@ public sealed class ItemLeser
 
     private readonly List<Muster> _muster = [];
 
-    private sealed class Pixel(Farbpunkt[] roh, int b, int h)
+    public sealed class Pixel(Farbpunkt[] roh, int b, int h)
     {
+        public int B => b;
+        public int H => h;
+
         public static Pixel Aus(Pixelbild bild)
         {
             return new Pixel(bild.Punkte.ToArray(), bild.Width, bild.Height);
@@ -64,6 +67,7 @@ public sealed class ItemLeser
         public bool Innen(int x, int y) => x >= 0 && y >= 0 && x < b && y < h;
         public bool Gruen(int x, int y) { var c = roh[y * b + x]; return c.G > 110 && c.G * 2 > c.R * 3 && c.G * 2 > c.B * 3; }
         public bool Rot(int x, int y) { var c = roh[y * b + x]; return c.R > 105 && c.R * 2 > c.G * 5 && c.R * 2 > c.B * 5; }
+        public bool RotBalken(int x, int y) { var c = roh[y * b + x]; return c.R > 95 && c.R * 2 > c.G * 5 && c.R * 2 > c.B * 5; }
 
         public float[]? Feld(double x, double y, double seite, int punkte)
         {
@@ -172,12 +176,13 @@ public sealed class ItemLeser
         return funde;
     }
 
-    private static int? Sterne(Pixel px, int bx, int by)
+    private static int? Sterne(Pixel px, int bx, int by, bool rot = false)
     {
         if (bx < 24 || by < 8 || !px.Innen(bx + 60, by + 10)) return null;
         bool Gold(int x, int y) { var c = px.Punkt(x, y); return c.R > 130 && c.G > 110 && c.B * 4 < c.G * 3; }
         int rand = Enumerable.Range(1, 4).Max(d => Enumerable.Range(0, 60).Count(i => px.Summe(bx + i, by - d) < 150));
-        int gruen = Enumerable.Range(0, 60).Count(i => px.Gruen(bx + i, by + 1)), dick = Enumerable.Range(0, 17).Count(i => px.Gruen(bx + i, by + 8));
+        bool Farbig(int x, int y) => rot ? px.RotBalken(x, y) : px.Gruen(x, y);
+        int gruen = Enumerable.Range(0, 60).Count(i => Farbig(bx + i, by + 1)), dick = Enumerable.Range(0, 17).Count(i => Farbig(bx + i, by + 8));
         if (rand < 55 && gruen < 55 || gruen < 17 || dick >= 12) return null;
         int silber = 0, gold = 0, dunkel = 0;
         for (int y = by - 6; y <= by + 8; y++)
@@ -198,6 +203,40 @@ public sealed class ItemLeser
             for (int x = bx - 12; x <= bx - 5; x++)
                 if (px.Punkt(x, y) is { R: > 60 } c && c.R * 4 > c.B * 5) kupfer++;
         return gruen >= 30 && kupfer >= (rand >= 55 && gruen >= 55 ? 12 : 25) ? 1 : null;
+    }
+
+    public readonly record struct Ausruestung(int? Sterne, IReadOnlyList<string> Items, int Unbekannt);
+
+    public Ausruestung LiesAusruestung(Pixel px, int x, int y, bool rot)
+    {
+        int? sterne = Sterne(px, x, y, rot) ?? Sterne(px, x, y + 1, rot) ?? Sterne(px, x, y + 2, rot);
+        if (sterne == 3 && SattesGold(px, x, y) < 4) sterne = 1;
+        var items = new List<string>();
+        double xx = x - 8, yy = y + 13;
+        bool fest = false;
+        int unbekannt = 0, offen = 0;
+        for (int platz = 0; platz < 3; platz++)
+        {
+            if (Suche(px, xx, yy, 23.5, fest ? 1 : 4) is { Wert: >= Mindest } f)
+            {
+                items.Add(f.Bild);
+                unbekannt += offen;
+                (xx, yy, fest, offen) = (f.X, f.Y, true, 0);
+            }
+            else if (Rahmen(px, xx - 1, yy - 1)) { unbekannt += offen + 1; offen = 0; }
+            else offen++;
+            xx += 25.8;
+        }
+        return new Ausruestung(sterne, items, unbekannt);
+    }
+
+    private static int SattesGold(Pixel px, int x, int y)
+    {
+        int n = 0;
+        for (int yy = Math.Max(0, y - 6); yy < Math.Min(px.H, y + 9); yy++)
+            for (int xx = Math.Max(0, x - 34); xx < Math.Max(1, x - 3); xx++)
+                if (px.Punkt(xx, yy) is { R: > 170, G: > 135 } c && c.B * 2 < c.G) n++;
+        return n;
     }
 
     private static int RoteBalken(Pixel px)

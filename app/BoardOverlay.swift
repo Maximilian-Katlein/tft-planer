@@ -91,6 +91,10 @@ struct BoardOverlayView: View {
                     VerkaufLicht(verkauf: v, trapez: z.bankTrapez, size: size, sprache: z.sprache)
                 }
 
+                if !z.boardKalibrieren {
+                    StellungPfeile(pfeile: z.stellungPfeile, trapez: trapez, size: size)
+                }
+
                 // 3. Interactive 4-corner handles when calibrating
                 if z.boardKalibrieren {
                     let s = z.sprache
