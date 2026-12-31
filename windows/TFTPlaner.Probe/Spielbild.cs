@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4, string? Xp = null, int Hp = 74)
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4, string? Xp = null, int Hp = 74, string[]? Ohne = null)
 {
     public string? XpText => Xp ?? (Level >= 2 && Level < Engine.XpBedarf.Length ? $"{Math.Min(8, Engine.XpBedarf[Level] - 2)}/{Engine.XpBedarf[Level]}" : null);
 }
@@ -134,7 +134,7 @@ public static class Zeichner
         }
 
         var figuren = new List<(string Bild, float X, float Y, float R)>();
-        foreach (var h in s.Comp.CurrentLayout(s.Phase))
+        foreach (var h in s.Comp.CurrentLayout(s.Phase).Where(h => s.Ohne?.Contains(h.Bild) != true))
         {
             var p = trapez.HexCenter(h.Row, h.Col, feld);
             figuren.Add((h.Bild, (float)p.X, (float)p.Y - 14, 34));

@@ -1101,13 +1101,15 @@ public sealed partial class AppState : INotifyPropertyChanged
         _boardOverlay ??= new BoardOverlayWindow(this);
     }
 
+    public NormRect SpielFlaeche => _spielFlaeche ?? NormRect.Full;
+
     public void UpdateBoardVisibility()
     {
         EnsureWindows();
         _boardOverlay!.FitToActiveScreen();
         _boardOverlay.ApplyInteraction();
         _boardOverlay.RenderBoard();
-        if ((Laeuft && (BoardAktiv || _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
+        if ((Laeuft && (BoardAktiv || Zugplan is null && _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
         {
             _boardOverlay.Show();
             if (Laeuft) foreach (var w in _leisten.Where(w => w.IsVisible)) w.Topmost = true;

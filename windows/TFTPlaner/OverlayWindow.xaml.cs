@@ -44,7 +44,7 @@ public partial class OverlayWindow : Window
             var p = e.GetPosition(this);
             const double edge = 9;
             bool onEdge = p.X < edge || p.X > ActualWidth - edge || p.Y < edge || p.Y > ActualHeight - edge;
-            bool onGrip = p.X > ActualWidth - 24 && p.Y > ActualHeight - 24;
+            bool onGrip = p.X > ActualWidth - 24 && p.Y > ActualHeight - 24 || ResizeGrip.IsMouseOver;
             if (onEdge || onGrip || AufKnopf(e.OriginalSource as DependencyObject)) return;
             try
             {
@@ -184,16 +184,39 @@ public partial class OverlayWindow : Window
         bool narrow = _state.Schmal;
         var schirm = Schirm();
         double platz = schirm.H;
+        var zug = _state.Zugplan;
+        ResizeGrip.Margin = new Thickness(0);
         if (Teil == OverlayTeil.Coach)
         {
-            LiveCard.Background = stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true);
+            var lage = zug is null ? null : ZugLage.Von(_state);
+            LiveCard.Background = lage is null ? stil.Grund((_state.TeilRat ?? _state.Rat)?.Pivot.Empfohlen == true) : System.Windows.Media.Brushes.Transparent;
             double h = 0;
             foreach (double kleiner in narrow ? [1.0] : new[] { 1, 0.85, 0.7 })
-                if ((h = ZeigeAnweisung(f * kleiner, stil)) <= platz) break;
+            {
+                if (zug is null || lage is null) h = ZeigeAnweisung(f * kleiner, stil);
+                else
+                {
+                    LiveCard.Child = ZugKarte.Karte(_state, zug, lage, Width, f * kleiner, stil);
+                    h = Hoehe(LiveCard);
+                    if (!narrow) ResizeGrip.Margin = new Thickness(0, 0, Math.Max(0, Width - ZugKarte.Breite(lage, f * kleiner)), 0);
+                }
+                if (h <= platz) break;
+            }
             PasseHoeheAn(Math.Min(h, platz), schirm);
             return;
         }
         PlanCard.Background = stil.Grund();
+        if (zug is not null)
+        {
+            foreach (double kleiner in narrow ? [1.0] : new[] { 1, 0.85, 0.7 })
+            {
+                PlanCard.Child = WegKarte.Karte(_state, zug.Weg, f * kleiner, stil, narrow || Width < 460 * f * kleiner);
+                if (Hoehe(PlanCard) <= platz) break;
+            }
+            PasseHoeheAn(Math.Min(Hoehe(PlanCard), platz), schirm);
+            return;
+        }
+        if (PlanCard.Child != PlanDock) PlanCard.Child = PlanDock;
         RenderPlan(narrow, f, stil);
         if (!narrow && Hoehe(PlanCard) > platz) RenderPlan(false, f * 0.85, stil);
         if (!narrow && Hoehe(PlanCard) > platz) RenderPlan(true, f, stil);

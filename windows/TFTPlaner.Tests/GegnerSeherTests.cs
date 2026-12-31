@@ -82,6 +82,22 @@ public sealed class GegnerSeherTests
     }
 
     [Fact]
+    public void TheHelmetTellsWhetherTheBoardHasRoom()
+    {
+        static bool? Mit(Farbpunkt helm)
+        {
+            var bild = new Bild();
+            foreach (var (x, y, innen) in FreiLeser.Punkte)
+                if (innen) bild.Punkte[y * Breite + x] = helm;
+            return FreiLeser.Frei(bild.Px);
+        }
+
+        Assert.False(Mit(new Farbpunkt(50, 50, 58)));
+        Assert.True(Mit(new Farbpunkt(80, 130, 230)));
+        Assert.Null(FreiLeser.Frei(new Bild().Px));
+    }
+
+    [Fact]
     public void BarPositionsLandOnTheirHexes()
     {
         var bild = new Bild().Balken(510, 355, Gruen).Balken(933, 588, Gruen).Balken(934, 288, Rot);

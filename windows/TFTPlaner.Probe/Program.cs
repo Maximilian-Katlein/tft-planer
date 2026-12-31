@@ -137,6 +137,17 @@ public static partial class Program
         return (pfad, beginn);
     }
 
+    private static Task<string> FilmgrundAsync(string pfad) => Task.Run(() =>
+    {
+        try
+        {
+            using var leser = new FilmLeser(pfad);
+            var bilder = Enumerable.Range(0, 20).Where(s => { using var b = leser.Bild(s); return b is not null; }).ToList();
+            return $"Bilder bei {string.Join(",", bilder)} s, {string.Join("; ", leser.Ausfaelle)}";
+        }
+        catch (Exception e) { return e.Message; }
+    });
+
     private static async Task AnalyseAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, string video)
     {
         var ordner = Path.Combine(arbeit, "training");
@@ -150,7 +161,7 @@ public static partial class Program
             {
                 Directory.CreateDirectory(state.Film.Ordner);
                 File.Copy(video, Path.Combine(state.Film.Ordner, "probe.mp4"));
-                film = new FilmTeil("probe.mp4", beginn);
+                film = new FilmTeil("probe.mp4", beginn.AddSeconds(15));
             }
             TFTPlaner.Tests.Uebungspartie.Spiele(store, partien, state.Rekorder, store.Plan.Comps[2], beginn, i < 4, new[] { 6, 5, 3, 7, 6 }[i], film);
         }
@@ -165,7 +176,8 @@ public static partial class Program
         state.Settings.AnalyseAb = null;
         Soll(await WarteAsync(() => state.Analysen.Akte.Analysen.Count == 5, 60), $"Fünf Partien automatisch analysiert: {state.Analysen.Akte.Analysen.Count} {string.Join("; ", state.Analysen.Fehler.Values)}");
         var protokoll = File.ReadAllText(log);
-        Soll(protokoll.Contains("Die Bilder stammen aus dem Video der Partie.") && protokoll.Contains("Das Bild zeigt von links nach rechts"), "Analyse bekommt Videobögen oder Rundenbilder");
+        bool mitVideo = protokoll.Contains("Die Bilder stammen aus dem Video der Partie."), mitRunden = protokoll.Contains("Das Bild zeigt von links nach rechts");
+        Soll(mitVideo && mitRunden, $"Analyse bekommt Videobögen oder Rundenbilder: Video {mitVideo}, Runden {mitRunden}{(mitVideo && mitRunden ? "" : " | " + await FilmgrundAsync(Path.Combine(state.Film.Ordner, "probe.mp4")))}");
         Soll(protokoll.Contains("\"art\":\"ANALYSE\""), "Nachgestellte Antwort für ANALYSE");
         if (File.Exists($"{log}-ANALYSE.jpg")) File.Copy($"{log}-ANALYSE.jpg", Path.Combine(ziel, "pruef-analysebild.jpg"), true);
         var haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
@@ -402,6 +414,7 @@ public static partial class Program
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
         await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
         await EngineAsync(ziel, arbeit, ocr, schirm);
+        await ZugbilderAsync(ziel, arbeit, ocr);
         await StellungAsync(ziel, arbeit, ocr, schirm);
         await ChancenAsync(ziel, arbeit, ocr, schirm);
     }

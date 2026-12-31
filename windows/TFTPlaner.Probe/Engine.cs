@@ -94,9 +94,10 @@ public static partial class Program
             await KartenAsync(ziel, state, "wechsel", $"Pivot → {state.Comp.For(AppLanguage.De).Name}", $"Pivot → {state.Comp.For(AppLanguage.En).Name}");
 
             var richtung = state.Rat?.Rechnung?.Richtungen.FirstOrDefault(r => r.Index != state.CompIndex);
-            var knopf = richtung is null || Coachfenster() is not { } fenster ? null
-                : Baum(fenster).OfType<System.Windows.Controls.Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == richtung.Name);
-            Soll(knopf is not null, $"Zeile zum Anklicken gefunden: {richtung?.Name ?? "keine"}");
+            await RuheAsync();
+            var knopf = richtung is null ? null : System.Windows.Application.Current.Windows.OfType<OverlayWindow>().Where(w => w.IsVisible).SelectMany(w => Baum(w))
+                .OfType<System.Windows.Controls.Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == richtung.Name);
+            Soll(knopf is not null, $"Richtung zum Anklicken gefunden: {richtung?.Name ?? "keine"}");
             if (knopf is null) return;
             knopf.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             bool Fest() => state.CompIndex == richtung!.Index && state.Rat?.Rechnung?.Richtungen.Any(r => r.Index == richtung.Index && r.Fest) == true
@@ -170,7 +171,16 @@ public static partial class Program
             var texte = fenster is null ? "" : string.Join("\n", Baum(fenster).OfType<System.Windows.Controls.TextBlock>()
                 .Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
             var titel = state.Rat?.Rechnung?.Titel;
-            Soll(titel is not null && texte.Contains(titel) && texte.Contains(erwartet), $"Karte {name} {art} zeigt «{titel}» und «{erwartet}»");
+            if (state.Zugplan is { } zug)
+            {
+                var gold = ZugTexte.Gold(zug.Gold, sprache).Wort;
+                Soll(fenster is not null && Baum(fenster).OfType<FrameworkElement>().Any(e => Equals(e.Tag, ZugKarte.Marke)) && texte.Contains(gold) && (zug.Hinweis is null || texte.Contains(zug.Hinweis)),
+                    $"Zugkarte {name} {art} zeigt «{gold}» und «{zug.Hinweis}»: {texte.ReplaceLineEndings(" | ")}");
+                var weg = System.Windows.Application.Current.Windows.OfType<OverlayWindow>().LastOrDefault(w => w.Teil == OverlayTeil.Plan && w.IsVisible);
+                if (weg is not null && Baum(weg).OfType<FrameworkElement>().Any(e => Equals(e.Tag, WegKarte.Marke)))
+                    Schreibe(deckkraft < 0.6 ? AufDunkel(Render(weg, 2)) : AufSpiel(Render(weg, 2)), Path.Combine(ziel, $"engine-{name}-weg-{art}.png"));
+            }
+            else Soll(titel is not null && texte.Contains(titel) && texte.Contains(erwartet), $"Karte {name} {art} zeigt «{titel}» und «{erwartet}»");
             if (fenster is null) continue;
             var bild = Render(fenster, 2);
             Schreibe(deckkraft < 0.6 ? AufDunkel(bild) : AufSpiel(bild), Path.Combine(ziel, $"engine-{name}-{art}.png"));

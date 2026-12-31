@@ -1,7 +1,7 @@
 namespace TFTPlaner;
 
 public sealed record EngineEingabe(Runde? Runde, HudStand? Hud, int? Hp, int? Serie, BrettKenntnis? Brett, IReadOnlyDictionary<string, int> Kopien, IReadOnlyDictionary<string, int> Gesehen,
-    ItemLage? Items, FigurenStand? Figuren, XpGedaechtnis? Merker = null);
+    ItemLage? Items, FigurenStand? Figuren, XpGedaechtnis? Merker = null, EigenerStand? Stand = null);
 
 public static class EngineLagebau
 {
@@ -19,6 +19,12 @@ public static class EngineLagebau
         var items = (e.Items?.Lager ?? []).Concat((e.Items?.Traeger ?? []).SelectMany(t => t.Items)).ToList();
         int? figuren = e.Figuren is { } f && f.Runde.CompareTo(runde) == 0 && Math.Min(f.Sterne.Count, level + 1) is var z && z >= level - 2 ? z : null;
         var kopien = Umgeschluesselt(e.Kopien, schluessel);
+        if (e.Stand is { } stand && Bestand.Verlaesslich(stand))
+        {
+            brett = stand.Brett.Select(f => f.Unit).OfType<string>().Where(u => engine.Kosten(u) > 0).Distinct().ToDictionary(u => u, _ => 1.0);
+            kopien = Bestand.Kopien(stand).Where(k => engine.Kosten(k.Key) > 0).ToDictionary(k => k.Key, k => k.Value);
+            figuren = Math.Min(stand.Brett.Count, level + 1);
+        }
         return new EngineLage(level, e.Merker is { } merker ? merker.Stand(level, hud.Xp, runde) : hud.Xp, gold, e.Hp ?? engine.MittlereHp(runde) ?? 100, e.Serie, brett, traits, kopien, Umgeschluesselt(e.Gesehen, schluessel),
             items.Where(buch.IstKomponente).ToList(), items.Where(i => !buch.IstKomponente(i) && !buch.IstWerkzeug(i)).Select(buch.ZaehltAls).ToList(),
             figuren, runde, Shop(hud, schluessel), kopien);

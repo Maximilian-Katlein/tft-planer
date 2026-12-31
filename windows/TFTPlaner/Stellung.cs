@@ -21,7 +21,12 @@ public sealed record LeserFigur(string? Unit, int Sterne, IReadOnlyList<string> 
 
 public sealed record ListenZeile(string Name, int? Hp, bool Marke, bool Eigen, int? Level = null, bool? Sieg = null);
 
-public sealed record GegnerBild(GegnerPhase Phase, IReadOnlyList<LeserFigur> Eigene, IReadOnlyList<LeserFigur> Gegner, IReadOnlyList<ListenZeile> Liste, string? Gegnername = null, int? GegnerLevel = null, bool Startbild = true);
+public sealed record GegnerBild(GegnerPhase Phase, IReadOnlyList<LeserFigur> Eigene, IReadOnlyList<LeserFigur> Gegner, IReadOnlyList<ListenZeile> Liste, string? Gegnername = null, int? GegnerLevel = null, bool Startbild = true)
+{
+    public IReadOnlyList<BankFigur> Bank { get; init; } = [];
+    public bool Ruhig { get; init; } = true;
+    public bool? Frei { get; init; }
+}
 
 public interface IGegnerLeser
 {

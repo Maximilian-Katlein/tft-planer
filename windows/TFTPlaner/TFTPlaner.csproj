@@ -9,7 +9,7 @@
     <AssemblyName>TFT-Planer</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>TFTPlaner</RootNamespace>
-    <Version>0.20.0</Version>
+    <Version>0.21.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
@@ -26,6 +26,12 @@
   <ItemGroup>
     <Content Include="..\..\app\Resources\**\*" Exclude="..\..\app\Resources\stellung\*.mlmodelc\**\*">
       <Link>Resources\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Resource Include="Schrift\*.ttf" />
+    <Content Include="Schrift\*.txt">
+      <Link>Resources\lizenzen\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>

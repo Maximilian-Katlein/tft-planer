@@ -147,9 +147,11 @@ public static class Bank
         ["#   #", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"]
     ];
 
+    public const double Tiefe = 1.229;
+
     public static double U(int platz) => -0.004 + Abstand * (platz - 1);
 
-    public static NormPunkt Punkt(int platz, double v = 1.229)
+    public static NormPunkt Punkt(int platz, double v = Tiefe)
     {
         var p = BoardTrapez.Standard().Project(U(platz), v, new WpfSize(1, 1));
         return new NormPunkt(p.X, p.Y);

@@ -112,6 +112,33 @@ public static class GegnerLeser
         return figuren;
     }
 
+    public static List<(GegnerFigur Figur, int Platz)> Bankfiguren(ItemLeser.Pixel px)
+    {
+        var plaetze = new Dictionary<int, (GegnerFigur Figur, double Abstand)>();
+        foreach (var b in Lebensbalken(px, false))
+        {
+            if (b.Y < BankAb) continue;
+            int platz = Enumerable.Range(1, Bank.Anzahl).MinBy(i => Math.Abs(BankX(i) - b.X));
+            double abstand = Math.Abs(BankX(platz) - b.X);
+            if (abstand >= BankNah || plaetze.TryGetValue(platz, out var alt) && alt.Abstand <= abstand) continue;
+            plaetze[platz] = (new GegnerFigur(b.X, b.Y, false, -1, -1, abstand, b.Laenge), abstand);
+        }
+        return plaetze.OrderBy(p => p.Key).Select(p => (p.Value.Figur, p.Key)).ToList();
+    }
+
+    private const int BankAb = 656;
+    private const double BankNah = 48;
+
+    private static readonly double[] BankMitten = [.. Enumerable.Range(1, Bank.Anzahl).Select(i => Punkt(BoardTrapez.Standard(), Bank.U(i), Bank.Tiefe).X - 30)];
+
+    private static double BankX(int platz) => BankMitten[platz - 1];
+
+    public static bool Ruhig(IReadOnlyList<GegnerFigur> figuren)
+    {
+        var gruen = figuren.Where(f => !f.Rot).ToList();
+        return gruen.Count(f => f.Abstand < 17) >= 0.8 * gruen.Count;
+    }
+
     public static bool AufStart(IReadOnlyList<GegnerFigur> figuren)
     {
         var rot = figuren.Where(f => f.Rot).ToList();

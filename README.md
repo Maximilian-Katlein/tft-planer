@@ -43,11 +43,13 @@ The card on an augment round, in the first rounds and later in the game:
 | ![Take Investment Strategy, reroll the other two](docs/card-augment.png) | ![Buy Kennen, play your strongest board](docs/card-start.png) | ![Buy Olaf and Taric, sell Kennen and Lillia](docs/card-midgame.png) |
 
 ### Engine
-The coach that calculates, in stage 2, before a level and on a roll-down:
+Orders in the sequence you carry them out, the same orders marked on shop, bench and board, and the golden path to your final comp (Windows, simulated match, opponents made up):
 
-| Open directions | Level | Roll |
+![Buy Olaf and Taric, place Taric and Camille, sell Kennen and Lillia, build Last Whisper, save 50, with the golden path at the top right](docs/engine-in-game.jpg)
+
+| On an augment round | During the fight | Golden path |
 |---|---|---|
-| ![Save, three directions with their chances](docs/engine-open.png) | ![Buy XP to level 7, with reasons and directions](docs/engine-level.png) | ![Roll down to 30 gold, with reasons and directions](docs/engine-roll.png) |
+| ![Card with augment, buy, place, sell, build and save](docs/engine-augment.png) | ![Card with the chance in this fight and what a win or a loss changes](docs/engine-fight.png) | ![Steps from the first round to the final comp](docs/engine-path.png) |
 
 ### Win Chance
 Your chance for top 4 and first place, your odds in the next fight, and the whole lobby on one page. Players and numbers are made up:
@@ -184,7 +186,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Item Remover, Reforger, Champion Duplicator:** The app looks for these tools on the item bench. The card says which unit to use the Item Remover or the Reforger on and why, or to sell the unit instead.
 - **Advice in Pictures:** The coach card draws the next steps as icons with arrows: roll to 20, find a unit, save to 50, level up. Items show components, finished item and the unit that gets it. Text is only there for the reason or a condition.
 - **Learned From Four Top Players:** The normal coach uses rules that at least two of Robinsongz, Setsuko, Dishsoap and Wasian share in their public videos and streams, for example which gap an augment should fill or when to end a loss streak. Not an official product of these players, the sources are in `app/Resources/wissen.json`.
-- **Engine, the Coach That Calculates:** Pick **Engine** below your rank and your computer works out each round whether to save, level or roll, what to buy and which of 50 comps your units point to. It is based on 3,225 measured situations from 146 recorded games of top players and gives its reasons with numbers. The advice is there in a fraction of a second and needs no AI account. With an AI connected it also marks units to sell and item carriers.
+- **Engine, the Coach That Calculates:** Pick **Engine** below your rank and your computer works out each round what to buy, where to place it, what to sell, what to build and what to do with your gold. On Windows it reads your board and bench, marks every order on the screen and shows the golden path to your final comp. It is based on 3,225 measured situations from 146 recorded games of top players. The advice is there in a fraction of a second and needs no AI account.
 - **Three Coaches to Choose From:** Below your rank you switch between **Normal**, **Sologesang** and **Engine**. Normal and Sologesang ask the AI. Sologesang thinks and decides the way Challenger player [Sologesang](https://www.youtube.com/@Sologesang) explains it in his public videos: every roll and level needs a purpose, no half-strong boards, items early, scout before you commit, always a second path. **History** shows your average placement with each coach. It also uses tips from a coached game, marked separately in the source file. Not an official Sologesang product, the sources are in `app/Resources/coach_sologesang.json`.
 - **Rank Setting:** Pick your rank, from unranked to Master and above. It changes the order and average place of the comps and which strategy rules the coach follows.
 - **Clear Next Step, Readable Size:** The next click stands on top in large type with its own colour and icon (Buy, Roll, Level, Hold, Pivot). Units to buy, units still missing from your target board and units to sell follow with portraits. **Overlay text size** scales from 75 to 200 percent, **Background** goes from solid to fully see-through.

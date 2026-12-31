@@ -46,7 +46,12 @@ public sealed partial class AppState
         }
     }
 
-    private void LiesEngineHud(HudStand hud) => _engineHud.Lies(hud);
+    private void LiesEngineHud(HudStand hud)
+    {
+        var alt = _engineHud.Stand;
+        _engineHud.Lies(hud);
+        if (_engineHud.Stand is { } neu && (alt is null || alt.Gold != neu.Gold || alt.Level != neu.Level || !alt.ShopAlle.SequenceEqual(neu.ShopAlle))) _naechsterBestand = DateTime.MinValue;
+    }
 
     private void LiesEngineHp(Rectangle spiel)
     {
@@ -71,7 +76,7 @@ public sealed partial class AppState
     {
         if (!MitEngine || !LiveAktiv || Rechner is not { } rechner || _engineKern is not { } kern || !_engineHud.Frisch(DateTime.UtcNow)) return Task.CompletedTask;
         var comp = Comp;
-        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis);
+        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis, EigenerStand);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
         _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);
@@ -135,6 +140,8 @@ public sealed partial class AppState
         _hpGedaechtnis = new();
         _hpTakt = new();
         _engineStand.Vergiss();
+        _bestand.Vergiss();
+        _zugMerker = null;
         _rechner?.Vergiss();
         _engineNotiert = null;
         _vonHandGewechselt = false;
