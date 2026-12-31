@@ -49,6 +49,13 @@ The coach that calculates, in stage 2, before a level and on a roll-down:
 |---|---|---|
 | ![Save, three directions with their chances](docs/engine-open.png) | ![Buy XP to level 7, with reasons and directions](docs/engine-level.png) | ![Roll down to 30 gold, with reasons and directions](docs/engine-roll.png) |
 
+### Next Opponent
+The last board you saw of the players you can meet next, and the simulated moves you can switch on as an experiment. Players and boards are made up:
+
+| Opponent boards on the coach card | Simulated moves |
+|---|---|
+| ![Boards of two possible opponents with items and the round they were seen](docs/opponent-boards.png) | ![Two gold arrows on the board](docs/simulated-moves.png) |
+
 ### Comps
 | Windows | macOS |
 |---|---|

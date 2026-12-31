@@ -12,6 +12,11 @@ public partial class App : System.Windows.Application
             Shutdown(Updater.Helfer(ziel, id, danach == "start"));
             return;
         }
+        if (e.Args is ["--leser-pruefen", var leserOrdner])
+        {
+            Shutdown(FigurenNetz.Pruefe(leserOrdner));
+            return;
+        }
         if (AppSettings.Load().AutoUpdate && Updater.StarteGeladenen())
         {
             Shutdown();

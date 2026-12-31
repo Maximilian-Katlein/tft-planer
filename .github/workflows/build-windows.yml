@@ -90,6 +90,14 @@ jobs:
           if ($p.HasExited) { throw "The app closed with exit code $($p.ExitCode)" }
           Stop-Process $p
 
+      - name: Load the unit recognizer inside the published app
+        shell: pwsh
+        run: |
+          $netze = (Resolve-Path dist/TFT-Planer-win-x64/Resources/stellung).Path
+          $p = Start-Process dist/TFT-Planer-win-x64/TFT-Planer.exe -ArgumentList '--leser-pruefen', "`"$netze`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { throw 'The recognizer check did not finish' }
+          if ($p.ExitCode -ne 0) { throw "The recognizer check failed with exit code $($p.ExitCode)" }
+
       - name: Let the published app replace a running older copy
         shell: pwsh
         run: |

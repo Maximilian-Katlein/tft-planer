@@ -7,13 +7,14 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 ### New
 - **See your next opponent's board before the fight.** The app remembers the board of every player you fight. When the game marks who you can meet next, the coach card draws the last board you saw of them: every unit on its hex, the way it looks on your screen, with the carry in red, its items and the round you saw it. You see at a glance which corner their carry stands in.
 - **It is there right away.** The card needs no AI and no connection. It appears with the first look at the player list in the planning phase and disappears when the fight starts.
-- **A reader for units.** A small image recognizer, trained for all 93 units of Set 19, runs on your computer and reads units, stars, items and hexes at the moment both boards stand still.
+- **A reader for units.** A small image recognizer, trained on 93 champions and summoned figures, runs on your computer and reads units, stars, items and hexes at the moment both boards stand still.
 - **Simulated moves, an experiment, off by default.** A fight simulator can play your board against the remembered boards in about two seconds and draw up to three moves as gold arrows. Read *Good to know* before you switch it on.
 
 ### Good to know
 - **Riot's developer site says apps may not track opponents' champions.** This feature does that. It has its own switch, **Remember opponent boards** in the main window. Switch it off and the app neither reads nor remembers opponents' boards for this card. The boards stay on your computer and are forgotten after the match.
-- **The simulated moves are not proven to help.** We checked the simulator against 396 real fights from recorded games. It could tell the stronger board somewhat better than chance, in about 61 of 100 fights, but the advantage it saw in a placement did not predict who won. That is why the arrows are off and why the app shows no win chance.
+- **The simulated moves are not proven to help.** We checked the simulator against 396 real fights from recorded games. Between a won and a lost fight it rated the won one higher in about 61 of 100 pairs, where guessing gives 50. But the advantage it saw in a placement did not predict who won. That is why the arrows are off and why the app shows no win chance.
 - The recognizer is not perfect. In 593 recorded fights it got a usable picture of the start in 544. It names about 86 of 100 opponent units it sees, and about 96 of 100 names it was sure of were right in a hand check. Units it saw but could not name appear as a question mark.
+- A board only counts when the app knows whose it is. It keeps looking for the name tag above the opponent's Little Legend during the whole fight. If the tag stays hidden or off screen, that board is lost. In a replay of 98 short clips from recorded games the app kept 64 boards. The clips end after 6 to 10 seconds, and in most of the clips without a name the tag showed up later in the fight.
 - A board is as old as the round written next to it. Opponents move their units and buy new ones.
 - Early on you mostly meet players you have not fought yet, so the card stays empty. In the recorded games the next opponent had been fought before in 43 of 77 cases from stage 4 on.
 

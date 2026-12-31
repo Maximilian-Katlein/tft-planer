@@ -145,6 +145,18 @@ public sealed class FigurenNetz : IDisposable
         finally { ArrayPool<float>.Shared.Return(eingabe); }
     }
 
+    public static int Pruefe(string ordner)
+    {
+        try
+        {
+            using var netz = new FigurenNetz(ordner);
+            var px = new ItemLeser.Pixel(new Farbpunkt[1920 * 1080], 1920, 1080);
+            GegnerFigur[] figuren = [new(900, 400, true, 0, 3, 0, 60)];
+            return netz.Wer(px, figuren)[0].Length == netz.Tafel.Klassen.Count + 1 && netz.Sterne(px, figuren).Length == 1 ? 0 : 3;
+        }
+        catch (Exception) { return 2; }
+    }
+
     public float[][] Wer(ItemLeser.Pixel px, IReadOnlyList<GegnerFigur> figuren) =>
         Laufe(_figuren, [3, Seite, Seite], figuren.Count, (n, ziel) => Ausschnitt(px, figuren[n], ziel));
 
