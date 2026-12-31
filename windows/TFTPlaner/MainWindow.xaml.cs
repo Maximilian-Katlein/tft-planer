@@ -370,11 +370,10 @@ public partial class MainWindow : Window
         bool an = _state.Seite == seite;
         var farbe = an ? System.Windows.Media.Brushes.White : ZugFarben.Tinte;
         var zeichen = ZugStil.Zeichen(form, titel.Length > 0 ? 19 : 21, farbe);
-        var b = Kachel.Knopf(zeichen, an ? ZugFarben.Violett : null, 9, () => _state.Seite = seite);
-        if (titel.Length == 0) return b;
-        var wort = ZugStil.Wort(titel, 16, farbe, FontWeights.SemiBold);
+        Button Knopf(UIElement inhalt) => Kachel.Knopf(inhalt, an ? ZugFarben.Violett : null, 9, () => _state.Seite = seite);
+        if (titel.Length == 0) return Knopf(zeichen);
         zeichen.Margin = new Thickness(0, 0, 9, 0);
-        b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { zeichen, wort } };
+        var b = Knopf(new StackPanel { Orientation = Orientation.Horizontal, Children = { zeichen, ZugStil.Wort(titel, 16, farbe, FontWeights.SemiBold) } });
         b.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
         b.Padding = new Thickness(12, 0, 6, 0);
         System.Windows.Automation.AutomationProperties.SetName(b, titel);

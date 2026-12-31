@@ -386,6 +386,7 @@ public static partial class Program
         var seite = Nachfahren<CompsSeite>(haupt).Single();
         Soll(Rundenknoepfe().Count == schau.Comp.Phasen.Count && seite.Runde == schau.Comp.Phasen.Count - 1, $"Comps zeigt alle Runden und beginnt beim fertigen Brett: {Rundenknoepfe().Count}");
         Rundenknoepfe()[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await Task.Delay(800);
         await RuheAsync();
         int belegt = Nachfahren<System.Windows.Controls.Border>(Nachfahren<System.Windows.Controls.Canvas>(seite).Single(c => Equals(c.Tag, CompsSeite.BrettMarke))).Count(b => b.Background is ImageBrush);
         Soll(seite.Runde == 1 && schau.PhaseIndex == 0 && belegt == schau.Comp.CurrentLayout(1).Count, $"Klick auf eine Runde zeigt ihr Brett und ändert den Coach nicht: {belegt} Units");
