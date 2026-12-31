@@ -32,6 +32,17 @@ struct ZugBrett: View {
             .offset(x: x - size.width / 2, y: oben)
     }
 
+    private func breitschild(_ text: String, _ x: CGFloat, _ oben: CGFloat, _ breite: CGFloat) -> some View {
+        let marke = ZugStil.gross(text, 19 * k, ZugFarben.tinte).lineLimit(1).fixedSize()
+            .padding(.horizontal, 8 * k).padding(.top, 1 * k).padding(.bottom, 2 * k)
+            .background(ZugFarben.pink, in: RoundedRectangle(cornerRadius: 6 * k))
+        let masse = ZugStil.mass(marke)
+        let faktor = breite / max(masse.width, 1)
+        return marke.scaleEffect(faktor, anchor: .topLeading)
+            .frame(width: breite, height: masse.height * faktor, alignment: .topLeading)
+            .offset(x: x - breite / 2, y: oben)
+    }
+
     private func bogen(_ von: CGPoint, _ nach: CGPoint, _ farbe: Color) -> some View {
         let dx = nach.x - von.x, dy = nach.y - von.y, l = hypot(dx, dy)
         var strich = Path(), kopf = Path()
@@ -84,9 +95,11 @@ struct ZugBrett: View {
                 verkaeufe
                 felder
                 wege
+                zuege
+                bauweg
                 namen
                 shop
-                goldmarke
+                if plan.warten == nil { goldmarke }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .allowsHitTesting(false)
@@ -99,11 +112,16 @@ struct ZugBrett: View {
             let boden = bank(Bank.u(platz), 1.30)
             let w = abs(bank(Bank.u(platz) + 0.1159, 1.30).x - boden.x)
             let hoehe = w * 0.38
+            let hoch = w * 1.55
+            vieleck([CGPoint(x: w * 0.17, y: 0), CGPoint(x: w * 0.77, y: 0), CGPoint(x: w * 0.94, y: hoch), CGPoint(x: 0, y: hoch)])
+                .fill(LinearGradient(colors: [ZugFarben.pink.opacity(0), ZugFarben.pink.opacity(140.0 / 255)], startPoint: .top, endPoint: .bottom))
+                .frame(width: w * 0.94, height: hoch)
+                .offset(x: boden.x - w * 0.47, y: boden.y - hoch)
             Ellipse().fill(ZugFarben.pink.opacity(0.35))
                 .overlay(Ellipse().strokeBorder(ZugFarben.pink, lineWidth: 5 * k))
                 .frame(width: w * 0.94, height: hoehe)
                 .offset(x: boden.x - w * 0.47, y: boden.y - hoehe / 2)
-            schild(ZugTexte.verkaufwort(sprache), boden.x, boden.y + hoehe / 2 + CGFloat(platz % 2) * 4 * k, ZugFarben.pink, ZugFarben.tinte, breit: true)
+            breitschild(ZugTexte.verkaufwort(sprache), boden.x, boden.y + hoehe / 2, w * 0.98)
         }
     }
 
@@ -128,6 +146,20 @@ struct ZugBrett: View {
             let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
             bogen(start, vor(start, mitte, hexbreite(s.row, s.col) * 0.42), ZugFarben.gelb)
         }
+    }
+
+    @ViewBuilder private var zuege: some View {
+        ForEach(plan.stellen.filter { $0.vonFeld != nil }, id: \.self) { s in
+            let von = s.vonFeld!
+            let start = trapez.hexMitte(row: von.row, col: von.col, in: size)
+            let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
+            vieleck(trapez.hexPolygon(row: von.row, col: von.col, in: size, schrumpf: 0.92))
+                .stroke(ZugFarben.gelb, style: StrokeStyle(lineWidth: 3 * k, lineJoin: .round, dash: [9 * k, 6 * k]))
+            bogen(start, vor(start, mitte, hexbreite(s.row, s.col) * 0.42), ZugFarben.gelb)
+        }
+    }
+
+    @ViewBuilder private var bauweg: some View {
         if let bau = plan.bau, let reihe = bau.row, let spalte = bau.col {
             let mitte = trapez.hexMitte(row: reihe, col: spalte, in: size)
             let g = 60 * k, seite: CGFloat = mitte.x > size.width / 2 ? 1 : -1

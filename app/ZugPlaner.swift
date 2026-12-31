@@ -22,8 +22,8 @@ func stabil<T>(_ l: [T], _ davor: (T, T) -> Bool) -> [T] {
 }
 
 enum ZugPlaner {
-    static let tauschfaktor = 2.2
-    static let bankVoll = 8, notbauteile = 3
+    static let tauschfaktor = 2.2, fehlstellung = 2.5, baureif = -0.26, senkungswert = 0.6, fremditem = 0.7, zinskarte = 0.4
+    static let bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50
     private static let wKosten = 0.5, wZweiStern = 2.28, wKostenZweiStern = -0.88, wZiel = 0.46, wEnde = 0.95, wCarry = 0.34, wTraits = 1.23, wTiefe = 0.89, wTank = 0.68, wSchaden = 1.13
 
     private typealias Brettstand = [(unit: String, sterne: Int)]
@@ -35,28 +35,14 @@ enum ZugPlaner {
         var shop: Bool
     }
 
-    private struct Ort: Hashable { let row, col: Int }
-
-    private struct Itemschluessel: Hashable { let item, rolle: String }
-
     private struct Tisch {
-        let plan: Plan
         let ziel, ende: Set<String>
         let carry: String?
-        let items: [Itemschluessel: Int]
 
-        init(_ q: ZugFrage, _ plan: Plan) {
-            self.plan = plan
+        init(_ q: ZugFrage) {
             ziel = Set(q.comp.zielBoard(level: ZugPlaner.feldzahl(q), phaseIndex: q.phaseIndex).map(\.bild))
             ende = Set(q.comp.board.map(\.bild))
             carry = q.comp.items.first?.unit.bild
-            var i: [Itemschluessel: Int] = [:]
-            for c in plan.comps {
-                for k in c.items {
-                    for item in k.items { i[Itemschluessel(item: item.bild, rolle: BrettPlaner.rolle(k.unit.bild)), default: 0] += 1 }
-                }
-            }
-            items = i
         }
 
         func kosten(_ b: String) -> Int { StrategieBasis.basis.units[b]?.kosten ?? 0 }
@@ -64,7 +50,6 @@ enum ZugPlaner {
         func vorn(_ b: String) -> Bool { rolle(b) == "tank" || rolle(b).hasPrefix("nah") }
         func echt(_ b: String) -> Bool { kosten(b) > 0 && Traits.buch.units[b] != nil }
         func info(_ b: String) -> UnitInfo { Daten.unitOderStart(b) ?? UnitInfo(name: b, bild: b, kosten: 1) }
-        func itemwert(_ item: String, _ unit: String) -> Double { Double(items[Itemschluessel(item: item, rolle: rolle(unit))] ?? 0) }
         func staerke(_ b: String, _ sterne: Int) -> Double { ZugPlaner.gewicht(kosten(b)) * (sterne == 3 ? 3.2 : sterne == 2 ? 1.8 : 1) }
 
         func wert(_ brett: Brettstand) -> Double {
@@ -112,8 +97,8 @@ enum ZugPlaner {
 
     private static func kopien(_ sterne: Int) -> Int { sterne == 3 ? 9 : sterne == 2 ? 3 : 1 }
 
-    static func baue(_ q: ZugFrage, plan: Plan = Daten.plan) -> Zugplan {
-        let t = Tisch(q, plan)
+    static func baue(_ q: ZugFrage) -> Zugplan {
+        let t = Tisch(q)
         let brett = self.brett(q, t)
         let bank = (q.stand?.bank ?? []).filter { $0.unit.map(t.echt) ?? false }
         var kaeufe = self.kaeufe(q, t, brett, bank)
@@ -130,9 +115,30 @@ enum ZugPlaner {
         }
         let gold = q.gold - q.rat.noch - 4 * q.rat.teil - ausgaben(kaeufe)
         let verkaeufe = self.verkaeufe(q, t, brett, bank, stellen, kaeufe, gold)
-        let ansage = goldzug(q, t, gold)
+        let danach = max(0, gold) + verkaeufe.reduce(0) { $0 + $1.gold }
+        let ansage = goldzug(q, t, max(0, gold), danach)
+        if let um = umstellen(q, t, brett, stellen) { stellen.append(um) }
         return Zugplan(runde: q.runde, kaeufe: kaeufe, stellen: stellen, verkaeufe: verkaeufe, bau: bau(q, t, brett, stellen), gold: ansage,
-                       weg: weg(q, t, brett, bank, ansage), hinweis: q.hinweis)
+                       weg: weg(q.comp, q.compIndex, q.phaseIndex, besitz(brett, bank, q.stand == nil ? q.stueck : [:]), q.rat.offen, ansage), hinweis: q.hinweis,
+                       nachVerkauf: verkaeufe.isEmpty ? nil : danach)
+    }
+
+    static func warte(_ comp: Comp, _ compIndex: Int, _ phaseIndex: Int, _ runde: Runde, _ stand: EigenerStand?, offen: Bool, vorschau: Bool, _ warten: ZugWarten, _ hinweis: String?) -> Zugplan {
+        let ansage = ZugGold(art: comp.phasen.isEmpty ? .sparen : art(comp.phasen[min(max(phaseIndex, 0), comp.phasen.count - 1)].aktion), zahl: 0)
+        let stellen = vorschau ? comp.aktuelleAufstellung(phaseIndex: phaseIndex).map { h in
+            ZugStellen(unit: UnitInfo(name: h.name, bild: h.bild, kosten: h.kosten), row: h.row, col: h.col, vonBank: nil, ausShop: false, statt: nil)
+        } : []
+        return Zugplan(runde: runde, kaeufe: [], stellen: stellen, verkaeufe: [], bau: nil, gold: ansage,
+                       weg: weg(comp, compIndex, phaseIndex, besitz(stand?.brett ?? [], stand?.bank ?? [], [:]), offen, ansage), hinweis: hinweis, warten: warten)
+    }
+
+    private static func besitz(_ brett: [LeserFigur], _ bank: [BankFigur], _ stueck: [String: Int]) -> [String: Int] {
+        var da: [String: Int] = [:]
+        for (u, s) in brett.map({ ($0.unit, $0.sterne) }) + bank.map({ ($0.unit, $0.sterne) }) {
+            if let u { da[u] = max(da[u] ?? 0, s) }
+        }
+        for (u, n) in stueck where n > 0 && da[u] == nil { da[u] = BrettPlaner.sterne(n) }
+        return da
     }
 
     private static func ausgaben(_ kaeufe: [ZugKauf]) -> Int { kaeufe.reduce(0) { $0 + $1.unit.kosten * $1.plaetze.count } }
@@ -150,7 +156,7 @@ enum ZugPlaner {
         var rest = q.gold - q.rat.noch - 4 * q.rat.teil
         let leistbar = stabil(q.rat.karten.filter { !$0.spaeter && t.echt($0.unit) }) { $0.wert > $1.wert }.filter { k in
             let kosten = t.kosten(k.unit)
-            if kosten > rest { return false }
+            if kosten > rest || q.rat.zug == .sparen && k.wert < zinskarte && rest - kosten < zinsdeckel && rest / 10 > (rest - kosten) / 10 { return false }
             rest -= kosten
             return true
         }
@@ -193,7 +199,8 @@ enum ZugPlaner {
             if let i = stelleImFeld(u) { feld[i].sterne = max(feld[i].sterne, f.sterne) } else { feld.append((u, max(0, f.sterne))) }
         }
         if brett.isEmpty { return (aus, []) }
-        var orte = Set(brett.filter { $0.row >= 0 }.map { Ort(row: $0.row, col: $0.col) })
+        var orte = Set(brett.filter { $0.row >= 0 }.map { Hexfeld(row: $0.row, col: $0.col) })
+        func getragen(_ platz: Int?) -> [String] { platz.flatMap { p in bank.first { $0.platz == p }?.items } ?? [] }
         var kandidaten: [Kandidat] = []
         for b in stabil(bank, { $0.sterne > $1.sterne }) {
             let u = b.unit!
@@ -209,7 +216,7 @@ enum ZugPlaner {
         while frei > 0 && !kandidaten.isEmpty {
             let bewertet = kandidaten.map { k in (k: k, wert: t.wert(feld + [(k.unit, k.sterne)]), staerke: t.staerke(k.unit, k.sterne)) }
             let k = bewertet.min { a, b in a.wert != b.wert ? a.wert > b.wert : a.staerke != b.staerke ? a.staerke > b.staerke : a.k.unit < b.k.unit }!.k
-            let h = ort(q, t, k.unit, orte)
+            let h = ort(q, t, k.unit, getragen(k.bank), orte)
             aus.append(ZugStellen(unit: t.info(k.unit), row: h.row, col: h.col, vonBank: k.bank, ausShop: k.shop, statt: nil))
             feld.append((k.unit, k.sterne))
             orte.insert(h)
@@ -222,7 +229,7 @@ enum ZugPlaner {
                 let x = t.staerke(a.unit!, a.sterne), y = t.staerke(b.unit!, b.sterne)
                 return x != y ? x > y : a.platz < b.platz
             }).prefix(max(0, frei)) {
-                let h = ort(q, t, b.unit!, orte)
+                let h = ort(q, t, b.unit!, b.items, orte)
                 aus.append(ZugStellen(unit: t.info(b.unit!), row: h.row, col: h.col, vonBank: b.platz, ausShop: false, statt: nil))
                 orte.insert(h)
             }
@@ -237,28 +244,48 @@ enum ZugPlaner {
             return x != y ? x < y : a.unit! < b.unit!
         }
         if let rein, let raus, let weg = raus.unit, t.staerke(rein.unit, rein.sterne) >= tauschfaktor * t.staerke(weg, imFeld(weg)) {
-            if raus.row >= 0 { orte.remove(Ort(row: raus.row, col: raus.col)) }
-            let h = raus.row >= 0 && t.vorn(rein.unit) == (raus.row <= 1) ? Ort(row: raus.row, col: raus.col) : ort(q, t, rein.unit, orte)
+            if raus.row >= 0 { orte.remove(Hexfeld(row: raus.row, col: raus.col)) }
+            let h = ort(q, t, rein.unit, getragen(rein.bank), orte)
             aus.append(ZugStellen(unit: t.info(rein.unit), row: h.row, col: h.col, vonBank: rein.bank, ausShop: rein.shop, statt: t.info(weg)))
             feld[stelleImFeld(weg)!] = (rein.unit, rein.sterne)
         }
         return (aus, feld.map(\.unit))
     }
 
-    private static func ort(_ q: ZugFrage, _ t: Tisch, _ unit: String, _ belegt: Set<Ort>) -> Ort {
+    private static func ort(_ q: ZugFrage, _ t: Tisch, _ unit: String, _ items: [String], _ belegt: Set<Hexfeld>) -> Hexfeld {
+        let frei = (0..<4).flatMap { r in (0..<7).map { Hexfeld(row: r, col: $0) } }.filter { !belegt.contains($0) }
+        if let feld = Zuglehre.buch.feld(unit, Zuglehre.klasse(items)) {
+            var bester = frei.first ?? Hexfeld(row: 0, col: 0)
+            for h in frei where feld[h.row * 7 + h.col] > feld[bester.row * 7 + bester.col] { bester = h }
+            return bester
+        }
         let layouts = (q.phaseIndex..<(q.phaseIndex + max(1, q.comp.phasen.count - q.phaseIndex))).map { q.comp.aktuelleAufstellung(phaseIndex: $0) } + [q.comp.aufstellung ?? []]
-        let geplant = layouts.lazy.compactMap { l in l.first { $0.bild == unit } }.first.map { Ort(row: $0.row, col: $0.col) }
-        let wunsch = geplant ?? (t.rolle(unit) == "tank" ? Ort(row: 0, col: 3) : t.vorn(unit) ? Ort(row: 2, col: 1) : Ort(row: 3, col: carryspalte(q)))
-        func mitte(_ p: Ort) -> Double { Double(p.col) + (p.row % 2 == 0 ? 0 : 0.5) }
-        func weg(_ h: Ort) -> Double { Double(abs(h.row - wunsch.row)) * 1.6 + abs(mitte(h) - mitte(wunsch)) }
-        var bester = Ort(row: 0, col: 0), kurz = Double.infinity
-        for r in 0..<4 {
-            for c in 0..<7 where !belegt.contains(Ort(row: r, col: c)) {
-                let d = weg(Ort(row: r, col: c))
-                if d < kurz { (bester, kurz) = (Ort(row: r, col: c), d) }
-            }
+        let geplant = layouts.lazy.compactMap { l in l.first { $0.bild == unit } }.first.map { Hexfeld(row: $0.row, col: $0.col) }
+        let wunsch = geplant ?? (t.rolle(unit) == "tank" ? Hexfeld(row: 0, col: 3) : t.vorn(unit) ? Hexfeld(row: 2, col: 1) : Hexfeld(row: 3, col: carryspalte(q)))
+        func mitte(_ p: Hexfeld) -> Double { Double(p.col) + (p.row % 2 == 0 ? 0 : 0.5) }
+        func weg(_ h: Hexfeld) -> Double { Double(abs(h.row - wunsch.row)) * 1.6 + abs(mitte(h) - mitte(wunsch)) }
+        var bester = Hexfeld(row: 0, col: 0), kurz = Double.infinity
+        for h in frei {
+            let d = weg(h)
+            if d < kurz { (bester, kurz) = (h, d) }
         }
         return bester
+    }
+
+    private static func umstellen(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ stellen: [ZugStellen]) -> ZugStellen? {
+        if q.stand == nil || q.runde.stage < 3 || stellen.filter({ !$0.ausShop }).count > 1 { return nil }
+        let belegt = Set(brett.filter { $0.row >= 0 }.map { Hexfeld(row: $0.row, col: $0.col) } + stellen.map { Hexfeld(row: $0.row, col: $0.col) })
+        var bestes: ZugStellen?
+        var hoch = fehlstellung
+        for f in brett {
+            guard let u = f.unit, f.row >= 0, stellen.allSatisfy({ $0.statt?.bild != u }), let feld = Zuglehre.buch.feld(u, Zuglehre.klasse(f.items)) else { continue }
+            let h = ort(q, t, u, f.items, belegt)
+            let gewinn = Zuglehre.reihe(feld, h.row) - Zuglehre.reihe(feld, f.row)
+            if gewinn > hoch {
+                (bestes, hoch) = (ZugStellen(unit: t.info(u), row: h.row, col: h.col, vonBank: nil, ausShop: false, statt: nil, vonFeld: Hexfeld(row: f.row, col: f.col)), gewinn)
+            }
+        }
+        return bestes
     }
 
     private static func carryspalte(_ q: ZugFrage) -> Int {
@@ -266,68 +293,119 @@ enum ZugPlaner {
         return c <= 3 ? c + 1 : c - 1
     }
 
+    private static func preis(_ kosten: Int, _ sterne: Int) -> Int { sterne <= 1 ? kosten : kosten * kopien(sterne) - (kosten > 1 ? 1 : 0) }
+
     private static func verkaeufe(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ bank: [BankFigur], _ stellen: [ZugStellen], _ kaeufe: [ZugKauf], _ gold: Int) -> [ZugVerkauf] {
+        let stage = q.runde.stage
         var plan = t.ziel.union(t.ende)
         plan.formUnion(q.comp.phasen.dropFirst(q.phaseIndex).flatMap(\.board).map(\.bild))
         var zahl: [String: Int] = [:]
         for b in bank { zahl[b.unit!, default: 0] += kopien(b.sterne) }
         for (u, n) in zahl { zahl[u] = n + brett.filter { $0.unit == u }.reduce(0) { $0 + kopien($1.sterne) } }
         let schwaechste = brett.filter { f in f.unit.map { !plan.contains($0) } ?? false }.map { t.staerke($0.unit!, $0.sterne) }.min() ?? .infinity
-        func behalten(_ b: BankFigur) -> Bool {
+        func gebraucht(_ b: BankFigur) -> Bool {
             let u = b.unit!
             return t.staerke(u, b.sterne) > schwaechste || plan.contains(u) || kaeufe.contains { $0.unit.bild == u } || stellen.contains { $0.unit.bild == u }
-                || brett.contains { $0.unit == u } && zahl[u]! < 9 && q.runde.stage <= 3 || zahl[u]! % 3 == 2 && q.runde.stage <= 3
         }
-        let uebrig = stabil(bank.filter { !behalten($0) }) { a, b in
-            let x = t.staerke(a.unit!, a.sterne), y = t.staerke(b.unit!, b.sterne)
-            return x != y ? x < y : a.platz < b.platz
+        func paar(_ b: BankFigur) -> Bool {
+            let u = b.unit!
+            return stage <= 3 && (brett.contains { $0.unit == u } && zahl[u]! < 9 || zahl[u]! % 3 == 2)
         }
-        if uebrig.isEmpty { return [] }
-        let erloes = uebrig.reduce(0) { $0 + t.kosten($1.unit!) * kopien($1.sterne) }
-        let braucht = q.rat.zug == .rollen || q.rat.zug == .levelRollen || q.rat.zug == .level
-        let zinsen = gold < 50 && (gold + erloes) / 10 > max(0, gold) / 10
-        if q.runde.stage >= 4 || q.runde.stage == 3 && (braucht || zinsen) { return uebrig.map { ZugVerkauf(unit: t.info($0.unit!), platz: $0.platz) } }
-        let besetzt = q.stand!.bank.count - stellen.filter { $0.vonBank != nil }.count + kaeufe.filter { $0.sterne == 1 && !$0.aufsFeld }.count
-        return zinsen || besetzt >= bankVoll ? [ZugVerkauf(unit: t.info(uebrig[0].unit!), platz: uebrig[0].platz)] : []
+        func weg(_ b: BankFigur) -> ZugVerkauf { ZugVerkauf(unit: t.info(b.unit!), platz: b.platz, gold: preis(t.kosten(b.unit!), b.sterne)) }
+        func sortiert(_ l: [BankFigur]) -> [BankFigur] {
+            stabil(l) { a, b in
+                let x = t.staerke(a.unit!, a.sterne), y = t.staerke(b.unit!, b.sterne)
+                return x != y ? x < y : a.platz < b.platz
+            }
+        }
+        func bis(_ wahl: [BankFigur], _ ziel: Int) -> [ZugVerkauf]? {
+            let preise = wahl.map(weg)
+            var bestes: (wahl: [ZugVerkauf], summe: Int)?
+            for m in 1..<(1 << min(preise.count, 9)) {
+                let l = preise.enumerated().filter { m >> $0.offset & 1 == 1 }.map(\.element)
+                let summe = l.reduce(0) { $0 + $1.gold }
+                guard l.count <= 3, summe >= ziel else { continue }
+                if bestes.map({ l.count < $0.wahl.count || l.count == $0.wahl.count && summe < $0.summe }) ?? true { bestes = (l, summe) }
+            }
+            return bestes?.wahl
+        }
+        let lose = bank.filter { !gebraucht($0) }
+        let uebrig = sortiert(lose.filter { !paar($0) })
+        if stage >= 4 || stage == 3 && (q.rat.zug == .rollen || q.rat.zug == .levelRollen || q.rat.zug == .level) { return uebrig.map(weg) }
+        let fehlt = gold >= 0 && gold < 50 ? 10 - gold % 10 : 0
+        if fehlt > 0 {
+            if !uebrig.isEmpty, let reicht = bis(uebrig, fehlt) { return reicht }
+            let einzel = sortiert(lose.filter { $0.sterne == 1 })
+            if fehlt <= paarluecke && !einzel.isEmpty, let mitPaar = bis(einzel, fehlt) { return mitPaar }
+        }
+        let besetzt = q.stand.map { s in s.bank.count - stellen.filter { $0.vonBank != nil }.count + kaeufe.filter { $0.sterne == 1 && !$0.aufsFeld }.count } ?? 0
+        return besetzt >= bankVoll && !uebrig.isEmpty ? [weg(uebrig[0])] : []
     }
 
     private static func bau(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ stellen: [ZugStellen]) -> ZugBau? {
         func mit(_ item: ItemInfo, _ teile: [String], _ unit: UnitInfo) -> ZugBau {
             let feld = brett.first { $0.unit == unit.bild && $0.row >= 0 }
             let neu = stellen.first { $0.unit.bild == unit.bild }
-            return ZugBau(item: item, teile: teile, traeger: unit, row: feld?.row ?? neu?.row, col: feld?.col ?? neu?.col)
+            return ZugBau(item: item, teile: teile, traeger: unit, row: neu?.row ?? feld?.row, col: neu?.col ?? feld?.col)
         }
+        var plan: ZugBau?
         if let s = q.naechstes, s.status.jetzt {
             let teile: [String] = if case .bauen(let a, let b) = s.status { [a, b] } else { [] }
-            let plan = mit(s.item, teile, s.unit)
-            if q.stand == nil || plan.row != nil { return plan }
+            plan = mit(s.item, teile, s.unit)
         }
-        guard let (item, teile, unit) = notbau(q, t, brett) else { return nil }
-        return mit(ItemInfo(name: ItemBuch.name(item), bild: item), teile, t.info(unit))
+        if q.stand == nil { return plan }
+        if plan?.row == nil { plan = nil }
+        if let p = plan, p.teile.isEmpty, ItemBuch.rezept(ItemBuch.nach[p.item.bild]?.zaehltAls ?? p.item.bild)?.count != 2 { return p }
+        return besterbau(q, t, brett).map { mit(ItemInfo(name: ItemBuch.name($0.item), bild: $0.item), $0.teile, t.info($0.unit)) }
     }
 
-    private static func notbau(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur]) -> (String, [String], String)? {
-        func teil(_ i: String) -> Bool { ItemBuch.nach[i]?.art == .komponente }
-        let teile = q.lager.filter(teil)
-        if teile.count < notbauteile || q.stand == nil { return nil }
-        let traeger = brett.filter { f in f.unit != nil && f.row >= 0 && f.items.filter { !teil($0) }.count < 3 && f.items.allSatisfy { !teil($0) } }
-        var bestes: (String, [String], String)?
-        var hoch = 0.0
-        for item in ItemBuch.alle.filter({ $0.aus?.count == 2 }).map(\.bild) {
-            let rezept = ItemBuch.rezept(item)!
-            if !teile.enthaelt(rezept) { continue }
-            for f in traeger {
-                if f.items.contains(item) { continue }
-                let u = f.unit!
-                var wert = t.itemwert(item, u) * (1 + 0.25 * Double(f.items.count)) * t.staerke(u, f.sterne).squareRoot()
-                wert *= t.ende.contains(u) ? 1.3 : 1
-                if wert > hoch { (bestes, hoch) = ((item, rezept, u), wert) }
+    private static func besterbau(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur]) -> (item: String, teile: [String], unit: String)? {
+        func komponente(_ i: String) -> Bool { ItemBuch.nach[i]?.art == .komponente }
+        func stamm(_ i: String) -> String { ItemBuch.nach[i]?.zaehltAls ?? i }
+        let lehre = Zuglehre.buch
+        let teile = q.lager.filter(komponente)
+        let senkung = Set(Senkung.passend(q.comp))
+        let heilstopp = brett.contains { $0.items.contains(where: Antiheal.ist) }
+        let senkt = q.runde.stage < 3 || brett.contains { $0.items.contains { senkung.contains(stamm($0)) } }
+        let traeger = brett.filter { f in f.unit != nil && f.row >= 0 && f.items.filter { !komponente($0) }.count < 3 && f.items.allSatisfy { !komponente($0) } }
+        func wert(_ f: LeserFigur, _ item: String, _ bauen: Bool) -> Double? {
+            let u = f.unit!
+            if f.items.contains(where: { stamm($0) == item }) || bauen && heilstopp && Antiheal.ist(item) { return nil }
+            guard let w = lehre.item(u, item) else { return nil }
+            let g = lehre.gewicht
+            let satz = q.comp.items.filter { $0.unit.bild == u }.map { $0.items.map(\.bild) }
+            var x = w + (f.items.count == 0 ? 0 : f.items.count == 1 ? g.eins : g.zwei)
+            x += g.kosten * Double(t.kosten(u))
+            x += g.stern * Double(max(1, f.sterne) - 1)
+            x += satz.contains { $0.contains(item) } ? g.satz : 0
+            x += satz.isEmpty ? 0 : g.satzunit
+            x += t.ende.contains(u) ? g.ende : 0
+            x += !senkt && senkung.contains(item) ? senkungswert : 0
+            x -= ItemSperre.erlaubt(u, item, q.comp) ? 0 : fremditem
+            return x
+        }
+        func bestes(_ wahl: [(item: String, teile: [String])], _ bauen: Bool) -> (zug: (item: String, teile: [String], unit: String), wert: Double)? {
+            var aus: (zug: (item: String, teile: [String], unit: String), wert: Double)?
+            for w in wahl {
+                for f in traeger {
+                    guard let x = wert(f, stamm(w.item), bauen) else { continue }
+                    let u = f.unit!
+                    if let a = aus, !(x > a.wert || x == a.wert && (w.item, u) < (a.zug.item, a.zug.unit)) { continue }
+                    aus = ((w.item, w.teile, u), x)
+                }
             }
+            return aus
         }
-        return bestes
+        var gesehen = Set<String>()
+        let fertige = q.lager.filter { !komponente($0) && ItemBuch.rezept(stamm($0))?.count == 2 && gesehen.insert($0).inserted }
+        if let fertig = bestes(fertige.map { ($0, []) }, false) { return fertig.zug }
+        if teile.count < 2 { return nil }
+        let baubar: [(item: String, teile: [String])] = ItemBuch.alle.compactMap { e in e.aus.flatMap { $0.count == 2 && teile.enthaelt($0) ? (e.bild, $0) : nil } }
+        guard let bau = bestes(baubar, true), teile.count >= notbauteile || q.runde.stage >= 4 || bau.wert >= baureif else { return nil }
+        return bau.zug
     }
 
-    private static func goldzug(_ q: ZugFrage, _ t: Tisch, _ gold: Int) -> ZugGold {
+    private static func goldzug(_ q: ZugFrage, _ t: Tisch, _ gold: Int, _ danach: Int) -> ZugGold {
         let r = q.rat
         let bis = !r.ziel.unit.isEmpty && r.ziel.habe < r.ziel.will && t.echt(r.ziel.unit) ? t.info(r.ziel.unit) : nil
         let sterne = bis == nil ? 0 : BrettPlaner.sterne(r.ziel.will)
@@ -336,7 +414,7 @@ enum ZugPlaner {
         case .levelRollen: return ZugGold(art: .levelRollen, zahl: r.boden, level: r.ziellevel, bis: bis, bisSterne: sterne)
         case .rollen: return ZugGold(art: .rollen, zahl: r.boden, bis: bis, bisSterne: sterne)
         case .xpTeil where r.teil > 0: return ZugGold(art: .xp, zahl: r.teil)
-        default: return ZugGold(art: .sparen, zahl: EngineRat.sparziel(r, rest: max(0, gold)))
+        default: return ZugGold(art: .sparen, zahl: danach / 10 > gold / 10 && gold < 50 ? min(50, danach / 10 * 10) : EngineRat.sparziel(r, rest: danach), dann: r.fahrplan)
         }
     }
 
@@ -344,24 +422,19 @@ enum ZugPlaner {
         aktion == "Rollen" ? .rollen : aktion == "Leveln" ? .level : .sparen
     }
 
-    private static func weg(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ bank: [BankFigur], _ ansage: ZugGold) -> GoldenerWeg {
-        var da: [String: Int] = [:]
-        for (u, s) in brett.map({ ($0.unit, $0.sterne) }) + bank.map({ ($0.unit, $0.sterne) }) {
-            if let u { da[u] = max(da[u] ?? 0, s) }
-        }
-        if q.stand == nil { for (u, n) in q.stueck where n > 0 && da[u] == nil { da[u] = BrettPlaner.sterne(n) } }
+    private static func weg(_ comp: Comp, _ compIndex: Int, _ phaseIndex: Int, _ da: [String: Int], _ offen: Bool, _ ansage: ZugGold) -> GoldenerWeg {
         var schritte: [WegSchritt] = []
         var vorher = Set<String>()
-        let jetzt = min(max(q.phaseIndex, 0), max(0, q.comp.phasen.count - 1))
-        for i in q.comp.phasen.indices {
-            let layout = q.comp.aktuelleAufstellung(phaseIndex: i)
+        let jetzt = min(max(phaseIndex, 0), max(0, comp.phasen.count - 1))
+        for i in comp.phasen.indices {
+            let layout = comp.aktuelleAufstellung(phaseIndex: i)
             let neu = i == jetzt ? layout : layout.filter { !vorher.contains($0.bild) }
             let units = neu.map { h in WegUnit(unit: UnitInfo(name: h.name, bild: h.bild, kosten: h.kosten), sterne: h.sterne ?? 1, da: da[h.bild] != nil) }
-            schritte.append(WegSchritt(runde: q.comp.phasen[i].ab, level: i == jetzt ? ansage.level ?? layout.count : layout.count,
-                                       art: i == jetzt ? ansage.art : art(q.comp.phasen[i].aktion), units: units, stand: i < jetzt ? .fertig : i == jetzt ? .jetzt : .kommt))
+            schritte.append(WegSchritt(runde: comp.phasen[i].ab, level: i == jetzt ? ansage.level ?? layout.count : layout.count,
+                                       art: i == jetzt ? ansage.art : art(comp.phasen[i].aktion), units: units, stand: i < jetzt ? .fertig : i == jetzt ? .jetzt : .kommt))
             vorher.formUnion(layout.map(\.bild))
         }
-        return GoldenerWeg(compIndex: q.compIndex, comp: q.comp.name, carry: q.comp.items.first?.unit, schritte: schritte,
-                           da: q.comp.board.filter { da[$0.bild] != nil }.count, von: q.comp.board.count, offen: q.rat.offen)
+        return GoldenerWeg(compIndex: compIndex, comp: comp.name, carry: comp.items.first?.unit, schritte: schritte,
+                           da: comp.board.filter { da[$0.bild] != nil }.count, von: comp.board.count, offen: offen)
     }
 }
