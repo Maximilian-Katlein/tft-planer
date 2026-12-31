@@ -135,7 +135,7 @@ public static class ListenLeser
         return stuecke;
     }
 
-    public static List<ListenZeile> Zeilen(ItemLeser.Pixel px, Lage lage, IReadOnlyList<OcrStueck> worte)
+    public static List<ListenZeile> Zeilen(ItemLeser.Pixel px, Lage lage, IReadOnlyList<OcrStueck> worte, ZahlenLeser? zahlen = null)
     {
         var liste = new List<ListenZeile>(8);
         for (int k = 0; k < 8; k++)
@@ -145,7 +145,11 @@ public static class ListenLeser
             var name = string.Join(" ", hier.Where(w => w.Links < 1812 && w.Text.Any(char.IsLetter)).Select(w => w.Text));
             var ende = hier.Where(w => w.Rechts > 1822).Select(w => Zahl(w.Text)).LastOrDefault(z => z is not null);
             name = Endzahl.Replace(name, "", 1).Trim();
-            liste.Add(new ListenZeile(name, ende is <= 100 ? ende : null, k != lage.Eigen && Zeile(px, lage.Mitte(k)).Marke, k == lage.Eigen));
+            bool eigen = k == lage.Eigen;
+            int mitte = lage.Mitte(k);
+            int? hp = zahlen?.Hp(px, mitte, eigen) ?? (ende is <= 100 ? ende : null);
+            int? level = zahlen?.Level(px, mitte, eigen) is int l && Math.Abs(l) is >= 1 and <= 10 ? Math.Abs(l) : null;
+            liste.Add(new ListenZeile(name, hp, !eigen && Zeile(px, mitte).Marke, eigen, level, zahlen is null ? null : ZahlenLeser.Sieg(px, mitte, eigen)));
         }
         return liste;
     }

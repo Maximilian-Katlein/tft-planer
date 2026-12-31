@@ -41,7 +41,7 @@ public static class Anweisung
 {
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private const string Wagen = "\uE7BF", Rollen = "\uE72C", Hoch = "\uE74A", Halt = "\uE769", Wechsel = "\uE8AB", Auge = "\uE890", Lupe = "\uE721", Schloss = "\uE785", Uhr = "\uE916", Minus = "\uE738",
-        Zu = "\uE72E", Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2";
+        Zu = "\uE72E", Blitz = "\uE945", Geld = "\uE8C7", Blick = "\uE7B3", Achtung = "\uE7BA", Stern = "\uE734", Bauen = "\uE90F", Brett = "\uF0E2", Diagramm = "\uE9D2";
 
     private static string Symbol(LiveAktion a) => a switch
     {
@@ -365,6 +365,13 @@ public static class Anweisung
                 DockPanel.SetDock(p, Dock.Right);
                 zeile.Children.Add(p);
             }
+            if (state.Gewinnchance is { } chance)
+            {
+                var kurz = PrognoseAnsicht.Kurz(chance, state.Kampfchance, lang, f, stil);
+                kurz.Margin = new Thickness(8 * f, 0, 4 * f, 0);
+                DockPanel.SetDock(kurz, Dock.Right);
+                zeile.Children.Add(kurz);
+            }
             foreach (var u in kaeufe.Take(2))
             {
                 var p = Kachel.Portraet(state, u, 28 * f);
@@ -454,6 +461,8 @@ public static class Anweisung
             Dazu(tb, 5);
         }
 
+        if (state.Gewinnchance is { } prognose)
+            Dazu(Punkt(Diagramm, PrognoseTexte.Titel(lang), stil.Blau, PrognoseAnsicht.Abschnitt(prognose, state.Kampfchance, lang, f, stil)));
         if (pivot) Dazu((FrameworkElement)PivotTafel(false));
         if (rivalen is not null)
         {

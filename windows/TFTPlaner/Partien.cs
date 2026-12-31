@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace TFTPlaner;
@@ -28,6 +29,8 @@ public sealed record Partie
     public List<Aufnahme> Aufnahmen { get; init; } = [];
     public string? Endbild { get; init; }
     public List<string> Coaches { get; init; } = [];
+    [JsonPropertyName("prognose"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PrognosePunkt>? Prognose { get; init; }
 
     public Runde Stand() => new(Stage, Round);
     public bool Zaehlt() => Stage >= 2;
@@ -180,6 +183,31 @@ public sealed class PartienSpeicher
         var bild = jpg() is { } d && Schreibe(d, name) ? name : p.Endbild;
         _entwurf = p with { Platz = platz, Ende = zeit ?? DateTime.Now, Endbild = bild };
         Beenden();
+    }
+
+    public void MerkePrognose(PrognosePunkt? punkt, Func<Runde, bool?>? ergebnis = null)
+    {
+        if (_entwurf is not { } p) return;
+        var alle = p.Prognose?.Where(x => x?.Runde is not null).ToList() ?? [];
+        bool neu = false;
+        if (punkt is not null && Runde.Parse(punkt.Runde) is { } r && StellungRegeln.Abstand(r, p.Stand()) <= 2 && StellungRegeln.Abstand(p.Stand(), r) <= 2)
+        {
+            int i = alle.FindIndex(x => x.Runde == punkt.Runde);
+            var zusammen = i < 0 ? punkt : alle[i].Mit(punkt);
+            neu = i < 0 || zusammen != alle[i];
+            if (i < 0) alle.Add(zusammen);
+            else alle[i] = zusammen;
+        }
+        if (ergebnis is not null)
+            for (int i = 0; i < alle.Count; i++)
+                if (Runde.Parse(alle[i].Runde) is { } wann && ergebnis(wann) is bool gewonnen && alle[i].Gewonnen != gewonnen)
+                {
+                    alle[i] = alle[i] with { Gewonnen = gewonnen };
+                    neu = true;
+                }
+        if (!neu) return;
+        _entwurf = p with { Prognose = alle };
+        Uebernehmen();
     }
 
     public void Beenden()

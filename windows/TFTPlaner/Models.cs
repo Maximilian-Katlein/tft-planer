@@ -1131,6 +1131,7 @@ public sealed class AppSettings
     public bool BoardAktiv { get; set; } = false;
     public bool StellungAktiv { get; set; } = false;
     public bool GegnerMerken { get; set; } = true;
+    public bool Gewinnchancen { get; set; } = true;
     public string Anbieter { get; set; } = "claude";
     public string Modell { get; set; } = "sonnet";
     public string Sprache { get; set; } = "de";

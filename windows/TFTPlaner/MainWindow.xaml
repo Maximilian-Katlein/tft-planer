@@ -22,6 +22,7 @@
             <StackPanel x:Name="TaschenPanel" Margin="0,24,0,0"/>
         </Border>
         <ContentControl x:Name="PartienHost" Grid.Column="1" Visibility="Collapsed"/>
+        <ContentControl x:Name="ChancenHost" Grid.Column="1" Visibility="Collapsed"/>
         <ContentControl x:Name="AnalyseHost" Grid.Column="1" Visibility="Collapsed"/>
 
         <Grid x:Name="CompsSeite" Grid.Column="1">
@@ -128,12 +129,18 @@
                     <ColumnDefinition/>
                     <ColumnDefinition Width="20"/>
                     <ColumnDefinition/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <CheckBox x:Name="MerkenCheckBox" Click="MerkenCheckBox_Click"/>
                     <TextBlock x:Name="MerkenHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
+                    <CheckBox x:Name="ChancenCheckBox" Click="ChancenCheckBox_Click"/>
+                    <TextBlock x:Name="ChancenHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
                     <CheckBox x:Name="StellungCheckBox" Click="StellungCheckBox_Click"/>
                     <TextBlock x:Name="StellungHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 </StackPanel>

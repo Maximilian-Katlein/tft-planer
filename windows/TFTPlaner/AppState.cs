@@ -7,7 +7,7 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
-public enum Seite { Comps, Partien, Analyse }
+public enum Seite { Comps, Partien, Chancen, Analyse }
 
 public sealed partial class AppState : INotifyPropertyChanged
 {
@@ -1488,6 +1488,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         Runde = r;
         _stellung?.NeueRunde(r);
         ZeigeStellung();
+        PrognoseNeueRunde(r);
         Rekorder.NeueRunde(r, Comp);
         int idx = Comp.IndexForRound(r);
         if (!VonHand) PhaseIndex = idx;

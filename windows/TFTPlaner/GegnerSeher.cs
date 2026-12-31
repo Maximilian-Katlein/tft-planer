@@ -180,7 +180,7 @@ public sealed class FigurenNetz : IDisposable
 
 public delegate IReadOnlyList<IReadOnlyList<Wort>> Texterkennung(Pixelbild ausschnitt);
 
-public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<string> unitnamen, Texterkennung erkenne) : IGegnerLeser
+public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null) : IGegnerLeser
 {
     private const int Breite = 1920, Hoehe = 1080, NahAmFeld = 20;
 
@@ -188,9 +188,9 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
 
     private readonly HashSet<string> _unitnamen = unitnamen.Select(Namensabgleich.Kurz).ToHashSet();
 
-    public static GegnerSeher? Lade(string ordner, Func<ItemLeser> items, IEnumerable<string> unitnamen, Texterkennung erkenne)
+    public static GegnerSeher? Lade(string ordner, Func<ItemLeser> items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null)
     {
-        try { return new GegnerSeher(new FigurenNetz(ordner), items(), unitnamen, erkenne); }
+        try { return new GegnerSeher(new FigurenNetz(ordner), items(), unitnamen, erkenne, zahlen); }
         catch (Exception) { return null; }
     }
 
@@ -260,6 +260,8 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
 
     public string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste) => MitPixeln(bild, inhalt, (klar, _) => Gegnername(klar, liste));
 
+    public IReadOnlyList<ListenZeile>? Liste(Pixelbild bild, NormRect inhalt) => MitPixeln(bild, inhalt, (klar, px) => Spielerliste(klar, px) is { Count: > 0 } l ? l : null);
+
     private List<(bool Rot, LeserFigur Figur)>? Erkenne(ItemLeser.Pixel px, IEnumerable<GegnerFigur> alle)
     {
         var felder = new Dictionary<(bool, int, int), GegnerFigur>();
@@ -296,7 +298,7 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
     private List<ListenZeile> Spielerliste(Pixelbild klar, ItemLeser.Pixel px)
     {
         if (ListenLeser.Finde(px) is not { } lage) return [];
-        return ListenLeser.Zeilen(px, lage, Lese(klar, ListenLeser.Liste))
+        return ListenLeser.Zeilen(px, lage, Lese(klar, ListenLeser.Liste), zahlen)
             .Select(z => _unitnamen.Contains(Namensabgleich.Kurz(z.Name)) ? z with { Name = "" } : z).ToList();
     }
 
