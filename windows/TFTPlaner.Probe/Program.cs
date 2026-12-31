@@ -535,6 +535,14 @@ public static partial class Program
                             if (bild is not null) da++;
                     return (da, leser.Ausfaelle);
                 });
+                var danach = await Task.Run(() =>
+                {
+                    using var leser = new FilmLeser(video);
+                    var uhr = System.Diagnostics.Stopwatch.StartNew();
+                    for (int i = 0; i < 40; i++) leser.Bild(f.Dauer + 30 + i * 20)?.Dispose();
+                    return (Sekunden: uhr.Elapsed.TotalSeconds, Versuche: leser.Ausfaelle.Count);
+                });
+                Soll(danach.Versuche <= 1 && danach.Sekunden < 10, $"Stellen nach dem Ende kosten kaum Zeit: {danach.Sekunden:0.0} s für 40, zweiter Versuch {danach.Versuche}");
                 Soll(geholt == 24, $"Jede Stelle im Video liefert ein Bild: {geholt} von 24, zweiter Versuch {nochmal.Count}{string.Concat(nochmal.Select(z => " | " + z))}");
                 Soll(f.Bilder.Count == 3 && f.Bilder.All(b => !ScreenService.IsBlack(b)), $"Bilder aus dem Video sind nicht schwarz: {f.Bilder.Count}");
                 if (f.Bilder.Count > 0)

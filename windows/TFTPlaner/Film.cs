@@ -29,6 +29,7 @@ public sealed class FilmLeser : IDisposable
     private int _breite, _hoehe;
     private bool _vonUnten;
     private string _grund = "";
+    private double _leerAb = double.MaxValue;
     private readonly List<string> _ausfaelle = [];
 
     public FilmLeser(string pfad)
@@ -111,9 +112,12 @@ public sealed class FilmLeser : IDisposable
     public SKBitmap? Bild(double sekunde)
     {
         if (Hole(sekunde) is { } bild) return bild;
+        if (sekunde >= _leerAb) return null;
         _ausfaelle.Add($"{sekunde:0.00} s:{_grund}");
         OeffneNeu();
-        return Hole(sekunde) ?? Hole(sekunde - 1);
+        var nochmal = Hole(sekunde) ?? Hole(sekunde - 1);
+        if (nochmal is null) _leerAb = sekunde;
+        return nochmal;
     }
 
     private SKBitmap? Hole(double sekunde)
