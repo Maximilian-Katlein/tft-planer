@@ -16,16 +16,17 @@ public static class WegKarte
 
     public static FrameworkElement Karte(AppState state, GoldenerWeg weg, double f, OverlayStil stil, bool senkrecht, IReadOnlyList<EngineRichtung>? richtungen = null)
     {
-        var bau = new Bau(state, weg, f, stil, senkrecht);
+        var wege = richtungen ?? state.Rat?.Rechnung?.Richtungen ?? [];
+        var bau = new Bau(state, weg, f, stil, senkrecht, wege.FirstOrDefault(r => r.Index == weg.CompIndex));
         var karte = new StackPanel { Margin = new Thickness(14 * f, 12 * f, 14 * f, 14 * f), Tag = Marke };
         karte.Children.Add(bau.Kopf());
         karte.Children.Add(senkrecht ? bau.Untereinander() : bau.Nebeneinander());
-        if ((richtungen ?? state.Rat?.Rechnung?.Richtungen ?? []) is { Count: > 1 } andere) karte.Children.Add(bau.Andere(andere));
+        if (wege.Where(r => r.Index != weg.CompIndex).Take(2).ToList() is { Count: > 0 } andere) karte.Children.Add(bau.Andere(andere));
         Typography.SetNumeralAlignment(karte, FontNumeralAlignment.Tabular);
         return karte;
     }
 
-    private sealed class Bau(AppState state, GoldenerWeg weg, double f, OverlayStil stil, bool senkrecht)
+    private sealed class Bau(AppState state, GoldenerWeg weg, double f, OverlayStil stil, bool senkrecht, EngineRichtung? eigene)
     {
         private readonly AppLanguage _lang = state.Language;
         private readonly int _jetzt = ZugTexte.Jetzt(weg.Schritte);
@@ -39,7 +40,12 @@ public static class WegKarte
             var kopf = new DockPanel { Margin = new Thickness(0, 0, 0, 10 * f), Effect = stil.Schatten };
             if (weg.Carry is { } carry)
             {
-                var bild = ZugStil.Portraet(state, carry, 44 * f, 8 * f);
+                FrameworkElement bild = ZugStil.Portraet(state, carry, 44 * f, 8 * f);
+                if (eigene is not null)
+                    bild = Waehler(new Border
+                    {
+                        BorderBrush = eigene.Fest ? ZugFarben.Gelb : Brushes.Transparent, BorderThickness = new Thickness(3 * f), CornerRadius = new CornerRadius(11 * f), Child = bild
+                    }, eigene, ZugTexte.Festlegen(eigene.Fest, _lang));
                 bild.Margin = new Thickness(0, 0, 10 * f, 0);
                 DockPanel.SetDock(bild, Dock.Left);
                 kopf.Children.Add(bild);
@@ -55,30 +61,31 @@ public static class WegKarte
             return kopf;
         }
 
+        private System.Windows.Controls.Button Waehler(FrameworkElement inhalt, EngineRichtung r, string tipp)
+        {
+            var knopf = Kachel.Knopf(inhalt, Brushes.Transparent, 6, () => state.WaehleRichtung(r.Index));
+            knopf.ToolTip = tipp;
+            System.Windows.Automation.AutomationProperties.SetName(knopf, r.Name);
+            return knopf;
+        }
+
         public FrameworkElement Andere(IReadOnlyList<EngineRichtung> richtungen)
         {
-            var reihe = new WrapPanel { Margin = new Thickness(0, 10 * f, 0, 0), Effect = stil.Schatten };
+            var reihe = new WrapPanel { Margin = new Thickness(0, 8 * f, 0, 0), Effect = stil.Schatten };
             var wort = Wort(ZugTexte.Andere(_lang), 14, Hauptfarbe, FontWeights.SemiBold);
-            wort.Margin = new Thickness(0, 0, 10 * f, 0);
+            wort.Margin = new Thickness(0, 4 * f, 12 * f, 0);
             reihe.Children.Add(wort);
-            foreach (var r in richtungen.Where(r => r.Carry is not null).Take(3))
+            foreach (var r in richtungen)
             {
                 var inhalt = new StackPanel { Orientation = Orientation.Horizontal };
-                inhalt.Children.Add(new Border
-                {
-                    BorderBrush = r.Fest ? ZugFarben.Gelb : Brushes.Transparent, BorderThickness = new Thickness(3 * f), CornerRadius = new CornerRadius(9 * f),
-                    Child = ZugStil.Portraet(state, r.Carry!, 30 * f, 6 * f)
-                });
-                if (r.Anteil >= .1)
-                {
-                    var anteil = Wort(PrognoseTexte.Prozent(r.Anteil, _lang), 14, Hauptfarbe, FontWeights.ExtraBold);
-                    anteil.Margin = new Thickness(5 * f, 0, 0, 0);
-                    inhalt.Children.Add(anteil);
-                }
-                var knopf = Kachel.Knopf(inhalt, Brushes.Transparent, 6, () => state.WaehleRichtung(r.Index));
-                knopf.Margin = new Thickness(0, 0, 14 * f, 0);
-                knopf.ToolTip = r.Name;
-                System.Windows.Automation.AutomationProperties.SetName(knopf, r.Name);
+                if (r.Carry is { } carry) inhalt.Children.Add(ZugStil.Portraet(state, carry, 28 * f, 6 * f));
+                var name = Wort(r.Anteil >= .1 ? $"{r.Name}  {PrognoseTexte.Prozent(r.Anteil, _lang)}" : r.Name, 14, Hauptfarbe, FontWeights.Bold);
+                name.Margin = new Thickness(6 * f, 0, 0, 0);
+                name.MaxWidth = 220 * f;
+                name.TextTrimming = TextTrimming.CharacterEllipsis;
+                inhalt.Children.Add(name);
+                var knopf = Waehler(inhalt, r, ZugTexte.Festlegen(false, _lang));
+                knopf.Margin = new Thickness(0, 4 * f, 16 * f, 0);
                 reihe.Children.Add(knopf);
             }
             return reihe;

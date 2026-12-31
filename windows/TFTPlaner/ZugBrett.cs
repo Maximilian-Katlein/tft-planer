@@ -14,7 +14,7 @@ namespace TFTPlaner;
 public static class ZugBrett
 {
     public const string Marke = "zugbrett";
-    private const double Kartenlinks = 476, Kartenschritt = 201, Kartenoben = 922, Kartenbreite = 206, Kartenhoehe = 155, Goldlinks = 1122, Goldoben = 874, Goldbreite = 162;
+    private const double Kartenlinks = 476, Kartenschritt = 201, Kartenoben = 922, Kartenbreite = 206, Kartenhoehe = 155, Goldlinks = 1138, Goldoben = 874, Goldbreite = 150;
 
     public static void Zeichne(Canvas flaeche, AppState state, Zugplan plan, BoardTrapez trapez, NormRect inhalt, Size size)
     {

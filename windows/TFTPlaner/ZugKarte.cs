@@ -108,6 +108,8 @@ public static class ZugTexte
 
     public static string Andere(AppLanguage lang) => T("Andere Wege", "Other paths", lang);
 
+    public static string Festlegen(bool fest, AppLanguage lang) => fest ? T("Klick löst", "Click to release", lang) : T("Klick legt fest", "Click to lock", lang);
+
     public static string Wegkopf(GoldenerWeg weg, AppLanguage lang) => weg.Offen ? T("Erst stärkstes Board", "Strongest board first", lang) : weg.Comp;
 
     public static string Wegart(GoldArt art, AppLanguage lang) => art switch
