@@ -26,9 +26,9 @@ public sealed class ZugPlanerTests
     private static BankFigur B(string unit, int platz, int sterne = 1) => new(unit, sterne, [], platz, .9);
     private static VerlaufKarte K(string unit, int platz, bool spaeter = false) => new(platz, unit, 1, "", spaeter);
 
-    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null) => ZugPlaner.Baue(new ZugFrage(rat,
+    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null, ItemLage? lager = null) => ZugPlaner.Baue(new ZugFrage(rat,
         new EngineLage(level, 0, gold, 80, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, Runde.Parse(runde)!, [], stand is null ? null : Bestand.Kopien(stand)),
-        Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], null, items), Store);
+        Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], lager, items), Store);
 
     private static EigenerStand Stand(LeserFigur[] brett, BankFigur[] bank, string runde = "3-2") => new(Runde.Parse(runde)!, brett, bank);
 
@@ -121,6 +121,34 @@ public sealed class ZugPlanerTests
         Assert.Equal(Comp.Phasen.Count, weg.Schritte.Count);
         Assert.Single(weg.Schritte, s => s.Stand == WegStand.Jetzt);
         Assert.True(weg.Schritte.Zip(weg.Schritte.Skip(1)).All(p => p.First.Stand <= p.Second.Stand));
+    }
+
+    [Fact]
+    public void ThreeLooseComponentsBecomeAnItemOnAUnitOnTheBoard()
+    {
+        string[] teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt"];
+        var stand = Stand([F(Plan1, 0, 3), F(Fremd[0], 3, 2)], []);
+        var bau = Baue(Rat("SPAREN"), stand, 2, 20, lager: new ItemLage([], teile)).Bau!;
+        Assert.Equal(2, bau.Teile.Count);
+        Assert.All(bau.Teile, t => Assert.Contains(t, teile));
+        Assert.Contains((bau.Row, bau.Col), new (int?, int?)[] { (0, 3), (3, 2) });
+        Assert.Null(Baue(Rat("SPAREN"), stand, 2, 20, lager: new ItemLage([], teile[..2])).Bau);
+    }
+
+    [Fact]
+    public void TheGameSignForAFullBoardBeatsTheCount()
+    {
+        var brett = new[] { F(Plan1, 0, 3), F(Fremd[0], 0, 2) };
+        Assert.Empty(Baue(Rat("SPAREN"), Stand(brett, [B(Plan2, 4)]) with { Frei = false }, 3, 20).Stellen);
+        Assert.Single(Baue(Rat("SPAREN"), Stand(brett, [B(Plan2, 4)]) with { Frei = true }, 2, 20).Stellen);
+    }
+
+    [Fact]
+    public void BuyOrdersNeverCostMoreThanTheGoldAtHand()
+    {
+        var karten = new[] { K(Plan1, 0), K(Plan2, 1), K(Plan3, 2), K(Fremd[0], 3) };
+        for (int gold = 0; gold < 14; gold++)
+            Assert.True(Baue(Rat("SPAREN", karten), null, 5, gold).Kaeufe.Sum(k => k.Unit.Kosten * k.Plaetze.Count) <= gold);
     }
 
     private static GegnerBild Bild(LeserFigur[] brett, BankFigur[] bank, bool ruhig = true, GegnerPhase phase = GegnerPhase.Planung) => new(phase, brett, [], []) { Bank = bank, Ruhig = ruhig };

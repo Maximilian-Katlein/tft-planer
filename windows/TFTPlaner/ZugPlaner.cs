@@ -5,7 +5,7 @@ public sealed record ZugFrage(VerlaufRat Rat, EngineLage Lage, Comp Comp, int Co
 public static class ZugPlaner
 {
     public const double Tauschfaktor = 2.2;
-    public const int BankVoll = 8;
+    public const int BankVoll = 8, Notbauteile = 3;
     private const double WKosten = .5, WZweiStern = 2.28, WKostenZweiStern = -.88, WZiel = .46, WEnde = .95, WCarry = .34, WTraits = 1.23, WTiefe = .89, WTank = .68, WSchaden = 1.13;
 
     private sealed record Kandidat(string Unit, int Sterne, int? Bank, bool Shop);
@@ -23,6 +23,14 @@ public static class ZugPlaner
         public bool Vorn(string b) => Rolle(b) == "tank" || Rolle(b).StartsWith("nah", StringComparison.Ordinal);
         public bool Echt(string b) => Kosten(b) > 0 && Store.Traits.Units.ContainsKey(b);
         public UnitInfo Info(string b) => Store.UnitOderStart(b) ?? new UnitInfo(b, b, 1);
+
+        private Dictionary<(string Item, string Rolle), int>? _items;
+
+        public double Itemwert(string item, string unit)
+        {
+            _items ??= Store.Plan.Comps.SelectMany(c => c.Items).SelectMany(k => k.Items.Select(i => (i.Bild, Rolle(k.Unit.Bild)))).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+            return _items.GetValueOrDefault((item, Rolle(unit)));
+        }
 
         public double Staerke(string b, int sterne) => Gewicht(Kosten(b)) * (sterne switch { 3 => 3.2, 2 => 1.8, _ => 1 });
 
@@ -144,7 +152,7 @@ public static class ZugPlaner
     {
         var layouts = Enumerable.Range(q.PhaseIndex, Math.Max(1, q.Comp.Phasen.Count - q.PhaseIndex)).Select(q.Comp.CurrentLayout).Append(q.Comp.Aufstellung ?? []);
         var wunsch = layouts.Select(l => l.FirstOrDefault(h => h.Bild == unit)).OfType<HexPlatz>().Select(h => ((int Row, int Col)?)(h.Row, h.Col)).FirstOrDefault()
-            ?? (t.Rolle(unit) == "tank" ? (0, 3) : t.Vorn(unit) ? (0, 2) : (3, Carryspalte(q)));
+            ?? (t.Rolle(unit) == "tank" ? (0, 3) : t.Vorn(unit) ? (2, 1) : (3, Carryspalte(q)));
         double Weg((int Row, int Col) h)
         {
             double Mitte((int Row, int Col) p) => p.Col + (p.Row % 2 == 0 ? 0 : .5);
@@ -174,11 +182,37 @@ public static class ZugPlaner
 
     private static ZugBau? Bau(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<ZugStellen> stellen)
     {
-        if (q.ItemRat?.Naechstes is not { Status.Jetzt: true } s) return null;
-        var feld = brett.FirstOrDefault(f => f.Unit == s.Unit.Bild && f.Row >= 0);
-        var neu = stellen.FirstOrDefault(x => x.Unit.Bild == s.Unit.Bild);
-        if (q.Stand is not null && feld is null && neu is null) return null;
-        return new ZugBau(s.Item, s.Status.Teile ?? [], s.Unit, feld?.Row ?? neu?.Row, feld?.Col ?? neu?.Col);
+        ZugBau Mit(ItemInfo item, IReadOnlyList<string> teile, UnitInfo unit)
+        {
+            var feld = brett.FirstOrDefault(f => f.Unit == unit.Bild && f.Row >= 0);
+            var neu = stellen.FirstOrDefault(x => x.Unit.Bild == unit.Bild);
+            return new ZugBau(item, teile, unit, feld?.Row ?? neu?.Row, feld?.Col ?? neu?.Col);
+        }
+        if (q.ItemRat?.Naechstes is { Status.Jetzt: true } s && Mit(s.Item, s.Status.Teile ?? [], s.Unit) is var plan && (q.Stand is null || plan.Row is not null)) return plan;
+        return Notbau(q, t, brett) is var (item, teile, unit) ? Mit(new ItemInfo(t.Store.Items.Name(item), item), teile, t.Info(unit)) : null;
+    }
+
+    private static (string Item, IReadOnlyList<string> Teile, string Unit)? Notbau(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett)
+    {
+        var buch = t.Store.Items;
+        var teile = (q.Items?.Lager ?? []).Where(buch.IstKomponente).ToList();
+        if (teile.Count < Notbauteile || q.Stand is null) return null;
+        var traeger = brett.Where(f => f.Unit is not null && f.Row >= 0 && f.Items.Count(i => !buch.IstKomponente(i)) < 3 && f.Items.All(i => !buch.IstKomponente(i))).ToList();
+        (string, IReadOnlyList<string>, string)? bestes = null;
+        double hoch = 0;
+        foreach (var item in buch.Alle.Where(i => i.Aus is { Count: 2 }).Select(i => i.Bild))
+        {
+            var rezept = buch.Rezept(item)!;
+            var rest = teile.ToList();
+            if (!rezept.All(rest.Remove)) continue;
+            foreach (var f in traeger)
+            {
+                if (f.Items.Contains(item)) continue;
+                double wert = t.Itemwert(item, f.Unit!) * (1 + .25 * f.Items.Count) * Math.Sqrt(t.Staerke(f.Unit!, f.Sterne)) * (t.Ende.Contains(f.Unit!) ? 1.3 : 1);
+                if (wert > hoch) (bestes, hoch) = ((item, rezept, f.Unit!), wert);
+            }
+        }
+        return bestes;
     }
 
     private static ZugGold Gold(ZugFrage q, Tisch t, int gold)
