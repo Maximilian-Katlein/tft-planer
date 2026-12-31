@@ -71,7 +71,7 @@ public sealed class ZugPlanerTests
     public void AFullBoardIsLeftAloneUnlessTheSwapIsClear()
     {
         var gleich = Baue(Rat("SPAREN"), Stand([F(Fremd[0], 0, 3), F(Fremd[1], 0, 2)], [B(Fremd[2], 1)]), 2, 20);
-        Assert.Empty(gleich.Stellen);
+        Assert.DoesNotContain(gleich.Stellen, s => s.VonBank is not null || s.Statt is not null);
 
         string stark = Comp.CurrentLayout(Comp.IndexForRound(Runde.Parse("4-2")!)).MaxBy(h => h.Kosten)!.Bild;
         var klar = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3, 2), F(Fremd[0], 3, 3)], [B(stark, 5, 2)], "4-2"), 2, 20, "4-2");
@@ -84,7 +84,7 @@ public sealed class ZugPlanerTests
     {
         string stark = Comp.Board.MaxBy(h => h.Kosten)!.Bild;
         var plan = Baue(Rat("SPAREN"), Stand([F(Fremd[0], 3, 3, 1, "bf"), F(Fremd[1], 0, 3, 1, "bf")], [B(stark, 5, 2)], "4-2"), 2, 20, "4-2");
-        Assert.Empty(plan.Stellen);
+        Assert.DoesNotContain(plan.Stellen, s => s.VonBank is not null || s.Statt is not null);
     }
 
     [Fact]
@@ -115,6 +115,67 @@ public sealed class ZugPlanerTests
         var stand = Stand([F(Plan1, 0, 3), F(Fremd[0], 0, 2)], [B(Plan2, 1), B(Fremd[1], 2), B(Fremd[2], 3)], "4-2");
         var plan = Baue(Rat("SPAREN", [K(Fremd[1], 0)]), stand, 2, 50, "4-2");
         Assert.Equal((Fremd[2], (int?)3), (Assert.Single(plan.Verkaeufe).Unit.Bild, plan.Verkaeufe[0].Platz));
+    }
+
+    [Fact]
+    public void SavingSellsJustEnoughForTheNextTenAndNamesTheGold()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], [B(Fremd[0], 1), B(Fremd[1], 2), B(Fremd[2], 3), B(Fremd[3], 4)]), 1, 28);
+        Assert.Equal(2, plan.Verkaeufe.Count);
+        Assert.All(plan.Verkaeufe, v => Assert.Equal(1, v.Gold));
+        Assert.Equal(30, plan.NachVerkauf);
+        Assert.Equal((GoldArt.Sparen, 30), (plan.Gold.Art, plan.Gold.Zahl));
+        Assert.Equal("+2 Gold, dann 30", ZugTexte.Erloes(plan, AppLanguage.De));
+
+        var fern = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], [B(Fremd[0], 1), B(Fremd[1], 2)]), 1, 24);
+        Assert.Empty(fern.Verkaeufe);
+        Assert.Null(fern.NachVerkauf);
+        Assert.Equal(30, fern.Gold.Zahl);
+    }
+
+    [Fact]
+    public void ALoosePairIsSoldOnlyWhenTheNextTenIsWithinReach()
+    {
+        BankFigur[] bank = [B(Fremd[0], 1), B(Fremd[0], 2)];
+        Assert.Single(Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], bank, "2-5"), 1, 19, "2-5").Verkaeufe);
+        Assert.Empty(Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], bank, "2-5"), 1, 17, "2-5").Verkaeufe);
+    }
+
+    [Fact]
+    public void AMisplacedUnitGetsAMoveFromHexToHex()
+    {
+        var (unit, feld) = Store.Zuglehre.Felder.Select(f => (f.Key, f.Value["ohne"])).First(f => Zuglehre.Reihe(f.Item2, 3) - Zuglehre.Reihe(f.Item2, 0) > ZugPlaner.Fehlstellung);
+        var plan = Baue(Rat("SPAREN"), Stand([F(unit, 0, 3)], [], "4-2"), 1, 20, "4-2");
+        var zug = Assert.Single(plan.Stellen);
+        Assert.Equal((unit, (0, 3)), (zug.Unit.Bild, zug.VonFeld));
+        Assert.True(Zuglehre.Reihe(feld, zug.Row) > Zuglehre.Reihe(feld, 0));
+
+        Assert.Empty(Baue(Rat("SPAREN"), Stand([F(unit, zug.Row, zug.Col)], [], "4-2"), 1, 20, "4-2").Stellen);
+        Assert.Empty(Baue(Rat("SPAREN"), Stand([F(unit, 0, 3)], [], "2-2"), 1, 20, "2-2").Stellen);
+    }
+
+    [Fact]
+    public void AFinishedItemOnTheBenchIsEquippedBeforeAnythingIsBuilt()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], []), 1, 20, lager: new ItemLage([], ["da_warmogsarmor", "da_component_bfsword", "da_component_bfsword", "da_component_bfsword"]));
+        Assert.Equal(("da_warmogsarmor", 0, Plan1), (plan.Bau!.Item.Bild, plan.Bau.Teile.Count, plan.Bau.Traeger.Bild));
+    }
+
+    [Fact]
+    public void ASecondAntihealItemIsNeverBuilt()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3, 1, "da_redbuff"), F(Plan2, 3, 3)], [], "4-2"), 2, 20, "4-2",
+            lager: new ItemLage([], [.. Store.Items.Rezept("da_morellonomicon")!]));
+        Assert.True(plan.Bau is null || !Antiheal.Ist(plan.Bau.Item.Bild, Store.Items));
+    }
+
+    [Fact]
+    public void SavingNamesTheNextLevelOnlyWhenItIsStillAhead()
+    {
+        var gold = new ZugGold(GoldArt.Sparen, 50, Dann: (7, new Runde(3, 5)));
+        Assert.Equal("dann Level 7 bei 3-5", ZugTexte.Dann(gold, AppLanguage.De));
+        Assert.Null(ZugTexte.Dann(gold with { Dann = null }, AppLanguage.De));
+        Assert.Null(ZugTexte.Dann(gold with { Art = GoldArt.Rollen }, AppLanguage.De));
     }
 
     [Fact]

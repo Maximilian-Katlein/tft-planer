@@ -60,7 +60,8 @@ public sealed class Engine
     private readonly Dictionary<string, Zeile> _tabelle = [];
     private readonly List<int[]> _faelle = [];
     private readonly Dictionary<string, int> _goldziel = [];
-    private readonly double _wechsel, _rollschwelle;
+    private readonly double _wechsel, _rollschwelle, _levelschwelle;
+    private readonly Dictionary<string, int[]> _fahrplan = [];
 
     private static readonly Dictionary<int, double> Kostenwert = new() { [1] = 1.0, [2] = 1.3, [3] = 1.8, [4] = 2.2, [5] = 2.2, [7] = 2.2 };
     public static readonly int[] XpBedarf = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68];
@@ -148,6 +149,9 @@ public sealed class Engine
         Rueckkehr = m.GetProperty("zurueck").GetDouble();
         OffeneSchwelle = m.GetProperty("offen").GetDouble();
         _rollschwelle = m.GetProperty("rollschwelle").GetDouble();
+        _levelschwelle = m.GetProperty("levelschwelle").GetDouble();
+        foreach (var stil in m.GetProperty("fahrplan").EnumerateObject())
+            foreach (var l in stil.Value.EnumerateObject()) _fahrplan[$"{stil.Name}/{l.Name}"] = Zahlen(l.Value).Select(v => (int)v).ToArray();
     }
 
     private static List<string> Texte(JsonElement e) => e.EnumerateArray().Select(x => x.GetString()!).ToList();
@@ -465,6 +469,9 @@ public sealed class Engine
 
     private int Ziel(Comp c, string b) => c.Stil == "reroll" && b == c.Haupt && Kosten(b) <= 3 ? 9 : 3;
 
+    public (int Ueblich, int Spaetestens)? Fahrplan(string comp, int level) =>
+        _comps.TryGetValue(comp, out var c) && _fahrplan.TryGetValue($"{c.Stil}{(c.Stil == "reroll" ? Kosten(c.Haupt).ToString(CultureInfo.InvariantCulture) : "")}/{level}", out var z) ? (z[0], z[1]) : null;
+
     public EngineUrteil Urteil(EngineLage st, string? comp = null, IReadOnlyDictionary<string, double>? bonus = null, bool fest = false)
     {
         var ko = Kompass(st, bonus);
@@ -481,11 +488,11 @@ public sealed class Engine
         double px = lv < 10 && gold >= 4 ? BaumXp(t) : 0.0, pl = lv < 10 && gold >= xg ? BaumLevel(t) : 0.0, pr = gold >= 2 ? BaumRoll(t) : 0.0;
         bool spaet = stage >= 5 && hp <= 20;
         int teil = lv < 10 ? Math.Min(Math.Max(0, (gold - 50) / 4), (r + 3) / 4) : 0;
+        bool faellig = Fahrplan(plan, lv + 1) is { } f && Zeit(st.Runde) >= f.Spaetestens && gold - xg >= 20 && pl >= .2;
+        bool leveln = lv < 10 && gold >= xg && (pl >= _levelschwelle || spaet || faellig), rollen = pr >= _rollschwelle;
         string zug = lv == 10 && stage >= 5 ? gold >= 2 ? "ROLLEN" : "SPAREN"
-            : pl >= .5 && pr >= _rollschwelle && gold - xg >= 10 ? "LEVEL_ROLLEN"
-            : pr >= _rollschwelle && pr >= pl * .8 ? "ROLLEN" : pl >= .5 ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
-        if (spaet && zug == "LEVEL" && gold - xg >= 10) zug = "LEVEL_ROLLEN";
-        else if (spaet && gold >= 20 && zug is "SPAREN" or "XP_TEIL") zug = "ROLLEN";
+            : leveln && rollen && gold - xg >= 10 ? "LEVEL_ROLLEN"
+            : rollen && !(leveln && pr < pl * .8) ? "ROLLEN" : leveln ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
         string? pyke = x.Gewichte.Select(g => g.Unit).FirstOrDefault(_goldziel.ContainsKey);
         int pz = pyke is null ? 0 : _goldziel[pyke];
         bool pyke85 = pyke is not null && lv == _frei.GetValueOrDefault(pyke) && stage >= 3 && hp > 20 && st.Kopien.GetValueOrDefault(pyke) + st.Gesehen.GetValueOrDefault(pyke) == 0
@@ -519,7 +526,7 @@ public sealed class Engine
         }
         if (serie >= 3) M("siegesserie", .5 + .05 * Math.Min(serie, 6), "LEVEL", ("zahl", serie));
         if (serie <= -3) M("niederlagenserie", .5 + .05 * Math.Min(-serie, 6), "SPAREN", ("zahl", -serie));
-        if (spaet) M("letzte_chance", .9, "ROLLEN", ("hp", hp));
+        if (spaet) M("letzte_chance", .9, zug == "LEVEL" ? "LEVEL" : "ROLLEN", ("hp", hp));
         int? fig = st.Figuren;
         double summe = Summe(Geordnet(st.Brett).Select(x => x.Value));
         bool sicher = st.Brett.Count > 0 && Math.Abs(summe - (fig is int ff && ff != 0 ? ff : lv)) <= 1.5;

@@ -84,6 +84,12 @@ public static class ZugTexte
 
     public static string GoldMarke(ZugGold gold, AppLanguage lang) => Gold(gold, lang) is var (wort, zahl) && zahl is null ? wort : $"{wort} {zahl}";
 
+    public static string? Dann(ZugGold gold, AppLanguage lang) =>
+        gold.Art == GoldArt.Sparen && gold.Dann is var (level, bei) ? T($"dann Level {level} bei {bei.Text}", $"then level {level} at {bei.Text}", lang) : null;
+
+    public static string? Erloes(Zugplan plan, AppLanguage lang) => plan.NachVerkauf is int danach && plan.Verkaeufe.Sum(v => v.Gold) is > 0 and var plus
+        ? T($"+{plus} Gold, dann {danach}", $"+{plus} gold, then {danach}", lang) : null;
+
     public static string? Rollziel(ZugGold gold, AppLanguage lang)
     {
         if (gold.Art is not (GoldArt.Rollen or GoldArt.LevelRollen) || gold.Bis is not { } u) return null;
@@ -420,11 +426,17 @@ public static class ZugKarte
             var bilder = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var v in plan.Verkaeufe)
             {
-                var bild = Bild(v.Unit, 42);
-                bild.Margin = Abstand(bilder.Children.Count == 0 ? 0 : 8);
-                bilder.Children.Add(bild);
+                var name = Wort(v.Unit.Name, 15, ZugFarben.Tinte);
+                name.HorizontalAlignment = HorizontalAlignment.Center;
+                var figur = new StackPanel { Margin = Abstand(bilder.Children.Count == 0 ? 0 : 10) };
+                figur.Children.Add(Bild(v.Unit, 46));
+                figur.Children.Add(name);
+                bilder.Children.Add(figur);
             }
-            return Zeile(Gross(ZugTexte.Verkaufwort(_lang), 28, ZugFarben.Tinte), bilder);
+            var worte = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            worte.Children.Add(Gross(ZugTexte.Verkaufwort(_lang), 28, ZugFarben.Tinte));
+            if (ZugTexte.Erloes(plan, _lang) is { } erloes) worte.Children.Add(Wort(erloes, 17, ZugFarben.Tinte));
+            return Zeile(worte, bilder);
         }
 
         private StackPanel Bauweg(double groesse)
@@ -450,6 +462,7 @@ public static class ZugKarte
         {
             var (wort, zahl) = ZugTexte.Gold(plan.Gold, _lang);
             FrameworkElement? rechts = null;
+            if (ZugTexte.Dann(plan.Gold, _lang) is { } dann) return Zeile(Gross($"{wort} {zahl}", 28, Brushes.White), Wort(dann, 17, Brushes.White, FontWeights.SemiBold));
             if (zahl is not null) rechts = Gross(zahl, 36, Brushes.White);
             else if (ZugTexte.Rollziel(plan.Gold, _lang) is { } ziel)
             {

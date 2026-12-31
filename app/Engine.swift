@@ -106,7 +106,8 @@ struct EngineModell: Decodable {
     let tabelle: [String: Schnitt]
     let faelle: [[Int]]
     let goldziel: [String: Int]
-    let wechsel, zurueck, offen, rollschwelle: Double
+    let wechsel, zurueck, offen, rollschwelle, levelschwelle: Double
+    let fahrplan: [String: [String: [Int]]]
 }
 
 struct EngineComp: Decodable {
@@ -443,6 +444,12 @@ struct Engine {
         return p.comp.stil == "reroll" && b == p.haupt && buch.kosten(b) <= 3 ? 9 : 3
     }
 
+    func fahrplan(_ c: String, _ level: Int) -> (ueblich: Int, spaetestens: Int)? {
+        guard let p = buch.plaene[c] else { return nil }
+        let stil = p.comp.stil == "reroll" ? "reroll\(buch.kosten(p.haupt))" : p.comp.stil
+        return modell.fahrplan[stil]?["\(level)"].map { ($0[0], $0[1]) }
+    }
+
     func urteil(_ st: EngineLage, comp: String? = nil, bonus: [String: Double] = [:], fest: Bool = false) -> EngineUrteil {
         let ko = kompass(st, bonus: bonus)
         let p = Dictionary(uniqueKeysWithValues: ko.map { ($0.name, $0.wert) })
@@ -459,16 +466,15 @@ struct Engine {
         let pr = gold >= 2 ? Self.sigma(modell.roll.wert(t)) : 0
         let spaet = stage >= 5 && hp <= 20
         let teil = lv < 10 ? min(max(0, (gold - 50) / 4), (r + 3) / 4) : 0
-        let rs = modell.rollschwelle
+        let faellig = fahrplan(plan, lv + 1).map { Self.zeit(st.runde) >= $0.spaetestens && gold - xg >= 20 && pl >= 0.2 } ?? false
+        let leveln = lv < 10 && gold >= xg && (pl >= modell.levelschwelle || spaet || faellig), rollen = pr >= modell.rollschwelle
         var zug: EngineZug
         if lv == 10 && stage >= 5 { zug = gold >= 2 ? .rollen : .sparen }
-        else if pl >= 0.5 && pr >= rs && gold - xg >= 10 { zug = .levelRollen }
-        else if pr >= rs && pr >= pl * 0.8 { zug = .rollen }
-        else if pl >= 0.5 { zug = .level }
+        else if leveln && rollen && gold - xg >= 10 { zug = .levelRollen }
+        else if rollen && !(leveln && pr < pl * 0.8) { zug = .rollen }
+        else if leveln { zug = .level }
         else if px >= 0.5 && teil >= 1 { zug = .xpTeil }
         else { zug = .sparen }
-        if spaet && zug == .level && gold - xg >= 10 { zug = .levelRollen }
-        else if spaet && (zug == .sparen || zug == .xpTeil) && gold >= 20 { zug = .rollen }
         let pyke = P.gew.first { modell.goldziel[$0.unit] != nil }?.unit
         let pz = pyke.flatMap { modell.goldziel[$0] } ?? 0
         let pyke85 = pyke.map { u in
@@ -504,7 +510,7 @@ struct Engine {
         }
         if serie >= 3 { m("siegesserie", 0.5 + 0.05 * Double(min(serie, 6)), "LEVEL", ["zahl": .zahl(serie)]) }
         if serie <= -3 { m("niederlagenserie", 0.5 + 0.05 * Double(min(-serie, 6)), "SPAREN", ["zahl": .zahl(-serie)]) }
-        if spaet { m("letzte_chance", 0.9, "ROLLEN", ["hp": .zahl(hp)]) }
+        if spaet { m("letzte_chance", 0.9, zug == .level ? "LEVEL" : "ROLLEN", ["hp": .zahl(hp)]) }
         let fig = st.figuren.flatMap { $0 == 0 ? nil : $0 }
         let summe = Self.summe(st.brett.values)
         let sicher = !st.brett.isEmpty && abs(summe - Double(fig ?? lv)) <= 1.5
