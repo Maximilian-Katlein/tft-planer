@@ -99,7 +99,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     @Published var anbieter: AboAnbieter { didSet { d.set(anbieter.rawValue, forKey: "aboAnbieter") } }
     @Published var modell: CoachModell { didSet { d.set(modell.rawValue, forKey: "coachModell") } }
-    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); zeigeEngineRat(); if !laeuft { status = L("Bereit", "Ready", sprache) } } }
+    @Published var sprache: Sprache { didSet { d.set(sprache.rawValue, forKey: "sprache"); Self.menueSprache(sprache); zeigeEngineRat(); if !laeuft { status = L("Bereit", "Ready", sprache) } else if let r = runde { status = L("Runde \(r.text) erkannt", "Round \(r.text) detected", sprache) } } }
     @Published var apiKey: String { didSet { if apiKey != oldValue { speichereApiKey() } } }
     @Published var shopTreffer: [UnitInfo] = []
     private var ratShop = Set<String>()
@@ -122,6 +122,11 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     // 4x7 Hex Board Overlay
     @Published var boardAktiv: Bool { didSet { d.set(boardAktiv, forKey: "boardAktiv"); aktualisiereBoardSichtbarkeit() } }
+    @Published var zugmarken: Bool { didSet { d.set(!zugmarken, forKey: "zugmarkenAus"); aktualisiereBoardSichtbarkeit() } }
+    var brettmarken: Bool {
+        get { mitEngine ? zugmarken : boardAktiv }
+        set { if mitEngine { zugmarken = newValue } else { boardAktiv = newValue } }
+    }
     @Published var boardKalibrieren = false
     @Published var boardTrapez: BoardTrapez { didSet { speichereBoardTrapez() } }
     @Published var boardManuell: Bool { didSet { d.set(boardManuell, forKey: "boardManuell") } }
@@ -130,7 +135,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var verkaufSichtbar: Set<Int> = []
     @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
-    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { if (coachStil == .engine) != (oldValue == .engine) { schaltePlan() }; stellung.bestand = mitEngine; sofortTipp = nil; waermeCoachVor() } } }
+    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { if (coachStil == .engine) != (oldValue == .engine) { schaltePlan() }; stellung.bestand = mitEngine; sofortTipp = nil; waermeCoachVor(); if laeuft { aktualisiereBoardSichtbarkeit() } } } }
     var mitEngine: Bool { coachStil == .engine }
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
@@ -321,6 +326,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         sprache = Sprache(rawValue: d.string(forKey: "sprache") ?? "") ?? .de
         apiKey = Self.ladeApiKey(d, schluesselbund)
         boardAktiv = d.object(forKey: "boardAktiv") as? Bool ?? false
+        zugmarken = !d.bool(forKey: "zugmarkenAus")
         if let raw = d.data(forKey: "boardTrapez"),
            let t = try? JSONDecoder().decode(BoardTrapez.self, from: raw), t != .alterStandard {
             boardTrapez = t
@@ -917,7 +923,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let s = boardSchirm()
         if boardPanel?.frame != s.frame { boardPanel?.setFrame(s.frame, display: true) }
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
-        if (laeuft && (boardAktiv || zugplan == nil && !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
+        if (laeuft && (brettmarken || !mitEngine && !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
             if leisteSichtbar { zeigeLeisten() }
         } else {
@@ -1260,7 +1266,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                         let treffer = ShopAbgleich.treffer(im: hud, fuer: comp, phaseIndex: phase)
                         if shopTreffer != treffer { shopTreffer = treffer }
                         pruefeStart()
-                    } else if boardAktiv {
+                    } else if brettmarken {
                         merkeFenster(try await quelle.hole().spiel?.frame)
                     }
                     await sucheOberkante()
@@ -1364,6 +1370,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             hpTakt.neueRunde()
             engineStand.neueRunde()
             kopienRundenStart = einkauf.kopien
+            if mitEngine { vonHand = false }
         }
         runde = r
         stellung.runde(r)
@@ -1596,8 +1603,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         case 8: gesperrt.toggle(); status = gesperrt ? L("Overlay gesperrt (klickdurchlässig)", "Overlay locked (click-through)", sprache) : L("Overlay frei verschieb- & skalierbar", "Overlay can be moved & resized", sprache)
         case 10: augmentWeiter()
         case 9:
-            boardAktiv.toggle()
-            status = boardAktiv ? L("4×7 Board-Hex-Overlay aktiv (⌃⌥B)", "4×7 board hex overlay on (⌃⌥B)", sprache) : L("4×7 Board-Hex-Overlay ausgeblendet", "4×7 board hex overlay hidden", sprache)
+            brettmarken.toggle()
+            status = mitEngine
+                ? brettmarken ? L("Marken im Spiel an (⌃⌥B)", "Marks in the game on (⌃⌥B)", sprache) : L("Marken im Spiel aus (⌃⌥B)", "Marks in the game off (⌃⌥B)", sprache)
+                : brettmarken ? L("4×7 Board-Hex-Overlay aktiv (⌃⌥B)", "4×7 board hex overlay on (⌃⌥B)", sprache) : L("4×7 Board-Hex-Overlay ausgeblendet", "4×7 board hex overlay hidden", sprache)
         default:
             guard laeuft else { return }
             leisteSichtbar ? versteckeLeisten() : zeigeLeisten()
@@ -1632,6 +1641,22 @@ extension Zustand {
         let plan = ZugPlaner.baue(frage)
         zugMerker = (frage, plan)
         return plan
+    }
+
+    var zuganzeige: Zugplan? {
+        guard mitEngine else { return nil }
+        if let plan = zugplan { return plan }
+        let c = comp.fuer(sprache)
+        let aktuell = c.phasen[min(max(phase, 0), c.phasen.count - 1)]
+        let stand = eigenerStand
+        let jetzt = (vonHand ? Runde.lesen(aktuell.ab) : nil) ?? runde ?? Runde(stage: 2, round: 1)
+        let warten = engineFehlt ? ZugWarten(titel: "Engine", text: L("Daten fehlen, bitte neu installieren", "Data missing, please reinstall", sprache))
+            : vonHand ? ZugWarten(titel: aktuell.ab, text: uebersetzeAktion(aktuell.aktion, sprache))
+            : runde == nil || !liveAktiv ? ZugWarten(titel: "Engine", text: L("wartet auf dein Spiel", "waiting for your game", sprache))
+            : ZugWarten(titel: jetzt.text, text: L("liest Shop und Gold", "reading shop and gold", sprache))
+        let offen = !vonHand && !engineFest && (engineStand.rechnung?.offen ?? (jetzt.stage <= 2))
+        let hinweis = !vonHand && engineStand.rechnung != nil ? zughinweis : nil
+        return ZugPlaner.warte(c, compIndex, phase, jetzt, stand, offen: offen, vorschau: vonHand, warten, hinweis)
     }
 
     private var zughinweis: String? {
@@ -1728,6 +1753,8 @@ extension Zustand {
         }
         if ziel != nil && d.string(forKey: "engineComp") != e.rat.comp { merkeIndex() }
         zeigeEngineRat()
+        objectWillChange.send()
+        if laeuft { aktualisiereBoardSichtbarkeit() }
         if let rat, rat.rechnung != nil, let runde, engineNotiert != "\(runde.text) \(rat.schritt ?? "")" {
             engineNotiert = "\(runde.text) \(rat.schritt ?? "")"
             rekorder.rat(rat, runde: runde, comp: comp)

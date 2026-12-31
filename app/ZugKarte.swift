@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum ZugTeil: String { case chancen = "Chancen", augment = "Augment", kaufen = "Kaufen", stellen = "Stellen", verkaufen = "Verkaufen", bauen = "Bauen", gold = "Gold", hinweis = "Hinweis", naechster = "Naechster" }
+enum ZugTeil: String { case chancen = "Chancen", augment = "Augment", warten = "Warten", kaufen = "Kaufen", stellen = "Stellen", verkaufen = "Verkaufen", bauen = "Bauen", gold = "Gold", hinweis = "Hinweis", naechster = "Naechster" }
 
 struct ZugLage {
     var chance: Prognose? = nil
@@ -31,11 +31,12 @@ enum ZugTexte {
         var aus: [ZugTeil] = []
         if kampf || lage.chance?.top4 != nil { aus.append(.chancen) }
         if !lage.augments.isEmpty { aus.append(.augment) }
+        if plan.warten != nil { aus.append(.warten) }
         if !plan.kaeufe.isEmpty { aus.append(.kaufen) }
-        if !kampf && !stellen(plan).isEmpty { aus.append(.stellen) }
+        if !kampf && plan.warten == nil && !stellen(plan).isEmpty { aus.append(.stellen) }
         if !plan.verkaeufe.isEmpty { aus.append(.verkaufen) }
         if plan.bau != nil { aus.append(.bauen) }
-        aus.append(.gold)
+        if plan.warten == nil { aus.append(.gold) }
         if !(plan.hinweis ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { aus.append(.hinweis) }
         if !kampf && !naechste(lage.chance).isEmpty { aus.append(.naechster) }
         return aus
@@ -76,6 +77,17 @@ enum ZugTexte {
     static func goldMarke(_ g: ZugGold, _ s: Sprache) -> String {
         let (wort, zahl) = gold(g, s)
         return zahl.map { "\(wort) \($0)" } ?? wort
+    }
+
+    static func dann(_ g: ZugGold, _ s: Sprache) -> String? {
+        guard g.art == .sparen, let d = g.dann else { return nil }
+        return L("dann Level \(d.level) bei \(d.bei.text)", "then level \(d.level) at \(d.bei.text)", s)
+    }
+
+    static func erloes(_ plan: Zugplan, _ s: Sprache) -> String? {
+        let plus = plan.verkaeufe.reduce(0) { $0 + $1.gold }
+        guard let danach = plan.nachVerkauf, plus > 0 else { return nil }
+        return L("+\(plus) Gold, dann \(danach)", "+\(plus) gold, then \(danach)", s)
     }
 
     static func rollziel(_ g: ZugGold, _ s: Sprache) -> String? {
@@ -203,6 +215,7 @@ enum ZugTexte {
         switch teil {
         case .chancen: weiss(form, oben: 18, unten: 14) { if kampf { kampfkopf } else { chancenkopf } }
         case .augment: farbig(form, ZugFarben.violett, 56) { augment }
+        case .warten: farbig(form, ZugFarben.violett, 70) { warten }
         case .kaufen: farbig(form, ZugFarben.gelb, kampf ? 108 : 138) { kaufen }
         case .stellen: stellen(form)
         case .verkaufen: farbig(form, ZugFarben.pink, 70) { verkaufen }
@@ -367,9 +380,21 @@ enum ZugTexte {
         .overlay(form.strokeBorder(ZugFarben.gelb, lineWidth: 4 * f))
     }
 
+    private var warten: some View {
+        zeile(gross(plan.warten!.titel, 28, .white), wort(plan.warten!.text, 18, .white, .halb).lineLimit(1))
+    }
+
     private var verkaufen: some View {
-        zeile(gross(ZugTexte.verkaufwort(sprache), 28, ZugFarben.tinte), HStack(spacing: 8 * f) {
-            ForEach(plan.verkaeufe, id: \.self) { bild($0.unit, 42) }
+        zeile(VStack(alignment: .leading, spacing: 0) {
+            gross(ZugTexte.verkaufwort(sprache), 28, ZugFarben.tinte)
+            if let erloes = ZugTexte.erloes(plan, sprache) { wort(erloes, 17, ZugFarben.tinte).lineLimit(1) }
+        }, HStack(alignment: .top, spacing: 10 * f) {
+            ForEach(plan.verkaeufe, id: \.self) { v in
+                VStack(spacing: 0) {
+                    bild(v.unit, 46)
+                    wort(v.unit.name, 15, ZugFarben.tinte).lineLimit(1)
+                }
+            }
         })
     }
 
@@ -386,18 +411,22 @@ enum ZugTexte {
         }
     }
 
-    private var gold: some View {
+    @ViewBuilder private var gold: some View {
         let (w, zahl) = ZugTexte.gold(plan.gold, sprache)
-        return zeile(gross(w, 28, .white), Group {
-            if let zahl {
-                gross(zahl, 36, .white)
-            } else if let ziel = ZugTexte.rollziel(plan.gold, sprache), let bis = plan.gold.bis {
-                HStack(spacing: 8 * f) {
-                    wort(ziel, 17, .white, .halb).lineLimit(1)
-                    bild(bis, 36)
+        if let dann = ZugTexte.dann(plan.gold, sprache), let zahl {
+            zeile(gross("\(w) \(zahl)", 28, .white), wort(dann, 17, .white, .halb).lineLimit(1))
+        } else {
+            zeile(gross(w, 28, .white), Group {
+                if let zahl {
+                    gross(zahl, 36, .white)
+                } else if let ziel = ZugTexte.rollziel(plan.gold, sprache), let bis = plan.gold.bis {
+                    HStack(spacing: 8 * f) {
+                        wort(ziel, 17, .white, .halb).lineLimit(1)
+                        bild(bis, 36)
+                    }
                 }
-            }
-        })
+            })
+        }
     }
 
     private var hinweis: some View {
@@ -460,6 +489,13 @@ enum ZugTexte {
                         HStack(spacing: 10 * f) {
                             augmentstern
                             wort(ZugTexte.augment(lage.augments, sprache), 17, .white).lineLimit(1)
+                        }
+                    }
+                case .warten:
+                    stueck(ZugFarben.violett) {
+                        HStack(spacing: 6 * f) {
+                            gross(plan.warten!.titel, 18, .white)
+                            wort(plan.warten!.text, 14, .white, .halb).lineLimit(1)
                         }
                     }
                 case .kaufen:

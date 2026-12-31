@@ -2,6 +2,18 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.23.1 (2026-12-31)
+
+### New
+- **A calmer match history.** Smaller type, less text, and every match takes one row of the same height. If you changed your comp during a match, small portraits show the earlier ones. Round and length of the match appear when you hover over the row.
+- **Filters on one line.** Your comps are portraits now, and the name shows on the one you picked. Comps that do not fit sit behind the last button.
+- **One screenshot per match.** Click it to see all of them.
+- **The coach from 0.23.0 on the Mac.** Gold and level timing, slow rolls, selling with the gold you get, moves for units in the wrong place and better items now work on the Mac too. The Engine coach there no longer shows the old overlay between two orders.
+
+### Good to know
+- The calmer match history is on Windows for now. The Mac app window keeps its old look until its redesign.
+- We compared the orders on Mac and Windows on 16,352 situations and found no difference. On the Mac, the marks have not been tested in a real match yet.
+
 ## Patch 0.23.0 (2026-12-31)
 
 ### New

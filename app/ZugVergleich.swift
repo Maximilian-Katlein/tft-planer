@@ -48,6 +48,7 @@ private struct Zugfall: Decodable {
         let ziel: [Json]
         let karten: [[Json]]
         let goldziel: Int?
+        let fahrplan: [Json]?
 
         var wert: VerlaufRat {
             let marker = goldziel.map { [EngineMarker(id: "gold_ziel", staerke: 0, richtung: "", werte: $0 < 0 ? [:] : ["ziel": .zahl($0)])] } ?? []
@@ -56,7 +57,7 @@ private struct Zugfall: Decodable {
                                   VerlaufKarte(platz: k[1].ganz, unit: k[0].wort ?? "", wert: k[3].kommazahl, grund: "", spaeter: k[2] == .ja(true))
                               },
                               erledigt: false, marker: marker, faelle: EngineFaelle(n: 0, xp: 0, roll: 0, sparen: 0), kompass: [],
-                              ziel: EngineZiel(unit: ziel[0].wort ?? "", habe: ziel[1].ganz, will: ziel[2].ganz), offen: Offen, anteil: 0)
+                              ziel: EngineZiel(unit: ziel[0].wort ?? "", habe: ziel[1].ganz, will: ziel[2].ganz), offen: Offen, anteil: 0, fahrplan: fahrplan.map { ZugDann(level: $0[0].ganz, bei: Runde.lesen($0[1].wort ?? "")!) })
         }
     }
 
@@ -91,12 +92,19 @@ private struct Zugfall: Decodable {
     let lager: [String]?
     let nx: Naechstes?
     let hinweis: String?
+    let vorschau: Bool?
     let plan: Json
 
     var frage: ZugFrage {
         let c = Daten.plan.comps[min(comp, Daten.plan.comps.count - 1)].fuer(en ? .en : .de)
         return ZugFrage(rat: rat.wert, level: level, gold: gold, runde: Runde.lesen(runde)!, shop: shop, stueck: stueck, comp: c, compIndex: comp, phaseIndex: phase,
                         stand: stand?.stand, brettSicher: sicher, lager: lager ?? [], naechstes: nx?.wert, hinweis: hinweis)
+    }
+
+    var gebaut: Zugplan {
+        let q = frage
+        guard art == 4 else { return ZugPlaner.baue(q) }
+        return ZugPlaner.warte(q.comp, q.compIndex, q.phaseIndex, q.runde, q.stand, offen: q.rat.offen, vorschau: vorschau ?? false, ZugWarten(titel: q.runde.text, text: "liest"), nil)
     }
 }
 
@@ -105,14 +113,16 @@ extension Zugplan {
         .satz([
             "r": .text(runde.text),
             "kaeufe": .liste(kaeufe.map { .liste([.von($0.unit), .liste($0.plaetze.map { .von($0) }), .von($0.sterne), .ja($0.aufsFeld)]) }),
-            "stellen": .liste(stellen.map { .liste([.von($0.unit), .von($0.row), .von($0.col), $0.vonBank.map { .von($0) } ?? .nichts, .ja($0.ausShop), .von($0.statt)]) }),
-            "verkauf": .liste(verkaeufe.map { .liste([.von($0.unit), $0.platz.map { .von($0) } ?? .nichts]) }),
+            "stellen": .liste(stellen.map { .liste([.von($0.unit), .von($0.row), .von($0.col), $0.vonBank.map { .von($0) } ?? .nichts, .ja($0.ausShop), .von($0.statt), $0.vonFeld.map { .liste([.von($0.row), .von($0.col)]) } ?? .nichts]) }),
+            "verkauf": .liste(verkaeufe.map { .liste([.von($0.unit), $0.platz.map { .von($0) } ?? .nichts, .von($0.gold)]) }),
             "bau": bau.map { b in .liste([.text(b.item.bild), .text(b.item.name), .liste(b.teile.map { .text($0) }), .von(b.traeger), b.row.map { .von($0) } ?? .nichts, b.col.map { .von($0) } ?? .nichts]) } ?? .nichts,
-            "gold": .liste([.text(gold.art.rawValue), .von(gold.zahl), gold.level.map { .von($0) } ?? .nichts, .von(gold.bis), .von(gold.bisSterne)]),
+            "gold": .liste([.text(gold.art.rawValue), .von(gold.zahl), gold.level.map { .von($0) } ?? .nichts, .von(gold.bis), .von(gold.bisSterne), gold.dann.map { .liste([.von($0.level), .text($0.bei.text)]) } ?? .nichts]),
             "weg": .liste([.von(weg.compIndex), .text(weg.comp), .von(weg.carry), .von(weg.da), .von(weg.von), .ja(weg.offen), .liste(weg.schritte.map { s in
                 .liste([.text(s.runde), .von(s.level), .text(s.art.rawValue), .text(s.stand.rawValue), .liste(s.units.map { .liste([.von($0.unit), .von($0.sterne), .ja($0.da)]) })])
             })]),
-            "hinweis": .von(hinweis)
+            "hinweis": .von(hinweis),
+            "nachVerkauf": nachVerkauf.map { .von($0) } ?? .nichts,
+            "warten": warten.map { .liste([.text($0.titel), .text($0.text)]) } ?? .nichts
         ])
     }
 }
@@ -146,7 +156,7 @@ struct Zugvergleich {
                 let ist = merker.gueltig(runde), soll = f.gemerkt?.stand
                 if ist != soll { aus.bestand.append("\(ort): \(ist.map(Bestand.schluessel) ?? "-") statt \(soll.map(Bestand.schluessel) ?? "-")") }
             }
-            let ist = ZugPlaner.baue(f.frage).json
+            let ist = f.gebaut.json
             if !ist.gleicht(f.plan, 0), case .satz(let a) = ist, case .satz(let b) = f.plan {
                 let teile = a.keys.sorted().filter { !(a[$0]!.gleicht(b[$0] ?? .nichts, 0)) }
                 aus.plaene.append("\(ort): \(teile.map { "\($0) \(a[$0]!.kurz) statt \((b[$0] ?? .nichts).kurz)" }.joined(separator: " | "))")

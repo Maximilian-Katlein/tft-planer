@@ -69,7 +69,7 @@ public sealed class AnalyseSeite : DockPanel
         schalter.Children.Add(Schalter(Lang.T("Partien automatisch analysieren", "Review games automatically", lang), _state.AnalyseAktiv, v => _state.AnalyseAktiv = v));
         SetDock(schalter, Dock.Right);
         kopf.Children.Add(schalter);
-        kopf.Children.Add(ZugStil.Gross(Lang.T("Analyse", "Reviews", lang), 40, Kachel.Tinte));
+        kopf.Children.Add(ZugStil.Gross(Lang.T("Analyse", "Reviews", lang), 30, Kachel.Tinte));
         Oben(kopf);
         Oben(VideoZeile(lang));
 

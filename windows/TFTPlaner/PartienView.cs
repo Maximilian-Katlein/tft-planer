@@ -24,6 +24,9 @@ public sealed class PartienView : DockPanel
     private readonly Dictionary<string, (DateTime Stand, BitmapImage Bild)> _bilder = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private string? _filter;
+    private const int Filterzahl = 8;
+    private const double Zeilenhoehe = 56;
+    public const string ZeilenMarke = "partie", FilterMarke = "filter";
 
     public PartienView(AppState state)
     {
@@ -59,14 +62,16 @@ public sealed class PartienView : DockPanel
         var liste = alle.Where(p => _filter is null || p.Comps.Any(c => c.Name == _filter)).ToList();
         Children.Clear();
 
-        var kopf = new DockPanel { Margin = new Thickness(0, 0, 8, 18) };
+        var kopf = new DockPanel { Margin = new Thickness(0, 0, 8, 14) };
         if (liste.Count > 0)
         {
-            var bilanz = Bilanz(PartienBilanz.Von(liste), lang);
+            var bilanz = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            bilanz.Children.Add(Bilanz(PartienBilanz.Von(liste), lang));
+            if (CoachVergleich.Von(liste) is { Count: > 0 } vergleich) bilanz.Children.Add(Vergleich(vergleich, lang));
             SetDock(bilanz, Dock.Right);
             kopf.Children.Add(bilanz);
         }
-        kopf.Children.Add(ZugStil.Gross(Lang.T("Partien", "Match history", lang), 40, Kachel.Tinte));
+        kopf.Children.Add(ZugStil.Gross(Lang.T("Partien", "Match history", lang), 30, Kachel.Tinte));
         SetDock(kopf, Dock.Top);
         Children.Add(kopf);
 
@@ -86,25 +91,14 @@ public sealed class PartienView : DockPanel
             return;
         }
 
-        var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14), Tag = FilterMarke };
         chips.Children.Add(Chip(Lang.T("Alle", "All", lang), null, alle.Count, null));
-        foreach (var g in alle.SelectMany(p => p.Comps.DistinctBy(c => c.Name)).GroupBy(c => c.Name).OrderByDescending(g => g.Count()))
-            chips.Children.Add(Chip(g.First().Title(lang), g.First().Carry, g.Count(), g.Key));
+        var gruppen = alle.SelectMany(p => p.Comps.DistinctBy(c => c.Name)).GroupBy(c => c.Name).OrderByDescending(g => g.Count()).ToList();
+        var vorne = gruppen.Where((g, i) => i < Filterzahl || g.Key == _filter).ToList();
+        foreach (var g in vorne) chips.Children.Add(Chip(g.First().Title(lang), g.First().Carry, g.Count(), g.Key));
+        if (gruppen.Except(vorne).ToList() is { Count: > 0 } rest) chips.Children.Add(Weitere(rest, lang));
         SetDock(chips, Dock.Top);
         Children.Add(chips);
-
-        if (CoachVergleich.Von(liste) is { Count: > 0 } vergleich)
-        {
-            var reihe = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-            foreach (var v in vergleich)
-            {
-                var t = Kachel.Text(VergleichText(v, lang), 16, FontWeights.SemiBold);
-                t.Margin = new Thickness(0, 0, 28, 0);
-                reihe.Children.Add(t);
-            }
-            SetDock(reihe, Dock.Top);
-            Children.Add(reihe);
-        }
 
         var zeilen = new StackPanel();
         foreach (var p in liste)
@@ -115,25 +109,37 @@ public sealed class PartienView : DockPanel
         Children.Add(_scroll);
     }
 
-    private static string VergleichText(CoachVergleich v, AppLanguage lang)
+    private static string Schnitt(double wert, AppLanguage lang) => wert.ToString("0.0", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB"));
+
+    private static StackPanel Vergleich(IReadOnlyList<CoachVergleich> vergleich, AppLanguage lang)
     {
-        var schnitt = v.Bilanz.Schnitt!.Value.ToString("0.0", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB"));
-        return Lang.T($"Coach {v.Stil.Title()}: Schnitt {schnitt} aus {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "Partie" : "Partien")}",
-            $"{v.Stil.Title()} coach: average {schnitt} over {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "game" : "games")}", lang);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 3, 0, 0) };
+        foreach (var v in vergleich)
+        {
+            var name = Kachel.Text(v.Stil.Title(), 13, FontWeights.Medium, Kachel.Leise);
+            name.Margin = new Thickness(18, 0, 5, 0);
+            var tipp = Lang.T($"Schnitt mit Coach {v.Stil.Title()} aus {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "Partie" : "Partien")}",
+                $"Average place with the {v.Stil.Title()} coach over {v.Bilanz.Gewertet} {(v.Bilanz.Gewertet == 1 ? "game" : "games")}", lang);
+            var wert = Kachel.Text(Schnitt(v.Bilanz.Schnitt!.Value, lang), 13, FontWeights.Bold);
+            name.ToolTip = wert.ToolTip = tipp;
+            row.Children.Add(name);
+            row.Children.Add(wert);
+        }
+        return row;
     }
 
     private static StackPanel Bilanz(PartienBilanz b, AppLanguage lang)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         void Zahl(string wert, string name)
         {
-            var w = ZugStil.Gross(wert, 26, Kachel.Tinte);
-            w.Margin = new Thickness(24, 0, 5, 0);
+            var w = ZugStil.Gross(wert, 20, Kachel.Tinte);
+            w.Margin = new Thickness(18, 0, 5, 0);
             row.Children.Add(w);
-            row.Children.Add(Kachel.Text(name, 15, FontWeights.SemiBold));
+            row.Children.Add(Kachel.Text(name, 13, FontWeights.Medium, Kachel.Leise));
         }
         Zahl($"{b.Spiele}", Lang.T("Partien", b.Spiele == 1 ? "Game" : "Games", lang));
-        Zahl(b.Schnitt?.ToString("0.0", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")) ?? "–", Lang.T("Schnitt", "Avg place", lang));
+        Zahl(b.Schnitt is double s ? Schnitt(s, lang) : "–", Lang.T("Schnitt", "Avg place", lang));
         Zahl(b.Gewertet == 0 ? "–" : $"{Math.Round(100.0 * b.Top4 / b.Gewertet)}%", "Top 4");
         Zahl($"{b.Siege}", Lang.T("Siege", b.Siege == 1 ? "Win" : "Wins", lang));
         return row;
@@ -141,32 +147,56 @@ public sealed class PartienView : DockPanel
 
     private Button Chip(string titel, UnitInfo? carry, int anzahl, string? wert)
     {
+        bool gewaehlt = _filter == wert;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         if (carry is not null)
         {
-            var p = ZugStil.Portraet(_state, carry, 26, 6);
-            p.Margin = new Thickness(0, 0, 6, 0);
+            var p = ZugStil.Portraet(_state, carry, 24, 6);
+            p.ToolTip = null;
             row.Children.Add(p);
         }
-        row.Children.Add(Kachel.Text(titel, 15, FontWeights.SemiBold));
-        var n = Kachel.Text($"{anzahl}", 15, farbe: Kachel.Leise);
-        n.Margin = new Thickness(6, 0, 0, 0);
+        if (carry is null || gewaehlt)
+        {
+            var name = Kachel.Text(titel, 13, FontWeights.SemiBold);
+            name.Margin = new Thickness(carry is null ? 4 : 7, 0, 0, 0);
+            row.Children.Add(name);
+        }
+        var n = Kachel.Text($"{anzahl}", 13, FontWeights.Medium, Kachel.Leise);
+        n.Margin = new Thickness(6, 0, 3, 0);
         row.Children.Add(n);
-        var b = Kachel.Knopf(row, _filter == wert ? Kachel.Gewaehlt : Kachel.Flaeche, 8, () => { _filter = wert; Render(); });
-        b.Height = 38;
-        b.Padding = new Thickness(12, 0, 12, 0);
-        b.Margin = new Thickness(0, 0, 8, 8);
+        var b = Kachel.Knopf(row, gewaehlt ? Kachel.Gewaehlt : Kachel.Flaeche, 8, () => { _filter = gewaehlt ? null : wert; Render(); });
+        b.Height = 32;
+        b.Padding = new Thickness(5, 0, 5, 0);
+        b.Margin = new Thickness(0, 0, 6, 0);
+        b.ToolTip = titel;
+        System.Windows.Automation.AutomationProperties.SetName(b, titel);
+        return b;
+    }
+
+    private Button Weitere(IReadOnlyList<IGrouping<string, CompKopf>> rest, AppLanguage lang)
+    {
+        var menu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var g in rest)
+        {
+            var eintrag = new MenuItem { Header = $"{g.First().Title(lang)}  {g.Count()}" };
+            eintrag.Click += (_, _) => { _filter = g.Key; Render(); };
+            menu.Items.Add(eintrag);
+        }
+        var b = Kachel.Knopf(Kachel.Text($"+{rest.Count}", 13, FontWeights.SemiBold), Kachel.Flaeche, 8, () => menu.IsOpen = true);
+        menu.PlacementTarget = b;
+        b.Height = 32;
+        b.Padding = new Thickness(10, 0, 10, 0);
+        b.ToolTip = Lang.T("Weitere Comps", "More comps", lang);
         return b;
     }
 
     private FrameworkElement Zeile(Partie p, AppLanguage lang)
     {
         bool live = _state.Partien.Aktive?.Id == p.Id;
-        var row = new DockPanel { Margin = new Thickness(0, 0, 8, 14) };
+        var row = new DockPanel { Margin = new Thickness(0, 0, 8, 8), Background = Brushes.Transparent, Tag = ZeilenMarke };
 
-        var platz = Kachel.Knopf(ZugStil.Gross(live ? "Live" : PlatzText(p.Platz, lang), 20, live ? Brushes.White : PlatzSchrift(p.Platz)), live ? Kachel.Blau : PlatzFarbe(p.Platz), 8, () => { });
-        platz.Width = 76;
-        platz.Height = 76;
+        var platz = Kachel.Knopf(ZugStil.Gross(live ? "Live" : PlatzText(p.Platz, lang), live ? 14 : 17, live ? Brushes.White : PlatzSchrift(p.Platz)), live ? Kachel.Blau : PlatzFarbe(p.Platz), 8, () => { });
+        platz.Width = platz.Height = Zeilenhoehe;
         platz.Margin = new Thickness(0, 0, 8, 0);
         platz.IsEnabled = !live;
         platz.ToolTip = Lang.T("Platzierung ändern", "Change placement", lang);
@@ -182,40 +212,63 @@ public sealed class PartienView : DockPanel
 
         if (p.Comps[^1].Carry is { } carry)
         {
-            var bild = new Border { Width = 112, Height = 76, CornerRadius = new CornerRadius(9), Background = ZugFarben.Dunkel, Margin = new Thickness(0, 0, 18, 0), ToolTip = carry.Name };
+            var bild = new Border { Width = 84, Height = Zeilenhoehe, CornerRadius = new CornerRadius(8), Background = ZugFarben.Dunkel, Margin = new Thickness(0, 0, 14, 0), ToolTip = carry.Name };
             Kunst.Setze(bild, _state.Store, carry.Bild, 384, new Rect(0, .06, 1, .68));
             row.Children.Add(bild);
         }
 
         var rechts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
-        if (!live) Analyseknopf(rechts, p, lang);
-        foreach (var a in p.Aufnahmen.TakeLast(2)) Vorschau(rechts, p, a.Datei, a.Runde, lang);
-        if (p.Endbild is { } ende) Vorschau(rechts, p, ende, Lang.T("Ende", "End", lang), lang);
         var weg = Kachel.Knopf(new TextBlock { Text = "\uE74D", FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"), FontSize = 14, Foreground = Kachel.Leise }, null, 6, () => Loesche(p, lang));
         weg.Width = weg.Height = 28;
         weg.Visibility = live ? Visibility.Hidden : Visibility.Visible;
+        weg.Margin = new Thickness(0, 0, 10, 0);
+        weg.Opacity = 0;
+        row.MouseEnter += (_, _) => weg.Opacity = 1;
+        row.MouseLeave += (_, _) => weg.Opacity = weg.IsKeyboardFocused ? 1 : 0;
+        weg.IsKeyboardFocusedChanged += (_, _) => weg.Opacity = weg.IsKeyboardFocused || row.IsMouseOver ? 1 : 0;
         weg.ToolTip = Lang.T("Partie löschen", "Delete game", lang);
         rechts.Children.Add(weg);
+        if (!live) Analyseknopf(rechts, p, lang);
+        if (!p.Aufnahmen.AsEnumerable().Reverse().Any(a => Vorschau(rechts, p, a.Datei, a.Runde, lang)) && p.Endbild is { } ende) Vorschau(rechts, p, ende, null, lang);
         SetDock(rechts, Dock.Right);
         row.Children.Add(rechts);
 
-        var texte = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var name = Kachel.Text(string.Join(" → ", p.Comps.Select(c => c.Title(lang))), 18, FontWeights.Bold);
-        name.TextWrapping = TextWrapping.Wrap;
-        texte.Children.Add(name);
-        var teile = new List<string> { p.Beginn.ToString(lang == AppLanguage.De ? "d. MMMM, HH:mm" : "d MMM, HH:mm", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")), Lang.T($"bis {p.Stand().Text}", $"until {p.Stand().Text}", lang) };
-        if (p.Level is int level) teile.Add($"Level {level}");
-        teile.Add($"{p.Minuten()} min");
-        if (p.Coaches.Any(c => CoachStilExtensions.Parse(c) != CoachStil.Normal)) teile.Add($"Coach {string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title()))}");
-        var details = Kachel.Text(string.Join("  ·  ", teile), 14.5, FontWeights.Medium, Kachel.Leise);
-        details.TextWrapping = TextWrapping.Wrap;
-        details.Margin = new Thickness(0, 4, 0, 0);
-        texte.Children.Add(details);
+        var sprache = CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB");
+        var texte = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
+            ToolTip = $"{string.Join(" → ", p.Comps.Select(c => c.Title(lang)))}\n{Lang.T($"Bis {p.Stand().Text}, {p.Minuten()} Minuten", $"Until {p.Stand().Text}, {p.Minuten()} minutes", lang)}"
+        };
+        var kopf = new DockPanel();
+        foreach (var frueher in p.Comps.SkipLast(1).TakeLast(3).Select(c => c.Carry).OfType<UnitInfo>())
+        {
+            var klein = ZugStil.Portraet(_state, frueher, 20, 5);
+            klein.ToolTip = null;
+            kopf.Children.Add(klein);
+            var pfeil = Kachel.Text("→", 13, FontWeights.Medium, Kachel.Leise);
+            pfeil.Margin = new Thickness(5, 0, 6, 0);
+            kopf.Children.Add(pfeil);
+        }
+        var name = Kachel.Text(p.Comps[^1].Title(lang), 16, FontWeights.Bold);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        kopf.Children.Add(name);
+        texte.Children.Add(kopf);
         if (p.Platz is null && !live)
         {
-            var offen = Kachel.Text(Lang.T("Platzierung nicht erkannt, links anklicken", "Placement not detected, click ? to set it", lang), 14.5, FontWeights.SemiBold, Farben.Fehler);
-            offen.Margin = new Thickness(0, 4, 0, 0);
+            var offen = Kachel.Knopf(Kachel.Text(Lang.T("Platz eintragen", "Set your place", lang), 13, FontWeights.SemiBold, Farben.Fehler), Brushes.Transparent, 4, () => menu.IsOpen = true);
+            offen.HorizontalAlignment = HorizontalAlignment.Left;
+            offen.Margin = new Thickness(0, 3, 0, 0);
             texte.Children.Add(offen);
+        }
+        else
+        {
+            var teile = new List<string> { p.Beginn.ToString(lang == AppLanguage.De ? "d. MMM, HH:mm" : "d MMM, HH:mm", sprache) };
+            if (p.Level is int level) teile.Add($"Level {level}");
+            if (p.Coaches.Any(c => CoachStilExtensions.Parse(c) != CoachStil.Normal)) teile.Add(string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title())));
+            var details = Kachel.Text(string.Join("  ·  ", teile), 13, FontWeights.Medium, Kachel.Leise);
+            details.TextTrimming = TextTrimming.CharacterEllipsis;
+            details.Margin = new Thickness(0, 3, 0, 0);
+            texte.Children.Add(details);
         }
         row.Children.Add(texte);
         return row;
@@ -234,30 +287,30 @@ public sealed class PartienView : DockPanel
         {
             var titel = _state.Rekorder.Lade(p.Id) is null ? PrognoseTexte.Reiter(lang)
                 : _state.Analysen.Analyse(p.Id) is null ? Lang.T("Mitschnitt", "Recording", lang) : Lang.T("Analyse", "Review", lang);
-            var b = Kachel.Knopf(Kachel.Text(titel, 15, FontWeights.SemiBold), Kachel.Gewaehlt, 9, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
-            b.Height = 38;
+            var b = Kachel.Knopf(Kachel.Text(titel, 13, FontWeights.SemiBold), Kachel.Gewaehlt, 8, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
+            b.Height = 32;
             b.Padding = new Thickness(12, 0, 12, 0);
-            b.Margin = new Thickness(0, 0, 14, 0);
             ziel.Children.Add(b);
         }
     }
 
-    private void Vorschau(StackPanel ziel, Partie p, string datei, string titel, AppLanguage lang)
+    private bool Vorschau(StackPanel ziel, Partie p, string datei, string? runde, AppLanguage lang)
     {
-        if (Lade(datei) is not { } bild) return;
+        if (Lade(datei) is not { } bild) return false;
         var feld = new Border
         {
-            Width = 128, Height = 76, CornerRadius = new CornerRadius(7), Background = new ImageBrush(bild) { Stretch = Stretch.UniformToFill },
-            Child = new Border
+            Width = 100, Height = Zeilenhoehe, CornerRadius = new CornerRadius(8), Background = new ImageBrush(bild) { Stretch = Stretch.UniformToFill },
+            Child = runde is null ? null : new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(166, 0, 0, 0)), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 2), Margin = new Thickness(4),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Child = Kachel.Text(titel, 11, FontWeights.Bold, Brushes.White)
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Child = Kachel.Text(runde, 11, FontWeights.Bold, Brushes.White)
             }
         };
         var b = Kachel.Knopf(feld, null, 7, () => new BildFenster(_state, p, datei) { Owner = Window.GetWindow(this) }.ShowDialog());
-        b.Margin = new Thickness(0, 0, 10, 0);
-        b.ToolTip = Lang.T("Screenshot vergrößern", "Enlarge screenshot", lang);
+        b.Margin = new Thickness(ziel.Children.Count > 1 ? 12 : 0, 0, 0, 0);
+        b.ToolTip = Lang.T("Alle Screenshots", "All screenshots", lang);
         ziel.Children.Add(b);
+        return true;
     }
 
     private BitmapImage? Lade(string datei)
