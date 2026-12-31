@@ -402,6 +402,7 @@ public static partial class Program
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
         await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
         await EngineAsync(ziel, arbeit, ocr, schirm);
+        await ZugbilderAsync(ziel, arbeit, ocr);
         await StellungAsync(ziel, arbeit, ocr, schirm);
         await ChancenAsync(ziel, arbeit, ocr, schirm);
     }
