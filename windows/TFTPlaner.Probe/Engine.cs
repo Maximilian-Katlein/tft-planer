@@ -88,7 +88,7 @@ public static partial class Program
             await KartenAsync(ziel, state, "level", "Richtungen", "Directions");
 
             spiel.StandardInput.WriteLine("engine rollen");
-            await EnginerundeAsync(state, "rollen", "ROLLEN");
+            await EnginerundeAsync(state, "rollen", "SPAREN");
             await BretttafelAsync(state, "rollen");
             await EnginerundeAsync(state, "rollen", "ROLLEN");
             await KartenAsync(ziel, state, "rollen", "Richtungen", "Directions");

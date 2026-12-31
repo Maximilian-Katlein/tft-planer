@@ -45,7 +45,7 @@ The card on an augment round, in the first rounds and later in the game:
 ### Engine
 Orders in the sequence you carry them out, the same orders marked on shop, bench and board, and the golden path to your final comp (simulated match, opponents made up):
 
-![Buy Olaf and Taric, place Taric and Camille, sell Kennen and Lillia, build Last Whisper, save 50, with the golden path at the top right](docs/engine-in-game.jpg)
+![Buy Olaf and Taric, place Taric and Camille, move Gnar to the back, sell Kennen and Lillia, build Last Whisper, save 50, with the golden path at the top right](docs/engine-in-game.jpg)
 
 | On an augment round | During the fight | Golden path |
 |---|---|---|
