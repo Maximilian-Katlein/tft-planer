@@ -118,6 +118,7 @@ public static partial class Program
             using var roh = new Bitmap(strom);
             bilder.Add(new Bitmap(roh));
         }
+        foreach (var ausfall in leser.Ausfaelle) Console.WriteLine($"Zweiter Versuch für ein Bild: {ausfall}");
         return new FilmBefund(dauer, leser.Breite, leser.Hoehe, new FileInfo(pfad).Length, bilder);
     });
 
@@ -525,6 +526,29 @@ public static partial class Program
                 var f = await PruefeFilmAsync(video, 0, 0.5, 0.9);
                 Soll(f.Dauer > 8 && f.Dauer < dauer + 5, $"Videodauer {f.Dauer:0.0} s bei {dauer:0.0} s Partie");
                 Soll(f.Breite is >= 640 and <= 1920 && f.Breite % 2 == 0 && f.Hoehe % 2 == 0 && f.Bytes > 30_000 && f.Bytes < f.Dauer * 1_500_000 + 1_000_000, $"Video {f.Breite}x{f.Hoehe}, {f.Bytes / 1024} KB");
+                var (geholt, nochmal) = await Task.Run(() =>
+                {
+                    using var leser = new FilmLeser(video);
+                    int da = 0;
+                    for (int i = 0; i < 24; i++)
+                        using (var bild = leser.Bild(i / 24.0 * f.Dauer))
+                            if (bild is not null) da++;
+                    return (da, leser.Ausfaelle);
+                });
+                var danach = await Task.Run(() =>
+                {
+                    using var leser = new FilmLeser(video);
+                    var uhr = System.Diagnostics.Stopwatch.StartNew();
+                    int falsch = 0;
+                    for (int i = 0; i < 40; i++)
+                        using (var bild = leser.Bild(f.Dauer + 30 + i * 20))
+                            if (bild is not null) falsch++;
+                    var sekunden = uhr.Elapsed.TotalSeconds;
+                    using var mitte = leser.Bild(f.Dauer / 2);
+                    return (Sekunden: sekunden, Falsch: falsch, Mitte: mitte is not null, Versuche: leser.Ausfaelle);
+                });
+                Soll(danach.Falsch == 0 && danach.Mitte && danach.Sekunden < 20, $"Nach dem Ende gibt es kein Bild und kaum Wartezeit: {danach.Sekunden:0.0} s für 40, falsche Bilder {danach.Falsch}, danach Mitte {danach.Mitte}{string.Concat(danach.Versuche.Select(z => " | " + z))}");
+                Soll(geholt == 24, $"Jede Stelle im Video liefert ein Bild: {geholt} von 24, zweiter Versuch {nochmal.Count}{string.Concat(nochmal.Select(z => " | " + z))}");
                 Soll(f.Bilder.Count == 3 && f.Bilder.All(b => !ScreenService.IsBlack(b)), $"Bilder aus dem Video sind nicht schwarz: {f.Bilder.Count}");
                 if (f.Bilder.Count > 0)
                 {

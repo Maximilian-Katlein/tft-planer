@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 
 namespace TFTPlaner.Tests;
 
+[Collection(Rechenzeit.Name)]
 public sealed class PrognoseTests(ITestOutputHelper aus)
 {
     private static readonly PrognoseModell Modell = PrognoseModell.Lade(Path.Combine(AppContext.BaseDirectory, "Resources", "prognose.json"))
