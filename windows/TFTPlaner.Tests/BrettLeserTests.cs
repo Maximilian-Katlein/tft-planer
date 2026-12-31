@@ -5,6 +5,7 @@ using Xunit;
 
 namespace TFTPlaner.Tests;
 
+[Collection(Rechenzeit.Name)]
 public sealed class BrettLeserTests
 {
     private static readonly DataStore Store =

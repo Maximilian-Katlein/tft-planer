@@ -7,6 +7,7 @@ using Xunit.Abstractions;
 
 namespace TFTPlaner.Tests;
 
+[Collection(Rechenzeit.Name)]
 public sealed class EngineAppTests(ITestOutputHelper ausgabe)
 {
     private static readonly string Ordner = Path.Combine(AppContext.BaseDirectory, "Resources");
