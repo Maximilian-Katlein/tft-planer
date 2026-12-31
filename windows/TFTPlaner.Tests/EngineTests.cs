@@ -266,4 +266,25 @@ public sealed class EngineTests(ITestOutputHelper ausgabe)
             Assert.All(c.AllUnits(0), u => Assert.True(File.Exists(Path.Combine(Ordner, "img", u.Bild + ".webp")), u.Bild));
         });
     }
+
+    private static EngineUrteil Rerollurteil(string runde, int level, int gold, string? comp = "set-19-draven-kaisa", int draven = 4)
+    {
+        var plan = Store.Plan.Comps.First(c => c.Quelle == comp).For(AppLanguage.De);
+        var r = Runde.Parse(runde)!;
+        var units = plan.CurrentLayout(plan.IndexForRound(r)).Take(level).Select(h => h.Bild).ToList();
+        var traits = units.SelectMany(u => Store.Traits.BrettUnits.GetValueOrDefault(u) ?? []).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+        return Kern.Urteil(new EngineLage(level, 10, gold, 60, 0, units.ToDictionary(u => u, _ => .9), traits, new Dictionary<string, int> { ["draven"] = draven }, new Dictionary<string, int>(), [], [], null, r,
+            ["olaf", "taric", "ekko", "kayle", "graves"]), comp, null, true);
+    }
+
+    [Fact]
+    public void ARerollCompRollsEverythingAboveFiftyOnItsLevel()
+    {
+        var u = Rerollurteil("4-2", 7, 62);
+        ausgabe.WriteLine($"LAGE {u.Zug} {u.Boden} {u.Kompass[0]}");
+        Assert.Equal(("ROLLEN", 50), (u.Zug, u.Boden));
+        Assert.Equal("SPAREN", Rerollurteil("4-2", 7, 52).Zug);
+        Assert.Equal("SPAREN", Rerollurteil("4-2", 7, 62, draven: 9).Zug);
+        Assert.NotEqual("ROLLEN", Rerollurteil("3-5", 7, 62).Zug);
+    }
 }

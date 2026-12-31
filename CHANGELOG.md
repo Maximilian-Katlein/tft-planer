@@ -6,6 +6,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 
 ### New
 - **Gold advice that follows a plan.** While you save, the **Engine** coach now also names the next level and when to buy it, for example "Save 50, then level 7 at 3-5". The rounds come from recorded games of very strong players and differ for reroll, fast 8 and fast 9 comps.
+- **Slow rolling for reroll comps.** On its reroll level and with 54 gold or more, the coach now tells you to roll down to 50 until your carry has three stars. That starts at stage 3 for 2-cost carries on level 6 and at stage 4 for 3-cost carries on level 7. Before, it almost always said save. In 79 such rounds, strong players rolled in about 55.
 - **Selling made clear.** Units to sell stand in a pink beam of light on your bench. The card shows their names and what you get, for example "+2 gold, then 30". While you save, the coach only sells what you need to reach the next ten.
 - **It tells you when a unit stands in the wrong place.** From stage 3 on, a dashed hex and an arrow show which of your units to move and where. Hexes for new units now come from counted boards too, and depend on the items a unit carries.
 - **Better item advice.** The coach now weighs which item fits which unit, how strong the carrier is and what it already holds. Finished items on your item bench come first. It also speaks up with only two components when the item is a good fit.
@@ -17,7 +18,8 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Only one antiheal item.** The coach never builds a second one.
 
 ### Good to know
-- **Checked against recorded games.** On 2,320 comparable rounds, the coach now finds 104 of the 188 rounds in which strong players leveled, before it was 72, and 38 of the 99 rounds in which they rolled, before it was 32. It tells you to level a little more often than they do.
+- **Checked against recorded games.** On 2,320 comparable rounds, the coach now finds 104 of the 188 rounds in which strong players leveled, before it was 72. It tells you to level a little more often than they do.
+- Rolling is harder to call. Counting small rolls too, strong players rolled in 320 of these rounds. The coach finds 64 of them, before it was 46, and about one in three of its roll calls matches theirs.
 - For items, unit and item both match in 39 of 124 cases, before it was 22. The item tables were counted from the same games, so expect a bit less in your own matches.
 - Choosing a hex improved only slightly. Front or back row matches in 79 percent of cases, before it was 77. The coach does not look at your opponent for this.
 

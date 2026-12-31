@@ -21,7 +21,7 @@ public static partial class Program
         ["offen"] = new("2-1", Draven, 4, 12, 100, "2/10", 2, ["Kennen", "Draven", "Gnar", "Taric", "Ekko"]),
         ["sparen"] = new("3-3", Draven, 6, 34, 82, "4/36", 4, Laden),
         ["level"] = new("3-5", Draven, 6, 82, 74, "10/36", 4, Laden),
-        ["rollen"] = new("4-1", Draven, 6, 62, 74, "10/36", 4, Laden),
+        ["rollen"] = new("4-2", Draven, 7, 62, 74, "10/60", 4, Laden),
         ["wechsel"] = new("5-1", Qiyana, 7, 52, 18, "4/60", -4, Wechselladen),
         ["weiter"] = new("5-2", Qiyana, 7, 40, 14, "8/60", -5, Wechselladen)
     };
@@ -88,16 +88,16 @@ public static partial class Program
             await KartenAsync(ziel, state, "level", "Richtungen", "Directions");
 
             spiel.StandardInput.WriteLine("engine rollen");
-            await EnginerundeAsync(state, "rollen", "SPAREN");
+            await EnginerundeAsync(state, "rollen", "ROLLEN");
             await BretttafelAsync(state, "rollen");
             await EnginerundeAsync(state, "rollen", "ROLLEN");
             await KartenAsync(ziel, state, "rollen", "Richtungen", "Directions");
 
             spiel.StandardInput.WriteLine("engine wechsel");
-            await EnginerundeAsync(state, "wechsel", "ROLLEN");
+            await EnginerundeAsync(state, "wechsel", "SPAREN");
             await BretttafelAsync(state, "wechsel");
             await WarteAsync(() => state.Comp.Quelle == Qiyana && state.EngineRechnung?.Comp == Qiyana, 15);
-            await EnginerundeAsync(state, "wechsel", "ROLLEN");
+            await EnginerundeAsync(state, "wechsel", "SPAREN");
             Soll(state.Comp.Quelle == Qiyana && state.Rat?.Pivot.Empfohlen == true, $"Die Engine wechselt mit Tafel: {state.Comp.Name}, {state.Rat?.Pivot.Grund}");
             await KartenAsync(ziel, state, "wechsel", $"Pivot → {state.Comp.For(AppLanguage.De).Name}", $"Pivot → {state.Comp.For(AppLanguage.En).Name}");
 

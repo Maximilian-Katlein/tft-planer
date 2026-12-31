@@ -62,6 +62,7 @@ public sealed class Engine
     private readonly Dictionary<string, int> _goldziel = [];
     private readonly double _wechsel, _rollschwelle, _levelschwelle;
     private readonly Dictionary<string, int[]> _fahrplan = [];
+    private readonly Dictionary<int, int> _langsamroll;
 
     private static readonly Dictionary<int, double> Kostenwert = new() { [1] = 1.0, [2] = 1.3, [3] = 1.8, [4] = 2.2, [5] = 2.2, [7] = 2.2 };
     public static readonly int[] XpBedarf = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68];
@@ -150,6 +151,7 @@ public sealed class Engine
         OffeneSchwelle = m.GetProperty("offen").GetDouble();
         _rollschwelle = m.GetProperty("rollschwelle").GetDouble();
         _levelschwelle = m.GetProperty("levelschwelle").GetDouble();
+        _langsamroll = m.GetProperty("langsamroll").EnumerateObject().ToDictionary(p => int.Parse(p.Name, CultureInfo.InvariantCulture), p => p.Value.GetInt32());
         foreach (var stil in m.GetProperty("fahrplan").EnumerateObject())
             foreach (var l in stil.Value.EnumerateObject()) _fahrplan[$"{stil.Name}/{l.Name}"] = Zahlen(l.Value).Select(v => (int)v).ToArray();
     }
@@ -493,6 +495,8 @@ public sealed class Engine
         string zug = lv == 10 && stage >= 5 ? gold >= 2 ? "ROLLEN" : "SPAREN"
             : leveln && rollen && gold - xg >= 10 ? "LEVEL_ROLLEN"
             : rollen && !(leveln && pr < pl * .8) ? "ROLLEN" : leveln ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
+        bool langsam = zug is ("SPAREN" or "XP_TEIL") && x.Stil == "reroll" && _langsamroll.TryGetValue(hk, out int ab) && lv == hk + 4 && stage >= ab && stage <= 4 && gold >= 54 && Stueck(st, h) < 9 && p[plan] >= .25;
+        if (langsam) zug = "ROLLEN";
         string? pyke = x.Gewichte.Select(g => g.Unit).FirstOrDefault(_goldziel.ContainsKey);
         int pz = pyke is null ? 0 : _goldziel[pyke];
         bool pyke85 = pyke is not null && lv == _frei.GetValueOrDefault(pyke) && stage >= 3 && hp > 20 && st.Kopien.GetValueOrDefault(pyke) + st.Gesehen.GetValueOrDefault(pyke) == 0
@@ -500,7 +504,7 @@ public sealed class Engine
         if (pyke85 && gold >= pz - 4) zug = "SPAREN";
         int hab = Stueck(st, h), will = Ziel(x, h);
         bool lr = zug == "LEVEL_ROLLEN";
-        int boden = Untergrenze(lr ? lv + 1 : lv, hp, lr ? gold - xg : gold);
+        int boden = langsam ? 50 : Untergrenze(lr ? lv + 1 : lv, hp, lr ? gold - xg : gold);
         if (hab >= will) will = hk <= 3 ? 9 : hab;
         int stern = will == 9 ? 3 : 2;
         int aus = Math.Max(0, gold - boden);

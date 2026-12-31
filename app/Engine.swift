@@ -108,6 +108,7 @@ struct EngineModell: Decodable {
     let goldziel: [String: Int]
     let wechsel, zurueck, offen, rollschwelle, levelschwelle: Double
     let fahrplan: [String: [String: [Int]]]
+    let langsamroll: [String: Int]
 }
 
 struct EngineComp: Decodable {
@@ -475,6 +476,9 @@ struct Engine {
         else if leveln { zug = .level }
         else if px >= 0.5 && teil >= 1 { zug = .xpTeil }
         else { zug = .sparen }
+        let langsam = (zug == .sparen || zug == .xpTeil) && x.stil == "reroll" && lv == hk + 4 && stage <= 4 && gold >= 54 && stueck(st, h) < 9 && p[plan]! >= 0.25
+            && modell.langsamroll["\(hk)"].map { stage >= $0 } ?? false
+        if langsam { zug = .rollen }
         let pyke = P.gew.first { modell.goldziel[$0.unit] != nil }?.unit
         let pz = pyke.flatMap { modell.goldziel[$0] } ?? 0
         let pyke85 = pyke.map { u in
@@ -484,7 +488,7 @@ struct Engine {
         if pyke85 && gold >= pz - 4 { zug = .sparen }
         let hab = stueck(st, h)
         var will = ziel(plan, h)
-        let boden = Self.untergrenze(zug == .levelRollen ? lv + 1 : lv, hp, zug == .levelRollen ? gold - xg : gold)
+        let boden = langsam ? 50 : Self.untergrenze(zug == .levelRollen ? lv + 1 : lv, hp, zug == .levelRollen ? gold - xg : gold)
         if hab >= will { will = hk <= 3 ? 9 : hab }
         let stern = EngineWert.zahl(will == 9 ? 3 : 2)
         let aus = max(0, gold - boden)
