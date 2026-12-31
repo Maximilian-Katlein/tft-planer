@@ -40,6 +40,9 @@ struct GegnerBild: Hashable {
     var gegnername: String? = nil
     var gegnerLevel: Int? = nil
     var startbild = true
+    var bank: [BankFigur] = []
+    var ruhig = true
+    var frei: Bool? = nil
 }
 
 protocol GegnerLeserArt: AnyObject, Sendable {

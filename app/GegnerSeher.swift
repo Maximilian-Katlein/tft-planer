@@ -132,6 +132,8 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         let alle = GegnerLeser.figuren(px), stand = Self.blick(px, alle)
         guard stand.imSpiel, let erkannt = figuren(px, alle.filter { $0.rot ? gegner && stand.phase != .planung : eigene }) else { return nil }
         var aus = GegnerBild(phase: stand.phase, eigene: erkannt.filter { !$0.rot }.map(\.figur), startbild: GegnerLeser.aufStart(alle))
+        aus.ruhig = GegnerLeser.ruhig(alle)
+        if eigene && stand.phase != .kampf { (aus.frei, aus.bank) = (FreiLeser.frei(px), liesBank(px)) }
         guard gegner else { return aus }
         aus.gegner = erkannt.filter(\.rot).map(\.figur)
         aus.liste = liste(klar, px)
@@ -153,6 +155,18 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
 
     func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String? {
         Self.pixel(bild, inhalt).flatMap { Self.name($0.0, liste) }
+    }
+
+    private func liesBank(_ px: ItemLeser.Pixel) -> [BankFigur] {
+        let sitze = GegnerLeser.bankfiguren(px)
+        let figuren = sitze.map(\.figur)
+        guard !sitze.isEmpty, let wer = netz.wer(px, figuren), let sterne = netz.sterne(px, figuren) else { return [] }
+        return sitze.indices.compactMap { n in
+            let p = wer[n], nichts = p.count - 1
+            guard Double(p[nichts]) < netz.tafel.nichts, let b = (0..<nichts).max(by: { p[$0] < p[$1] }) else { return nil }
+            return BankFigur(unit: Double(p[b]) >= netz.tafel.sicher ? netz.tafel.klassen[b] : nil, sterne: sterne[n],
+                             items: ItemLeser.ausruestung(px, x: figuren[n].x, y: figuren[n].y, rot: false).items, platz: sitze[n].platz, sicher: Double(p[b]))
+        }
     }
 
     private func figuren(_ px: ItemLeser.Pixel, _ alle: [GegnerFigur]) -> [(rot: Bool, figur: LeserFigur)]? {

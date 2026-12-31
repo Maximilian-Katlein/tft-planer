@@ -13,9 +13,12 @@ struct BoardOverlayView: View {
             let plaetze = z.aktuelleBoardPlaetze
             let belegt = Dictionary(plaetze.map { ("\($0.row)-\($0.col)", $0) }, uniquingKeysWith: { a, _ in a })
 
+            let zug = z.boardKalibrieren ? nil : z.zugplan
+            let felder = z.boardKalibrieren || z.boardAktiv && zug == nil
+
             ZStack(alignment: .topLeading) {
                 // 1. Perspective 4x7 hex grid via Canvas
-                if z.boardAktiv || z.boardKalibrieren { Canvas { ctx, sz in
+                if felder { Canvas { ctx, sz in
                     for r in 0..<4 {
                         for c in 0..<7 {
                             let key = "\(r)-\(c)"
@@ -55,7 +58,7 @@ struct BoardOverlayView: View {
                 } }
 
                 // 2. Champion mini-portraits & role-colored name pills on target hexes
-                ForEach(z.boardAktiv || z.boardKalibrieren ? plaetze : [], id: \.self) { p in
+                ForEach(felder ? plaetze : [], id: \.self) { p in
                     let center = trapez.hexMitte(row: p.row, col: p.col, in: size)
                     VStack(spacing: 2) {
                         ZStack(alignment: .topTrailing) {
@@ -87,8 +90,12 @@ struct BoardOverlayView: View {
                     .position(center)
                 }
 
-                ForEach(z.verkauf.filter { z.verkaufSichtbar.contains($0.platz) }, id: \.self) { v in
+                ForEach(zug == nil ? z.verkauf.filter { z.verkaufSichtbar.contains($0.platz) } : [], id: \.self) { v in
                     VerkaufLicht(verkauf: v, trapez: z.bankTrapez, size: size, sprache: z.sprache)
+                }
+
+                if z.boardAktiv, let zug {
+                    ZugBrett(plan: zug, trapez: trapez, bankTrapez: z.bankTrapez, inhalt: z.spielFlaeche ?? CGRect(x: 0, y: 0, width: 1, height: 1), size: size, sprache: z.sprache)
                 }
 
                 if !z.boardKalibrieren {

@@ -88,6 +88,7 @@ struct EngineEingabe {
     var gesehen: [String: Int] = [:]
     var items: ItemLage?
     var figuren: FigurenStand?
+    var stand: EigenerStand? = nil
 }
 
 enum EngineLagebau {
@@ -97,17 +98,22 @@ enum EngineLagebau {
     static func baue(_ e: EngineEingabe, _ engine: Engine, merker: inout XpGedaechtnis, schluessel: (String) -> String) -> EngineLage? {
         guard let runde = e.runde, let hud = e.hud, let level = hud.level, let gold = hud.gold else { return nil }
         let kenntnis = e.brett.flatMap { (0...brettAlter).contains(Engine.zeit(runde) - Engine.zeit($0.runde)) ? $0 : nil }
-        let brett = (kenntnis?.units ?? [:]).filter { $0.value > brettSchwelle }
+        var brett = (kenntnis?.units ?? [:]).filter { $0.value > brettSchwelle }
         var traits: [String: Int] = [:]
         for t in kenntnis?.traits ?? [] {
             if let zahl = t.zahl { traits[t.name] = zahl }
         }
         let items = (e.items?.lager ?? []) + (e.items?.traeger ?? []).flatMap(\.items)
-        let figuren: Int? = e.figuren.flatMap { f in
+        var figuren: Int? = e.figuren.flatMap { f in
             let z = min(f.sterne.count, level + 1)
             return f.runde == runde && z >= level - 2 ? z : nil
         }
-        let kopien = umgeschluesselt(e.kopien, schluessel)
+        var kopien = umgeschluesselt(e.kopien, schluessel)
+        if let stand = e.stand, Bestand.verlaesslich(stand) {
+            brett = Dictionary(stand.brett.compactMap(\.unit).filter { engine.buch.kosten($0) > 0 }.map { ($0, 1.0) }) { a, _ in a }
+            kopien = Bestand.kopien(stand).filter { engine.buch.kosten($0.key) > 0 }
+            figuren = min(stand.brett.count, level + 1)
+        }
         return EngineLage(level: level, xp: merker.stand(level: level, gelesen: hud.xp, runde: runde), gold: gold,
                           hp: e.hp ?? engine.lageTabelle(runde)?.hp[1] ?? 100, serie: e.serie, brett: brett, traits: traits, kopien: kopien,
                           gesehen: umgeschluesselt(e.gesehen, schluessel), komponenten: items.filter { ItemBuch.nach[$0]?.art == .komponente },
