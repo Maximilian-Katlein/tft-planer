@@ -395,6 +395,7 @@ public static partial class Program
         {
             schau.Language = sprache;
             schau.Seite = Seite.Einstellungen;
+            haupt.Height = sprache == AppLanguage.De ? 1060 : 860;
             await RuheAsync();
             Schreibe(Render(haupt, 1), Path.Combine(ziel, $"fenster-einstellungen-{(sprache == AppLanguage.De ? "de" : "en")}.png"));
         }

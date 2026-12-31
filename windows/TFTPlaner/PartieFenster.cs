@@ -82,7 +82,7 @@ public sealed class RundenLeiste : FrameworkElement
             dc.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2));
         }
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, breite, hoch));
-        dc.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromArgb(33, 28, 94, 209)), null, new Rect(Auswahl * schritt, 0, schritt, hoch), 5, 5);
+        dc.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromArgb(30, 74, 23, 196)), null, new Rect(Auswahl * schritt, 0, schritt, hoch), 5, 5);
         var linie = new System.Windows.Media.Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(20, 0, 0, 0)), 1);
         foreach (var w in new[] { 0, 50, 100 }) dc.DrawLine(linie, new Point(0, Y(w)), new Point(breite, Y(w)));
         var leben = new List<Point>();
@@ -475,7 +475,9 @@ public sealed class PartieFenster : Window
         var besser = Umbruch(Kachel.Text(Lang.T("Besser: ", "Better: ", lang) + f.Besser.Text(lang), 15.5, FontWeights.Medium, Farben.Leben));
         besser.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(besser);
-        var knopf = Kachel.Knopf(Zeile(f.Runde, Farben.Fehler, texte), null, 8, () =>
+        var reihe = Zeile(f.Runde, Farben.Fehler, texte);
+        reihe.Margin = new Thickness(8, 7, 8, 8);
+        var knopf = Kachel.Knopf(reihe, null, 8, () =>
         {
             int i = m.Runden.FindIndex(r => r.Id() == f.Runde);
             if (i < 0) return;
@@ -485,6 +487,7 @@ public sealed class PartieFenster : Window
             Spieler?.Springe(m.Runden[i].Zeit);
         });
         knopf.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        knopf.Margin = new Thickness(-8, 2, 0, 0);
         return knopf;
     }
 }

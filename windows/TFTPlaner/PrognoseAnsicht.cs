@@ -296,6 +296,8 @@ public sealed class ChancenView : DockPanel
         return t;
     }
 
+    public Func<PrognoseGegner, UnitInfo?>? Gesicht { get; set; }
+
     private Grid Oben(Prognose lage, AppLanguage lang)
     {
         var feld = new Grid();
@@ -326,17 +328,17 @@ public sealed class ChancenView : DockPanel
         var rechts = new StackPanel();
         rechts.Children.Add(Titel(kampf is null ? ZugTexte.Naechsterkampf(lang) : Lang.T("Dieser Kampf", "This fight", lang), 4));
         var karten = new Grid();
-        var gesicht = ZugLage.Von(_state).Gesicht;
+        var gesicht = Gesicht ?? ZugLage.Von(_state).Gesicht;
         for (int i = 0; i < PrognoseRegeln.Gegnerzeilen; i++) karten.ColumnDefinitions.Add(new ColumnDefinition());
         for (int i = 0; i < gegner.Count; i++)
         {
             var g = gegner[i];
             var name = PrognoseTexte.Spieler(g.Spieler, g.Name, lang);
-            var bild = new Border { Height = 176, CornerRadius = new CornerRadius(12), Background = ZugFarben.Dunkel };
+            var bild = new Border { Height = 176, CornerRadius = new CornerRadius(12), Background = Kachel.Gewaehlt };
             if (gesicht?.Invoke(g) is { } unit) Kunst.Setze(bild, _state.Store, unit.Bild, 384, new Rect(0, 0, 1, .9));
             else
             {
-                var zeichen = ZugStil.Gross(g.Name.Length > 0 ? g.Name[..1].ToUpperInvariant() : $"{g.Spieler + 1}", 60, Brushes.White);
+                var zeichen = ZugStil.Gross(g.Name.Length > 0 ? g.Name[..1].ToUpperInvariant() : $"{g.Spieler + 1}", 60, ZugFarben.Violett);
                 zeichen.HorizontalAlignment = HorizontalAlignment.Center;
                 bild.Child = zeichen;
             }

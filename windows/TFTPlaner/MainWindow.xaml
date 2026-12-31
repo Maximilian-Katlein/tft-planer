@@ -24,13 +24,19 @@
             <DockPanel Margin="16,20,16,14">
                 <DockPanel x:Name="Markenzeile" DockPanel.Dock="Top" Margin="8,0,0,16"/>
                 <Grid x:Name="NavPanel" DockPanel.Dock="Top" Margin="0,0,0,14"/>
-                <ListBox x:Name="CoachStilList" DockPanel.Dock="Top" Style="{StaticResource Segmente}" Margin="0,0,0,14" SelectionChanged="CoachStilList_SelectionChanged">
+                <ListBox x:Name="CoachStilList" DockPanel.Dock="Top" Style="{StaticResource Segmente}" Margin="0,0,0,14" SelectionChanged="CoachStilList_SelectionChanged" HorizontalContentAlignment="Center">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
                     <ListBoxItem Content="Normal"/>
                     <ListBoxItem Content="Sologesang"/>
                     <ListBoxItem Content="Engine"/>
                 </ListBox>
                 <Grid x:Name="CompSuchFeld" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
-                    <TextBox x:Name="CompSuchBox" MinHeight="38" FontSize="15" Padding="10,0" VerticalContentAlignment="Center" BorderBrush="{StaticResource Rand}" TextChanged="CompSuchBox_TextChanged"/>
+                    <Border Background="White" BorderBrush="{StaticResource Rand}" BorderThickness="1" CornerRadius="9"/>
+                    <TextBox x:Name="CompSuchBox" MinHeight="38" FontSize="15" Padding="10,0" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" TextChanged="CompSuchBox_TextChanged"/>
                     <TextBlock x:Name="CompSuchHinweis" Text="Comp suchen" FontSize="15" Foreground="{StaticResource Leise}" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
                 </Grid>
                 <StackPanel DockPanel.Dock="Bottom" Margin="8,12,8,0">

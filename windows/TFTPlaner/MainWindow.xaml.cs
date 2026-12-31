@@ -220,9 +220,10 @@ public partial class MainWindow : Window
         OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
         OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
         OpacitySlider.Value = _state.Deckkraft;
-        RegionBtn.Content = _state.Einrichten ? Lang.T("Fertig", "Done", lang) : Lang.T("Runden-Rahmen", "Round frame", lang);
-        BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Board fertig", "Board done", lang) : Lang.T("Board kalibrieren", "Calibrate board", lang);
-        AutoBoardBtn.Content = Lang.T("Board automatisch finden", "Find board automatically", lang);
+        RegionBtn.Content = _state.Einrichten ? Lang.T("Fertig", "Done", lang) : Lang.T("Runden-Rahmen", "Round Frame", lang);
+        BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Board fertig", "Board Done", lang) : Lang.T("Board kalibrieren", "Calibrate Board", lang);
+        AutoBoardBtn.Content = Lang.T("Auto-Board", "Auto Board", lang);
+        AutoBoardBtn.ToolTip = Lang.T("Findet das Brett im laufenden Spiel", "Finds the board in a running match", lang);
         LockCheckBox.Content = Lang.T("Fenster sperren", "Lock windows", lang);
         LockCheckBox.IsChecked = _state.Gesperrt;
 
@@ -236,7 +237,7 @@ public partial class MainWindow : Window
             TastenPanel.Children.Add(Taste(taste, was));
 
         PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
-        AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & meta agent ({_state.Provider.Short()})", lang);
+        AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
     }
 
     private static StackPanel Taste(string taste, string was)

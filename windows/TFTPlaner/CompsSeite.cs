@@ -91,10 +91,10 @@ public sealed class CompsSeite : DockPanel
         name.LineHeight = name.FontSize * 1.04;
         name.MaxHeight = name.LineHeight * 2 + 6;
         name.MaxWidth = 520;
-        name.HorizontalAlignment = HorizontalAlignment.Left;
-        name.VerticalAlignment = VerticalAlignment.Top;
-        name.Margin = new Thickness(30, 26, 0, 0);
-        feld.Children.Add(name);
+        var schnitt = Schnitt(comp, lang);
+        var zeile = ZugStil.Wort(comp.Stil + (schnitt.Length > 0 ? Lang.T($", Platz {schnitt} im Schnitt", $", {schnitt} average place", lang) : ""), 17, Brushes.White, FontWeights.SemiBold);
+        zeile.Margin = new Thickness(2, 8, 0, 0);
+        feld.Children.Add(new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(30, 24, 0, 0), Children = { name, zeile } });
 
         var unten = new WrapPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(30, 0, 24, 20) };
         void Dazu(FrameworkElement e, double rechts)
@@ -103,19 +103,17 @@ public sealed class CompsSeite : DockPanel
             e.VerticalAlignment = VerticalAlignment.Center;
             unten.Children.Add(e);
         }
-        Dazu(Knopf(_state.Laeuft ? Lang.T("Overlay beenden", "Stop overlay", lang) : Lang.T("Overlay starten", "Start overlay", lang), _state.Laeuft ? ZugSymbole.Stopp : ZugSymbole.Start, true,
+        Dazu(Knopf(_state.Laeuft ? Lang.T("Overlay beenden", "Stop Overlay", lang) : Lang.T("Overlay starten", "Start Overlay", lang), _state.Laeuft ? ZugSymbole.Stopp : ZugSymbole.Start, true,
             () => { if (_state.Laeuft) _state.Stop(); else _state.Start(); }), 10);
         if (_state.Laeuft)
         {
-            var pruefen = Knopf(_state.CoachLaedt ? Lang.T("Prüfe…", "Checking…", lang) : Lang.T("Jetzt prüfen", "Check now", lang), null, false, () => _state.TriggerLiveAnalysis(Lang.T("Manuell", "Manual", lang)));
+            var pruefen = Knopf(_state.CoachLaedt ? Lang.T("Prüfe…", "Checking…", lang) : Lang.T("Jetzt prüfen", "Check Now", lang), null, false, () => _state.TriggerLiveAnalysis(Lang.T("Manuell", "Manual", lang)));
             pruefen.IsEnabled = _state.LiveAktiv && !_state.CoachLaedt;
             pruefen.Opacity = pruefen.IsEnabled ? 1 : .55;
             pruefen.ToolTip = "Ctrl+Alt+F";
             Dazu(pruefen, 10);
         }
-        Dazu(Knopf(_state.Kopiert ? Lang.T("Kopiert", "Copied", lang) : Lang.T("Team-Code kopieren", "Copy team code", lang), null, false, _state.CopyTeamCode), 22);
-        Dazu(ZugStil.Wort(comp.Stil, 16, Brushes.White, FontWeights.SemiBold), 22);
-        if (Schnitt(comp, lang) is { Length: > 0 } schnitt) Dazu(ZugStil.Wort(Lang.T($"Platz {schnitt} im Schnitt", $"{schnitt} average place", lang), 16, Brushes.White, FontWeights.SemiBold), 0);
+        Dazu(Knopf(_state.Kopiert ? Lang.T("Kopiert", "Copied", lang) : Lang.T("Team-Code kopieren", "Copy Team Code", lang), null, false, _state.CopyTeamCode), 0);
         feld.Children.Add(unten);
         return feld;
     }
@@ -123,6 +121,7 @@ public sealed class CompsSeite : DockPanel
     public string Schnitt(Comp comp, AppLanguage lang)
     {
         var s = comp.AverageFor(_state.Rang);
+        if (double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var wert)) s = wert.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         return lang == AppLanguage.De ? s.Replace('.', ',') : s;
     }
 

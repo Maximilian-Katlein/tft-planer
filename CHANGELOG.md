@@ -2,6 +2,19 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.22.0 (2026-12-31)
+
+### New
+- **A new app window on Windows.** It now has the look of the new overlay: big champion art, large type and strong colors. The sidebar holds the four pages, the coach and your comps as picture cards, each with its average place.
+- **Click through a comp round by round.** The **Comps** page shows the carry in large, with the start button right there. Pick a round below it and you see the board and the items for that round. Looking ahead does not change what the coach is doing.
+- **Settings have their own page.** Language, rank, live feedback, board marks, text size, calibration, shortcuts and updates are behind the gear at the top of the sidebar. Every switch from before is still there.
+- **Odds, History and Reviews redrawn.** Odds leads with your top 4 chance and shows the next opponents as cards. In the history, the color of the place tells you at a glance how a match went: yellow for first, violet for top 4, gray below.
+- **The new overlay on the Mac.** The Engine coach on the Mac now gives the same short orders as on Windows, marks the shop, the bench and the board, and shows the golden path.
+
+### Good to know
+- **Mac and Windows give the same orders.** We compared both on 12,856 situations from recorded games and found no difference. On the Mac, the marks have not been tested in a real match yet.
+- The app window on the Mac keeps its old look for now. The new one follows in a later patch.
+
 ## Patch 0.21.0 (2026-12-31)
 
 ### New

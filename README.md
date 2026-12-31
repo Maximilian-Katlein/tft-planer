@@ -43,7 +43,7 @@ The card on an augment round, in the first rounds and later in the game:
 | ![Take Investment Strategy, reroll the other two](docs/card-augment.png) | ![Buy Kennen, play your strongest board](docs/card-start.png) | ![Buy Olaf and Taric, sell Kennen and Lillia](docs/card-midgame.png) |
 
 ### Engine
-Orders in the sequence you carry them out, the same orders marked on shop, bench and board, and the golden path to your final comp (Windows, simulated match, opponents made up):
+Orders in the sequence you carry them out, the same orders marked on shop, bench and board, and the golden path to your final comp (simulated match, opponents made up):
 
 ![Buy Olaf and Taric, place Taric and Camille, sell Kennen and Lillia, build Last Whisper, save 50, with the golden path at the top right](docs/engine-in-game.jpg)
 
@@ -88,7 +88,7 @@ You need Windows 10 (build 19041 or newer) or Windows 11, 64-bit, and TFT instal
 1. **Download the app.** Get [TFT-Planer-win-x64.zip](https://github.com/Maximilian-Katlein/tft-planer/releases/latest/download/TFT-Planer-win-x64.zip) from the [latest patch](https://github.com/Maximilian-Katlein/tft-planer/releases/latest). You can also [build it yourself](#build-from-source-on-windows).
 2. **Unzip it completely.** Extract it into a normal folder, for example `Documents\TFT-Planer`. Keep the `Resources` folder next to `TFT-Planer.exe`.
 3. **Start `TFT-Planer.exe`.** The app is not signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
-4. **Pick your language, rank and coach.** Switch `DE` / `EN` at the top left, then set your rank and the coach below it.
+4. **Pick your coach, language and rank.** The coach is in the sidebar. For language and rank click the gear at the top of the sidebar.
 5. **Connect an AI** (optional, see [below](#connect-an-ai)). Without it you still get the plan for each round, shop highlights and board hexes.
 6. **Set TFT to Borderless.** In the game's video settings choose **Borderless** as window mode. In exclusive full screen the overlay cannot appear above the game.
 7. Continue with [your first match](#your-first-match).
@@ -121,7 +121,7 @@ On Windows the app downloads the ready-made package and checks its checksum. On 
 
 ## Connect an AI
 
-The live coach and the Meta Agent use your own subscription or API key. Open **Account & Meta Agent** at the bottom left and choose one:
+The live coach and the Meta Agent use your own subscription or API key. On Windows, click the gear and then **Account & Meta Agent** at the bottom of the page. On the Mac, **Account & Meta Agent** is at the bottom left. Choose one:
 
 | Provider | What to install first |
 |---|---|
@@ -135,7 +135,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 ## Your first match
 
 1. Open TFT-Planer and pick a comp on the left. With **Find the best comp early** switched on, the app replaces it once your start clearly fits another one. A comp you pick during the match always stays. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
-2. Click **Start Overlay** and tick **Live Feedback**, **Auto on round change** and **Board Hex**.
+2. Click **Start Overlay**. Live feedback, the check on every new round and the board hexes should be switched on: on Windows you find them behind the gear, on the Mac below the comp.
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
 4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
 5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
@@ -149,7 +149,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 | The round is not recognised | Click **Round Frame** and place the orange frame over the round number at the top of the game. You can always change phases with `Ctrl+Alt+→` / `⌃⌥→`. |
 | Windows: nothing is recognised at all | Windows text recognition may be missing. Add **English (United States)** under **Settings → Time & language → Language & region**, then restart the app. |
 | macOS: nothing is recognised at all | Check the screen recording permission, then quit and reopen the app. |
-| The hexes are slightly off | Click **Auto Board** during a match. To adjust by hand, click **Calibrate Board** and drag the four corners. |
+| The hexes are slightly off | Click **Auto Board** during a match (on Windows behind the gear). To adjust by hand, click **Calibrate Board** and drag the four corners. |
 | "TFT window not found, nothing sent" | Bring the game to the front and press `Ctrl+Alt+F` / `⌃⌥F`. |
 | The coach does not answer | Open **Account & Meta Agent** and sign in again. |
 | Building on Windows: "No .NET SDKs were found" | Only a .NET runtime is installed. Run `windows\setup.ps1`, or install the .NET 8 SDK. |
