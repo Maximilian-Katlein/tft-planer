@@ -832,7 +832,7 @@ enum Daten {
         return base.appending(path: "TFT-Planer", directoryHint: .isDirectory)
     }()
 
-    static let nurMitgeliefert = ["--pruefen", "--stellung-pruefen", "--prognose-pruefen", "--prognose-leser", "--prognose-film", "--zug-vergleich", "--zug-lesen"].contains { CommandLine.arguments.contains($0) }
+    static let nurMitgeliefert = ["--pruefen", "--stellung-pruefen", "--prognose-pruefen", "--prognose-leser", "--prognose-film", "--zug-vergleich", "--zug-pruefen", "--zug-lesen"].contains { CommandLine.arguments.contains($0) }
 
     private struct Stand {
         let plan: Plan

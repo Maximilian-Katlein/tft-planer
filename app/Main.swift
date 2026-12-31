@@ -130,7 +130,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var verkaufSichtbar: Set<Int> = []
     @Published private(set) var itemLage: ItemLage?
     @Published var rang: Rang { didSet { d.set(rang.rawValue, forKey: "rang"); if rang != oldValue { waermeCoachVor() } } }
-    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { if (coachStil == .engine) != (oldValue == .engine) { schaltePlan() }; sofortTipp = nil; waermeCoachVor() } } }
+    @Published var coachStil: CoachStil { didSet { d.set(coachStil.rawValue, forKey: "coachStil"); if coachStil != oldValue { if (coachStil == .engine) != (oldValue == .engine) { schaltePlan() }; stellung.bestand = mitEngine; sofortTipp = nil; waermeCoachVor() } } }
     var mitEngine: Bool { coachStil == .engine }
     let rekorder: Rekorder
     let analysen: AnalyseSpeicher
@@ -158,6 +158,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var hpTakt = HpTakt()
     private var hpTask: Task<Void, Never>?
     private var engineStand = EngineStand()
+    private var bestand = Bestand()
+    private var zugMerker: (frage: ZugFrage, plan: Zugplan)?
     private var engineStart: String?
     private var engineUebernommen: String?
     private var engineWechselVonFrueher = false
@@ -509,6 +511,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         stellung.merken = gegnerMerken
         stellung.chancen = chancenAn
         stellung.live = liveAktiv
+        stellung.bestand = mitEngine
+        stellung.merkeBestand = { [weak self] bild, r in self?.merkeBestand(bild, r) ?? false }
         stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
         stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
         stellung.aufnahme = { [weak self] in
@@ -913,7 +917,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let s = boardSchirm()
         if boardPanel?.frame != s.frame { boardPanel?.setFrame(s.frame, display: true) }
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
-        if (laeuft && (boardAktiv || !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
+        if (laeuft && (boardAktiv || zugplan == nil && !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
             if leisteSichtbar { zeigeLeisten() }
         } else {
@@ -1616,8 +1620,38 @@ extension Zustand {
         return engineRechner
     }
 
+    var eigenerStand: EigenerStand? { mitEngine ? bestand.gueltig(runde) : nil }
+
+    var zugplan: Zugplan? {
+        guard mitEngine, liveAktiv, !vonHand, let rat = engineStand.rechnung, let lage = engineStand.lage, let runde, lage.runde == runde else { return nil }
+        let items = itemLage
+        let frage = ZugFrage(rat: rat, level: lage.level, gold: lage.gold, runde: runde, shop: lage.shop, stueck: lage.stueck, comp: comp.fuer(sprache), compIndex: compIndex,
+                             phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: items?.lager ?? [], naechstes: itemRat?.naechstes,
+                             hinweis: zughinweis)
+        if let m = zugMerker, m.frage == frage { return m.plan }
+        let plan = ZugPlaner.baue(frage)
+        zugMerker = (frage, plan)
+        return plan
+    }
+
+    private var zughinweis: String? {
+        if rat?.pivot.empfohlen == true { return L("Neuer Plan: \(comp.fuer(sprache).name)", "New plan: \(comp.fuer(sprache).name)", sprache) }
+        if let rivalen = rivalenWarnung, rivalen.rat == .wechseln { return rivalen.titel(sprache) }
+        return freischaltungen.first.map { L("\($0.unit.name) freischalten: \($0.text(sprache))", "Unlock \($0.unit.name): \($0.text(sprache))", sprache) }
+    }
+
+    private func merkeBestand(_ bild: GegnerBild, _ r: Runde) -> Bool {
+        guard mitEngine, bestand.merke(bild, r, level: ocrStand?.level, gekauft: einkauf.gekauft) else { return mitEngine && bestand.unsicher }
+        objectWillChange.send()
+        engineAnstossen()
+        if laeuft { aktualisiereBoardSichtbarkeit() }
+        return true
+    }
+
     func liesEngineHud(_ hud: HudStand) {
+        let alt = engineHud.stand
         engineHud.lies(hud)
+        if let neu = engineHud.stand, alt?.gold != neu.gold || alt?.level != neu.level || alt?.shopAlle != neu.shopAlle { stellung.bestandFaellig() }
         liesEngineHp()
         engineAnstossen()
     }
@@ -1626,7 +1660,7 @@ extension Zustand {
         guard mitEngine, liveAktiv, let rechner = ladeRechner(), let kern = engineKern, engineHud.frisch() else { return }
         let comp = comp, hp = hpJetzt
         let eingabe = EngineEingabe(runde: runde, hud: engineHud.stand, hp: hp, serie: serie?.wert, brett: brettKenntnis, kopien: einkauf.kopien,
-                                    gesehen: einkauf.gesehenZahl, items: itemLage, figuren: figuren)
+                                    gesehen: einkauf.gesehenZahl, items: itemLage, figuren: figuren, stand: eigenerStand)
         guard let lage = EngineLagebau.baue(eingabe, kern, merker: &xpGedaechtnis, schluessel: { EngineLagebau.schluessel($0, kern, comp) }) else { return }
         var bonus = EngineLagebau.bonus(augments.genommen, Daten.plan.comps)
         rivalenMalus.wende(&bonus, rivalenWarnung, comp.quelle)
@@ -1721,6 +1755,8 @@ extension Zustand {
         hpGedaechtnis = HpGedaechtnis()
         hpTakt = HpTakt()
         engineStand = EngineStand()
+        bestand.vergiss()
+        zugMerker = nil
         engineStart = nil
         rivalenMalus = RivalenMalus()
         engineRechner?.vergiss()
@@ -2050,6 +2086,7 @@ func tastenRegistrieren() {
     speichere(alle, ordner + "/leisten.png")
     pruefeAnweisung(ordner)
     pruefeFensterlage(soll)
+    pruefeZug(soll, ordner)
     let vayne = Daten.plan.comps[2]
     func mitItems(_ traeger: [(String, [String])], _ lager: [String], _ breite: CGFloat) -> some View {
         let lage = ItemLage(traeger: traeger.enumerated().map { Traeger(unit: $1.0, sicher: true, items: $1.1, unbekannt: 0, balken: CGPoint(x: 100 * $0, y: 400), bankplatz: nil) }, lager: lager)
@@ -2412,6 +2449,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--prognose-film"), i + 2 < a.count { prognoseFilm(a[i + 1], a[i + 2], i + 3 < a.count && !a[i + 3].hasPrefix("--") ? a[i + 3] : nil, merken: !a.contains("--ohne-merken")) }
         if let i = a.firstIndex(of: "--zug-vergleich"), i + 1 < a.count { zugVergleich(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--zug-lesen"), i + 5 < a.count { zugLesen(Array(a[(i + 1)...])) }
+        if let i = a.firstIndex(of: "--zug-pruefen"), i + 1 < a.count { zugPruefen(a[i + 1]) }
         if a.contains("--meta-test") { metaTest() }
         if let i = a.firstIndex(of: "--update-test"), i + 1 < a.count { updateTest(URL(filePath: a[i + 1])) }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }

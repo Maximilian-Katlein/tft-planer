@@ -77,9 +77,22 @@ struct StellungSpiel: Hashable {
     private var naechsteLesung = Date.distantPast
     private static let listenpause = 2.5
     private static let namenspause = 1.0
+    private var naechsterBestand = Date.distantPast
+    private static let bestandspause = 1.5
+
+    var bestand = false {
+        didSet {
+            guard bestand != oldValue else { return }
+            naechsterBestand = .distantPast
+            takten()
+        }
+    }
+    var merkeBestand: ((GegnerBild, Runde) -> Bool)?
+
+    func bestandFaellig() { naechsterBestand = .distantPast }
 
     var liest: Bool { lauf != nil }
-    private var erlaubt: Bool { aktiv && live && (an || merken || chancen) }
+    private var erlaubt: Bool { aktiv && live && (an || merken || chancen || bestand) }
 
     func partie(_ laeuft: Bool) {
         aktiv = laeuft
@@ -128,7 +141,7 @@ struct StellungSpiel: Hashable {
     }
 
     private func takten() {
-        let soll = vonSelbst && erlaubt && (merken || chancen || ausgefallen == nil) && leser != nil && aufnahme != nil
+        let soll = vonSelbst && erlaubt && (merken || chancen || bestand || ausgefallen == nil) && leser != nil && aufnahme != nil
         guard soll != (lauf != nil) else { return }
         guard soll else {
             lauf?.cancel()
@@ -146,7 +159,8 @@ struct StellungSpiel: Hashable {
     @discardableResult func schritt(jetzt: Date = Date()) async -> Double {
         guard let leser, let aufnahme, erlaubt, let r = spiel().runde else { return StellungTakt.ruhe }
         let g = generation, merkt = merken, rechnet = an && ausgefallen == nil, sagt = chancen
-        guard merkt || rechnet || sagt else { return StellungTakt.ruhe }
+        let haelt = bestand
+        guard merkt || rechnet || sagt || haelt else { return StellungTakt.ruhe }
         guard let (bild, inhalt) = await aufnahme(), g == generation else { return StellungTakt.ruhe }
         let blick = await Task.detached(priority: .userInitiated) { leser.blick(bild, inhalt: inhalt) }.value
         guard g == generation, spiel().runde == r else { return StellungTakt.ruhe }
@@ -168,13 +182,19 @@ struct StellungSpiel: Hashable {
         if schritt != .nichts || abtakt.fertig { standbilder = [] }
         var gelesen: GegnerBild?
         var kampfbilder: [GegnerBild] = []
+        let eigene = rechnet || haelt && jetzt >= naechsterBestand
         if schritt == .auswerten {
             kampfbilder = await Task.detached(priority: .userInitiated) { start.compactMap { leser.lies($0.bild, inhalt: $0.inhalt, eigene: sagt && merkt, gegner: merkt) } }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
-        } else if schritt == .planung, rechnet || merkt && (jetzt >= naechsteLesung || !StellungRegeln.kampfrunde(r) || stand.karte == nil) {
-            gelesen = await Task.detached(priority: .userInitiated) { leser.lies(bild, inhalt: inhalt, eigene: rechnet, gegner: merkt) }.value
+        } else if schritt == .planung, eigene || merkt && (jetzt >= naechsteLesung || !StellungRegeln.kampfrunde(r) || stand.karte == nil) {
+            gelesen = await Task.detached(priority: .userInitiated) { leser.lies(bild, inhalt: inhalt, eigene: eigene, gegner: merkt) }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
             naechsteLesung = jetzt.addingTimeInterval(Self.listenpause)
+            if eigene && haelt, let gelesen { naechsterBestand = jetzt.addingTimeInterval(merkeBestand?(gelesen, r) == true ? Self.bestandspause : Self.listenpause) }
+            if !rechnet {
+                gelesen?.eigene = []
+                gelesen?.bank = []
+            }
         }
         if rechnet, blick.imSpiel && (blick.phase == .planung || blick.phase == .planungEnde) {
             bereiteRechner()?.vorbereite()
