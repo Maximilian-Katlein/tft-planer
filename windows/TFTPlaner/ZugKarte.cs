@@ -11,7 +11,7 @@ using Path = System.Windows.Shapes.Path;
 
 namespace TFTPlaner;
 
-public enum ZugTeil { Chancen, Augment, Kaufen, Stellen, Verkaufen, Bauen, Gold, Hinweis, Naechster }
+public enum ZugTeil { Chancen, Augment, Warten, Kaufen, Stellen, Verkaufen, Bauen, Gold, Hinweis, Naechster }
 
 public sealed record ZugLage(Prognose? Chance, PrognoseKampf? Kampf, IReadOnlyList<AugmentUrteil>? Augments = null, Func<PrognoseGegner, UnitInfo?>? Gesicht = null)
 {
@@ -38,11 +38,12 @@ public static class ZugTexte
         var aus = new List<ZugTeil>();
         if (kampf || lage.Chance?.Top4 is not null) aus.Add(ZugTeil.Chancen);
         if (lage.Augments is { Count: > 0 }) aus.Add(ZugTeil.Augment);
+        if (plan.Warten is not null) aus.Add(ZugTeil.Warten);
         if (plan.Kaeufe.Count > 0) aus.Add(ZugTeil.Kaufen);
-        if (!kampf && Stellen(plan).Count > 0) aus.Add(ZugTeil.Stellen);
+        if (!kampf && plan.Warten is null && Stellen(plan).Count > 0) aus.Add(ZugTeil.Stellen);
         if (plan.Verkaeufe.Count > 0) aus.Add(ZugTeil.Verkaufen);
         if (plan.Bau is not null) aus.Add(ZugTeil.Bauen);
-        aus.Add(ZugTeil.Gold);
+        if (plan.Warten is null) aus.Add(ZugTeil.Gold);
         if (!string.IsNullOrWhiteSpace(plan.Hinweis)) aus.Add(ZugTeil.Hinweis);
         if (!kampf && Naechste(lage.Chance).Count > 0) aus.Add(ZugTeil.Naechster);
         return aus;
@@ -133,6 +134,31 @@ public static class ZugTexte
 
 public static class ZugKarte
 {
+    public static Canvas Gabel(double jetzt, double sieg, double niederlage, AppLanguage lang, Brush schrift, Brush gut)
+    {
+        var flaeche = new Canvas { Width = 332, Height = 172, HorizontalAlignment = HorizontalAlignment.Left };
+        void Linie(string weg, Brush farbe) => flaeche.Children.Add(new Path { Data = Geometry.Parse(weg), Stroke = farbe, StrokeThickness = 4 });
+        void Text(TextBlock t, double x, double y)
+        {
+            Canvas.SetLeft(t, x);
+            Canvas.SetTop(t, y);
+            flaeche.Children.Add(t);
+        }
+        Linie("M0,90 H92", schrift);
+        Linie("M92,90 C158,90 162,36 240,36", gut);
+        Linie("M92,90 C158,90 162,142 240,142", ZugFarben.Pink);
+        var punkt = new Ellipse { Width = 14, Height = 14, Fill = schrift };
+        Canvas.SetLeft(punkt, 85);
+        Canvas.SetTop(punkt, 83);
+        flaeche.Children.Add(punkt);
+        Text(ZugStil.Wort($"Top 4  {PrognoseTexte.Prozent(jetzt, lang)}", 18, schrift, FontWeights.SemiBold), 0, 58);
+        Text(ZugStil.Gross(PrognoseTexte.Prozent(sieg, lang), 28, schrift), 256, 6);
+        Text(ZugStil.Wort(Lang.T("Sieg", "Win", lang), 18, schrift, FontWeights.SemiBold), 256, 46);
+        Text(ZugStil.Gross(PrognoseTexte.Prozent(niederlage, lang), 28, schrift), 256, 112);
+        Text(ZugStil.Wort(Lang.T("Niederlage", "Loss", lang), 18, schrift, FontWeights.SemiBold), 256, 152);
+        return flaeche;
+    }
+
     public const string Marke = "zugkarte";
     private const double Tafel = 380, Balkenbreite = 30, Luecke = 14, Rand = 24, Innen = Tafel - 2 * Rand;
 
@@ -216,6 +242,7 @@ public static class ZugKarte
         {
             ZugTeil.Chancen => Weiss(Kampf ? Kampfkopf() : Chancenkopf(), Abstand(Rand, 18, Rand, 14)),
             ZugTeil.Augment => Farbig(ZugFarben.Violett, Augment(), 56),
+            ZugTeil.Warten => Farbig(ZugFarben.Violett, Warten(), 70),
             ZugTeil.Kaufen => Farbig(ZugFarben.Gelb, Kaufen(), Kampf ? 108 : 138),
             ZugTeil.Stellen => Stellen(),
             ZugTeil.Verkaufen => Farbig(ZugFarben.Pink, Verkaufen(), 70),
@@ -284,26 +311,8 @@ public static class ZugKarte
 
         private FrameworkElement Gabel(double jetzt, double sieg, double niederlage)
         {
-            var flaeche = new Canvas { Width = 332, Height = 172, LayoutTransform = new ScaleTransform(f, f), HorizontalAlignment = HorizontalAlignment.Left };
-            void Linie(string weg, Brush farbe) => flaeche.Children.Add(new Path { Data = Geometry.Parse(weg), Stroke = farbe, StrokeThickness = 4 });
-            void Text(TextBlock t, double x, double y)
-            {
-                Canvas.SetLeft(t, x);
-                Canvas.SetTop(t, y);
-                flaeche.Children.Add(t);
-            }
-            Linie("M0,90 H92", Hauptfarbe);
-            Linie("M92,90 C158,90 162,36 240,36", stil.Hell ? Brushes.White : ZugFarben.Violett);
-            Linie("M92,90 C158,90 162,142 240,142", ZugFarben.Pink);
-            var punkt = new Ellipse { Width = 14, Height = 14, Fill = Hauptfarbe };
-            Canvas.SetLeft(punkt, 85);
-            Canvas.SetTop(punkt, 83);
-            flaeche.Children.Add(punkt);
-            Text(ZugStil.Wort($"Top 4  {PrognoseTexte.Prozent(jetzt, _lang)}", 18, Hauptfarbe, FontWeights.SemiBold), 0, 58);
-            Text(ZugStil.Gross(PrognoseTexte.Prozent(sieg, _lang), 28, Hauptfarbe), 256, 6);
-            Text(ZugStil.Wort(Lang.T("Sieg", "Win", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 46);
-            Text(ZugStil.Gross(PrognoseTexte.Prozent(niederlage, _lang), 28, Hauptfarbe), 256, 112);
-            Text(ZugStil.Wort(Lang.T("Niederlage", "Loss", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 152);
+            var flaeche = ZugKarte.Gabel(jetzt, sieg, niederlage, _lang, Hauptfarbe, stil.Hell ? Brushes.White : ZugFarben.Violett);
+            flaeche.LayoutTransform = new ScaleTransform(f, f);
             return flaeche;
         }
 
@@ -451,6 +460,8 @@ public static class ZugKarte
             return Zeile(Gross(wort, 28, Brushes.White), rechts);
         }
 
+        private FrameworkElement Warten() => Zeile(Gross(plan.Warten!.Titel, 28, Brushes.White), Wort(plan.Warten.Text, 18, Brushes.White, FontWeights.SemiBold));
+
         private FrameworkElement Hinweis()
         {
             var t = Wort(plan.Hinweis!, 17, Hauptfarbe, FontWeights.SemiBold);
@@ -529,6 +540,9 @@ public static class ZugKarte
                         break;
                     case ZugTeil.Augment:
                         Stueck(ZugFarben.Violett, Reihe(ZugStil.Zeichen(ZugSymbole.Stern, 18 * f, Brushes.White), Augmentwort(17)));
+                        break;
+                    case ZugTeil.Warten:
+                        Stueck(ZugFarben.Violett, Mit(Gross(plan.Warten!.Titel, 18, Brushes.White), [Wort(plan.Warten.Text, 14, Brushes.White, FontWeights.SemiBold)]));
                         break;
                     case ZugTeil.Kaufen:
                         Stueck(ZugFarben.Gelb, Mit(Gross(ZugTexte.Kaufwort(Kampf, _lang), 18, ZugFarben.Tinte), plan.Kaeufe.Select(kauf => Kaufbild(kauf, 32))));

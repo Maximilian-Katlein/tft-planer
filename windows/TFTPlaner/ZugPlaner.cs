@@ -80,7 +80,23 @@ public static class ZugPlaner
         int gold = q.Lage.Gold - q.Rat.Noch - 4 * q.Rat.Teil - kaeufe.Sum(k => k.Unit.Kosten * k.Plaetze.Count);
         var verkaeufe = Verkaeufe(q, t, brett, bank, stellen, kaeufe, gold);
         var ansage = Gold(q, t, gold);
-        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, Bau(q, t, brett, stellen), ansage, Weg(q, t, brett, bank, ansage), q.Hinweis);
+        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, Bau(q, t, brett, stellen), ansage, Weg(q.Comp, q.CompIndex, q.PhaseIndex, Besitz(brett, bank, q.Stand is null ? q.Lage.Stueck : null), q.Rat.Offen, ansage), q.Hinweis);
+    }
+
+    public static Zugplan Warte(Comp comp, int compIndex, int phaseIndex, Runde runde, EigenerStand? stand, bool offen, bool vorschau, ZugWarten warten, string? hinweis)
+    {
+        var ansage = new ZugGold(comp.Phasen.Count == 0 ? GoldArt.Sparen : Art(comp.Phasen[Math.Clamp(phaseIndex, 0, comp.Phasen.Count - 1)].Aktion), 0);
+        var stellen = vorschau ? comp.CurrentLayout(phaseIndex).Select(h => new ZugStellen(new UnitInfo(h.Name, h.Bild, h.Kosten), h.Row, h.Col, null, false, null)).ToList() : [];
+        return new Zugplan(runde, [], stellen, [], null, ansage, Weg(comp, compIndex, phaseIndex, Besitz(stand?.Brett ?? [], stand?.Bank ?? [], null), offen, ansage), hinweis, warten);
+    }
+
+    private static Dictionary<string, int> Besitz(IEnumerable<LeserFigur> brett, IEnumerable<BankFigur> bank, IReadOnlyDictionary<string, int>? stueck)
+    {
+        var da = new Dictionary<string, int>();
+        foreach (var (u, s) in brett.Select(f => (f.Unit, f.Sterne)).Concat(bank.Select(b => (b.Unit, b.Sterne))))
+            if (u is not null) da[u] = Math.Max(da.GetValueOrDefault(u), s);
+        foreach (var (u, n) in stueck ?? new Dictionary<string, int>()) if (n > 0) da.TryAdd(u, BrettPlaner.Sterne(n));
+        return da;
     }
 
     private static List<LeserFigur> Brett(ZugFrage q, Tisch t)
@@ -255,23 +271,19 @@ public static class ZugPlaner
         _ => GoldArt.Sparen
     };
 
-    private static GoldenerWeg Weg(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<BankFigur> bank, ZugGold ansage)
+    private static GoldenerWeg Weg(Comp comp, int compIndex, int phaseIndex, IReadOnlyDictionary<string, int> da, bool offen, ZugGold ansage)
     {
-        var da = new Dictionary<string, int>();
-        foreach (var (u, s) in brett.Select(f => (f.Unit, f.Sterne)).Concat(bank.Select(b => (b.Unit, b.Sterne))))
-            if (u is not null) da[u] = Math.Max(da.GetValueOrDefault(u), s);
-        if (q.Stand is null) foreach (var (u, n) in q.Lage.Stueck ?? new Dictionary<string, int>()) if (n > 0) da.TryAdd(u, BrettPlaner.Sterne(n));
         WegUnit Als(HexPlatz h) => new(new UnitInfo(h.Name, h.Bild, h.Kosten), h.Sterne ?? 1, da.ContainsKey(h.Bild));
         var schritte = new List<WegSchritt>();
         var vorher = new HashSet<string>();
-        int jetzt = Math.Clamp(q.PhaseIndex, 0, Math.Max(0, q.Comp.Phasen.Count - 1));
-        for (int i = 0; i < q.Comp.Phasen.Count; i++)
+        int jetzt = Math.Clamp(phaseIndex, 0, Math.Max(0, comp.Phasen.Count - 1));
+        for (int i = 0; i < comp.Phasen.Count; i++)
         {
-            var layout = q.Comp.CurrentLayout(i);
+            var layout = comp.CurrentLayout(i);
             var neu = i == jetzt ? layout : layout.Where(h => !vorher.Contains(h.Bild)).ToList();
-            schritte.Add(new WegSchritt(q.Comp.Phasen[i].Ab, i == jetzt ? ansage.Level ?? layout.Count : layout.Count, i == jetzt ? ansage.Art : Art(q.Comp.Phasen[i].Aktion), neu.Select(Als).ToList(), i < jetzt ? WegStand.Fertig : i == jetzt ? WegStand.Jetzt : WegStand.Kommt));
+            schritte.Add(new WegSchritt(comp.Phasen[i].Ab, i == jetzt ? ansage.Level ?? layout.Count : layout.Count, i == jetzt ? ansage.Art : Art(comp.Phasen[i].Aktion), neu.Select(Als).ToList(), i < jetzt ? WegStand.Fertig : i == jetzt ? WegStand.Jetzt : WegStand.Kommt));
             vorher.UnionWith(layout.Select(h => h.Bild));
         }
-        return new GoldenerWeg(q.CompIndex, q.Comp.Name, q.Comp.Items.FirstOrDefault()?.Unit, schritte, q.Comp.Board.Count(u => da.ContainsKey(u.Bild)), q.Comp.Board.Count, q.Rat.Offen);
+        return new GoldenerWeg(compIndex, comp.Name, comp.Items.FirstOrDefault()?.Unit, schritte, comp.Board.Count(u => da.ContainsKey(u.Bild)), comp.Board.Count, offen);
     }
 }

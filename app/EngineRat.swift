@@ -93,11 +93,14 @@ enum EngineRat {
     }
 
     static func sparziel(_ r: VerlaufRat, _ lage: EngineLage, kaeufe: Int) -> Int {
+        sparziel(r, rest: max(0, lage.gold - r.noch - 4 * r.teil - kaeufe))
+    }
+
+    static func sparziel(_ r: VerlaufRat, rest: Int) -> Int {
         var hoechstens = 50
         if let ziel = r.marker.first(where: { $0.id == "gold_ziel" }) {
             if case .zahl(let z) = ziel.werte["ziel"] { hoechstens = z } else { hoechstens = 85 }
         }
-        let rest = max(0, lage.gold - r.noch - 4 * r.teil - kaeufe)
         return min(hoechstens, (rest / 10 + 1) * 10)
     }
 

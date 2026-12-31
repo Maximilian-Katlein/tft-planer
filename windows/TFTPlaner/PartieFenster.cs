@@ -18,8 +18,8 @@ public static class Farben
 {
     public static readonly Brush Gold = Kachel.Fest(224, 158, 33);
     public static readonly Brush Leben = Kachel.Fest(41, 140, 84);
-    public static readonly Brush Fehler = Kachel.Fest(204, 46, 51);
-    public static readonly Brush Coach = Kachel.Fest(107, 69, 191);
+    public static readonly Brush Fehler = Kachel.Fest(200, 18, 88);
+    public static readonly Brush Coach = Kachel.Fest(18, 122, 146);
     public static readonly Brush Akzent = Kachel.Blau;
 }
 
@@ -78,11 +78,11 @@ public sealed class RundenLeiste : FrameworkElement
         void Text(string t, Brush farbe, FontWeight gewicht, double x, double y)
         {
             var f = new FormattedText(t, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
-                new Typeface(new System.Windows.Media.FontFamily("Segoe UI"), FontStyles.Normal, gewicht, FontStretches.Normal), 11, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                new Typeface(ZugStil.Normal, FontStyles.Normal, gewicht, FontStretches.Normal), 12.5, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             dc.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2));
         }
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, breite, hoch));
-        dc.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromArgb(33, 28, 94, 209)), null, new Rect(Auswahl * schritt, 0, schritt, hoch), 5, 5);
+        dc.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromArgb(30, 74, 23, 196)), null, new Rect(Auswahl * schritt, 0, schritt, hoch), 5, 5);
         var linie = new System.Windows.Media.Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(20, 0, 0, 0)), 1);
         foreach (var w in new[] { 0, 50, 100 }) dc.DrawLine(linie, new Point(0, Y(w)), new Point(breite, Y(w)));
         var leben = new List<Point>();
@@ -117,7 +117,7 @@ public sealed class PartieFenster : Window
     private readonly ScrollViewer _bericht = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly StackPanel _rundenText = new() { Margin = new Thickness(0, 12, 0, 0) };
     private readonly Image _bild = new() { Stretch = Stretch.Uniform };
-    private readonly TextBlock _keinBild = Kachel.Text("", 14, farbe: Kachel.Leise);
+    private readonly TextBlock _keinBild = Kachel.Text("", 15.5, farbe: Kachel.Leise);
     private readonly ContentControl _leistenPlatz = new() { Focusable = false };
     private Button? _abspielen;
     private Slider? _regler;
@@ -143,7 +143,7 @@ public sealed class PartieFenster : Window
         MinHeight = Math.Min(600, SystemParameters.WorkArea.Height);
         Background = Brushes.White;
         Foreground = Kachel.Tinte;
-        FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
+        FontFamily = ZugStil.Normal;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         UseLayoutRounding = true;
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
@@ -151,14 +151,14 @@ public sealed class PartieFenster : Window
         var platz = new Border
         {
             Width = 50, Height = 36, CornerRadius = new CornerRadius(8), Background = PartienView.PlatzFarbe(partie.Platz), Margin = new Thickness(0, 0, 12, 0),
-            Child = Mittig(Kachel.Text(PartienView.PlatzText(partie.Platz, lang), 18, FontWeights.Bold, Brushes.White))
+            Child = Mittig(ZugStil.Gross(PartienView.PlatzText(partie.Platz, lang), 18, PartienView.PlatzSchrift(partie.Platz)))
         };
         var zu = new Button { Content = Lang.T("Schließen", "Close", lang), IsCancel = true };
         zu.Click += (_, _) => Close();
         var kopf = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
         DockPanel.SetDock(zu, Dock.Right);
         DockPanel.SetDock(platz, Dock.Left);
-        var titel = Kachel.Text(string.Join(" → ", partie.Comps.Select(c => c.Title(lang))), 20, FontWeights.Bold);
+        var titel = ZugStil.Gross(string.Join(" → ", partie.Comps.Select(c => c.Title(lang))), 24, Kachel.Tinte);
         titel.TextTrimming = TextTrimming.CharacterEllipsis;
         kopf.Children.Add(zu);
         kopf.Children.Add(platz);
@@ -249,8 +249,8 @@ public sealed class PartieFenster : Window
     private static void Legende(StackPanel ziel, Brush farbe, string text)
     {
         ziel.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = farbe, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
-        var t = Kachel.Text(text, 12, farbe: Kachel.Leise);
-        t.Margin = new Thickness(0, 0, 14, 0);
+        var t = Kachel.Text(text, 13.5, farbe: Kachel.Leise);
+        t.Margin = new Thickness(0, 0, 15.5, 0);
         ziel.Children.Add(t);
     }
 
@@ -276,7 +276,7 @@ public sealed class PartieFenster : Window
     {
         _abspielen = new Button { Width = 110, Margin = new Thickness(0, 0, 10, 0) };
         _abspielen.Click += (_, _) => s.Umschalten();
-        _zeit = Kachel.Text("", 13, farbe: Kachel.Leise);
+        _zeit = Kachel.Text("", 14.5, farbe: Kachel.Leise);
         _zeit.Margin = new Thickness(10, 0, 0, 0);
         _zeit.MinWidth = 90;
         _regler = new Slider { VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
@@ -293,7 +293,7 @@ public sealed class PartieFenster : Window
         reihe.Children.Add(_zeit);
         reihe.Children.Add(_regler);
 
-        var zeigen = Kachel.Knopf(Kachel.Text(Lang.T("Video im Explorer zeigen", "Show video in Explorer", lang), 13, farbe: Farben.Akzent), null, 6,
+        var zeigen = Kachel.Knopf(Kachel.Text(Lang.T("Video im Explorer zeigen", "Show video in Explorer", lang), 14.5, farbe: Farben.Akzent), null, 6,
             () => { if (s.Datei is { } d) Process.Start("explorer.exe", $"/select,\"{d}\""); });
         zeigen.HorizontalAlignment = HorizontalAlignment.Right;
         zeigen.Padding = new Thickness(6, 2, 6, 2);
@@ -340,12 +340,12 @@ public sealed class PartieFenster : Window
         static string Spanne(int? a, int? b) => (b ?? a) is not int e ? "–" : a is null || a == e ? $"{e}" : $"{a} → {e}";
         _rundenText.Children.Clear();
         var werte = new StackPanel { Orientation = Orientation.Horizontal };
-        var runde = Kachel.Text(r.Id(), 20, FontWeights.Bold);
+        var runde = ZugStil.Gross(r.Id(), 24, Kachel.Tinte);
         runde.Margin = new Thickness(0, 0, 20, 0);
         werte.Children.Add(runde);
         void Wert(string name, string wert)
         {
-            werte.Children.Add(Kachel.Text(name, 13, farbe: Kachel.Leise));
+            werte.Children.Add(Kachel.Text(name, 14.5, farbe: Kachel.Leise));
             var t = Kachel.Text(wert, 15, FontWeights.SemiBold);
             t.Margin = new Thickness(5, 0, 20, 0);
             werte.Children.Add(t);
@@ -359,18 +359,18 @@ public sealed class PartieFenster : Window
         if (r.Raete.LastOrDefault() is { } c)
         {
             var reihe = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var wer = Kachel.Text("Coach", 13, FontWeights.Bold, Farben.Akzent);
+            var wer = Kachel.Text("Coach", 14.5, FontWeights.Bold, Farben.Akzent);
             wer.Margin = new Thickness(0, 0, 8, 0);
             DockPanel.SetDock(wer, Dock.Left);
             reihe.Children.Add(wer);
             if (m.Befolgt(_auswahl) is bool ja)
             {
-                var folge = Kachel.Text((ja ? "✓ " : "✕ ") + (ja ? Lang.T("befolgt", "followed", lang) : Lang.T("nicht befolgt", "not followed", lang)), 12, FontWeights.SemiBold, ja ? Farben.Leben : Farben.Fehler);
+                var folge = Kachel.Text((ja ? "✓ " : "✕ ") + (ja ? Lang.T("befolgt", "followed", lang) : Lang.T("nicht befolgt", "not followed", lang)), 13.5, FontWeights.SemiBold, ja ? Farben.Leben : Farben.Fehler);
                 folge.Margin = new Thickness(8, 0, 0, 0);
                 DockPanel.SetDock(folge, Dock.Right);
                 reihe.Children.Add(folge);
             }
-            var rat = Umbruch(Kachel.Text($"{LiveAktionExtensions.Parse(c.Aktion).Title(lang)}: {c.Schritt ?? c.Empfehlung}", 13, FontWeights.Medium));
+            var rat = Umbruch(Kachel.Text($"{LiveAktionExtensions.Parse(c.Aktion).Title(lang)}: {c.Schritt ?? c.Empfehlung}", 14.5, FontWeights.Medium));
             rat.MaxHeight = 36;
             rat.TextTrimming = TextTrimming.CharacterEllipsis;
             reihe.Children.Add(rat);
@@ -378,7 +378,7 @@ public sealed class PartieFenster : Window
         }
         if (r.Gekauft.Count > 0)
         {
-            var gekauft = Kachel.Text(Lang.T("Gekauft: ", "Bought: ", lang) + string.Join(", ", r.Gekauft), 13, farbe: Kachel.Leise);
+            var gekauft = Kachel.Text(Lang.T("Gekauft: ", "Bought: ", lang) + string.Join(", ", r.Gekauft), 14.5, farbe: Kachel.Leise);
             gekauft.Margin = new Thickness(0, 8, 0, 0);
             gekauft.TextTrimming = TextTrimming.CharacterEllipsis;
             _rundenText.Children.Add(gekauft);
@@ -401,7 +401,7 @@ public sealed class PartieFenster : Window
         StackPanel Abschnitt(string titel)
         {
             var feld = new StackPanel { Margin = new Thickness(0, 20, 0, 0) };
-            Satz(feld, titel, 14, FontWeights.Bold, Farben.Akzent);
+            Satz(feld, titel, 15.5, FontWeights.Bold, Farben.Akzent);
             alles.Children.Add(feld);
             return feld;
         }
@@ -412,12 +412,12 @@ public sealed class PartieFenster : Window
             Satz(alles, a.Fazit.Text(lang), 17, FontWeights.SemiBold);
             Satz(Abschnitt(Lang.T("Für die nächste Partie", "For your next game", lang)), a.Fokus.Text(lang), 15, abstand: 10);
             var fehler = Abschnitt(Lang.T("Fehler", "Mistakes", lang));
-            if (a.Fehler.Count == 0) Satz(fehler, Lang.T("Keine belegbaren Fehler gefunden.", "No provable mistakes found.", lang), 14, farbe: Kachel.Leise, abstand: 10);
+            if (a.Fehler.Count == 0) Satz(fehler, Lang.T("Keine belegbaren Fehler gefunden.", "No provable mistakes found.", lang), 15.5, farbe: Kachel.Leise, abstand: 10);
             foreach (var f in a.Fehler) fehler.Children.Add(Fehlerzeile(f, m, lang));
             if (a.Staerken.Count > 0)
             {
                 var gut = Abschnitt(Lang.T("Das war gut", "What went well", lang));
-                foreach (var x in a.Staerken) gut.Children.Add(Zeile(x.Runde ?? "", Farben.Leben, Umbruch(Kachel.Text(x.Text.Text(lang), 14))));
+                foreach (var x in a.Staerken) gut.Children.Add(Zeile(x.Runde ?? "", Farben.Leben, Umbruch(Kachel.Text(x.Text.Text(lang), 15.5))));
             }
         }
         else if (_state.Analysen.Laufend == _partie.Id)
@@ -432,7 +432,7 @@ public sealed class PartieFenster : Window
         else
         {
             Satz(alles, m.Reicht() ? Lang.T("Noch nicht ausgewertet", "Not reviewed yet", lang) : Lang.T("Zu kurz für eine Analyse", "Too short to review", lang), 17, FontWeights.SemiBold);
-            if (_state.Analysen.Fehler.TryGetValue(_partie.Id, out var text)) Satz(alles, text, 13, farbe: Farben.Fehler, abstand: 20);
+            if (_state.Analysen.Fehler.TryGetValue(_partie.Id, out var text)) Satz(alles, text, 14.5, farbe: Farben.Fehler, abstand: 20);
             if (m.Reicht())
             {
                 var jetzt = new Button { Content = Lang.T("Jetzt analysieren", "Review now", lang), Style = (Style)FindResource("Haupt"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 20, 0, 0) };
@@ -441,13 +441,14 @@ public sealed class PartieFenster : Window
                 alles.Children.Add(jetzt);
             }
         }
+        alles.Margin = new Thickness(alles.Margin.Left + 8, alles.Margin.Top, alles.Margin.Right, alles.Margin.Bottom);
         _bericht.Content = alles;
     }
 
     private static DockPanel Zeile(string runde, Brush farbe, UIElement inhalt)
     {
         var reihe = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-        var r = Kachel.Text(runde, 14, FontWeights.Bold, farbe);
+        var r = Kachel.Text(runde, 15.5, FontWeights.Bold, farbe);
         r.Width = 34;
         r.VerticalAlignment = VerticalAlignment.Top;
         r.Margin = new Thickness(0, 0, 8, 0);
@@ -461,21 +462,23 @@ public sealed class PartieFenster : Window
     {
         var texte = new StackPanel();
         var kopf = new StackPanel { Orientation = Orientation.Horizontal };
-        kopf.Children.Add(Kachel.Text(f.Art.Title(lang), 14, FontWeights.Bold));
+        kopf.Children.Add(Kachel.Text(f.Art.Title(lang), 15.5, FontWeights.Bold));
         if (f.Urheber == Urheber.Coach)
         {
-            var coach = Kachel.Text(Lang.T("lag am Coach", "coach's fault", lang), 12, FontWeights.SemiBold, Farben.Coach);
+            var coach = Kachel.Text(Lang.T("lag am Coach", "coach's fault", lang), 13.5, FontWeights.SemiBold, Farben.Coach);
             coach.Margin = new Thickness(8, 0, 0, 0);
             kopf.Children.Add(coach);
         }
         texte.Children.Add(kopf);
-        var was = Umbruch(Kachel.Text(f.Was.Text(lang), 14));
+        var was = Umbruch(Kachel.Text(f.Was.Text(lang), 15.5));
         was.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(was);
-        var besser = Umbruch(Kachel.Text(Lang.T("Besser: ", "Better: ", lang) + f.Besser.Text(lang), 14, FontWeights.Medium, Farben.Leben));
+        var besser = Umbruch(Kachel.Text(Lang.T("Besser: ", "Better: ", lang) + f.Besser.Text(lang), 15.5, FontWeights.Medium, Farben.Leben));
         besser.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(besser);
-        var knopf = Kachel.Knopf(Zeile(f.Runde, Farben.Fehler, texte), null, 8, () =>
+        var reihe = Zeile(f.Runde, Farben.Fehler, texte);
+        reihe.Margin = new Thickness(8, 7, 8, 8);
+        var knopf = Kachel.Knopf(reihe, null, 8, () =>
         {
             int i = m.Runden.FindIndex(r => r.Id() == f.Runde);
             if (i < 0) return;
@@ -485,6 +488,7 @@ public sealed class PartieFenster : Window
             Spieler?.Springe(m.Runden[i].Zeit);
         });
         knopf.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        knopf.Margin = new Thickness(-8, 2, 0, 0);
         return knopf;
     }
 }

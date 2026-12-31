@@ -22,6 +22,44 @@ public sealed partial class AppState
         }
     }
 
+    public bool Zugmarken
+    {
+        get => !Settings.ZugmarkenAus;
+        set
+        {
+            if (Settings.ZugmarkenAus != value) return;
+            Settings.ZugmarkenAus = !value;
+            Settings.Save();
+            OnPropertyChanged(nameof(Zugmarken));
+            UpdateBoardVisibility();
+        }
+    }
+
+    public bool Brettmarken
+    {
+        get => MitEngine ? Zugmarken : BoardAktiv;
+        set { if (MitEngine) Zugmarken = value; else BoardAktiv = value; }
+    }
+
+    public Zugplan? Zuganzeige
+    {
+        get
+        {
+            if (!MitEngine) return null;
+            if (Zugplan is { } plan) return plan;
+            var comp = Comp.For(Language);
+            var stand = EigenerStand;
+            var runde = VonHand && Runde.Parse(CurrentPhase.Ab) is { } ab ? ab : Runde ?? new Runde(2, 1);
+            var warten = EngineFehlt ? new ZugWarten("Engine", Lang.T("Daten fehlen, bitte neu installieren", "Data missing, please reinstall", Language))
+                : VonHand ? new ZugWarten(CurrentPhase.Ab, Lang.TranslateAction(CurrentPhase.Aktion, Language))
+                : Runde is null || !LiveAktiv ? new ZugWarten("Engine", Lang.T("wartet auf dein Spiel", "waiting for your game", Language))
+                : new ZugWarten(Runde.Text, Lang.T("liest Shop und Gold", "reading shop and gold", Language));
+            bool offen = !VonHand && !EngineFest && (_engineStand.Rechnung?.Offen ?? runde.Stage <= 2);
+            var hinweis = !VonHand && _engineStand.Rechnung is { } rat ? Zughinweis(rat) : null;
+            return ZugPlaner.Warte(comp, CompIndex, PhaseIndex, runde, stand, offen, VonHand, warten, hinweis);
+        }
+    }
+
     private string? Zughinweis(VerlaufRat rat)
     {
         if (Rat?.Pivot.Empfohlen == true) return Lang.T($"Neuer Plan: {Comp.For(Language).Name}", $"New plan: {Comp.For(Language).Name}", Language);

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly PartienView _partien;
     private readonly AnalyseSeite _analyse;
     private readonly ChancenView _chancen;
+    private readonly CompsSeite _comps;
 
     public MainWindow() : this(LoadState()) { }
 
@@ -37,6 +38,8 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
 
         _state = state;
+        _comps = new CompsSeite(state);
+        CompsHost.Content = _comps;
         _partien = new PartienView(state);
         PartienHost.Content = _partien;
         _analyse = new AnalyseSeite(state);
@@ -110,7 +113,7 @@ public partial class MainWindow : Window
     {
         var lang = _state.Language;
         var u = _state.Update;
-        AutoUpdateText.Text = Lang.T("Automatisch aktualisieren", "Update automatically", lang);
+        AutoUpdateCheckBox.Content = Lang.T("Automatisch aktualisieren", "Update automatically", lang);
         AutoUpdateCheckBox.IsChecked = _state.AutoUpdate;
         UpdateText.Text = u.Phase switch
         {
@@ -127,6 +130,9 @@ public partial class MainWindow : Window
             : u.Phase == UpdatePhase.Fehler ? Lang.T("Erneut versuchen", "Try again", lang)
             : u.Phase == UpdatePhase.Aktuell ? Lang.T("Erneut suchen", "Check again", lang)
             : Lang.T("Nach Updates suchen", "Check for updates", lang);
+        UpdateSchnellBtn.Content = Lang.T($"Patch {u.PatchText} installieren", $"Install patch {u.PatchText}", lang);
+        UpdateSchnellBtn.Visibility = u.Bereit && u.Moeglich ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSchnellBtn.IsEnabled = UpdateBtn.IsEnabled;
         UpdateBtn.Style = u.Bereit && TryFindResource("Haupt") is Style haupt ? haupt : null;
         if (UpdateBtn.Style is null) UpdateBtn.ClearValue(StyleProperty);
     }
@@ -160,73 +166,92 @@ public partial class MainWindow : Window
         try
         {
             var lang = _state.Language;
-            var comp = _state.Comp.For(lang);
-            LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
-
-            PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
-            CompSucheText.Text = Lang.T("Am Start passende Comp suchen", "Find the best comp early", lang);
-            CompSucheCheckBox.IsChecked = _state.CompSuche;
-            AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
-
-            CompTitleText.Text = comp.Name;
-            CompStartText.Text = comp.Start;
-            CopyCodeBtn.Content = _state.Kopiert ? Lang.T("Kopiert", "Copied", lang) : Lang.T("Team-Code kopieren", "Copy Team Code", lang);
-            StartStopBtn.Content = _state.Laeuft ? Lang.T("Leiste beenden", "Stop Overlay", lang) : Lang.T("Leiste starten", "Start Overlay", lang);
-            RegionBtn.Content = _state.Einrichten ? Lang.T("Fertig", "Done", lang) : Lang.T("Runden-Rahmen", "Round Frame", lang);
-            BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Board fertig", "Board Done", lang) : Lang.T("Board kalibrieren", "Calibrate Board", lang);
-            AutoBoardBtn.Content = Lang.T("Auto-Board", "Auto Board", lang);
-            CheckNowBtn.Content = _state.CoachLaedt
-                ? Lang.T("Prüfe…", "Checking…", lang)
-                : Lang.T("Jetzt prüfen", "Check Now", lang);
-            CheckNowBtn.IsEnabled = _state.LiveAktiv && !_state.CoachLaedt;
-
-            LiveCheckBox.Content = Lang.T("Live-Feedback", "Live Feedback", lang);
-            LiveCheckBox.IsChecked = _state.LiveAktiv;
-            AutoRoundCheckBox.Content = Lang.T("Auto bei Rundenwechsel", "Auto on round change", lang);
-            AutoRoundCheckBox.IsChecked = _state.AutoBeiRunde;
-            AutoRoundCheckBox.IsEnabled = _state.LiveAktiv;
-            BoardHexCheckBox.Content = Lang.T("Board-Hex", "Board Hex", lang);
-            BoardHexCheckBox.IsChecked = _state.BoardAktiv;
-            LockCheckBox.Content = Lang.T("Sperren", "Lock", lang);
-            LockCheckBox.IsChecked = _state.Gesperrt;
-            StellungCheckBox.Content = StellungTexte.Schalter(lang);
-            StellungCheckBox.IsChecked = _state.StellungAktiv;
-            StellungCheckBox.IsEnabled = _state.LiveAktiv;
-            StellungHinweisText.Text = StellungTexte.SchalterHinweis(lang);
-            MerkenCheckBox.Content = StellungTexte.Merken(lang);
-            MerkenCheckBox.IsChecked = _state.GegnerMerken;
-            MerkenCheckBox.IsEnabled = _state.LiveAktiv;
-            MerkenHinweisText.Text = StellungTexte.MerkenHinweis(lang);
-            ChancenCheckBox.Content = PrognoseTexte.Schalter(lang);
-            ChancenCheckBox.IsChecked = _state.Gewinnchancen;
-            ChancenCheckBox.IsEnabled = _state.LiveAktiv;
-            ChancenHinweisText.Text = PrognoseTexte.Hinweis(lang);
-            SizeLabel.Text = Lang.T("Schriftgröße im Overlay", "Overlay text size", lang);
-            ScaleSlider.Value = _state.Skala;
-            ScaleText.Text = $"{Math.Round(_state.Skala * 100)} %";
-            OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
-            OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
-            OpacitySlider.Value = _state.Deckkraft;
-            StatusText.Text = _state.Status;
-            HotkeyLegendText.Text = Lang.T(
-                "Fenster ziehen zum Verschieben, Seitenkante für die Breite · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+A Augment ändern · Ctrl+Alt+H ausblenden",
-                "Drag a window to move it, a side edge to set its width · Ctrl+Alt+B Board Hex · Ctrl+Alt+F Live Check · Ctrl+Alt+L Lock · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+A Change augment · Ctrl+Alt+H Hide",
-                lang);
-
-            RankLabel.Text = Lang.T("Rang", "Rank", lang);
-            RankCombo.ItemsSource = Enum.GetValues<Rang>().Select(r => r.Title(lang)).ToList();
-            RankCombo.SelectedIndex = (int)_state.Rang;
+            if (changed is null or nameof(AppState.CurrentPhase) or nameof(AppState.Laeuft)) _comps.FolgePartie();
+            if (_state.Seite == Seite.Comps) _comps.Render();
             CoachStilList.SelectedIndex = (int)_state.CoachStil;
             for (int i = 0; i < CoachStilList.Items.Count; i++) ((ListBoxItem)CoachStilList.Items[i]).ToolTip = ((CoachStil)i).Hinweis(lang);
-            PivotText.Inlines.Clear();
-            PivotText.Inlines.Add(new System.Windows.Documents.Run("Pivot: ") { FontWeight = FontWeights.Bold });
-            PivotText.Inlines.Add(new System.Windows.Documents.Run(comp.Pivot));
-
+            StatusText.Text = _state.Status;
+            StatusText.ToolTip = _state.Status;
             BuildCompSidebar(lang);
-            BuildMainKits(comp);
-            BuildPhases(comp, lang);
+            if (_state.Seite == Seite.Einstellungen) SyncEinstellungen(lang);
         }
         finally { _syncingUi = false; }
+    }
+
+    private void SyncEinstellungen(AppLanguage lang)
+    {
+        EinstellungenTitel.Text = Lang.T("Einstellungen", "Settings", lang);
+        SpielTitel.Text = Lang.T("Du und dein Rang", "You and your rank", lang);
+        CoachTitel.Text = "Coach";
+        OverlayTitel.Text = "Overlay";
+        TastenTitel.Text = Lang.T("Tastenkürzel", "Shortcuts", lang);
+        AppTitel.Text = "App";
+        SpracheLabel.Text = Lang.T("Sprache", "Language", lang);
+        LangCombo.SelectedIndex = lang == AppLanguage.En ? 1 : 0;
+        RankLabel.Text = Lang.T("Rang", "Rank", lang);
+        RankCombo.ItemsSource = Enum.GetValues<Rang>().Select(r => r.Title(lang)).ToList();
+        RankCombo.SelectedIndex = (int)_state.Rang;
+        CompSucheCheckBox.Content = Lang.T("Am Start passende Comp suchen", "Find the best comp early", lang);
+        CompSucheCheckBox.IsChecked = _state.CompSuche;
+
+        LiveCheckBox.Content = Lang.T("Live-Feedback", "Live feedback", lang);
+        LiveCheckBox.IsChecked = _state.LiveAktiv;
+        AutoRoundCheckBox.Content = Lang.T("Bei jeder neuen Runde prüfen", "Check on every new round", lang);
+        AutoRoundCheckBox.IsChecked = _state.AutoBeiRunde;
+        AutoRoundCheckBox.IsEnabled = _state.LiveAktiv;
+        BoardHexCheckBox.Content = _state.MitEngine ? Lang.T("Züge im Spiel markieren", "Mark moves in the game", lang) : Lang.T("Felder auf dem Brett markieren", "Mark hexes on the board", lang);
+        BoardHexCheckBox.IsChecked = _state.Brettmarken;
+        StellungCheckBox.Content = StellungTexte.Schalter(lang);
+        StellungCheckBox.IsChecked = _state.StellungAktiv;
+        StellungCheckBox.IsEnabled = _state.LiveAktiv;
+        StellungHinweisText.Text = StellungTexte.SchalterHinweis(lang);
+        MerkenCheckBox.Content = StellungTexte.Merken(lang);
+        MerkenCheckBox.IsChecked = _state.GegnerMerken;
+        MerkenCheckBox.IsEnabled = _state.LiveAktiv;
+        MerkenHinweisText.Text = StellungTexte.MerkenHinweis(lang);
+        ChancenCheckBox.Content = PrognoseTexte.Schalter(lang);
+        ChancenCheckBox.IsChecked = _state.Gewinnchancen;
+        ChancenCheckBox.IsEnabled = _state.LiveAktiv;
+        ChancenHinweisText.Text = PrognoseTexte.Hinweis(lang);
+
+        SizeLabel.Text = Lang.T("Schriftgröße", "Text size", lang);
+        ScaleSlider.Value = _state.Skala;
+        ScaleText.Text = $"{Math.Round(_state.Skala * 100)} %";
+        OpacityLabel.Text = Lang.T("Hintergrund", "Background", lang);
+        OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
+        OpacitySlider.Value = _state.Deckkraft;
+        RegionBtn.Content = _state.Einrichten ? Lang.T("Fertig", "Done", lang) : Lang.T("Runden-Rahmen", "Round Frame", lang);
+        BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Brett fertig", "Board Done", lang) : Lang.T("Brett kalibrieren", "Calibrate Board", lang);
+        AutoBoardBtn.Content = Lang.T("Brett suchen", "Auto Board", lang);
+        AutoBoardBtn.ToolTip = Lang.T("Findet das Brett im laufenden Spiel", "Finds the board in a running match", lang);
+        LockCheckBox.Content = Lang.T("Fenster sperren", "Lock windows", lang);
+        LockCheckBox.IsChecked = _state.Gesperrt;
+
+        FensterHinweisText.Text = Lang.T("Overlay-Fenster ziehst du an der Fläche, die Breite änderst du an der Seitenkante.", "Drag an overlay window to move it, drag a side edge to set its width.", lang);
+        TastenPanel.Children.Clear();
+        foreach (var (taste, was) in new[]
+                 {
+                     ("F", Lang.T("Jetzt prüfen", "Check now", lang)), ("H", Lang.T("Overlay ausblenden", "Hide overlay", lang)), ("B", Lang.T("Brettfelder", "Board hexes", lang)),
+                     ("L", Lang.T("Fenster sperren", "Lock windows", lang)), ("P", "Pivot"), ("A", Lang.T("Augment ändern", "Change augment", lang)), ("→  ←", Lang.T("Runde wechseln", "Change round", lang))
+                 })
+            TastenPanel.Children.Add(Taste(lang == AppLanguage.De ? "Strg Alt " : "Ctrl Alt ", taste, was));
+
+        PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
+        AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
+    }
+
+    private static StackPanel Taste(string griff, string taste, string was)
+    {
+        var name = taste.Contains('→') ? new TextBlock { Text = taste, FontFamily = new System.Windows.Media.FontFamily("Segoe UI"), FontWeight = FontWeights.Bold } : ZugStil.Wort(taste, 15, ZugFarben.Tinte);
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Width = 272, Margin = new Thickness(0, 0, 0, 9),
+            Children =
+            {
+                new Border { Background = ZugFarben.Grau, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 10, 0), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { ZugStil.Wort(griff, 15, Kachel.Leise, FontWeights.SemiBold), name } } },
+                ZugStil.Wort(was, 15, ZugFarben.Tinte, FontWeights.Medium)
+            }
+        };
     }
 
     private (Plan Plan, Rang Rang, AppLanguage Lang, int Comp, string Suche, string Feste)? _listenStand;
@@ -243,199 +268,128 @@ public partial class MainWindow : Window
         CompSuchFeld.Visibility = engine ? Visibility.Visible : Visibility.Collapsed;
         CompSuchHinweis.Text = Lang.T("Comp suchen", "Search comps", lang);
         var plan = _state.Store.Plan;
-        (Plan, Rang, AppLanguage, int, string, string)? stand = engine ? (plan, _state.Rang, lang, _state.CompIndex, CompSuchBox.Text, string.Join(",", _state.Settings.FesteComps)) : null;
-        if (stand is not null && stand == _listenStand) return;
+        var stand = (plan, _state.Rang, lang, _state.CompIndex, engine ? CompSuchBox.Text : "\n", string.Join(",", _state.Settings.FesteComps));
+        if (stand == _listenStand) return;
         _listenStand = stand;
         CompListPanel.Children.Clear();
         foreach (int idx in engine ? CompListe.Engine(plan, _state.Store.Strategie, _state.Rang, CompSuchBox.Text) : plan.OrderFor(_state.Rang))
+            CompListPanel.Children.Add(CompKarte(idx, engine, lang));
+    }
+
+    private FrameworkElement CompKarte(int idx, bool engine, AppLanguage lang)
+    {
+        var c = _state.Store.Plan.Comps[idx].For(lang);
+        var karte = new Grid { Height = 74 };
+        var bild = new Border { CornerRadius = new CornerRadius(11), Background = ZugFarben.Tinte };
+        if (c.Items.FirstOrDefault()?.Unit is { } carry) Kunst.Setze(bild, _state.Store, carry.Bild, 384, new Rect(0, .16, 1, .28));
+        karte.Children.Add(bild);
+        karte.Children.Add(new Border
         {
-            var c = _state.Store.Plan.Comps[idx].For(lang);
-            bool selected = idx == _state.CompIndex;
-
-            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (c.Items.Count > 0)
-            {
-                var p = BuildPortrait(c.Items[0].Unit, 40);
-                p.Margin = new Thickness(0, 0, 10, 0);
-                row.Children.Add(p);
-            }
-
-            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            texts.Children.Add(new TextBlock { Text = c.Name, FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(23, 32, 43)) });
-            var avg = c.AverageFor(_state.Rang);
-            if (lang == AppLanguage.De) avg = avg.Replace('.', ',');
-            var stufe = engine && CompListe.Stufe(c, _state.Store.Strategie) is { } st ? $"{Lang.T("Stufe", "Tier", lang)} {st}, " : "";
-            texts.Children.Add(new TextBlock { Text = avg.Length > 0 ? $"{stufe}{c.Stil}, {Lang.T("Schnitt", "Avg", lang)} {avg}" : $"{stufe}{c.Stil}", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(74, 85, 104)) });
-            row.Children.Add(texts);
-
-            var btn = Kachel.Knopf(row, selected ? Kachel.Gewaehlt : null, 10, () => _state.SelectComp(idx));
-            btn.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
-            btn.Padding = new Thickness(8);
-            var zeile = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            if (c.Quelle is not null && !engine)
-            {
-                bool fest = _state.IstFest(c);
-                var zeichen = new TextBlock { Text = fest ? "\uE841" : "\uE718", FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = fest ? Kachel.Blau : Kachel.Leise };
-                var pin = Kachel.Knopf(zeichen, null, 8, () => _state.SchalteFest(c));
-                pin.Padding = new Thickness(7);
-                pin.ToolTip = fest ? Lang.T("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", lang) : Lang.T("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", lang);
-                DockPanel.SetDock(pin, Dock.Right);
-                zeile.Children.Add(pin);
-            }
-            zeile.Children.Add(btn);
-            CompListPanel.Children.Add(zeile);
-        }
-    }
-
-    private void BuildMainKits(Comp comp)
-    {
-        MainKitsPanel.Children.Clear();
-        foreach (var kit in comp.Items) MainKitsPanel.Children.Add(Kachel.Kit(_state, kit.Unit, kit.Items, 38, 24));
-
-        ItemPlanPanel.Children.Clear();
-        AlternativesPanel.Children.Clear();
-        if (comp.ItemPlan is not { } plan) return;
-        var lang = _state.Language;
-        AddItems(Lang.T("Reihenfolge", "Build order", lang), plan.Reihenfolge, "→");
-        if (plan.Komponenten.Count > 0) AddItems(Lang.T("Karussell", "Carousel", lang), plan.Komponenten, null);
-        if (plan.Alternativen.Count == 0) return;
-        AlternativesPanel.Children.Add(Label(Lang.T("Alternativen", "Alternatives", lang)));
-        foreach (var alt in plan.Alternativen) AlternativesPanel.Children.Add(Kachel.Kit(_state, alt.Unit, alt.Items, 24, 14));
-    }
-
-    private static TextBlock Label(string text)
-    {
-        var t = Kachel.Text(text, 13, FontWeights.SemiBold);
-        t.Margin = new Thickness(0, 0, 10, 0);
-        return t;
-    }
-
-    private void AddItems(string title, IReadOnlyList<ItemInfo> items, string? arrow)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 26, 6) };
-        row.Children.Add(Label(title));
-        for (int i = 0; i < items.Count; i++)
+            CornerRadius = new CornerRadius(11),
+            Background = new LinearGradientBrush(Color.FromArgb(20, 20, 9, 60), Color.FromArgb(238, 20, 9, 60), 90)
+        });
+        var fuss = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 8) };
+        if (_comps.Schnitt(c, lang) is { Length: > 0 } schnitt)
         {
-            if (i > 0 && arrow is not null)
-            {
-                var a = Kachel.Text(arrow, 12, farbe: Kachel.Leise);
-                a.Margin = new Thickness(0, 0, 4, 0);
-                row.Children.Add(a);
-            }
-            row.Children.Add(Kachel.Item(_state, items[i], 26));
+            var zahl = ZugStil.Wort(schnitt, 17, System.Windows.Media.Brushes.White);
+            zahl.VerticalAlignment = VerticalAlignment.Bottom;
+            zahl.Margin = new Thickness(8, 0, 0, 0);
+            zahl.ToolTip = Lang.T("Platz im Schnitt", "Average place", lang);
+            DockPanel.SetDock(zahl, Dock.Right);
+            fuss.Children.Add(zahl);
         }
-        ItemPlanPanel.Children.Add(row);
+        var name = ZugStil.Wort(c.Name, 16, System.Windows.Media.Brushes.White);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        var stufe = engine && CompListe.Stufe(c, _state.Store.Strategie) is { } st ? $"{Lang.T("Stufe", "Tier", lang)} {st}, " : "";
+        fuss.Children.Add(new StackPanel { Children = { name, ZugStil.Wort(stufe + c.Stil, 13.5, System.Windows.Media.Brushes.White, FontWeights.Medium) } });
+        karte.Children.Add(fuss);
+        var knopf = Kachel.Knopf(new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(3), BorderBrush = idx == _state.CompIndex ? ZugFarben.Gelb : System.Windows.Media.Brushes.Transparent, Child = karte }, null, 14, () =>
+        {
+            _state.SelectComp(idx);
+            _state.Seite = Seite.Comps;
+        });
+        knopf.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
+        knopf.ToolTip = c.Name;
+        System.Windows.Automation.AutomationProperties.SetName(knopf, c.Name);
+        var feld = new Grid { Margin = new Thickness(0, 0, 0, 3), Children = { knopf } };
+        if (c.Quelle is null || engine) return feld;
+        bool fest = _state.IstFest(c);
+        var pin = Kachel.Knopf(ZugStil.Zeichen(ZugSymbole.Nadel, 15, fest ? ZugFarben.Gelb : System.Windows.Media.Brushes.White), ZugFarben.Durchsichtig(ZugFarben.Tinte, .72), 7, () => _state.SchalteFest(c));
+        pin.Width = pin.Height = 26;
+        pin.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+        pin.VerticalAlignment = VerticalAlignment.Top;
+        pin.Margin = new Thickness(0, 9, 9, 0);
+        pin.ToolTip = fest ? Lang.T("Angeheftet: bleibt bei jedem Meta-Check", "Pinned: stays after every meta check", lang) : Lang.T("Anheften: beim Meta-Check behalten", "Pin: keep after a meta check", lang);
+        System.Windows.Automation.AutomationProperties.SetName(pin, (string)pin.ToolTip);
+        feld.Children.Add(pin);
+        return feld;
     }
 
     private void SyncSeiten()
     {
-        bool partien = _state.Seite == Seite.Partien, analyse = _state.Seite == Seite.Analyse, chancen = _state.Seite == Seite.Chancen;
-        CompsSeite.Visibility = _state.Seite == Seite.Comps ? Visibility.Visible : Visibility.Collapsed;
-        PartienHost.Visibility = partien ? Visibility.Visible : Visibility.Collapsed;
-        AnalyseHost.Visibility = analyse ? Visibility.Visible : Visibility.Collapsed;
-        ChancenHost.Visibility = chancen ? Visibility.Visible : Visibility.Collapsed;
-        if (chancen) _chancen.Render();
-        if (partien) _partien.Render();
-        if (analyse) _analyse.Render();
+        var lang = _state.Language;
+        foreach (var (host, seite) in new (FrameworkElement, Seite)[] { (CompsHost, Seite.Comps), (PartienHost, Seite.Partien), (ChancenHost, Seite.Chancen), (AnalyseHost, Seite.Analyse), (EinstellungenHost, Seite.Einstellungen) })
+            host.Visibility = _state.Seite == seite ? Visibility.Visible : Visibility.Collapsed;
+        if (_state.Seite == Seite.Chancen) _chancen.Render();
+        if (_state.Seite == Seite.Partien) _partien.Render();
+        if (_state.Seite == Seite.Analyse) _analyse.Render();
 
-        TaschenPanel.Children.Clear();
-        foreach (var seite in Enum.GetValues<Seite>().Where(s => s != Seite.Chancen || _state.Gewinnchancen))
+        Markenzeile.Children.Clear();
+        var rad = Navknopf(Seite.Einstellungen, ZugSymbole.Zahnrad, "");
+        System.Windows.Automation.AutomationProperties.SetName(rad, Lang.T("Einstellungen", "Settings", lang));
+        rad.ToolTip = Lang.T("Einstellungen", "Settings", lang);
+        rad.Width = rad.Height = 40;
+        DockPanel.SetDock(rad, Dock.Right);
+        Markenzeile.Children.Add(rad);
+        Markenzeile.Children.Add(Marke());
+
+        NavPanel.Children.Clear();
+        NavPanel.ColumnDefinitions.Clear();
+        NavPanel.RowDefinitions.Clear();
+        for (int i = 0; i < 2; i++)
         {
-            bool gewaehlt = _state.Seite == seite;
-            var fach = new Grid { Width = 60, Height = 56 };
-            var kachel = new Border
-            {
-                Width = 52, Height = 52, CornerRadius = new CornerRadius(9), Background = System.Windows.Media.Brushes.White, Padding = new Thickness(3),
-                BorderBrush = gewaehlt ? Kachel.Blau : Kachel.Fest(194, 194, 194), BorderThickness = new Thickness(gewaehlt ? 3 : 1.5)
-            };
-            if (seite == Seite.Comps)
-                kachel.Child = new Border { CornerRadius = new CornerRadius(5), Background = _state.Comp.Items.FirstOrDefault() is { } k ? Kachel.Bild(_state, k.Unit.Bild) : null };
-            else if (seite == Seite.Chancen)
-                kachel.Child = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M2,2 V22 H22 M5,17 L10,12 L14,15 L21,6"),
-                    Stroke = Kachel.Blau, StrokeThickness = 2.6, Stretch = Stretch.Uniform, Margin = new Thickness(8),
-                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
-                };
-            else if (seite == Seite.Analyse)
-                kachel.Child = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M12,4 A8,8 0 1 1 11.99,4 Z M12,9 A3,3 0 1 1 11.99,9 Z M12,0 V6 M12,18 V24 M0,12 H6 M18,12 H24"),
-                    Stroke = Kachel.Blau, StrokeThickness = 2.6, Stretch = Stretch.Uniform, Margin = new Thickness(8)
-                };
-            else
-                kachel.Child = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M6,2 H18 V4 H22 V7 C22,10 20,12 17,12 C16,14 15,15 13,15 V18 H17 V21 H7 V18 H11 V15 C9,15 8,14 7,12 C4,12 2,10 2,7 V4 H6 Z M4,6 V7 C4,8.5 5,9.6 6.3,9.9 C6.1,9 6,8 6,6 Z M20,6 H18 C18,8 17.9,9 17.7,9.9 C19,9.6 20,8.5 20,7 Z"),
-                    Fill = Kachel.Fest(194, 135, 20), Stretch = Stretch.Uniform, Margin = new Thickness(8)
-                };
-            fach.Children.Add(kachel);
-            if (seite == Seite.Partien && _state.Partien.Partien.Count > 0)
-                fach.Children.Add(new Border
-                {
-                    Background = Kachel.Tinte, CornerRadius = new CornerRadius(5), Padding = new Thickness(5, 0, 5, 1),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                    Child = Kachel.Text($"{_state.Partien.Partien.Count}", 11, FontWeights.Bold, System.Windows.Media.Brushes.White)
-                });
-            var titel = Kachel.Text(seite switch { Seite.Comps => "Comps", Seite.Partien => Lang.T("Verlauf", "History", _state.Language), Seite.Chancen => PrognoseTexte.Reiter(_state.Language), _ => Lang.T("Analyse", "Reviews", _state.Language) }, 11, gewaehlt ? FontWeights.Bold : FontWeights.Medium, gewaehlt ? Kachel.Tinte : Kachel.Leise);
-            titel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-            titel.Margin = new Thickness(0, 3, 0, 0);
-            var knopf = Kachel.Knopf(new StackPanel { Children = { fach, titel } }, null, 9, () => _state.Seite = seite);
-            knopf.Margin = new Thickness(0, 0, 0, 14);
-            System.Windows.Automation.AutomationProperties.SetName(knopf, titel.Text);
-            TaschenPanel.Children.Add(knopf);
+            NavPanel.ColumnDefinitions.Add(new ColumnDefinition());
+            NavPanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
+        }
+        var seiten = new List<(Seite, Geometry, string)> { (Seite.Comps, ZugSymbole.Kacheln, "Comps") };
+        if (_state.Gewinnchancen) seiten.Add((Seite.Chancen, ZugSymbole.Kurve, PrognoseTexte.Reiter(lang)));
+        seiten.Add((Seite.Partien, ZugSymbole.Pokal, Lang.T("Verlauf", "History", lang)));
+        seiten.Add((Seite.Analyse, ZugSymbole.Ziel, Lang.T("Analyse", "Reviews", lang)));
+        for (int i = 0; i < seiten.Count; i++)
+        {
+            var (seite, form, titel) = seiten[i];
+            var b = Navknopf(seite, form, titel);
+            b.Margin = new Thickness(i % 2 == 0 ? 0 : 2, 0, i % 2 == 0 ? 2 : 0, 2);
+            Grid.SetColumn(b, i % 2);
+            Grid.SetRow(b, i / 2);
+            NavPanel.Children.Add(b);
         }
     }
 
-    private void BuildPhases(Comp comp, AppLanguage lang)
+    private Button Navknopf(Seite seite, Geometry form, string titel)
     {
-        PhasesPanel.Children.Clear();
-        foreach (var p in comp.Phasen)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var badge = new Border
-            {
-                Width = 58, Height = 40, CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(DataStore.ActionColor(p.Aktion)),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock { Text = p.Ab, Foreground = System.Windows.Media.Brushes.White, FontSize = 18, FontWeight = FontWeights.Bold, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
-            };
-            Grid.SetColumn(badge, 0);
-            grid.Children.Add(badge);
-
-            var right = new StackPanel { Orientation = Orientation.Vertical };
-            right.Children.Add(new TextBlock { Text = p.Ziel, FontSize = 14.5, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-            var unitsRow = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var u in p.Board)
-            {
-                var portrait = BuildPortrait(u, 34);
-                portrait.Margin = new Thickness(0, 0, 5, 0);
-                unitsRow.Children.Add(portrait);
-            }
-            right.Children.Add(unitsRow);
-            if (p.Halter is { Count: > 0 } halter)
-            {
-                var kits = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                foreach (var h in halter) kits.Children.Add(Kachel.Kit(_state, h.Unit, h.Items, 24, 14));
-                right.Children.Add(kits);
-            }
-            if (p.ItemText is { } hint)
-                right.Children.Add(new TextBlock { Text = hint.Text(lang), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-            Grid.SetColumn(right, 1);
-            grid.Children.Add(right);
-            PhasesPanel.Children.Add(grid);
-        }
+        bool an = _state.Seite == seite;
+        var farbe = an ? System.Windows.Media.Brushes.White : ZugFarben.Tinte;
+        var zeichen = ZugStil.Zeichen(form, titel.Length > 0 ? 19 : 21, farbe);
+        Button Knopf(UIElement inhalt) => Kachel.Knopf(inhalt, an ? ZugFarben.Violett : null, 9, () => _state.Seite = seite);
+        if (titel.Length == 0) return Knopf(zeichen);
+        zeichen.Margin = new Thickness(0, 0, 9, 0);
+        var b = Knopf(new StackPanel { Orientation = Orientation.Horizontal, Children = { zeichen, ZugStil.Wort(titel, 16, farbe, FontWeights.SemiBold) } });
+        b.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
+        b.Padding = new Thickness(12, 0, 6, 0);
+        System.Windows.Automation.AutomationProperties.SetName(b, titel);
+        return b;
     }
 
-    private Border BuildPortrait(UnitInfo u, double size) => Kachel.Portraet(_state, u, size);
+    private static StackPanel Marke()
+    {
+        System.Windows.Shapes.Path Form(string weg, System.Windows.Media.Brush farbe) => new() { Data = Geometry.Parse(weg), Fill = farbe };
+        var zeichen = new Canvas { Width = 34, Height = 34, Margin = new Thickness(0, 0, 10, 0) };
+        zeichen.Children.Add(Form("M7,13 H18 L23.5,22.5 L18,32 H7 L1.5,22.5 Z", ZugFarben.Violett));
+        zeichen.Children.Add(Form("M22,3 H29 L32.5,9 L29,15 H22 L18.5,9 Z", ZugFarben.Gelb));
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { zeichen, ZugStil.Gross("TFT-Planer", 18, ZugFarben.Tinte) } };
+    }
 
-    private void CopyCodeBtn_Click(object sender, RoutedEventArgs e) => _state.CopyTeamCode();
-    private void StartStopBtn_Click(object sender, RoutedEventArgs e) { if (_state.Laeuft) _state.Stop(); else _state.Start(); }
-    private void CheckNowBtn_Click(object sender, RoutedEventArgs e) => _state.TriggerLiveAnalysis(Lang.T("Manuell", "Manual", _state.Language));
     private void RegionBtn_Click(object sender, RoutedEventArgs e) => _state.ToggleRegionSetup();
     private void BoardCalibBtn_Click(object sender, RoutedEventArgs e) => _state.ToggleBoardCalibration();
     private void AutoBoardBtn_Click(object sender, RoutedEventArgs e) => _state.DetectBoardViaVision();
@@ -446,7 +400,7 @@ public partial class MainWindow : Window
     private void ChancenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gewinnchancen = ChancenCheckBox.IsChecked == true; }
     private void LiveCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.LiveAktiv = LiveCheckBox.IsChecked == true; }
     private void AutoRoundCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.AutoBeiRunde = AutoRoundCheckBox.IsChecked == true; }
-    private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.BoardAktiv = BoardHexCheckBox.IsChecked == true; }
+    private void BoardHexCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Brettmarken = BoardHexCheckBox.IsChecked == true; }
     private void LockCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gesperrt = LockCheckBox.IsChecked == true; }
     private void CoachStilList_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && CoachStilList.SelectedIndex >= 0) _state.CoachStil = (CoachStil)CoachStilList.SelectedIndex; }
     private void RankCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_syncingUi && RankCombo.SelectedIndex >= 0) _state.Rang = (Rang)RankCombo.SelectedIndex; }

@@ -145,6 +145,7 @@ public static class ZugBrett
             }, oben.X, oben.Y);
         }
 
+        if (plan.Warten is not null) return;
         var gold = ZugStil.Gross(ZugTexte.GoldMarke(plan.Gold, lang), 19 * k, Brushes.White);
         var marke = new Border { Background = ZugFarben.Violett, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(13 * k, 3 * k, 13 * k, 4 * k), Child = gold };
         var platzGold = Ort(Goldlinks, Goldoben);

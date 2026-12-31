@@ -184,7 +184,7 @@ public partial class OverlayWindow : Window
         bool narrow = _state.Schmal;
         var schirm = Schirm();
         double platz = schirm.H;
-        var zug = _state.Zugplan;
+        var zug = _state.Zuganzeige;
         ResizeGrip.Margin = new Thickness(0);
         if (Teil == OverlayTeil.Coach)
         {

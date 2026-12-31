@@ -62,11 +62,11 @@ public partial class BoardOverlayWindow : Window
         var byCell = new Dictionary<(int, int), HexPlatz>();
         foreach (var p in plaetze) byCell[(p.Row, p.Col)] = p;
 
-        var zug = _state.BoardKalibrieren ? null : _state.Zugplan;
+        var zug = _state.BoardKalibrieren ? null : _state.Zuganzeige;
         if (_state.BoardKalibrieren || _state.BoardAktiv && zug is null) DrawBoard(trapez, plaetze, byCell, size);
         if (zug is null)
             foreach (var v in _state.Verkauf.Where(v => _state.VerkaufSichtbar.Contains(v.Platz))) DrawSale(v, trapez, size);
-        else if (_state.BoardAktiv) ZugBrett.Zeichne(HexCanvas, _state, zug, trapez, _state.SpielFlaeche, size);
+        else if (_state.Brettmarken) ZugBrett.Zeichne(HexCanvas, _state, zug, trapez, _state.SpielFlaeche, size);
         if (!_state.BoardKalibrieren && _state.StellungRat is { } stellung)
             foreach (var p in stellung.Pfeile) DrawMove(p, trapez, size);
 

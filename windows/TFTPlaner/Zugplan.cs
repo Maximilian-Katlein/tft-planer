@@ -16,6 +16,8 @@ public enum GoldArt { Sparen, Xp, Level, Rollen, LevelRollen }
 
 public sealed record ZugGold(GoldArt Art, int Zahl, int? Level = null, UnitInfo? Bis = null, int BisSterne = 0);
 
+public sealed record ZugWarten(string Titel, string Text);
+
 public enum WegStand { Fertig, Jetzt, Kommt }
 
 public sealed record WegUnit(UnitInfo Unit, int Sterne, bool Da);
@@ -25,4 +27,4 @@ public sealed record WegSchritt(string Runde, int Level, GoldArt Art, IReadOnlyL
 public sealed record GoldenerWeg(int CompIndex, string Comp, UnitInfo? Carry, IReadOnlyList<WegSchritt> Schritte, int Da, int Von, bool Offen);
 
 public sealed record Zugplan(Runde Runde, IReadOnlyList<ZugKauf> Kaeufe, IReadOnlyList<ZugStellen> Stellen, IReadOnlyList<ZugVerkauf> Verkaeufe,
-    ZugBau? Bau, ZugGold Gold, GoldenerWeg Weg, string? Hinweis = null);
+    ZugBau? Bau, ZugGold Gold, GoldenerWeg Weg, string? Hinweis = null, ZugWarten? Warten = null);

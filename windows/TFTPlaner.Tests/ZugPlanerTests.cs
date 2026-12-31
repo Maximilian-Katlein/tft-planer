@@ -46,6 +46,28 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
+    public void WaitingKeepsThePathAndGivesNoOrders()
+    {
+        var runde = Runde.Parse("3-2")!;
+        int phase = Comp.IndexForRound(runde);
+        var stand = Stand([F(Plan1, 0, 3)], [B(Plan2, 4)]);
+        var warten = new ZugWarten("3-2", "liest");
+        var plan = ZugPlaner.Warte(Comp, Index, phase, runde, stand, false, false, warten, null);
+
+        Assert.Empty(plan.Kaeufe);
+        Assert.Empty(plan.Stellen);
+        Assert.Empty(plan.Verkaeufe);
+        Assert.Null(plan.Bau);
+        Assert.Equal((Comp.Phasen.Count, Comp.Name, 2), (plan.Weg.Schritte.Count, plan.Weg.Comp, plan.Weg.Da));
+        Assert.Equal(WegStand.Jetzt, plan.Weg.Schritte[phase].Stand);
+        Assert.Equal([ZugTeil.Warten], ZugTexte.Teile(plan, new ZugLage(null, null)));
+
+        var vorschau = ZugPlaner.Warte(Comp, Index, phase, runde, stand, false, true, warten, null);
+        Assert.Equal(Comp.CurrentLayout(phase).Count, vorschau.Stellen.Count);
+        Assert.Equal([ZugTeil.Warten], ZugTexte.Teile(vorschau, new ZugLage(null, null)));
+    }
+
+    [Fact]
     public void AFullBoardIsLeftAloneUnlessTheSwapIsClear()
     {
         var gleich = Baue(Rat("SPAREN"), Stand([F(Fremd[0], 0, 3), F(Fremd[1], 0, 2)], [B(Fremd[2], 1)]), 2, 20);

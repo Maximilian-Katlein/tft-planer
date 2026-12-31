@@ -1,0 +1,336 @@
+import AppKit
+import SwiftUI
+
+@MainActor private func warte(_ sek: Double = 8, _ bedingung: () -> Bool) {
+    let ende = Date().addingTimeInterval(sek)
+    while !bedingung() && Date() < ende { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+}
+
+@MainActor func pruefeZug(_ soll: (Bool, String) -> Void, _ ordner: String) {
+    pruefeZugTexte(soll)
+    pruefeFreiLeser(soll)
+    Daten.waehle(.engine)
+    defer { Daten.waehle(.normal) }
+    pruefeZugPlaner(soll)
+    pruefeBestand(soll)
+    let v = Zugvergleich.pruefe("zugfaelle.jsonl")
+    soll(v.faelle > 100 && v.plaene.isEmpty, "Zugplan wie unter Windows: \(v.faelle) Fälle, \(v.plaene.count) Abweichungen \(v.plaene.first ?? "")")
+    soll(v.lesungen > 20 && v.bestand.isEmpty, "Brettgedächtnis wie unter Windows: \(v.lesungen) Lesungen, \(v.bestand.count) Abweichungen \(v.bestand.first ?? "")")
+    zugBilder(soll, ordner)
+    pruefeZugApp(soll)
+}
+
+private let zugIndex = 0
+private var zugComp: Comp { Daten.plan.comps[zugIndex] }
+private var plan1: String { zugComp.board[0].bild }
+private var plan2: String { zugComp.board[1].bild }
+private var plan3: String { zugComp.board[2].bild }
+
+private var fremd: [String] {
+    let belegt = Set(zugComp.board.map(\.bild) + zugComp.phasen.flatMap(\.board).map(\.bild))
+    return StrategieBasis.basis.units.filter { $0.value.kosten == 1 && Traits.buch.units[$0.key] != nil && !belegt.contains($0.key) }.map(\.key).sorted()
+}
+
+private func zugRat(_ zug: String, _ karten: [VerlaufKarte] = [], boden: Int = 0, noch: Int = 0, ziellevel: Int = 0, ziel: EngineZiel = EngineZiel(unit: "", habe: 0, will: 0), offen: Bool = false) -> VerlaufRat {
+    VerlaufRat(zug: EngineZug(rawValue: zug)!, comp: zugComp.quelle ?? "", wechsel: false, von: nil, boden: boden, teil: 0, noch: noch, ziellevel: ziellevel, karten: karten,
+               erledigt: false, marker: [], faelle: EngineFaelle(n: 0, xp: 0, roll: 0, sparen: 0), kompass: [], ziel: ziel, offen: offen, anteil: 0)
+}
+
+private func f(_ unit: String, _ row: Int, _ col: Int, _ sterne: Int = 1, _ items: [String] = []) -> LeserFigur { LeserFigur(unit: unit, sterne: sterne, items: items, row: row, col: col, sicher: 0.9) }
+private func b(_ unit: String, _ platz: Int, _ sterne: Int = 1) -> BankFigur { BankFigur(unit: unit, sterne: sterne, platz: platz, sicher: 0.9) }
+private func k(_ unit: String, _ platz: Int, _ spaeter: Bool = false) -> VerlaufKarte { VerlaufKarte(platz: platz, unit: unit, wert: 1, grund: "", spaeter: spaeter) }
+private func stand(_ brett: [LeserFigur], _ bank: [BankFigur], _ runde: String = "3-2", frei: Bool? = nil) -> EigenerStand {
+    EigenerStand(runde: Runde.lesen(runde)!, brett: brett, bank: bank, frei: frei)
+}
+
+private func baue(_ rat: VerlaufRat, _ s: EigenerStand?, _ level: Int, _ gold: Int, _ runde: String = "3-2", lager: [String] = [], shop: [String?] = []) -> Zugplan {
+    let r = Runde.lesen(runde)!
+    return ZugPlaner.baue(ZugFrage(rat: rat, level: level, gold: gold, runde: r, shop: shop, stueck: s.map(Bestand.kopien) ?? [:], comp: zugComp, compIndex: zugIndex,
+                                   phaseIndex: zugComp.index(fuer: r), stand: s, brettSicher: [], lager: lager, naechstes: nil))
+}
+
+private func pruefeZugPlaner(_ soll: (Bool, String) -> Void) {
+    let x = fremd
+    soll(x.count >= 4, "Genug fremde Ein-Gold-Units für die Prüfung")
+    let frei = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3), f(x[0], 0, 2)], [b(plan2, 4)]), 3, 20)
+    soll(frei.stellen.count == 1 && frei.stellen[0].unit.bild == plan2 && frei.stellen[0].vonBank == 4 && !frei.stellen[0].ausShop && frei.stellen[0].statt == nil
+         && !(frei.stellen[0].row == 0 && [2, 3].contains(frei.stellen[0].col)), "Freier Platz wird von der Bank gefüllt, mit Feld und Bankplatz")
+    soll(baue(zugRat("SPAREN"), stand([f(x[0], 0, 3), f(x[1], 0, 2)], [b(x[2], 1)]), 2, 20).stellen.isEmpty, "Volles Brett bleibt ohne klaren Tausch")
+    let stark = zugComp.aktuelleAufstellung(phaseIndex: zugComp.index(fuer: Runde(stage: 4, round: 2))).max { $0.kosten < $1.kosten }!.bild
+    let klar = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3, 2), f(x[0], 3, 3)], [b(stark, 5, 2)], "4-2"), 2, 20, "4-2")
+    soll(klar.stellen.count == 1 && klar.stellen[0].unit.bild == stark && klar.stellen[0].statt?.bild == x[0] && klar.stellen[0].vonBank == 5, "Klarer Tausch wird genannt")
+    let teuer = zugComp.board.max { $0.kosten < $1.kosten }!.bild
+    soll(baue(zugRat("SPAREN"), stand([f(x[0], 3, 3, 1, ["bf"]), f(x[1], 0, 3, 1, ["bf"])], [b(teuer, 5, 2)], "4-2"), 2, 20, "4-2").stellen.isEmpty, "Unit mit Items wird nie getauscht")
+    let karten = [k(plan2, 0), k(plan3, 3, true)]
+    let ohne = baue(zugRat("SPAREN", karten), stand([f(plan1, 0, 3)], []), 1, 20)
+    let mit = baue(zugRat("LEVEL", karten, noch: 8, ziellevel: 2), stand([f(plan1, 0, 3)], []), 1, 20)
+    soll(ohne.kaeufe.count == 1 && ohne.kaeufe[0].unit.bild == plan2 && !ohne.kaeufe[0].aufsFeld, "Kauf ohne freien Platz bleibt auf der Bank")
+    soll(mit.kaeufe.count == 1 && mit.kaeufe[0].aufsFeld && mit.stellen.count == 1 && mit.stellen[0].ausShop && mit.gold.art == .level && mit.gold.zahl == 8 && mit.gold.level == 2,
+         "Levelaufstieg schafft den Platz für den Kauf")
+    let doppelt = baue(zugRat("SPAREN", [k(plan1, 1), k(plan1, 4)]), stand([f(plan1, 0, 3)], []), 1, 20)
+    soll(doppelt.kaeufe.count == 1 && doppelt.kaeufe[0].plaetze == [1, 4] && doppelt.kaeufe[0].sterne == 2 && doppelt.kaeufe[0].aufsFeld, "Zwei Kopien im Shop sind ein Auftrag")
+    let weg = baue(zugRat("SPAREN", [k(x[1], 0)]), stand([f(plan1, 0, 3), f(x[0], 0, 2)], [b(plan2, 1), b(x[1], 2), b(x[2], 3)], "4-2"), 2, 50, "4-2")
+    soll(weg.verkaeufe.count == 1 && weg.verkaeufe[0].unit.bild == x[2] && weg.verkaeufe[0].platz == 3, "Nur Unnützes wird verkauft, nie Gekauftes oder Gestelltes")
+    let paar = baue(zugRat("ROLLEN", boden: 30), stand([f(plan1, 0, 3)], [b(x[0], 1), b(x[0], 2)]), 1, 40)
+    soll(paar.verkaeufe.isEmpty && paar.gold.art == .rollen && paar.gold.zahl == 30, "Frühe Paare bleiben auf der Bank")
+    let blind = baue(zugRat("ROLLEN", [k(plan2, 2)], boden: 20, ziel: EngineZiel(unit: plan1, habe: 2, will: 3)), nil, 6, 50)
+    soll(blind.stellen.isEmpty && blind.verkaeufe.isEmpty && blind.kaeufe.count == 1 && blind.gold.bis?.bild == plan1 && blind.gold.bisSterne == 2, "Ohne gelesenes Brett Aufträge ohne Felder")
+    let pfad = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], [b(plan2, 1)]), 6, 20).weg
+    soll(pfad.compIndex == zugIndex && pfad.da == 2 && pfad.von == zugComp.board.count && pfad.schritte.count == zugComp.phasen.count
+         && pfad.schritte.filter { $0.stand == .jetzt }.count == 1, "Goldener Weg hat einen aktuellen Schritt und zählt eigene Units")
+    let teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt"]
+    let zwei = stand([f(plan1, 0, 3), f(x[0], 3, 2)], [])
+    let bau = baue(zugRat("SPAREN"), zwei, 2, 20, lager: teile).bau
+    soll(bau.map { $0.teile.count == 2 && $0.teile.allSatisfy(teile.contains) && ($0.row == 0 && $0.col == 3 || $0.row == 3 && $0.col == 2) } == true
+         && baue(zugRat("SPAREN"), zwei, 2, 20, lager: Array(teile.prefix(2))).bau == nil, "Drei lose Bauteile werden zum Item auf dem Brett")
+    let voll = [f(plan1, 0, 3), f(x[0], 0, 2)]
+    soll(baue(zugRat("SPAREN"), stand(voll, [b(plan2, 4)], frei: false), 3, 20).stellen.isEmpty
+         && baue(zugRat("SPAREN"), stand(voll, [b(plan2, 4)], frei: true), 2, 20).stellen.count == 1, "Das Zeichen im Spiel schlägt das Zählen")
+    let leer = stand([f(plan1, 0, 3)], [], frei: true)
+    let shop = baue(zugRat("SPAREN"), leer, 2, 20, shop: [nil, plan1, x[0], nil, nil])
+    soll(shop.kaeufe.count == 1 && shop.kaeufe[0].unit.bild == x[0] && shop.kaeufe[0].plaetze == [2] && shop.stellen.count == 1 && shop.stellen[0].ausShop
+         && baue(zugRat("SPAREN"), leer, 2, 0, shop: [nil, plan1, x[0], nil, nil]).kaeufe.isEmpty, "Freier Platz wird aus dem Shop gefüllt, wenn die Bank nichts hat")
+    soll(["SPAREN", "ROLLEN"].allSatisfy { z in
+        let p = baue(zugRat(z), stand([f(plan1, 0, 3)], []), 5, 40)
+        return p.weg.schritte.first { $0.stand == .jetzt }?.art == p.gold.art
+    } && baue(zugRat("LEVEL", ziellevel: 7), stand([f(plan1, 0, 3)], []), 6, 40).weg.schritte.first { $0.stand == .jetzt }?.level == 7, "Weg und Gold nennen denselben Zug")
+    let alle = [k(plan1, 0), k(plan2, 1), k(plan3, 2), k(x[0], 3)]
+    soll((0..<14).allSatisfy { g in baue(zugRat("SPAREN", alle), nil, 5, g).kaeufe.reduce(0) { $0 + $1.unit.kosten * $1.plaetze.count } <= g }, "Käufe kosten nie mehr als das Gold")
+}
+
+private func bild(_ brett: [LeserFigur], _ bank: [BankFigur] = [], ruhig: Bool = true, phase: GegnerPhase = .planung) -> GegnerBild {
+    var g = GegnerBild(phase: phase, eigene: brett)
+    (g.bank, g.ruhig) = (bank, ruhig)
+    return g
+}
+
+private func pruefeBestand(_ soll: (Bool, String) -> Void) {
+    let x = fremd, r = Runde(stage: 3, round: 2)
+    var m = Bestand()
+    let drei = [f(plan1, 0, 3), f(plan2, 0, 2), f(plan3, 3, 3)], zwei = Array(drei.prefix(2))
+    let erstes = m.merke(bild(drei, [b(x[0], 1)]), r, level: 5, gekauft: [])
+    let einmal = m.merke(bild(zwei, [b(x[0], 1)]), r, level: 5, gekauft: [])
+    let noch = m.stand?.brett.count
+    let zweimal = m.merke(bild(zwei, [b(x[0], 1)]), r, level: 5, gekauft: [])
+    soll(erstes && !einmal && noch == 3 && zweimal && m.stand?.brett.count == 2, "Fehlende Unit zählt erst beim zweiten Blick")
+    m.vergiss()
+    func vorn() -> String? { m.stand?.brett.first { $0.row == 0 && $0.col == 3 }?.unit }
+    _ = m.merke(bild(drei), r, level: 5, gekauft: [])
+    let anders = [f(x[0], 0, 3), f(x[1], 0, 2), f(x[2], 3, 3), f(x[3], 3, 4)]
+    soll(!m.merke(bild([f(x[0], 0, 3)], phase: .kampf), r, level: 5, gekauft: []) && !m.merke(bild([f(x[0], 0, 3)], ruhig: false), r, level: 5, gekauft: [])
+         && !m.merke(bild(anders), r, level: 5, gekauft: []) && vorn() == plan1, "Kampf, laufende Units und ein fremdes Brett ersetzen nichts")
+    for _ in 0..<Bestand.fremdNoetig { _ = m.merke(bild(anders), r, level: 5, gekauft: []) }
+    let uebernommen = vorn() == x[0]
+    let zurueck = m.merke(bild(drei), r, level: 5, gekauft: [])
+    soll(uebernommen && zurueck && vorn() == plan1 && m.gueltig(Runde(stage: 3, round: 3)) != nil && m.gueltig(Runde(stage: 4, round: 1)) == nil,
+         "Dauerhaft neues Brett gilt, das alte kommt sofort zurück, nach einer Runde verfällt es")
+}
+
+private func pruefeFreiLeser(_ soll: (Bool, String) -> Void) {
+    func px(_ farbe: (UInt8, UInt8, UInt8)?) -> ItemLeser.Pixel? {
+        var roh = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
+        for o in stride(from: 0, to: roh.count, by: 4) { (roh[o], roh[o + 1], roh[o + 2], roh[o + 3]) = (90, 90, 100, 255) }
+        if let farbe {
+            for p in FreiLeser.punkte where p.helm {
+                let o = (p.y * 1920 + p.x) * 4
+                (roh[o], roh[o + 1], roh[o + 2], roh[o + 3]) = (farbe.0, farbe.1, farbe.2, 255)
+            }
+        }
+        return roh.withUnsafeMutableBytes { m -> ItemLeser.Pixel? in
+            let c = CGContext(data: m.baseAddress, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            return c?.makeImage().flatMap { ItemLeser.Pixel($0, breite: 1920, hoehe: 1080) }
+        }
+    }
+    soll(px((50, 50, 58)).map(FreiLeser.frei) == .some(false) && px((80, 130, 230)).map(FreiLeser.frei) == .some(true) && px(nil).flatMap(FreiLeser.frei) == nil,
+         "Helm-Zeichen: grau belegt, blau frei, leer unbekannt")
+}
+
+private let olaf = UnitInfo(name: "Olaf", bild: "olaf", kosten: 1)
+private let gnar = UnitInfo(name: "Gnar", bild: "gnar", kosten: 2)
+private let lillia = UnitInfo(name: "Lillia", bild: "lillia", kosten: 1)
+
+private func kartenplan(_ gold: ZugGold = ZugGold(art: .sparen, zahl: 50), voll: Bool = false, hinweis: String? = nil) -> Zugplan {
+    Zugplan(runde: Runde(stage: 3, round: 2), kaeufe: voll ? [ZugKauf(unit: olaf, plaetze: [0, 2], sterne: 2, aufsFeld: true)] : [],
+            stellen: voll ? [ZugStellen(unit: olaf, row: 0, col: 3, vonBank: nil, ausShop: true, statt: nil), ZugStellen(unit: gnar, row: 3, col: 6, vonBank: 4, ausShop: false, statt: lillia)] : [],
+            verkaeufe: voll ? [ZugVerkauf(unit: lillia, platz: 5)] : [], bau: voll ? ZugBau(item: ItemInfo(name: "Last Whisper", bild: "da_lastwhisper"), teile: [], traeger: gnar) : nil,
+            gold: gold, weg: GoldenerWeg(compIndex: 0, comp: "Comp", carry: gnar, schritte: [], da: 0, von: 0, offen: false), hinweis: hinweis)
+}
+
+private func chancen(_ top4: Double? = 0.49, zufall: Bool = false, gesamt: Double? = nil, _ gegner: [PrognoseGegner] = []) -> Prognose {
+    var p = Prognose(runde: Runde(stage: 3, round: 2))
+    (p.gegner, p.zufall, p.chance, p.top4, p.sieg, p.beiSieg, p.beiNiederlage) = (gegner, zufall, gesamt, top4, 0.13, 0.58, 0.42)
+    return p
+}
+
+private func urteil(_ name: String, _ punkte: Double) -> AugmentUrteil {
+    let json = #"{"key":"\#(name)","name":"\#(name)","stufe":1,"rang":{},"art":"","comps":[],"schlecht":false,"text":{"de":"","en":""}}"#
+    let info = try! JSONDecoder().decode(AugmentInfo.self, from: Data(json.utf8))
+    return AugmentUrteil(karte: AugmentKarte(info: info, x: 0), punkte: punkte, rang: nil, comp: nil, ausserhalb: nil)
+}
+
+private func pruefeZugTexte(_ soll: (Bool, String) -> Void) {
+    soll(ZugTexte.teile(kartenplan(), ZugLage()) == [.gold], "Leere Teile der Zugkarte fallen weg")
+    let lage = ZugLage(chance: chancen(0.49, [PrognoseGegner(name: "A", chance: 0.3)]), augments: [urteil("Dummify", 2)])
+    soll(ZugTexte.teile(kartenplan(voll: true, hinweis: "Neuer Plan"), lage) == [.chancen, .augment, .kaufen, .stellen, .verkaufen, .bauen, .gold, .hinweis, .naechster], "Reihenfolge der Zeilen")
+    let kampf = ZugLage(chance: chancen(0.49, [PrognoseGegner(name: "A", chance: 0.3)]), kampf: PrognoseGegner(name: "A", chance: 0.34))
+    soll(ZugTexte.teile(kartenplan(voll: true), kampf) == [.chancen, .kaufen, .verkaufen, .bauen, .gold], "Im Kampf ohne Stellen und Gegner")
+    var nurShop = kartenplan()
+    nurShop.stellen = [ZugStellen(unit: olaf, row: 0, col: 3, vonBank: nil, ausShop: true, statt: nil)]
+    soll(ZugTexte.stellen(kartenplan(voll: true)).map(\.unit.name) == ["Gnar"] && !ZugTexte.teile(nurShop, ZugLage()).contains(.stellen), "Unter Stellen nur Units von der Bank")
+    soll(!ZugTexte.teile(kartenplan(), ZugLage(chance: chancen(nil))).contains(.chancen), "Ohne Top 4 keine Chancen")
+    let vier = (1...4).map { PrognoseGegner(name: "S\($0)", chance: Double($0) / 10) }
+    soll(ZugTexte.naechste(chancen(0.49, vier)).map(\.name) == ["S1", "S2", "S3"] && ZugTexte.naechste(chancen(zufall: true, gesamt: 0.5, vier)).map(\.name) == [""]
+         && ZugTexte.naechste(nil).isEmpty, "Nächster Kampf zeigt drei oder den Zufall")
+    soll([(0, 0), (1, 3), (2, 5), (3, 1)].map { ZugTexte.ort($0.0, $0.1, .en) } == ["front left", "second row middle", "third row right", "back left"]
+         && [(0, 0), (1, 3), (2, 5), (3, 1)].map { ZugTexte.ort($0.0, $0.1, .de) } == ["vorne links", "zweite Reihe Mitte", "dritte Reihe rechts", "hinten links"], "Ort in Worten")
+    let gold = [ZugGold(art: .sparen, zahl: 50), ZugGold(art: .xp, zahl: 3), ZugGold(art: .level, zahl: 2, level: 7), ZugGold(art: .rollen, zahl: 20), ZugGold(art: .levelRollen, zahl: 20, level: 8)]
+    soll(gold.map { ZugTexte.goldMarke($0, .en) } == ["Save 50", "Buy XP 3×", "Level 7", "Roll to 20", "Level 8, roll to 20"] && ZugTexte.goldMarke(gold[0], .de) == "Sparen 50"
+         && ZugTexte.rollziel(ZugGold(art: .rollen, zahl: 20, bis: olaf, bisSterne: 2), .en) == "for Olaf ★★"
+         && ZugTexte.rollziel(ZugGold(art: .sparen, zahl: 20, bis: olaf, bisSterne: 2), .en) == nil, "Gold in kurzen Befehlen")
+    soll(ZugTexte.anzahl(ZugKauf(unit: olaf, plaetze: [0, 1], sterne: 1, aufsFeld: false)) == "2×" && ZugTexte.anzahl(ZugKauf(unit: olaf, plaetze: [0], sterne: 1, aufsFeld: false)) == nil
+         && ZugTexte.sterne(1) == "" && ZugTexte.sterne(3) == "★★★", "Mehrere Karten und Sterne")
+    soll(ZugTexte.augment([urteil("Dummify", 1.5), urteil("Zwei", 1)], .en) == "Take Dummify" && ZugTexte.augment([urteil("Dummify", 1.4)], .en) == "Reroll", "Augment nehmen oder neu rollen")
+    let weg = [WegStand.fertig, .jetzt, .kommt, .kommt, .kommt].map { WegSchritt(runde: "2-1", level: 4, art: .sparen, units: [], stand: $0) }
+    soll(weg.indices.map { ZugTexte.mitBildern(weg, $0, senkrecht: true) } == [false, true, true, true, true] && weg.indices.allSatisfy { ZugTexte.mitBildern(weg, $0, senkrecht: false) },
+         "Schmaler Weg zeigt Bilder ab jetzt")
+}
+
+@MainActor func zugDemo(_ sprache: Sprache) -> Zugplan {
+    let comp = Daten.plan.comps[2].fuer(sprache), runde = Runde(stage: 3, round: 2)
+    func u(_ unit: String, _ row: Int, _ col: Int, _ items: [String] = []) -> LeserFigur { f(unit, row, col, 1, items) }
+    let s = stand([u("varus", 3, 6), u("olaf", 1, 3), u("gnar", 0, 2, ["da_guinsoosrageblade", "da_krakensfury"]), u("gragas", 0, 4)], [b("kennen", 3), b("lillia", 5), b("camille", 7)], frei: true)
+    var rat = zugRat("SPAREN", [k("olaf", 0), k("taric", 1)], boden: 50)
+    rat = VerlaufRat(zug: rat.zug, comp: comp.quelle ?? comp.name, wechsel: false, von: nil, boden: 50, teil: 0, noch: 0, ziellevel: 0, karten: rat.karten, erledigt: false,
+                     marker: [], faelle: rat.faelle, kompass: [], ziel: rat.ziel, offen: false, anteil: 0)
+    var plan = ZugPlaner.baue(ZugFrage(rat: rat, level: 6, gold: 50, runde: runde, shop: ["olaf", "taric", "ekko", "kayle", "graves"], stueck: Bestand.kopien(s), comp: comp,
+                                       compIndex: 2, phaseIndex: comp.index(fuer: runde), stand: s, brettSicher: [], lager: [], naechstes: nil))
+    let whisper = ItemBuch.alle.first { $0.name == "Last Whisper" }?.bild ?? "da_lastwhisper"
+    plan.bau = ZugBau(item: ItemInfo(name: "Last Whisper", bild: whisper), teile: ["da_component_recurvebow", "da_component_sparringgloves"],
+                      traeger: Daten.unitOderStart("gnar") ?? gnar, row: 0, col: 2)
+    return plan
+}
+
+private func zugRichtungen(_ sprache: Sprache) -> [EngineRichtung] {
+    [(2, 0.41), (0, 0.24), (1, 0.15)].map { i, a in
+        let c = Daten.plan.comps[i].fuer(sprache)
+        return EngineRichtung(index: i, carry: c.items.first?.unit, name: c.name, anteil: a, fest: false)
+    }
+}
+
+private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage {
+    var p = chancen(0.49, gesamt: 0.45, [PrognoseGegner(name: "Kupferkessel", chance: 0.34), PrognoseGegner(name: "Nordlicht", chance: 0.44), PrognoseGegner(name: "Ahorn", chance: 0.58)])
+    (p.hpVerlust, p.platz) = (6, 4.6)
+    let gesichter = ["Kupferkessel": "camille", "Nordlicht": "jinx", "Ahorn": "ahri"]
+    return ZugLage(chance: p, kampf: kampf ? PrognoseGegner(name: "Wolke", chance: 0.34) : nil, augments: augment ? [urteil("Dummify", 2)] : []) { g in
+        gesichter[g.name].flatMap { Daten.unitOderStart($0) }
+    }
+}
+
+@MainActor private func zugBilder(_ soll: (Bool, String) -> Void, _ ordner: String) {
+    let spiel = LinearGradient(colors: [Color(red: 0.25, green: 0.36, blue: 0.38), Color(red: 0.16, green: 0.20, blue: 0.30)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    let dunkel = LinearGradient(colors: [Color(red: 0.06, green: 0.08, blue: 0.12), Color(red: 0.12, green: 0.10, blue: 0.18)], startPoint: .top, endPoint: .bottom)
+    func karte(_ plan: Zugplan, _ lage: ZugLage, _ sprache: Sprache, _ deck: Double, _ breite: CGFloat, schmal: Bool = false) -> some View {
+        ZugKarte(plan: plan, lage: lage, breite: breite, f: 1, schmal: schmal, sprache: sprache, stil: OverlayStil(deckkraft: deck)).frame(width: breite, alignment: .leading)
+    }
+    func wegtafel(_ weg: GoldenerWeg, _ sprache: Sprache, _ deck: Double, _ breite: CGFloat, _ senkrecht: Bool) -> some View {
+        WegKarte(weg: weg, breite: breite, f: 1, senkrecht: senkrecht, sprache: sprache, stil: OverlayStil(deckkraft: deck), richtungen: zugRichtungen(sprache))
+            .background(Color.white.opacity(deck)).clipShape(RoundedRectangle(cornerRadius: 11))
+    }
+    var hoehen: [CGFloat] = []
+    Daten.waehle(.normal)
+    defer { Daten.waehle(.engine) }
+    for (sprache, deck, art) in [(Sprache.de, 0.95, "hell-de"), (.en, 0.95, "hell-en"), (.en, 0.3, "dunkel-en")] {
+        let plan = zugDemo(sprache)
+        let grund = deck < 0.6 ? dunkel : spiel
+        for (name, lage) in [("karte", zugFestlage()), ("kampf", zugFestlage(kampf: true)), ("augment", zugFestlage(augment: true))] {
+            let k = karte(plan, lage, sprache, deck, ZugKarte.breite(lage, 1))
+            hoehen.append(ZugStil.mass(k).height)
+            speichere(k.background(grund), ordner + "/zug-\(name)-\(art).png", skala: 2)
+        }
+        for (name, breite, senkrecht) in [("weg", CGFloat(640), false), ("weg-schmal", 300, true)] {
+            speichere(wegtafel(plan.weg, sprache, deck, breite, senkrecht).background(grund), ordner + "/zug-\(name)-\(art).png", skala: 2)
+        }
+    }
+    let demo = zugDemo(.de)
+    speichere(karte(demo, zugFestlage(), .de, 0.95, 520, schmal: true).background(spiel), ordner + "/zug-schmal.png", skala: 2)
+    for sprache in [Sprache.de, .en] {
+        let plan = zugDemo(sprache), lage = zugFestlage(), groesse = CGSize(width: 1920, height: 1080)
+        let grund: AnyView = ProcessInfo.processInfo.environment["TFT_ZUGGRUND"].flatMap { NSImage(contentsOfFile: $0) }.map {
+            AnyView(Image(nsImage: $0).resizable().frame(width: 1920, height: 1080))
+        } ?? AnyView(spiel)
+        speichere(ZStack(alignment: .topLeading) {
+            grund
+            ZugBrett(plan: plan, trapez: .standard, bankTrapez: .standard, inhalt: CGRect(x: 0, y: 0, width: 1, height: 1), size: groesse, sprache: sprache)
+            karte(plan, lage, sprache, 0.95, ZugKarte.breite(lage, 1)).offset(x: 70, y: 60)
+            wegtafel(plan.weg, sprache, 0.95, 520, false).offset(x: 1170, y: 60)
+        }.frame(width: 1920, height: 1080, alignment: .topLeading).clipped(), ordner + "/zug-in-game-\(sprache == .de ? "de" : "en").png")
+    }
+    soll(demo.kaeufe.count == 2 && demo.stellen.count == 2 && !demo.verkaeufe.isEmpty && demo.gold.art == .sparen, "Demo-Zugplan nennt Kauf, Platz, Verkauf und Sparen: \(demo.kaeufe.count) \(demo.stellen.count) \(demo.verkaeufe.count) \(demo.gold.art)")
+    soll(hoehen.count == 9 && hoehen.allSatisfy { $0 > 300 && $0 < 1000 }, "Zugkarten haben eine brauchbare Höhe: \(hoehen.map { Int($0) })")
+}
+
+@MainActor private func klick(_ fenster: NSWindow, _ p: CGPoint, _ hoehe: CGFloat) {
+    for art in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let e = NSEvent.mouseEvent(with: art, location: NSPoint(x: p.x, y: hoehe - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: fenster.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: art == .leftMouseDown ? 1 : 0)!
+        fenster.sendEvent(e)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+}
+
+@MainActor private func pruefeZugKlick(_ soll: (Bool, String) -> Void) {
+    let plan = zugDemo(.de), richtungen = zugRichtungen(.de)
+    var flaechen: [CGRect] = [], gewaehlt: [Int] = []
+    let sicht = WegKarte(weg: plan.weg, breite: 640, f: 1, senkrecht: false, sprache: .de, stil: OverlayStil(), richtungen: richtungen, waehle: { gewaehlt.append($0) })
+        .frame(width: 640, height: 500, alignment: .topLeading)
+        .onPreferenceChange(KlickFlaechen.self) { f in MainActor.assumeIsolated { flaechen = f } }
+    let fenster = Panel(NSRect(x: 60, y: 60, width: 640, height: 500))
+    fenster.contentView = NSHostingView(rootView: sicht)
+    fenster.alphaValue = 0.01
+    fenster.orderFrontRegardless()
+    defer { fenster.orderOut(nil) }
+    warte(3) { flaechen.count == 3 }
+    soll(flaechen.count == 3, "Weg: Carry und zwei andere Wege zum Anklicken, \(flaechen.count) Flächen")
+    fenster.direktZiehbar = true
+    fenster.klickFlaechen = flaechen
+    for r in flaechen { klick(fenster, CGPoint(x: r.midX, y: r.midY), 500) }
+    warte(1) { gewaehlt.count == 3 }
+    soll(gewaehlt.sorted() == richtungen.map(\.index).sorted(), "Klick auf Carry und andere Wege wählt die Richtung: \(gewaehlt)")
+}
+
+@MainActor private func pruefeZugApp(_ soll: (Bool, String) -> Void) {
+    pruefeZugKlick(soll)
+    let name = "zug-pruefung-app"
+    let d = UserDefaults(suiteName: name)!
+    let platz = FileManager.default.temporaryDirectory.appending(path: "tft-zug-\(UUID().uuidString)")
+    Daten.waehle(.normal)
+    defer {
+        d.removePersistentDomain(forName: name)
+        try? FileManager.default.removeItem(at: platz)
+    }
+    d.removePersistentDomain(forName: name)
+    d.set(false, forKey: "autoBeiRunde")
+    let z = Zustand(d: d, schluesselbund: nil, partien: PartienSpeicher(ordner: platz))
+    z.uebernehme(Runde(stage: 3, round: 2))
+    soll(z.zugplan == nil && z.eigenerStand == nil && !z.stellung.bestand, "Normal-Coach ohne Zugplan und ohne Brettlesen")
+    z.coachStil = .engine
+    soll(z.zugplan == nil && z.stellung.bestand, "Engine ohne Rat noch ohne Zugplan, Brett wird gelesen")
+    z.liveAktiv = true
+    z.uebernehme(Runde(stage: 3, round: 3))
+    z.liesEngineHud(HudStand(level: 6, gold: 34, shopNamen: ["Ahri", "Zed", "Jax"], xp: 4))
+    warte { z.zugplan != nil }
+    soll(z.zugplan?.runde == Runde(stage: 3, round: 3) && z.zugplan?.weg.compIndex == z.compIndex, "Engine-Rat ergibt einen Zugplan zur Runde")
+    z.coachStil = .normal
+    soll(z.zugplan == nil && !z.stellung.bestand, "Zurück auf Normal: alte Karte")
+}
+
+@MainActor func zugPruefen(_ ordner: String) -> Never {
+    var fehler = 0
+    pruefeZug({ ok, name in
+        print(ok ? "ok      \(name)" : "FEHLER  \(name)")
+        if !ok { fehler += 1 }
+    }, ordner)
+    print(fehler == 0 ? "ALLES OK" : "\(fehler) FEHLER")
+    exit(fehler == 0 ? 0 : 1)
+}

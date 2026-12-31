@@ -7,7 +7,7 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
-public enum Seite { Comps, Partien, Chancen, Analyse }
+public enum Seite { Comps, Partien, Chancen, Analyse, Einstellungen }
 
 public sealed partial class AppState : INotifyPropertyChanged
 {
@@ -1109,7 +1109,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _boardOverlay!.FitToActiveScreen();
         _boardOverlay.ApplyInteraction();
         _boardOverlay.RenderBoard();
-        if ((Laeuft && (BoardAktiv || Zugplan is null && _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
+        if ((Laeuft && (Brettmarken || !MitEngine && _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
         {
             _boardOverlay.Show();
             if (Laeuft) foreach (var w in _leisten.Where(w => w.IsVisible)) w.Topmost = true;
@@ -1486,6 +1486,7 @@ public sealed partial class AppState : INotifyPropertyChanged
             _engineStand.NeueRunde();
             _hpTakt.NeueRunde(DateTime.UtcNow);
             _kopienRundenStart = new(_einkauf.Kopien);
+            if (MitEngine) VonHand = false;
         }
         Runde = r;
         _stellung?.NeueRunde(r);
@@ -1667,8 +1668,12 @@ public sealed partial class AppState : INotifyPropertyChanged
                     : Lang.T("Overlay frei verschieb- & skalierbar", "Overlay unlocked (drag & resize)", Language);
                 break;
             case 9:
-                BoardAktiv = !BoardAktiv;
-                Status = BoardAktiv
+                Brettmarken = !Brettmarken;
+                Status = MitEngine
+                    ? Brettmarken
+                        ? Lang.T("Marken im Spiel an (Ctrl+Alt+B)", "Marks in the game on (Ctrl+Alt+B)", Language)
+                        : Lang.T("Marken im Spiel aus (Ctrl+Alt+B)", "Marks in the game off (Ctrl+Alt+B)", Language)
+                    : Brettmarken
                     ? Lang.T("4×7 Board-Hex-Overlay aktiv (Ctrl+Alt+B)", "4×7 Board Hex Overlay active (Ctrl+Alt+B)", Language)
                     : Lang.T("4×7 Board-Hex-Overlay ausgeblendet", "4×7 Board Hex Overlay hidden", Language);
                 break;

@@ -13,12 +13,12 @@ namespace TFTPlaner;
 
 public static class Kachel
 {
-    public static readonly Brush Tinte = Fest(23, 32, 43);
-    public static readonly Brush Leise = Fest(90, 102, 118);
-    public static readonly Brush Blau = Fest(28, 94, 209);
-    public static readonly Brush Gewaehlt = Fest(222, 235, 255);
-    public static readonly Brush Schwebe = Fest(232, 236, 242);
-    public static readonly Brush Flaeche = Fest(241, 243, 246);
+    public static readonly Brush Tinte = Fest(27, 10, 82);
+    public static readonly Brush Leise = Fest(94, 86, 128);
+    public static readonly Brush Blau = Fest(74, 23, 196);
+    public static readonly Brush Gewaehlt = Fest(231, 223, 251);
+    public static readonly Brush Schwebe = Fest(227, 225, 238);
+    public static readonly Brush Flaeche = Fest(241, 241, 246);
 
     public static Brush Fest(byte r, byte g, byte b)
     {

@@ -422,12 +422,41 @@ struct OverlayFenster: View {
         )
     }
 
+    private func zugKarte(_ zug: Zugplan, _ lage: ZugLage, _ breite: CGFloat, skala: CGFloat = 1) -> some View {
+        ZugKarte(plan: zug, lage: lage, breite: breite, f: z.skala * skala, schmal: z.schmal, sprache: z.sprache, stil: OverlayStil(deckkraft: z.deckkraft))
+    }
+
+    private func wegKarte(_ zug: Zugplan, _ breite: CGFloat, skala: CGFloat = 1) -> some View {
+        let f = z.skala * skala, stil = OverlayStil(deckkraft: z.deckkraft)
+        return WegKarte(weg: zug.weg, breite: breite, f: f, senkrecht: z.schmal || breite < 460 * f, sprache: z.sprache, stil: stil,
+                        richtungen: z.rat?.rechnung?.richtungen ?? [], waehle: { z.waehleRichtung($0) })
+            .background(Color.white.opacity(stil.deckkraft))
+            .clipShape(RoundedRectangle(cornerRadius: 11))
+    }
+
     var body: some View {
         GeometryReader { geo in
             let b = geo.size.width
+            let zug = z.zugplan
+            let lage = zug != nil && teil == .coach ? ZugLage.von(z) : nil
+            let griffRand = lage.map { z.schmal ? 0 : max(0, b - ZugKarte.breite($0, z.skala)) } ?? 0
             ZStack(alignment: .bottomTrailing) {
                 Group {
                     switch teil {
+                    case .coach where zug != nil && z.schmal: zugKarte(zug!, lage!, b)
+                    case .coach where zug != nil:
+                        ViewThatFits(in: .vertical) {
+                            zugKarte(zug!, lage!, b)
+                            zugKarte(zug!, lage!, b, skala: 0.85)
+                            zugKarte(zug!, lage!, b, skala: 0.7)
+                        }
+                    case .plan where zug != nil && z.schmal: wegKarte(zug!, b)
+                    case .plan where zug != nil:
+                        ViewThatFits(in: .vertical) {
+                            wegKarte(zug!, b)
+                            wegKarte(zug!, b, skala: 0.85)
+                            wegKarte(zug!, b, skala: 0.7)
+                        }
                     case .coach where z.schmal: anweisung(b)
                     case .coach:
                         ViewThatFits(in: .vertical) {
@@ -452,6 +481,8 @@ struct OverlayFenster: View {
                     GroessenGriffView(z: z)
                         .frame(width: 22, height: 22)
                         .help(L("Breite hier oder an den Seiten ziehen, die Höhe folgt dem Inhalt", "Drag here or at the sides to set the width, the height follows the content", z.sprache))
+                        .background(GeometryReader { g in Color.clear.preference(key: KlickFlaechen.self, value: griffRand > 0 ? [g.frame(in: .global)] : []) })
+                        .padding(.trailing, griffRand)
                 }
             }
         }

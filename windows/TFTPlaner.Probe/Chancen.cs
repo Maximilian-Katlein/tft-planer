@@ -101,6 +101,11 @@ public static partial class Program
             haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
             haupt.Show();
             state.Seite = Seite.Chancen;
+            await RuheAsync();
+            var gesichter = Lobbynamen.Zip(["camille", "jinx", "ahri", "graves", "olaf", "kayle", "taric", "ekko"]).ToDictionary(p => p.First, p => p.Second);
+            var ansicht = Nachfahren<ChancenView>(haupt).Single();
+            ansicht.Gesicht = g => gesichter.TryGetValue(g.Name, out var u) ? Zugunit(state.Store, u) : null;
+            ansicht.Render();
             foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
                 await ChancenbildAsync(state, sprache, () => haupt, Path.Combine(ziel, "chancen-reiter-live"), 1, false,
                     w => Marken(w, PrognoseAnsicht.TabellenMarke) == 1 && Marken(w, PrognoseAnsicht.KurvenMarke) == 1 && Fenstertext(w).Contains("Kupferkessel"),

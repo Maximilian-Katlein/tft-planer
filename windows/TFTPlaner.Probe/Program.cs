@@ -199,6 +199,8 @@ public static partial class Program
         fenster.Waehle(0);
         fenster.Spieler?.Umschalten();
         Soll(await WarteAsync(() => fenster.Spieler is { Bilder: > 0 } s && s.Stelle > TimeSpan.FromSeconds(1), 20), $"Video läuft im Analysefenster: {fenster.Spieler?.Stelle}, {fenster.Spieler?.Fehler ?? "ohne Fehler"}");
+        fenster.Spieler?.Umschalten();
+        fenster.Spieler?.Setze(TimeSpan.FromSeconds(4));
         await RuheAsync();
         Soll(await WarteAsync(() => ZeigtVideo(fenster, Render(fenster, 1)), 10), "Analysefenster zeigt ein echtes Videobild");
         Schreibe(Render(fenster, 1), Path.Combine(ziel, "windows-review.png"));
@@ -280,6 +282,16 @@ public static partial class Program
             await Task.Delay(100);
         }
         return true;
+    }
+
+    private static IEnumerable<T> Nachfahren<T>(DependencyObject wurzel) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(wurzel); i++)
+        {
+            var kind = VisualTreeHelper.GetChild(wurzel, i);
+            if (kind is T t) yield return t;
+            foreach (var n in Nachfahren<T>(kind)) yield return n;
+        }
     }
 
     private static async Task RuheAsync()
@@ -369,8 +381,58 @@ public static partial class Program
         var schau = new AppState(store, ocr, einstellungen, Dispatcher.CurrentDispatcher, demo);
         var haupt = new MainWindow(schau) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
         haupt.Show();
+        await Task.Delay(1500);
         await RuheAsync();
         Schreibe(Render(haupt, 2), Path.Combine(ziel, "windows-comps.png"));
+        List<System.Windows.Controls.Button> Rundenknoepfe() => Nachfahren<System.Windows.Controls.Button>(haupt).Where(b => Equals(b.Tag, CompsSeite.RundenMarke)).ToList();
+        var seite = Nachfahren<CompsSeite>(haupt).Single();
+        Soll(Rundenknoepfe().Count == schau.Comp.Phasen.Count && seite.Runde == schau.Comp.Phasen.Count - 1, $"Comps zeigt alle Runden und beginnt beim fertigen Brett: {Rundenknoepfe().Count}");
+        Rundenknoepfe()[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await Task.Delay(800);
+        await RuheAsync();
+        int belegt = Nachfahren<System.Windows.Controls.Border>(Nachfahren<System.Windows.Controls.Canvas>(seite).Single(c => Equals(c.Tag, CompsSeite.BrettMarke))).Count(b => b.Background is ImageBrush);
+        Soll(seite.Runde == 1 && schau.PhaseIndex == 0 && belegt == schau.Comp.CurrentLayout(1).Count, $"Klick auf eine Runde zeigt ihr Brett und ändert den Coach nicht: {belegt} Units");
+        Schreibe(Render(haupt, 1), Path.Combine(ziel, "fenster-runde-en.png"));
+        foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
+        {
+            schau.Language = sprache;
+            schau.Seite = Seite.Einstellungen;
+            haupt.Height = sprache == AppLanguage.De ? 1060 : 860;
+            await RuheAsync();
+            Schreibe(Render(haupt, 1), Path.Combine(ziel, $"fenster-einstellungen-{(sprache == AppLanguage.De ? "de" : "en")}.png"));
+        }
+        foreach (var name in new[] { "LiveCheckBox", "AutoRoundCheckBox", "BoardHexCheckBox", "MerkenCheckBox", "ChancenCheckBox", "StellungCheckBox", "CompSucheCheckBox", "LockCheckBox" })
+        {
+            var schalter = (System.Windows.Controls.CheckBox)haupt.FindName(name);
+            Func<bool> wert = name switch
+            {
+                "LiveCheckBox" => () => schau.LiveAktiv, "AutoRoundCheckBox" => () => schau.AutoBeiRunde, "BoardHexCheckBox" => () => schau.BoardAktiv, "MerkenCheckBox" => () => schau.GegnerMerken,
+                "ChancenCheckBox" => () => schau.Gewinnchancen, "StellungCheckBox" => () => schau.StellungAktiv, "CompSucheCheckBox" => () => schau.CompSuche, _ => () => schau.Gesperrt
+            };
+            bool vorher = wert(), gezeigt = schalter.IsChecked == vorher;
+            void Klick()
+            {
+                schalter.IsChecked = schalter.IsChecked != true;
+                schalter.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
+            Klick();
+            bool gewechselt = wert() != vorher;
+            Klick();
+            Soll(gezeigt && gewechselt && wert() == vorher, $"Einstellung {name} schaltet hin und zurück");
+        }
+        schau.Seite = Seite.Comps;
+        schau.CoachStil = CoachStil.Engine;
+        await Task.Delay(2500);
+        await RuheAsync();
+        Schreibe(Render(haupt, 1), Path.Combine(ziel, "fenster-engine-en.png"));
+        schau.CoachStil = CoachStil.Normal;
+        haupt.Width = 1100;
+        haupt.Height = 640;
+        await RuheAsync();
+        Schreibe(Render(haupt, 1), Path.Combine(ziel, "fenster-klein-en.png"));
+        haupt.Width = 1280;
+        haupt.Height = 860;
+        await RuheAsync();
         SchreibeBildschirm(Path.Combine(ziel, "desktop-comps.png"));
         schau.Rang = Rang.Meister;
         await RuheAsync();
