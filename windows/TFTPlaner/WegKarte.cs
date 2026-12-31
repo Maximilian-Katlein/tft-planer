@@ -47,7 +47,8 @@ public static class WegKarte
             stand.Margin = new Thickness(10 * f, 0, 0, 0);
             DockPanel.SetDock(stand, Dock.Right);
             kopf.Children.Add(stand);
-            var name = ZugStil.Gross(ZugTexte.Wegkopf(weg, _lang), 20 * f, Hauptfarbe);
+            var name = ZugStil.Gross(ZugTexte.Wegkopf(weg, _lang), (senkrecht ? 16 : 20) * f, Hauptfarbe);
+            name.TextWrapping = senkrecht ? TextWrapping.Wrap : TextWrapping.NoWrap;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             kopf.Children.Add(name);
             return kopf;

@@ -153,6 +153,15 @@ public sealed class ZugPlanerTests
         Assert.Empty(Baue(Rat("SPAREN"), stand, 2, 0, shop: [null, Plan1, Fremd[0], null, null]).Kaeufe);
     }
 
+    [Theory]
+    [InlineData("SPAREN")]
+    [InlineData("ROLLEN")]
+    public void ThePathNamesTheSameGoldMoveAsTheOrder(string zug)
+    {
+        var plan = Baue(Rat(zug), Stand([F(Plan1, 0, 3)], []), 5, 40);
+        Assert.Equal(plan.Gold.Art, plan.Weg.Schritte.Single(s => s.Stand == WegStand.Jetzt).Art);
+    }
+
     [Fact]
     public void BuyOrdersNeverCostMoreThanTheGoldAtHand()
     {

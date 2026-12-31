@@ -100,11 +100,11 @@ public sealed class ZugKarteTests
     }
 
     [Fact]
-    public void WegZeigtSchmalNurJetztUndDenNaechsten()
+    public void WegZeigtSchmalJetztDenNaechstenUndDasZiel()
     {
         WegSchritt S(WegStand stand) => new("2-1", 4, GoldArt.Sparen, [], stand);
-        WegSchritt[] weg = [S(WegStand.Fertig), S(WegStand.Jetzt), S(WegStand.Kommt), S(WegStand.Kommt)];
-        Assert.Equal([false, true, true, false], weg.Select((_, i) => ZugTexte.MitBildern(weg, i, true)));
+        WegSchritt[] weg = [S(WegStand.Fertig), S(WegStand.Jetzt), S(WegStand.Kommt), S(WegStand.Kommt), S(WegStand.Kommt)];
+        Assert.Equal([false, true, true, false, true], weg.Select((_, i) => ZugTexte.MitBildern(weg, i, true)));
         Assert.All(weg.Select((_, i) => ZugTexte.MitBildern(weg, i, false)), Assert.True);
     }
 }

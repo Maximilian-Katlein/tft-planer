@@ -124,7 +124,7 @@ public static class ZugTexte
     }
 
     public static bool MitBildern(IReadOnlyList<WegSchritt> schritte, int index, bool senkrecht) =>
-        !senkrecht || Jetzt(schritte) is var jetzt && (index == jetzt || index == jetzt + 1);
+        !senkrecht || Jetzt(schritte) is var jetzt && (index == jetzt || index == jetzt + 1 || index == schritte.Count - 1);
 }
 
 public static class ZugKarte
@@ -259,9 +259,9 @@ public static class ZugKarte
         private FrameworkElement Chancenkopf()
         {
             var p = lage.Chance!;
-            var links = Zahlenzeile(PrognoseTexte.Prozent(p.Top4!.Value, _lang), 48, "Top 4");
+            var links = Zahlenzeile(PrognoseTexte.Prozent(p.Top4!.Value, _lang), 46, "Top 4");
             if (p.Sieg is not double sieg) return Zeile(links, null);
-            var rechts = Zahlenzeile(PrognoseTexte.Prozent(sieg, _lang), 30, ZugTexte.Erster(_lang));
+            var rechts = Zahlenzeile(PrognoseTexte.Prozent(sieg, _lang), 27, ZugTexte.Erster(_lang));
             var zeile = Zeile(links, rechts);
             rechts.VerticalAlignment = VerticalAlignment.Top;
             rechts.Margin = Abstand(12, ZugStil.Breit.Baseline * 18);

@@ -79,7 +79,8 @@ public static class ZugPlaner
         kaeufe = kaeufe.Select(k => k with { AufsFeld = bleibt.Contains(k.Unit.Bild) }).ToList();
         int gold = q.Lage.Gold - q.Rat.Noch - 4 * q.Rat.Teil - kaeufe.Sum(k => k.Unit.Kosten * k.Plaetze.Count);
         var verkaeufe = Verkaeufe(q, t, brett, bank, stellen, kaeufe, gold);
-        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, Bau(q, t, brett, stellen), Gold(q, t, gold), Weg(q, t, brett, bank), q.Hinweis);
+        var ansage = Gold(q, t, gold);
+        return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, Bau(q, t, brett, stellen), ansage, Weg(q, t, brett, bank, ansage.Art), q.Hinweis);
     }
 
     private static List<LeserFigur> Brett(ZugFrage q, Tisch t)
@@ -254,7 +255,7 @@ public static class ZugPlaner
         _ => GoldArt.Sparen
     };
 
-    private static GoldenerWeg Weg(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<BankFigur> bank)
+    private static GoldenerWeg Weg(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<BankFigur> bank, GoldArt ansage)
     {
         var da = new Dictionary<string, int>();
         foreach (var (u, s) in brett.Select(f => (f.Unit, f.Sterne)).Concat(bank.Select(b => (b.Unit, b.Sterne))))
@@ -268,7 +269,7 @@ public static class ZugPlaner
         {
             var layout = q.Comp.CurrentLayout(i);
             var neu = i == jetzt ? layout : layout.Where(h => !vorher.Contains(h.Bild)).ToList();
-            schritte.Add(new WegSchritt(q.Comp.Phasen[i].Ab, layout.Count, Art(q.Comp.Phasen[i].Aktion), neu.Select(Als).ToList(), i < jetzt ? WegStand.Fertig : i == jetzt ? WegStand.Jetzt : WegStand.Kommt));
+            schritte.Add(new WegSchritt(q.Comp.Phasen[i].Ab, layout.Count, i == jetzt ? ansage : Art(q.Comp.Phasen[i].Aktion), neu.Select(Als).ToList(), i < jetzt ? WegStand.Fertig : i == jetzt ? WegStand.Jetzt : WegStand.Kommt));
             vorher.UnionWith(layout.Select(h => h.Bild));
         }
         return new GoldenerWeg(q.CompIndex, q.Comp.Name, q.Comp.Items.FirstOrDefault()?.Unit, schritte, q.Comp.Board.Count(u => da.ContainsKey(u.Bild)), q.Comp.Board.Count, q.Rat.Offen);

@@ -13,32 +13,27 @@ public static partial class Program
 
     private static Zugplan Festplan(DataStore store, AppLanguage sprache)
     {
-        var comp = store.Plan.Comps[2];
+        var comp = store.Plan.Comps[2].For(sprache);
+        var runde = Runde.Parse("3-2")!;
+        LeserFigur F(string unit, int row, int col, params string[] items) => new(unit, 1, items, row, col, .9);
+        BankFigur B(string unit, int platz) => new(unit, 1, [], platz, .9);
+        var stand = new EigenerStand(runde, [F("varus", 3, 6), F("olaf", 1, 3), F("gnar", 0, 2, "da_guinsoosrageblade", "da_krakensfury"), F("gragas", 0, 4)],
+            [B("kennen", 3), B("lillia", 5), B("camille", 7)], true);
+        var rat = new VerlaufRat("SPAREN", comp.Quelle ?? comp.Name, false, null, 50, 0, 0, 0, [new VerlaufKarte(0, "olaf", 1, "", false), new VerlaufKarte(1, "taric", 1, "", false)],
+            false, [], null!, [], new EngineZiel("", 0, 0), false, 0);
+        var lage = new EngineLage(6, 8, 50, 74, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, runde,
+            ["olaf", "taric", "ekko", "kayle", "graves"], Bestand.Kopien(stand));
+        var plan = ZugPlaner.Baue(new ZugFrage(rat, lage, comp, 2, comp.IndexForRound(runde), stand, [], null, null), store);
         var whisper = store.Items.Alle.FirstOrDefault(i => i.Name == "Last Whisper")?.Bild ?? "da_lastwhisper";
-        UnitInfo U(string name) => Zugunit(store, name);
-        WegSchritt Schritt(string runde, int level, GoldArt art, WegStand stand, int ab, int anzahl, int da)
-        {
-            var layout = comp.CurrentLayout(comp.IndexForRound(Runde.Parse(runde)!));
-            var units = layout.Skip(ab).Take(anzahl).Select((h, i) => new WegUnit(store.UnitOderStart(h.Bild) ?? U(h.Bild), h.Sterne ?? 2, i < da)).ToList();
-            return new WegSchritt(runde, level, art, units, stand);
-        }
-        var weg = new GoldenerWeg(2, comp.For(sprache).Name, U("Draven"),
-        [
-            Schritt("2-1", 4, GoldArt.Sparen, WegStand.Fertig, 0, 2, 2),
-            Schritt("2-5", 5, GoldArt.Level, WegStand.Fertig, 2, 1, 1),
-            Schritt("3-2", 6, GoldArt.Sparen, WegStand.Jetzt, 0, 6, 4),
-            Schritt("4-1", 7, GoldArt.LevelRollen, WegStand.Kommt, 3, 2, 0),
-            Schritt("4-5", 8, GoldArt.Rollen, WegStand.Kommt, 5, 2, 0)
-        ], 6, 8, false);
-        return new Zugplan(Runde.Parse("3-2")!,
-            [new ZugKauf(U("Olaf"), [0], 1, true), new ZugKauf(U("Taric"), [1], 1, true)],
-            [new ZugStellen(U("Olaf"), 0, 3, null, true, null), new ZugStellen(U("Taric"), 1, 3, null, true, null), new ZugStellen(U("Braum"), 0, 1, 7, false, U("Ekko"))],
-            [new ZugVerkauf(U("Kennen"), 3), new ZugVerkauf(U("Lillia"), 5)],
-            new ZugBau(new ItemInfo("Last Whisper", whisper), ["da_component_recurvebow", "da_component_sparringgloves"], U("Gnar"), 3, 4),
-            new ZugGold(GoldArt.Sparen, 50), weg);
+        Soll(plan.Kaeufe.Count == 2 && plan.Stellen.Count == 2 && plan.Verkaeufe.Count > 0 && plan.Gold.Art == GoldArt.Sparen,
+            $"Planer nennt Kauf, Platz, Verkauf und Sparen: {plan.Kaeufe.Count} {plan.Stellen.Count} {plan.Verkaeufe.Count} {plan.Gold}");
+        return plan with { Bau = new ZugBau(new ItemInfo("Last Whisper", whisper), ["da_component_recurvebow", "da_component_sparringgloves"], Zugunit(store, "Gnar"), 0, 2) };
     }
 
-    private static Szene Zugszene(DataStore store) => Mitte(store) with { Bank = new() { [3] = "kennen", [5] = "lillia", [7] = "braum" } };
+    private static Szene Zugszene(DataStore store) => Mitte(store) with
+    {
+        Gold = 50, Bank = new() { [3] = "kennen", [5] = "lillia", [7] = "camille" }, Ohne = ["taric", "camille"]
+    };
 
     private static ZugLage Festlage(DataStore store, bool kampf = false, bool augment = false)
     {
@@ -46,7 +41,7 @@ public static partial class Program
             [new PrognoseGegner(1, "Kupferkessel", 0.34), new PrognoseGegner(0, "Nordlicht", 0.44), new PrognoseGegner(3, "Ahorn", 0.58)],
             0.45, 6, 0.49, 0.13, 4.6, 0.58, 0.42, 0, [], []);
         var wahl = new AugmentUrteil(new AugmentKarte(new AugmentInfo("probe", "Dummify", 2, [], "kampf", null, null, [], null, false, new ZweiText("", "")), 0.5), 2, "A", null, null);
-        var gesichter = new Dictionary<string, string> { ["Kupferkessel"] = "Camille", ["Nordlicht"] = "Draven", ["Ahorn"] = "Ahri" };
+        var gesichter = new Dictionary<string, string> { ["Kupferkessel"] = "Camille", ["Nordlicht"] = "Jinx", ["Ahorn"] = "Ahri" };
         return new ZugLage(chance, kampf ? new PrognoseKampf(Runde.Parse("3-2")!, 2, "Wolke", 0.34, true) : null, augment ? [wahl] : null,
             g => gesichter.TryGetValue(g.Name, out var n) ? Zugunit(store, n) : null);
     }
@@ -98,7 +93,7 @@ public static partial class Program
                 {
                     var tafel = Wegtafel(state, plan.Weg, stil, breite, senkrecht);
                     var bild = Zeichne(tafel, breite, 2);
-                    Soll(Zugtext(tafel).Contains("6/8") && Zugtext(tafel).Contains("3-2"), $"Weg {name} {art} zeigt Stand und Runde");
+                    Soll(Zugtext(tafel).Contains($"{plan.Weg.Da}/{plan.Weg.Von}") && Zugtext(tafel).Contains("3-2"), $"Weg {name} {art} zeigt Stand und Runde");
                     Schreibe(grund(bild), Path.Combine(ziel, $"zug-{name}-{art}.png"));
                 }
             }

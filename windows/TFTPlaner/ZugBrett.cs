@@ -14,7 +14,7 @@ namespace TFTPlaner;
 public static class ZugBrett
 {
     public const string Marke = "zugbrett";
-    private const double Kartenlinks = 476, Kartenschritt = 201, Kartenoben = 889, Kartenbreite = 206, Kartenhoehe = 188;
+    private const double Kartenlinks = 476, Kartenschritt = 201, Kartenoben = 922, Kartenbreite = 206, Kartenhoehe = 155, Goldlinks = 1122, Goldoben = 874, Goldbreite = 162;
 
     public static void Zeichne(Canvas flaeche, AppState state, Zugplan plan, BoardTrapez trapez, NormRect inhalt, Size size)
     {
@@ -147,8 +147,12 @@ public static class ZugBrett
         }
 
         var gold = ZugStil.Gross(ZugTexte.GoldMarke(plan.Gold, lang), 19 * k, Brushes.White);
-        var marke = new Border { Background = ZugFarben.Violett, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(13 * k, 3 * k, 13 * k, 4 * k), Child = gold, Tag = Marke };
-        var platzGold = Ort(1008, 881);
-        Setze(marke, platzGold.X, platzGold.Y);
+        var marke = new Border { Background = ZugFarben.Violett, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(13 * k, 3 * k, 13 * k, 4 * k), Child = gold };
+        var platzGold = Ort(Goldlinks, Goldoben);
+        Setze(new Viewbox
+        {
+            MaxWidth = Goldbreite * inhalt.W * size.Width / 1920, Child = marke, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Tag = Marke
+        }, platzGold.X, platzGold.Y);
     }
 }
