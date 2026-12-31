@@ -124,6 +124,46 @@ public static partial class Program
         }
     }
 
+    private static async Task MitspielerAsync(string ziel, string arbeit, ScreenService ocr, System.Drawing.Rectangle schirm)
+    {
+        int breite = Math.Min(schirm.Width, schirm.Height * 16 / 9), hoehe = breite * 9 / 16;
+        var store = Daten(Path.Combine(arbeit, "mitspieler-daten"));
+        var comp = store.Plan.Comps.FindIndex(c => c.Quelle == Draven);
+        var eigene = store.Plan.Comps[comp].CurrentLayout(store.Plan.Comps[comp].IndexForRound(Runde.Parse("3-5")!)).Take(6)
+            .Select(p => new LeserFigur(p.Bild, 2, [], p.Row, p.Col, .95)).ToList();
+        using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;
+        spiel.StandardInput.WriteLine("engine level");
+        var state = new AppState(store, ocr, new AppSettings { Sprache = "en", CompIndex = comp, AutoBeiRunde = false, VideoAktiv = false, OverlayLeft = 24, OverlayTop = 56 },
+            Dispatcher.CurrentDispatcher, new PartienSpeicher(Path.Combine(arbeit, "mitspieler")))
+        {
+            GegnerLeser = new Probeleser(eigene, []) { Phase = GegnerPhase.Planung }
+        };
+        try
+        {
+            state.CoachStil = CoachStil.Engine;
+            Soll(await WarteAsync(() => GameWindow.FindBounds() is not null, 15), "Spielfenster für den Mitspieler gefunden");
+            await Task.Delay(1500);
+            state.Start();
+            Soll(await WarteAsync(() => state.MitZug is not null, 60), $"Mitspieler antwortet: Brett {state.EigenerStand?.Brett.Count.ToString() ?? "fehlt"}, {state.EngineKiFehler ?? "ohne Fehler"}, {state.Status}");
+            await RuheAsync();
+            var fragen = File.ReadLines(Path.Combine(arbeit, "claude.log")).Where(z => z.Contains("\"art\":\"MITSPIELER\"")).ToList();
+            Soll(fragen.Count >= 1 && fragen[^1].Contains("RUNDE 3-5: Level 6") && fragen[^1].Contains("RECHNER: Gold"), $"Der Mitspieler bekommt Brett und Goldzug, Fragen: {fragen.Count}");
+            var text = Coachfenster() is { } fenster ? Zugtext(fenster) : "";
+            Soll(text.Contains("Level 7, then roll for Draven."), $"Karte zeigt den Plan für die nächste Runde: {text.ReplaceLineEndings(" | ")}");
+            if (Coachfenster() is { } karte) Schreibe(AufSpiel(Render(karte, 2)), Path.Combine(ziel, "mitspieler-karte.png"));
+            state.TriggerLiveAnalysis("Probe");
+            await Task.Delay(8000);
+            var danach = File.ReadLines(Path.Combine(arbeit, "claude.log")).Count(z => z.Contains("\"art\":\"MITSPIELER\""));
+            Soll(danach == fragen.Count, $"Gleiche Lage, keine zweite Frage: {fragen.Count} und {danach}");
+        }
+        finally
+        {
+            state.Shutdown();
+            spiel.StandardInput.Close();
+            if (!spiel.WaitForExit(3000)) spiel.Kill();
+        }
+    }
+
     private static string Stand(AppState state) => state.Rat is not { } r ? $"kein Rat ({state.Runde?.Text ?? "keine Runde"}, {state.OcrStand?.Level}, {state.OcrStand?.Gold})"
         : $"{r.Runde} Level {r.Level} Gold {r.Gold} HP {r.Hp} XP {state.OcrStand?.Xp} {state.EngineRechnung?.Zug} «{r.Rechnung?.Titel}»";
 

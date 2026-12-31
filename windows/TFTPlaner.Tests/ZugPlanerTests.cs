@@ -166,11 +166,75 @@ public sealed class ZugPlanerTests
         Assert.Empty(Baue(Rat("SPAREN"), Stand([F(unit, 0, 3)], [], "2-2"), 1, 20, "2-2").Stellen);
     }
 
+    private static readonly string[] Tanks = Store.Strategie.Units.Keys.Where(u => Store.Traits.Units.ContainsKey(u) && BrettPlaner.Rolle(u, Store) == "tank" && Store.Zuglehre.Feld(u, "ohne") is not null).Order(StringComparer.Ordinal).Take(3).ToArray();
+
+    [Fact]
+    public void BehindAGargoyleHolderTheOtherTanksStepBack()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Tanks[0], 0, 3, 2, "da_gargoylestoneplate"), F(Tanks[1], 0, 2), F(Tanks[2], 0, 4)], [], "3-2"), 3, 20);
+        Assert.Equal([Tanks[1], Tanks[2]], plan.Stellen.Select(s => s.Unit.Bild).Order(StringComparer.Ordinal));
+        Assert.All(plan.Stellen, s => Assert.True(s.Row > 0 && s.VonFeld is not null));
+        Assert.Equal(2, plan.Stellen.Select(s => (s.Row, s.Col)).Distinct().Count());
+
+        var fertig = Baue(Rat("SPAREN"), Stand([F(Tanks[0], 0, 3, 2, "da_gargoylestoneplate"), .. plan.Stellen.Select(s => F(s.Unit.Bild, s.Row, s.Col))], [], "3-2"), 3, 20);
+        Assert.Empty(fertig.Stellen);
+        Assert.Empty(Baue(Rat("SPAREN"), Stand([F(Tanks[0], 0, 3, 2), F(Tanks[1], 0, 2), F(Tanks[2], 0, 4)], [], "2-5"), 3, 20, "2-5").Stellen);
+    }
+
+    [Fact]
+    public void TheGargoyleHolderGoesToTheFrontAndANewTankLandsBehind()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Tanks[0], 2, 3, 2, "da_gargoylestoneplate")], [B(Tanks[1], 4)], "3-2"), 2, 20);
+        Assert.Equal(0, plan.Stellen.Single(s => s.Unit.Bild == Tanks[0]).Row);
+        Assert.True(plan.Stellen.Single(s => s.Unit.Bild == Tanks[1]).Row > 0);
+    }
+
+    [Fact]
+    public void ArrowsThatPutAnotherUnitBesideTheGargoyleHolderAreDropped()
+    {
+        LeserFigur[] brett = [F(Tanks[0], 0, 3, 2, "da_gargoylestoneplate"), F(Tanks[1], 1, 2), F(Tanks[2], 0, 5)];
+        StellungPfeil Pfeil(int row, int col, int zr, int zc, bool tausch = false) => new(1, Tanks[1], row, col, zr, zc, tausch);
+        Assert.True(Stellung.StoertGargoyle([Pfeil(1, 2, 0, 2)], brett));
+        Assert.True(Stellung.StoertGargoyle([Pfeil(0, 3, 1, 3)], brett));
+        Assert.True(Stellung.StoertGargoyle([Pfeil(1, 2, 0, 3, true)], brett));
+        Assert.False(Stellung.StoertGargoyle([Pfeil(0, 3, 0, 2)], brett));
+        Assert.False(Stellung.StoertGargoyle([Pfeil(1, 2, 2, 2)], brett));
+        Assert.False(Stellung.StoertGargoyle([Pfeil(1, 2, 0, 2)], [F(Tanks[0], 0, 3)]));
+    }
+
     [Fact]
     public void AFinishedItemOnTheBenchIsEquippedBeforeAnythingIsBuilt()
     {
         var plan = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], []), 1, 20, lager: new ItemLage([], ["da_warmogsarmor", "da_component_bfsword", "da_component_bfsword", "da_component_bfsword"]));
         Assert.Equal(("da_warmogsarmor", 0, Plan1), (plan.Bau!.Item.Bild, plan.Bau.Teile.Count, plan.Bau.Traeger.Bild));
+    }
+
+    [Fact]
+    public void AComponentTheCarryNeedsIsHeldInsteadOfSpent()
+    {
+        var (wunsch, teil, fehlt) = Comp.Items[0].Items.Select(i => (i, Store.Items.Rezept(i.Bild))).Where(x => x.Item2 is { Count: 2 } r && r[0] != r[1]).Select(x => (x.i, x.Item2![0], x.Item2[1])).First();
+        var plan = Comp.Items.Take(2).SelectMany(k => k.Items).Select(i => i.Bild).ToHashSet();
+        var fremd = Store.Items.Alle.First(i => i.Aus is { Count: 2 } r && r.Contains(teil) && !plan.Contains(i.Bild) && r.All(x => x != fehlt)
+            && Store.Zuglehre.Item(Comp.Items[0].Unit.Bild, i.Bild) is not null).Aus!;
+        var stand = Stand([F(Comp.Items[0].Unit.Bild, 3, 3, 2), F(Fremd[0], 0, 3)], [], "3-2");
+        Zugplan Mit(string runde, int hp, params string[] lager)
+        {
+            var lage = new ItemLage([], lager);
+            var frage = new ZugFrage(Rat("SPAREN"), new EngineLage(2, 0, 20, hp, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, Runde.Parse(runde)!, [], Bestand.Kopien(stand)),
+                Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], lage, ItemPlaner.Rat(Comp, Comp.IndexForRound(Runde.Parse(runde)!), lage, Store));
+            return ZugPlaner.Baue(frage, Store);
+        }
+        var halten = Mit("3-2", 80, [.. fremd]);
+        Assert.Null(halten.Bau);
+        Assert.NotNull(halten.Halten);
+        Assert.Contains(halten.Halten!.Habe, fremd);
+        Assert.Equal([halten.Halten.Habe, halten.Halten.Fehlt], Store.Items.Rezept(halten.Halten.Item.Bild)!.OrderBy(x => x != halten.Halten.Habe));
+        Assert.Contains(ZugTeil.Bauen, ZugTexte.Teile(halten, new ZugLage(null, null)));
+        Assert.Equal("Aufheben", ZugTexte.Bauwort(halten, AppLanguage.De));
+        Assert.NotNull(Mit("5-1", 80, [.. fremd]).Bau);
+        var jetzt = Mit("3-2", 80, teil, fehlt);
+        Assert.NotNull(jetzt.Bau);
+        Assert.Null(jetzt.Halten);
     }
 
     [Fact]
@@ -219,9 +283,9 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
-    public void ThreeLooseComponentsBecomeAnItemOnAUnitOnTheBoard()
+    public void FourLooseComponentsBecomeAnItemOnAUnitOnTheBoard()
     {
-        string[] teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt"];
+        string[] teile = ["da_component_needlesslylargerod", "da_component_tearofthegoddess", "da_component_giantsbelt", "da_component_negatroncloak"];
         var stand = Stand([F(Plan1, 0, 3), F(Fremd[0], 3, 2)], []);
         var bau = Baue(Rat("SPAREN"), stand, 2, 20, lager: new ItemLage([], teile)).Bau!;
         Assert.Equal(2, bau.Teile.Count);

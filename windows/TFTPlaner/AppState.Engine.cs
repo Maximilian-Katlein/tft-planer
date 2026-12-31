@@ -79,6 +79,7 @@ public sealed partial class AppState
         var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis, EigenerStand);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
+        if (_mitRichtung is { } richtung && bonus.GetValueOrDefault(richtung) >= 0) bonus[richtung] = bonus.GetValueOrDefault(richtung) + Mitspieler.Richtungsbonus;
         _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);
         return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt, _engineAnfang));
     }
@@ -102,6 +103,7 @@ public sealed partial class AppState
         }
         if (ziel >= 0 && Settings.EngineComp != e.Rat.Comp) MerkeIndex();
         ZeigeEngineRat();
+        FrageMitspieler();
         if (Rat is { Rechnung: not null } rat && Runde is { } runde && _engineNotiert != (runde.Text, rat.Schritt))
         {
             _engineNotiert = (runde.Text, rat.Schritt);
@@ -148,6 +150,7 @@ public sealed partial class AppState
         _kopienRundenStart = [];
         _engineAnfang = null;
         _rivalenMalus = new();
+        VergissMitspieler();
     }
 
     private void SchalteCoach(CoachStil neu)
@@ -286,6 +289,12 @@ public sealed partial class AppState
                 HashSet<string> rundeGekauft = [];
                 var auftrag = await _dispatcher.InvokeAsync(() =>
                 {
+                    if (run == _coachRun && MitEngine && EigenerStand is { } eigen && Bestand.Verlaesslich(eigen))
+                    {
+                        FrageMitspieler();
+                        if (!MitspielerDenkt) Status = Lang.T("KI spielt mit", "AI is playing along", Language);
+                        return null;
+                    }
                     if (run != _coachRun || !MitEngine) return ((CoachRequest Req, LiveRat? Vorgabe, HashSet<string> Schutz, string Runde, string Comp)?)null;
                     gefragt = items is null ? [] : _gedaechtnis.Fraglich;
                     rundeGekauft = _einkauf.Kopien.Where(k => k.Value > _kopienRundenStart.GetValueOrDefault(k.Key)).Select(k => k.Key).ToHashSet();

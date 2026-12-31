@@ -365,6 +365,7 @@ public sealed class StellungStand(Func<string, int> kosten)
             if (_antwort is null || _beantwortet is null) return null;
             if (_antwort is not { Sicher: true, Zuege: { Count: > 0 } zuege }) return new StellungRat([], _gegenFeld);
             var pfeile = Pfeile();
+            if (TFTPlaner.Stellung.StoertGargoyle(pfeile, _eigene)) return new StellungRat([], _gegenFeld);
             return pfeile.Count > 0 || StellungZuege.Getan(zuege, _beantwortet.Ich.Units, _eigene) ? new StellungRat(pfeile, _gegenFeld) : null;
         }
     }

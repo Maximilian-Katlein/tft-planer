@@ -27,9 +27,12 @@ public sealed class CoachSession : IDisposable
 
     public string Key { get; }
 
-    public CoachSession(ProcessStartInfo psi, string key, string workDir)
+    private readonly int _hoechstens;
+
+    public CoachSession(ProcessStartInfo psi, string key, string workDir, int hoechstens = MaxTurns)
     {
         Key = key;
+        _hoechstens = hoechstens;
         _workDir = workDir;
         _proc = Process.Start(psi) ?? throw CoachException.Process("claude");
         _ = Task.Run(async () =>
@@ -45,7 +48,7 @@ public sealed class CoachSession : IDisposable
         });
     }
 
-    public bool Usable { get { lock (_lock) return !_closed && _count < MaxTurns; } }
+    public bool Usable { get { lock (_lock) return !_closed && _count < _hoechstens; } }
 
     public async Task<string> AskAsync(string text, string? jpegB64, int timeoutSeconds, CancellationToken ct, Action<string>? report = null)
     {

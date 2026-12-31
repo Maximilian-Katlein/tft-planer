@@ -3,7 +3,7 @@ namespace TFTPlaner;
 public sealed partial class AppState
 {
     private Bestand _bestand = new();
-    private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string? Hinweis, Zugplan Plan)? _zugMerker;
+    private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string? Hinweis, MitZug? Mit, Zugplan Plan)? _zugMerker;
 
     public EigenerStand? EigenerStand => MitEngine ? _bestand.Gueltig(Runde) : null;
 
@@ -11,16 +11,16 @@ public sealed partial class AppState
     {
         get
         {
-            if (!MitEngine || !LiveAktiv || VonHand || _engineStand.Rechnung is not { } rat || _engineStand.Lage is not { } lage || Runde is not { } runde || lage.Runde != runde) return null;
-            var stand = EigenerStand;
-            var items = ItemLage;
-            var hinweis = Zughinweis(rat);
-            if (_zugMerker is { } m && ReferenceEquals(m.Rat, rat) && ReferenceEquals(m.Stand, stand) && ReferenceEquals(m.Items, items) && (m.Comp, m.Phase, m.Sprache, m.Hinweis) == (CompIndex, PhaseIndex, Language, hinweis)) return m.Plan;
-            var plan = ZugPlaner.Baue(new ZugFrage(rat, lage, Comp.For(Language), CompIndex, PhaseIndex, stand, BrettKenntnis?.Sicher ?? [], items, ItemRat, hinweis), Store);
-            _zugMerker = (rat, stand, items, CompIndex, PhaseIndex, Language, hinweis, plan);
+            if (Zugfrage() is not { } f) return null;
+            if (_zugMerker is { } m && ReferenceEquals(m.Rat, f.Rat) && ReferenceEquals(m.Stand, f.Stand) && ReferenceEquals(m.Items, f.Items) && ReferenceEquals(m.Mit, f.Mit) && (m.Comp, m.Phase, m.Sprache, m.Hinweis) == (CompIndex, PhaseIndex, Language, f.Hinweis)) return m.Plan;
+            var plan = ZugPlaner.Baue(f, Store);
+            _zugMerker = (f.Rat, f.Stand, f.Items, CompIndex, PhaseIndex, Language, f.Hinweis, f.Mit, plan);
             return plan;
         }
     }
+
+    private ZugFrage? Zugfrage() => !MitEngine || !LiveAktiv || VonHand || _engineStand.Rechnung is not { } rat || _engineStand.Lage is not { } lage || Runde is not { } runde || lage.Runde != runde ? null
+        : new ZugFrage(rat, lage, Comp.For(Language), CompIndex, PhaseIndex, EigenerStand, BrettKenntnis?.Sicher ?? [], ItemLage, ItemRat, Zughinweis(rat), MitZug);
 
     public bool Zugmarken
     {

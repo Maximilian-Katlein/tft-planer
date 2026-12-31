@@ -19,6 +19,11 @@ public sealed class Zuglehre
     [JsonPropertyName("items")] public Dictionary<string, Dictionary<string, int>> Items { get; init; } = [];
     [JsonPropertyName("felder")] public Dictionary<string, Dictionary<string, int[]>> Felder { get; init; } = [];
 
+    [JsonPropertyName("hinter")] public Dictionary<string, int[]> Hinter { get; init; } = [];
+
+    public int Dahinter(string rolle, int row) =>
+        Hinter.GetValueOrDefault(rolle == "tank" ? "tank" : rolle.StartsWith("nah", StringComparison.Ordinal) ? "nah" : "fern") is { Length: 4 } h ? h[row] : 0;
+
     public static Zuglehre Lade(string ordner)
     {
         try { return JsonSerializer.Deserialize<Zuglehre>(File.ReadAllText(Path.Combine(ordner, "zuglehre.json"))) ?? new Zuglehre(); }
