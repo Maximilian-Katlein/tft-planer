@@ -40,7 +40,7 @@ public static class ZugBrett
             return schild.DesiredSize.Height;
         }
 
-        void Bogen(Point von, Point nach, Brush farbe, FrameworkElement? mitte = null)
+        void Bogen(Point von, Point nach, Brush farbe)
         {
             var weg = nach - von;
             if (weg.Length < 40 * k) return;
@@ -60,8 +60,6 @@ public static class ZugBrett
                         Data = form, Stroke = pinsel, StrokeThickness = dicke * k, Opacity = deckung, Tag = Marke,
                         StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
                     });
-            var punkt = (Point)((Vector)von * 0.3025 + (Vector)knick * 0.495 + (Vector)nach * 0.2025);
-            if (mitte is not null) Setze(mitte, punkt.X - mitte.Width / 2, punkt.Y - mitte.Height / 2);
         }
 
         Point Vor(Point von, Point nach, double abstand)
@@ -107,14 +105,15 @@ public static class ZugBrett
 
         if (plan.Bau is { Row: int reihe, Col: int spalte } bau)
         {
-            var start = Ort(64, 340);
             var mitte = trapez.HexCenter(reihe, spalte, size);
-            double g = 60 * k;
-            Bogen(start, Vor(start, mitte, Hexbreite(reihe, spalte) * 0.45), ZugFarben.Aqua, new Border
+            double g = 60 * k, seite = mitte.X > size.Width / 2 ? 1 : -1;
+            var start = new Point(mitte.X + seite * 210 * k, mitte.Y - 90 * k);
+            Bogen(start, Vor(start, mitte, Hexbreite(reihe, spalte) * 0.45), ZugFarben.Aqua);
+            Setze(new Border
             {
                 Width = g, Height = g, CornerRadius = new CornerRadius(g / 2), Background = ZugFarben.Aqua, Padding = new Thickness(6 * k), Tag = Marke,
                 Child = new Ellipse { Fill = Kachel.Bild(state, bau.Item.Bild) }
-            });
+            }, start.X - g / 2, start.Y - g / 2);
         }
 
         foreach (var s in plan.Stellen)

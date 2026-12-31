@@ -50,7 +50,7 @@ public sealed partial class AppState
     {
         var alt = _engineHud.Stand;
         _engineHud.Lies(hud);
-        if (_engineHud.Stand is { } neu && (alt?.Gold != neu.Gold || alt.Level != neu.Level || !alt.ShopAlle.SequenceEqual(neu.ShopAlle))) _naechsterBestand = DateTime.MinValue;
+        if (_engineHud.Stand is { } neu && (alt is null || alt.Gold != neu.Gold || alt.Level != neu.Level || !alt.ShopAlle.SequenceEqual(neu.ShopAlle))) _naechsterBestand = DateTime.MinValue;
     }
 
     private void LiesEngineHp(Rectangle spiel)

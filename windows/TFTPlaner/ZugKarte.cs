@@ -87,7 +87,7 @@ public static class ZugTexte
     {
         if (gold.Art is not (GoldArt.Rollen or GoldArt.LevelRollen) || gold.Bis is not { } u) return null;
         var name = $"{u.Name} {Sterne(gold.BisSterne)}".TrimEnd();
-        return T($"für {name}", $"until {name}", lang);
+        return T($"für {name}", $"for {name}", lang);
     }
 
     public static string Sterne(int sterne) => sterne >= 2 ? new string('★', Math.Min(sterne, 3)) : "";
@@ -97,7 +97,7 @@ public static class ZugTexte
     public static string Augment(IReadOnlyList<AugmentUrteil> wahl, AppLanguage lang) =>
         wahl.FirstOrDefault(u => u.Punkte >= 1.5) is { } nimm ? T($"Nimm {nimm.Karte.Info.Name}", $"Take {nimm.Karte.Info.Name}", lang) : T("Neu rollen", "Reroll", lang);
 
-    public static string Kaufwort(bool kampf, AppLanguage lang) => kampf ? T("Als Nächstes", "Buy next", lang) : T("Kaufen", "Buy", lang);
+    public static string Kaufwort(bool kampf, AppLanguage lang) => kampf ? T("Dann kaufen", "Buy next", lang) : T("Kaufen", "Buy", lang);
     public static string Stellwort(AppLanguage lang) => T("Stellen", "Place", lang);
     public static string Fuer(AppLanguage lang) => T("für", "for", lang);
     public static string Verkaufwort(AppLanguage lang) => T("Verkaufen", "Sell", lang);
@@ -128,7 +128,7 @@ public static class ZugTexte
     }
 
     public static bool MitBildern(IReadOnlyList<WegSchritt> schritte, int index, bool senkrecht) =>
-        !senkrecht || Jetzt(schritte) is var jetzt && (index == jetzt || index == jetzt + 1 || index == schritte.Count - 1);
+        !senkrecht || Jetzt(schritte) is var jetzt && index >= jetzt;
 }
 
 public static class ZugKarte
@@ -299,10 +299,10 @@ public static class ZugKarte
             Canvas.SetLeft(punkt, 85);
             Canvas.SetTop(punkt, 83);
             flaeche.Children.Add(punkt);
-            Text(ZugStil.Wort($"{Lang.T("Jetzt", "Now", _lang)} {PrognoseAuswertung.Prozentzahl(jetzt)}", 18, Hauptfarbe, FontWeights.SemiBold), 0, 58);
-            Text(ZugStil.Gross($"{PrognoseAuswertung.Prozentzahl(sieg)}", 34, Hauptfarbe), 256, 6);
+            Text(ZugStil.Wort($"Top 4  {PrognoseTexte.Prozent(jetzt, _lang)}", 18, Hauptfarbe, FontWeights.SemiBold), 0, 58);
+            Text(ZugStil.Gross(PrognoseTexte.Prozent(sieg, _lang), 28, Hauptfarbe), 256, 6);
             Text(ZugStil.Wort(Lang.T("Sieg", "Win", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 46);
-            Text(ZugStil.Gross($"{PrognoseAuswertung.Prozentzahl(niederlage)}", 34, Hauptfarbe), 256, 112);
+            Text(ZugStil.Gross(PrognoseTexte.Prozent(niederlage, _lang), 28, Hauptfarbe), 256, 112);
             Text(ZugStil.Wort(Lang.T("Niederlage", "Loss", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 152);
             return flaeche;
         }
@@ -340,7 +340,7 @@ public static class ZugKarte
 
         private FrameworkElement Kaufen()
         {
-            double groesse = Kampf ? 56 : 76;
+            double groesse = Kampf ? 56 : plan.Kaeufe.Count > 3 ? 58 : 76;
             var karten = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var kauf in plan.Kaeufe)
             {
@@ -541,7 +541,7 @@ public static class ZugKarte
                         Stueck(ZugFarben.Pink, Mit(Gross(ZugTexte.Verkaufwort(_lang), 18, ZugFarben.Tinte), plan.Verkaeufe.Select(v => Bild(v.Unit, 30))));
                         break;
                     case ZugTeil.Bauen:
-                        Stueck(ZugFarben.Aqua, Bauweg(28));
+                        Stueck(ZugFarben.Aqua, Mit(Gross(ZugTexte.Bauwort(_lang), 18, ZugFarben.Tinte), [Bauweg(28)]));
                         break;
                     case ZugTeil.Gold:
                         Stueck(ZugFarben.Violett, Gross(ZugTexte.GoldMarke(plan.Gold, _lang), 18, Brushes.White));

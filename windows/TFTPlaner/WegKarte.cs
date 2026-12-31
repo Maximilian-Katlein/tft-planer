@@ -13,9 +13,12 @@ namespace TFTPlaner;
 public static class WegKarte
 {
     public const string Marke = "wegkarte";
+    private const int Schritte = 5;
 
     public static FrameworkElement Karte(AppState state, GoldenerWeg weg, double f, OverlayStil stil, bool senkrecht, IReadOnlyList<EngineRichtung>? richtungen = null)
     {
+        int zuviel = Math.Max(0, Math.Min(ZugTexte.Jetzt(weg.Schritte), weg.Schritte.Count - Schritte));
+        weg = weg with { Schritte = weg.Schritte.Skip(zuviel).ToList() };
         var wege = richtungen ?? state.Rat?.Rechnung?.Richtungen ?? [];
         var bau = new Bau(state, weg, f, stil, senkrecht, wege.FirstOrDefault(r => r.Index == weg.CompIndex));
         var karte = new StackPanel { Margin = new Thickness(14 * f, 12 * f, 14 * f, 14 * f), Tag = Marke };
@@ -118,7 +121,7 @@ public static class WegKarte
             };
             var r = new StackPanel { Orientation = Orientation.Horizontal };
             r.Children.Add(ZugStil.Zeichen(zeichen, 11 * f, Brushes.White));
-            var t = Wort(ZugTexte.Wegart(art, _lang), 12, Brushes.White);
+            var t = Wort(ZugTexte.Wegart(art, _lang), 13, Brushes.White);
             t.Margin = new Thickness(4 * f, 0, 0, 0);
             r.Children.Add(t);
             return new Border
@@ -186,7 +189,7 @@ public static class WegKarte
                 var inhalt = new StackPanel();
                 var runde = Wort(s.Runde, jetzt ? 20 : 16, farbe, FontWeights.ExtraBold);
                 runde.HorizontalAlignment = HorizontalAlignment.Center;
-                var level = Wort($"Level {s.Level}", jetzt ? 14 : 13, farbe, FontWeights.SemiBold);
+                var level = Wort($"Level {s.Level}", jetzt ? 15 : 14, farbe, FontWeights.SemiBold);
                 level.HorizontalAlignment = HorizontalAlignment.Center;
                 var art = new Viewbox { Child = Art(s.Art), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(0, 3 * f, 0, 4 * f) };
                 inhalt.Children.Add(runde);

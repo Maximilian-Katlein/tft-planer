@@ -79,7 +79,7 @@ public sealed class ZugKarteTests
         Assert.Equal("Roll to 20", En(new(GoldArt.Rollen, 20)));
         Assert.Equal("Level 8, roll to 20", En(new(GoldArt.LevelRollen, 20, 8)));
         Assert.Equal("Sparen 50", ZugTexte.GoldMarke(new(GoldArt.Sparen, 50), AppLanguage.De));
-        Assert.Equal("until Olaf ★★", ZugTexte.Rollziel(new(GoldArt.Rollen, 20, null, Olaf, 2), AppLanguage.En));
+        Assert.Equal("for Olaf ★★", ZugTexte.Rollziel(new(GoldArt.Rollen, 20, null, Olaf, 2), AppLanguage.En));
         Assert.Null(ZugTexte.Rollziel(new(GoldArt.Sparen, 20, null, Olaf, 2), AppLanguage.En));
     }
 
@@ -100,11 +100,11 @@ public sealed class ZugKarteTests
     }
 
     [Fact]
-    public void WegZeigtSchmalJetztDenNaechstenUndDasZiel()
+    public void WegZeigtSchmalJetztUndAllesWasKommt()
     {
         WegSchritt S(WegStand stand) => new("2-1", 4, GoldArt.Sparen, [], stand);
         WegSchritt[] weg = [S(WegStand.Fertig), S(WegStand.Jetzt), S(WegStand.Kommt), S(WegStand.Kommt), S(WegStand.Kommt)];
-        Assert.Equal([false, true, true, false, true], weg.Select((_, i) => ZugTexte.MitBildern(weg, i, true)));
+        Assert.Equal([false, true, true, true, true], weg.Select((_, i) => ZugTexte.MitBildern(weg, i, true)));
         Assert.All(weg.Select((_, i) => ZugTexte.MitBildern(weg, i, false)), Assert.True);
     }
 }

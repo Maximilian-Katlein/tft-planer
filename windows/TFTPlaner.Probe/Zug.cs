@@ -134,8 +134,8 @@ public static partial class Program
                 {
                     dc.DrawImage(AlsWpf(spiel), new Rect(0, 0, 1920, 1080));
                     dc.DrawImage(ebene, new Rect(0, 0, 1920, 1080));
-                    dc.DrawImage(karte, new Rect(28, 60, karte.PixelWidth, karte.PixelHeight));
-                    dc.DrawImage(weg, new Rect(1372, 60, weg.PixelWidth, weg.PixelHeight));
+                    dc.DrawImage(karte, new Rect(70, 60, karte.PixelWidth, karte.PixelHeight));
+                    dc.DrawImage(weg, new Rect(1170, 60, weg.PixelWidth, weg.PixelHeight));
                 }
                 var fertig = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
                 fertig.Render(v);

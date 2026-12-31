@@ -163,6 +163,10 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
+    public void ThePathNamesTheLevelOfTheLevelOrder() =>
+        Assert.Equal(7, Baue(Rat("LEVEL", ziellevel: 7), Stand([F(Plan1, 0, 3)], []), 6, 40).Weg.Schritte.Single(s => s.Stand == WegStand.Jetzt).Level);
+
+    [Fact]
     public void BuyOrdersNeverCostMoreThanTheGoldAtHand()
     {
         var karten = new[] { K(Plan1, 0), K(Plan2, 1), K(Plan3, 2), K(Fremd[0], 3) };
