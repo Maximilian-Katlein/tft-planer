@@ -437,7 +437,7 @@ struct OverlayFenster: View {
     var body: some View {
         GeometryReader { geo in
             let b = geo.size.width
-            let zug = z.zugplan
+            let zug = z.zuganzeige
             let lage = zug != nil && teil == .coach ? ZugLage.von(z) : nil
             let griffRand = lage.map { z.schmal ? 0 : max(0, b - ZugKarte.breite($0, z.skala)) } ?? 0
             ZStack(alignment: .bottomTrailing) {
@@ -730,7 +730,8 @@ struct CompsSeite: View {
                 HStack(spacing: 12) {
                     Toggle(L("Live-Feedback", "Live Feedback", s), isOn: $z.liveAktiv).toggleStyle(.checkbox)
                     Toggle(L("Auto bei Rundenwechsel", "Auto on round change", s), isOn: $z.autoBeiRunde).toggleStyle(.checkbox).disabled(!z.liveAktiv)
-                    Toggle(L("Board-Hex (⌃⌥B)", "Board Hex (⌃⌥B)", s), isOn: $z.boardAktiv).toggleStyle(.checkbox)
+                    Toggle(z.mitEngine ? L("Züge im Spiel markieren (⌃⌥B)", "Mark moves in the game (⌃⌥B)", s) : L("Board-Hex (⌃⌥B)", "Board Hex (⌃⌥B)", s),
+                           isOn: Binding(get: { z.brettmarken }, set: { z.brettmarken = $0 })).toggleStyle(.checkbox)
                     Spacer()
                     Button(z.coachLaedt ? L("Prüfe…", "Checking…", s) : L("Jetzt prüfen (⌃⌥F)", "Check Now (⌃⌥F)", s)) { z.liveAnalyse(grund: L("Manuell", "Manual", s)) }
                         .disabled(!z.liveAktiv || z.coachLaedt)

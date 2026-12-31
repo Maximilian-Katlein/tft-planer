@@ -12,6 +12,7 @@ import SwiftUI
     Daten.waehle(.engine)
     defer { Daten.waehle(.normal) }
     pruefeZugPlaner(soll)
+    pruefeZugRegeln(soll)
     pruefeBestand(soll)
     let v = Zugvergleich.pruefe("zugfaelle.jsonl")
     soll(v.faelle > 100 && v.plaene.isEmpty, "Zugplan wie unter Windows: \(v.faelle) Fälle, \(v.plaene.count) Abweichungen \(v.plaene.first ?? "")")
@@ -49,18 +50,20 @@ private func baue(_ rat: VerlaufRat, _ s: EigenerStand?, _ level: Int, _ gold: I
                                    phaseIndex: zugComp.index(fuer: r), stand: s, brettSicher: [], lager: lager, naechstes: nil))
 }
 
+private func ohneTausch(_ p: Zugplan) -> Bool { !p.stellen.contains { $0.vonBank != nil || $0.statt != nil } }
+
 private func pruefeZugPlaner(_ soll: (Bool, String) -> Void) {
     let x = fremd
     soll(x.count >= 4, "Genug fremde Ein-Gold-Units für die Prüfung")
     let frei = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3), f(x[0], 0, 2)], [b(plan2, 4)]), 3, 20)
     soll(frei.stellen.count == 1 && frei.stellen[0].unit.bild == plan2 && frei.stellen[0].vonBank == 4 && !frei.stellen[0].ausShop && frei.stellen[0].statt == nil
          && !(frei.stellen[0].row == 0 && [2, 3].contains(frei.stellen[0].col)), "Freier Platz wird von der Bank gefüllt, mit Feld und Bankplatz")
-    soll(baue(zugRat("SPAREN"), stand([f(x[0], 0, 3), f(x[1], 0, 2)], [b(x[2], 1)]), 2, 20).stellen.isEmpty, "Volles Brett bleibt ohne klaren Tausch")
+    soll(ohneTausch(baue(zugRat("SPAREN"), stand([f(x[0], 0, 3), f(x[1], 0, 2)], [b(x[2], 1)]), 2, 20)), "Volles Brett bleibt ohne klaren Tausch")
     let stark = zugComp.aktuelleAufstellung(phaseIndex: zugComp.index(fuer: Runde(stage: 4, round: 2))).max { $0.kosten < $1.kosten }!.bild
     let klar = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3, 2), f(x[0], 3, 3)], [b(stark, 5, 2)], "4-2"), 2, 20, "4-2")
     soll(klar.stellen.count == 1 && klar.stellen[0].unit.bild == stark && klar.stellen[0].statt?.bild == x[0] && klar.stellen[0].vonBank == 5, "Klarer Tausch wird genannt")
     let teuer = zugComp.board.max { $0.kosten < $1.kosten }!.bild
-    soll(baue(zugRat("SPAREN"), stand([f(x[0], 3, 3, 1, ["bf"]), f(x[1], 0, 3, 1, ["bf"])], [b(teuer, 5, 2)], "4-2"), 2, 20, "4-2").stellen.isEmpty, "Unit mit Items wird nie getauscht")
+    soll(ohneTausch(baue(zugRat("SPAREN"), stand([f(x[0], 3, 3, 1, ["bf"]), f(x[1], 0, 3, 1, ["bf"])], [b(teuer, 5, 2)], "4-2"), 2, 20, "4-2")), "Unit mit Items wird nie getauscht")
     let karten = [k(plan2, 0), k(plan3, 3, true)]
     let ohne = baue(zugRat("SPAREN", karten), stand([f(plan1, 0, 3)], []), 1, 20)
     let mit = baue(zugRat("LEVEL", karten, noch: 8, ziellevel: 2), stand([f(plan1, 0, 3)], []), 1, 20)
@@ -96,6 +99,56 @@ private func pruefeZugPlaner(_ soll: (Bool, String) -> Void) {
     } && baue(zugRat("LEVEL", ziellevel: 7), stand([f(plan1, 0, 3)], []), 6, 40).weg.schritte.first { $0.stand == .jetzt }?.level == 7, "Weg und Gold nennen denselben Zug")
     let alle = [k(plan1, 0), k(plan2, 1), k(plan3, 2), k(x[0], 3)]
     soll((0..<14).allSatisfy { g in baue(zugRat("SPAREN", alle), nil, 5, g).kaeufe.reduce(0) { $0 + $1.unit.kosten * $1.plaetze.count } <= g }, "Käufe kosten nie mehr als das Gold")
+}
+
+private func pruefeZugRegeln(_ soll: (Bool, String) -> Void) {
+    let x = fremd, runde = Runde(stage: 3, round: 2), phase = zugComp.index(fuer: runde)
+    let lage = stand([f(plan1, 0, 3)], [b(plan2, 4)])
+    let warten = ZugWarten(titel: "3-2", text: "liest")
+    let leer = ZugPlaner.warte(zugComp, zugIndex, phase, runde, lage, offen: false, vorschau: false, warten, nil)
+    soll(leer.kaeufe.isEmpty && leer.stellen.isEmpty && leer.verkaeufe.isEmpty && leer.bau == nil && leer.weg.schritte.count == zugComp.phasen.count && leer.weg.comp == zugComp.name
+         && leer.weg.da == 2 && leer.weg.schritte[phase].stand == .jetzt && ZugTexte.teile(leer, ZugLage()) == [.warten], "Warten behält den Weg und gibt keine Aufträge")
+    let vorschau = ZugPlaner.warte(zugComp, zugIndex, phase, runde, lage, offen: false, vorschau: true, warten, nil)
+    soll(vorschau.stellen.count == zugComp.aktuelleAufstellung(phaseIndex: phase).count && ZugTexte.teile(vorschau, ZugLage()) == [.warten], "Vorschau zeigt die Aufstellung, die Karte nur das Warten")
+
+    let knapp = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], [b(x[0], 1), b(x[1], 2), b(x[2], 3), b(x[3], 4)]), 1, 28)
+    soll(knapp.verkaeufe.count == 2 && knapp.verkaeufe.allSatisfy { $0.gold == 1 } && knapp.nachVerkauf == 30 && knapp.gold.art == .sparen && knapp.gold.zahl == 30
+         && ZugTexte.erloes(knapp, .de) == "+2 Gold, dann 30", "Beim Sparen wird genau bis zum nächsten Zehner verkauft")
+    let fern = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], [b(x[0], 1), b(x[1], 2)]), 1, 24)
+    soll(fern.verkaeufe.isEmpty && fern.nachVerkauf == nil && fern.gold.zahl == 30, "Ist der Zehner zu weit, bleibt die Bank")
+
+    let karte = stand([f(plan1, 0, 3)], [])
+    func schwach(_ zug: String, _ wert: Double, _ gold: Int) -> Int {
+        baue(zugRat(zug, [VerlaufKarte(platz: 0, unit: x[0], wert: wert, grund: "", spaeter: false)]), karte, 1, gold).kaeufe.count
+    }
+    soll(schwach("SPAREN", 0.3, 30) == 0 && schwach("SPAREN", 0.3, 31) == 1 && schwach("SPAREN", 0.5, 30) == 1 && schwach("SPAREN", 0.3, 60) == 1 && schwach("ROLLEN", 0.3, 30) == 1,
+         "Schwache Karte kostet beim Sparen keinen Zins")
+
+    let paar = [b(x[0], 1), b(x[0], 2)]
+    soll(baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], paar, "2-5"), 1, 19, "2-5").verkaeufe.count == 1
+         && baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], paar, "2-5"), 1, 17, "2-5").verkaeufe.isEmpty, "Loses Paar geht nur, wenn der Zehner in Reichweite ist")
+
+    let fehlgestellt = Zuglehre.buch.felder.keys.sorted().first { u in
+        Zuglehre.buch.feld(u, "ohne").map { Zuglehre.reihe($0, 3) - Zuglehre.reihe($0, 0) > ZugPlaner.fehlstellung } ?? false
+    }
+    soll(fehlgestellt != nil, "Gezählte Felder sind geladen")
+    if let unit = fehlgestellt, let feld = Zuglehre.buch.feld(unit, "ohne") {
+        let zug = baue(zugRat("SPAREN"), stand([f(unit, 0, 3)], [], "4-2"), 1, 20, "4-2").stellen
+        soll(zug.count == 1 && zug[0].unit.bild == unit && zug[0].vonFeld == Hexfeld(row: 0, col: 3) && Zuglehre.reihe(feld, zug[0].row) > Zuglehre.reihe(feld, 0), "Falsch stehende Unit zieht von Feld zu Feld")
+        soll(zug.first.map { baue(zugRat("SPAREN"), stand([f(unit, $0.row, $0.col)], [], "4-2"), 1, 20, "4-2").stellen.isEmpty } == true
+             && baue(zugRat("SPAREN"), stand([f(unit, 0, 3)], [], "2-2"), 1, 20, "2-2").stellen.isEmpty, "Richtig stehend und in Stage 2 bleibt alles stehen")
+    }
+
+    let fertig = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], []), 1, 20, lager: ["da_warmogsarmor", "da_component_bfsword", "da_component_bfsword", "da_component_bfsword"]).bau
+    soll(fertig.map { $0.item.bild == "da_warmogsarmor" && $0.teile.isEmpty && $0.traeger.bild == plan1 } == true, "Fertiges Item von der Bank kommt vor jedem Bau")
+    let heilen = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3, 1, ["da_redbuff"]), f(plan2, 3, 3)], [], "4-2"), 2, 20, "4-2", lager: ItemBuch.rezept("da_morellonomicon") ?? []).bau
+    soll(heilen.map { !Antiheal.ist($0.item.bild) } ?? true, "Zweites Antiheal wird nie gebaut")
+
+    let gold = ZugGold(art: .sparen, zahl: 50, dann: ZugDann(level: 7, bei: Runde(stage: 3, round: 5)))
+    var ohne = gold, rollen = gold
+    ohne.dann = nil
+    rollen.art = .rollen
+    soll(ZugTexte.dann(gold, .de) == "dann Level 7 bei 3-5" && ZugTexte.dann(ohne, .de) == nil && ZugTexte.dann(rollen, .de) == nil, "Sparen nennt das nächste Level nur, wenn es noch kommt")
 }
 
 private func bild(_ brett: [LeserFigur], _ bank: [BankFigur] = [], ruhig: Bool = true, phase: GegnerPhase = .planung) -> GegnerBild {
@@ -266,7 +319,29 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
             wegtafel(plan.weg, sprache, 0.95, 520, false).offset(x: 1170, y: 60)
         }.frame(width: 1920, height: 1080, alignment: .topLeading).clipped(), ordner + "/zug-in-game-\(sprache == .de ? "de" : "en").png")
     }
-    soll(demo.kaeufe.count == 2 && demo.stellen.count == 2 && !demo.verkaeufe.isEmpty && demo.gold.art == .sparen, "Demo-Zugplan nennt Kauf, Platz, Verkauf und Sparen: \(demo.kaeufe.count) \(demo.stellen.count) \(demo.verkaeufe.count) \(demo.gold.art)")
+    soll(demo.kaeufe.count == 2 && demo.stellen.filter { $0.vonFeld == nil }.count == 2 && !demo.verkaeufe.isEmpty && demo.gold.art == .sparen, "Demo-Zugplan nennt Kauf, Platz, Verkauf und Sparen: \(demo.kaeufe.count) \(demo.stellen.count) \(demo.verkaeufe.count) \(demo.gold.art)")
+    for sprache in [Sprache.de, .en] {
+        let kuerzel = sprache == .de ? "de" : "en"
+        var sparen = zugDemo(sprache)
+        sparen.gold.dann = ZugDann(level: 7, bei: Runde(stage: 3, round: 5))
+        sparen.stellen.removeAll { $0.vonFeld != nil }
+        sparen.stellen.append(ZugStellen(unit: Daten.unitOderStart("gragas") ?? gnar, row: 1, col: 5, vonBank: nil, ausShop: false, statt: nil, vonFeld: Hexfeld(row: 3, col: 1)))
+        let comp = Daten.plan.comps[2].fuer(sprache), runde = Runde(stage: 3, round: 2)
+        let warten = ZugPlaner.warte(comp, 2, comp.index(fuer: runde), runde, nil, offen: false, vorschau: false,
+                                     ZugWarten(titel: runde.text, text: L("liest Shop und Gold", "reading shop and gold", sprache)), nil)
+        let vorschau = ZugPlaner.warte(comp, 2, comp.index(fuer: runde), runde, nil, offen: false, vorschau: true,
+                                       ZugWarten(titel: "3-2", text: uebersetzeAktion(comp.phasen[comp.index(fuer: runde)].aktion, sprache)), nil)
+        for (name, plan) in [("neu", sparen), ("warten", warten), ("vorschau", vorschau)] {
+            let lage = ZugLage(), groesse = CGSize(width: 1920, height: 1080)
+            speichere(karte(plan, lage, sprache, 0.95, ZugKarte.breite(lage, 1)).background(spiel), ordner + "/zug-\(name)-\(kuerzel).png", skala: 2)
+            speichere(karte(plan, lage, sprache, 0.95, 520, schmal: true).background(spiel), ordner + "/zug-\(name)-schmal-\(kuerzel).png", skala: 2)
+            speichere(ZStack(alignment: .topLeading) {
+                spiel
+                ZugBrett(plan: plan, trapez: .standard, bankTrapez: .standard, inhalt: CGRect(x: 0, y: 0, width: 1, height: 1), size: groesse, sprache: sprache)
+                karte(plan, lage, sprache, 0.95, ZugKarte.breite(lage, 1)).offset(x: 70, y: 60)
+            }.frame(width: 1920, height: 1080, alignment: .topLeading).clipped(), ordner + "/zug-brett-\(name)-\(kuerzel).png")
+        }
+    }
     soll(hoehen.count == 9 && hoehen.allSatisfy { $0 > 300 && $0 < 1000 }, "Zugkarten haben eine brauchbare Höhe: \(hoehen.map { Int($0) })")
 }
 
@@ -313,11 +388,22 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     d.set(false, forKey: "autoBeiRunde")
     let z = Zustand(d: d, schluesselbund: nil, partien: PartienSpeicher(ordner: platz))
     z.uebernehme(Runde(stage: 3, round: 2))
-    soll(z.zugplan == nil && z.eigenerStand == nil && !z.stellung.bestand, "Normal-Coach ohne Zugplan und ohne Brettlesen")
+    soll(z.zugplan == nil && z.zuganzeige == nil && z.eigenerStand == nil && !z.stellung.bestand, "Normal-Coach ohne Zugplan und ohne Brettlesen")
+    soll(!z.brettmarken && z.zugmarken, "Normal-Coach: Board-Hex aus, Zugmarken ab Werk an")
     z.coachStil = .engine
     soll(z.zugplan == nil && z.stellung.bestand, "Engine ohne Rat noch ohne Zugplan, Brett wird gelesen")
+    soll(z.zuganzeige?.warten != nil && z.brettmarken && !z.boardAktiv, "Engine zeigt nie die alte Karte, Marken im Spiel ab Werk an")
+    z.taste(9)
+    soll(!z.brettmarken && !z.zugmarken && !z.boardAktiv && d.bool(forKey: "zugmarkenAus"), "Taste schaltet nur die Zugmarken aus")
+    z.taste(9)
+    soll(z.brettmarken && !d.bool(forKey: "zugmarkenAus"), "Und wieder ein")
+    z.taste(1)
+    soll(z.vonHand && z.zuganzeige?.warten?.titel == z.comp.phasen[z.phase].ab && z.zuganzeige?.stellen.isEmpty == false, "Blättern von Hand zeigt den neuen Weg")
+    z.taste(3)
+    z.taste(1)
     z.liveAktiv = true
     z.uebernehme(Runde(stage: 3, round: 3))
+    soll(!z.vonHand && z.zuganzeige?.warten?.titel == "3-3", "Neue Runde beendet das Blättern und wartet mit der neuen Karte")
     z.liesEngineHud(HudStand(level: 6, gold: 34, shopNamen: ["Ahri", "Zed", "Jax"], xp: 4))
     warte { z.zugplan != nil }
     soll(z.zugplan?.runde == Runde(stage: 3, round: 3) && z.zugplan?.weg.compIndex == z.compIndex, "Engine-Rat ergibt einen Zugplan zur Runde")

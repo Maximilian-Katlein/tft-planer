@@ -22,6 +22,21 @@ struct ZugKauf: Hashable {
     var aufsFeld: Bool
 }
 
+struct Hexfeld: Hashable {
+    var row: Int
+    var col: Int
+}
+
+struct ZugDann: Hashable {
+    var level: Int
+    var bei: Runde
+}
+
+struct ZugWarten: Hashable {
+    var titel: String
+    var text: String
+}
+
 struct ZugStellen: Hashable {
     var unit: UnitInfo
     var row: Int
@@ -29,11 +44,13 @@ struct ZugStellen: Hashable {
     var vonBank: Int?
     var ausShop: Bool
     var statt: UnitInfo?
+    var vonFeld: Hexfeld? = nil
 }
 
 struct ZugVerkauf: Hashable {
     var unit: UnitInfo
     var platz: Int?
+    var gold = 0
 }
 
 struct ZugBau: Hashable {
@@ -52,6 +69,7 @@ struct ZugGold: Hashable {
     var level: Int? = nil
     var bis: UnitInfo? = nil
     var bisSterne = 0
+    var dann: ZugDann? = nil
 }
 
 enum WegStand: String { case fertig = "Fertig", jetzt = "Jetzt", kommt = "Kommt" }
@@ -89,4 +107,6 @@ struct Zugplan: Hashable {
     var gold: ZugGold
     var weg: GoldenerWeg
     var hinweis: String? = nil
+    var warten: ZugWarten? = nil
+    var nachVerkauf: Int? = nil
 }

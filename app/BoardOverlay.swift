@@ -13,7 +13,7 @@ struct BoardOverlayView: View {
             let plaetze = z.aktuelleBoardPlaetze
             let belegt = Dictionary(plaetze.map { ("\($0.row)-\($0.col)", $0) }, uniquingKeysWith: { a, _ in a })
 
-            let zug = z.boardKalibrieren ? nil : z.zugplan
+            let zug = z.boardKalibrieren ? nil : z.zuganzeige
             let felder = z.boardKalibrieren || z.boardAktiv && zug == nil
 
             ZStack(alignment: .topLeading) {
@@ -94,7 +94,7 @@ struct BoardOverlayView: View {
                     VerkaufLicht(verkauf: v, trapez: z.bankTrapez, size: size, sprache: z.sprache)
                 }
 
-                if z.boardAktiv, let zug {
+                if z.brettmarken, let zug {
                     ZugBrett(plan: zug, trapez: trapez, bankTrapez: z.bankTrapez, inhalt: z.spielFlaeche ?? CGRect(x: 0, y: 0, width: 1, height: 1), size: size, sprache: z.sprache)
                 }
 

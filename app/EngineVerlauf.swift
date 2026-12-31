@@ -22,6 +22,7 @@ struct VerlaufRat: Hashable {
     let ziel: EngineZiel
     let offen: Bool
     let anteil: Double
+    var fahrplan: ZugDann? = nil
 }
 
 struct EngineVerlauf {
@@ -153,6 +154,9 @@ struct EngineVerlauf {
                           ziellevel: zug == .level || zug == .levelRollen ? start.level + 1 : st.level, karten: karten, erledigt: erledigt,
                           marker: erledigt ? jetzt.marker : u.marker, faelle: u.faelle,
                           kompass: ko.prefix(3).map { EngineAnteil(comp: $0.name, wert: Engine.rund($0.wert, 3)) }, ziel: jetzt.ziel,
-                          offen: r.stage == 2 || p[aktuell]! < 0.25, anteil: p[aktuell]!)
+                          offen: r.stage == 2 || p[aktuell]! < 0.25, anteil: p[aktuell]!,
+                          fahrplan: engine.fahrplan(aktuell, st.level + 1).flatMap { f in
+                              f.ueblich > Engine.zeit(r) ? ZugDann(level: st.level + 1, bei: Runde(stage: (f.ueblich - 1) / 7, round: (f.ueblich - 1) % 7 + 1)) : nil
+                          })
     }
 }
