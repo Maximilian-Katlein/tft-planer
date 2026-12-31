@@ -341,12 +341,18 @@ public static partial class Program
     private static PartienSpeicher DemoVerlauf(DataStore store, string ordner, bool beideCoaches = false, bool voll = false)
     {
         var sp = new PartienSpeicher(ordner);
-        var c = store.Plan.Comps;
+        var c = store.Plan.Comps.ToList();
+        if (voll) c.AddRange(Enumerable.Range(0, 10).Select(i =>
+        {
+            var vorlage = store.Plan.Comps[i % store.Plan.Comps.Count];
+            var unit = vorlage.Board[(i + 3) % vorlage.Board.Count];
+            return vorlage with { Name = $"{unit.Name} und {vorlage.Board[i % 3].Name} {i + 1}", En = null, Items = [vorlage.Items[0] with { Unit = unit }] };
+        }));
         var spiele = new (int Comp, int? Danach, int? Platz, string Ende, int Level, int Vor, int Dauer)[]
         {
             (4, null, 6, "5-3", 8, 98, 31), (0, null, 2, "6-5", 9, 75, 37), (1, null, 5, "5-5", 7, 51, 33), (2, 3, 3, "6-2", 8, 27, 35), (2, null, 1, "6-6", 9, 3, 38)
         };
-        if (voll) spiele = [.. Enumerable.Range(5, Math.Min(9, c.Count - 5)).Select(i => (i, i % 4 == 0 ? (int?)(i - 1) : null, i == 7 ? (int?)null : i % 8 + 1, "5-5", 8, 100 + (13 - i) * 4, 33)), .. spiele];
+        if (voll) spiele = [.. Enumerable.Range(5, 11).Select(i => (i, i % 4 == 0 ? (int?)(i - 1) : null, i == 7 ? (int?)null : i % 8 + 1, "5-5", 8, 100 + (15 - i) * 4, 33)), .. spiele];
         foreach (var s in spiele)
         {
             var start = new DateTime(2026, 12, 27, 21, 10, 0).AddHours(-s.Vor);
@@ -357,6 +363,7 @@ public static partial class Program
                 if (bild) sp.MerkeBild(Jpg(store, new Szene(r, c[comp], c[comp].IndexForRound(runde), new() { [2] = "olaf", [4] = "taric" }, ["Olaf", "Taric", "Ekko", "Kayle", "Graves"], level, 32)), c[comp]);
             }
             Runde(s.Comp, "2-1", 4, 4, s.Danach is not null);
+            if (voll && s.Danach is int e) Runde(e - 1, "3-2", 6, 12, false);
             if (s.Danach is int d) Runde(d, "4-2", 7, 20, false);
             int zuletzt = s.Danach ?? s.Comp;
             Runde(zuletzt, s.Ende, s.Level, s.Dauer - 1, true);
@@ -464,7 +471,7 @@ public static partial class Program
             var sicht = Nachfahren<PartienView>(fenster).Single();
             var letzter = filter.Children[^1];
             double rand = letzter.TranslatePoint(new System.Windows.Point(letzter.RenderSize.Width, 0), sicht).X;
-            Soll(zeilen.Count == voll.Partien.Partien.Count && zeilen.All(z => z.ActualHeight <= 57) && filter.ActualHeight <= 33 && rand <= sicht.ActualWidth,
+            Soll(zeilen.Count == 16 && voll.Partien.Partien.Any(p => p.Platz is null) && voll.Partien.Partien.Any(p => p.Comps.Count > 2) && filter.Children.Count == 10 && zeilen.All(z => z.ActualHeight <= 57) && filter.ActualHeight <= 33 && rand <= sicht.ActualWidth,
                 $"Verlauf bleibt bei vielen Partien ruhig: {zeilen.Count} Zeilen, höchste {zeilen.Max(z => z.ActualHeight):0}, Filter {filter.ActualHeight:0} hoch bis {rand:0} von {sicht.ActualWidth:0}");
             Schreibe(Render(fenster, 1), Path.Combine(ziel, $"pruef-verlauf-voll-{kurz}.png"));
             if (sprache == AppLanguage.En)

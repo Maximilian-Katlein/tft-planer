@@ -218,17 +218,18 @@ public sealed class PartienView : DockPanel
         }
 
         var rechts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
-        if (!live) Analyseknopf(rechts, p, lang);
-        if (!p.Aufnahmen.AsEnumerable().Reverse().Any(a => Vorschau(rechts, p, a.Datei, a.Runde, lang)) && p.Endbild is { } ende) Vorschau(rechts, p, ende, null, lang);
         var weg = Kachel.Knopf(new TextBlock { Text = "\uE74D", FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"), FontSize = 14, Foreground = Kachel.Leise }, null, 6, () => Loesche(p, lang));
         weg.Width = weg.Height = 28;
         weg.Visibility = live ? Visibility.Hidden : Visibility.Visible;
+        weg.Margin = new Thickness(0, 0, 10, 0);
         weg.Opacity = 0;
         row.MouseEnter += (_, _) => weg.Opacity = 1;
         row.MouseLeave += (_, _) => weg.Opacity = weg.IsKeyboardFocused ? 1 : 0;
         weg.IsKeyboardFocusedChanged += (_, _) => weg.Opacity = weg.IsKeyboardFocused || row.IsMouseOver ? 1 : 0;
         weg.ToolTip = Lang.T("Partie löschen", "Delete game", lang);
         rechts.Children.Add(weg);
+        if (!live) Analyseknopf(rechts, p, lang);
+        if (!p.Aufnahmen.AsEnumerable().Reverse().Any(a => Vorschau(rechts, p, a.Datei, a.Runde, lang)) && p.Endbild is { } ende) Vorschau(rechts, p, ende, null, lang);
         SetDock(rechts, Dock.Right);
         row.Children.Add(rechts);
 
@@ -289,7 +290,6 @@ public sealed class PartienView : DockPanel
             var b = Kachel.Knopf(Kachel.Text(titel, 13, FontWeights.SemiBold), Kachel.Gewaehlt, 8, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
             b.Height = 32;
             b.Padding = new Thickness(12, 0, 12, 0);
-            b.Margin = new Thickness(0, 0, 12, 0);
             ziel.Children.Add(b);
         }
     }
@@ -307,7 +307,7 @@ public sealed class PartienView : DockPanel
             }
         };
         var b = Kachel.Knopf(feld, null, 7, () => new BildFenster(_state, p, datei) { Owner = Window.GetWindow(this) }.ShowDialog());
-        b.Margin = new Thickness(0, 0, 10, 0);
+        b.Margin = new Thickness(ziel.Children.Count > 1 ? 12 : 0, 0, 0, 0);
         b.ToolTip = Lang.T("Alle Screenshots", "All screenshots", lang);
         ziel.Children.Add(b);
         return true;
