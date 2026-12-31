@@ -71,6 +71,11 @@ public static class ZugPlaner
         var bank = (q.Stand?.Bank ?? []).Where(b => b.Unit is { } u && t.Echt(u)).ToList();
         var kaeufe = Kaeufe(q, t, brett, bank);
         var (stellen, bleibt) = Stelle(q, t, brett, bank, kaeufe);
+        while (Lueckenkauf(q, t, brett, kaeufe, stellen, bleibt) is { } dazu)
+        {
+            kaeufe.Add(dazu);
+            (stellen, bleibt) = Stelle(q, t, brett, bank, kaeufe);
+        }
         kaeufe = kaeufe.Select(k => k with { AufsFeld = bleibt.Contains(k.Unit.Bild) }).ToList();
         int gold = q.Lage.Gold - q.Rat.Noch - 4 * q.Rat.Teil - kaeufe.Sum(k => k.Unit.Kosten * k.Plaetze.Count);
         var verkaeufe = Verkaeufe(q, t, brett, bank, stellen, kaeufe, gold);
@@ -99,6 +104,18 @@ public static class ZugPlaner
             .Select(g => (Unit: g.Key, Plaetze: g.Select(k => k.Platz).Order().ToList(), Da: Da(g.Key)))
             .Where(k => k.Da < 9)
             .Select(k => new ZugKauf(t.Info(k.Unit), k.Plaetze, BrettPlaner.Sterne(k.Da + k.Plaetze.Count), false)).ToList();
+    }
+
+    private static ZugKauf? Lueckenkauf(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<ZugKauf> kaeufe, IReadOnlyList<ZugStellen> stellen, IReadOnlySet<string> feld)
+    {
+        if (brett.Count == 0 || q.Stand is null || stellen.Count(s => s.Statt is null) >= Freie(q, brett.Count)) return null;
+        int rest = q.Lage.Gold - q.Rat.Noch - 4 * q.Rat.Teil - kaeufe.Sum(k => k.Unit.Kosten * k.Plaetze.Count);
+        var sterne = brett.Where(f => f.Unit is not null).GroupBy(f => f.Unit!).ToDictionary(g => g.Key, g => g.Max(f => f.Sterne));
+        foreach (var u in feld) sterne.TryAdd(u, 1);
+        return q.Lage.Shop.Select((unit, platz) => (Unit: unit, Platz: platz))
+            .Where(s => s.Unit is { } u && t.Echt(u) && t.Kosten(u) <= rest && !sterne.ContainsKey(u) && kaeufe.All(k => k.Unit.Bild != u))
+            .OrderByDescending(s => t.Wert(new Dictionary<string, int>(sterne) { [s.Unit!] = 1 })).ThenBy(s => s.Platz)
+            .Select(s => new ZugKauf(t.Info(s.Unit!), [s.Platz], 1, true)).FirstOrDefault();
     }
 
     private static (List<ZugStellen> Stellen, HashSet<string> Feld) Stelle(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<BankFigur> bank, IReadOnlyList<ZugKauf> kaeufe)

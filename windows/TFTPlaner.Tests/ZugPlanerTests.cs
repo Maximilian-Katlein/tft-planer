@@ -26,8 +26,8 @@ public sealed class ZugPlanerTests
     private static BankFigur B(string unit, int platz, int sterne = 1) => new(unit, sterne, [], platz, .9);
     private static VerlaufKarte K(string unit, int platz, bool spaeter = false) => new(platz, unit, 1, "", spaeter);
 
-    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null, ItemLage? lager = null) => ZugPlaner.Baue(new ZugFrage(rat,
-        new EngineLage(level, 0, gold, 80, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, Runde.Parse(runde)!, [], stand is null ? null : Bestand.Kopien(stand)),
+    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null, ItemLage? lager = null, string?[]? shop = null) => ZugPlaner.Baue(new ZugFrage(rat,
+        new EngineLage(level, 0, gold, 80, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, Runde.Parse(runde)!, shop ?? [], stand is null ? null : Bestand.Kopien(stand)),
         Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], lager, items), Store);
 
     private static EigenerStand Stand(LeserFigur[] brett, BankFigur[] bank, string runde = "3-2") => new(Runde.Parse(runde)!, brett, bank);
@@ -141,6 +141,16 @@ public sealed class ZugPlanerTests
         var brett = new[] { F(Plan1, 0, 3), F(Fremd[0], 0, 2) };
         Assert.Empty(Baue(Rat("SPAREN"), Stand(brett, [B(Plan2, 4)]) with { Frei = false }, 3, 20).Stellen);
         Assert.Single(Baue(Rat("SPAREN"), Stand(brett, [B(Plan2, 4)]) with { Frei = true }, 2, 20).Stellen);
+    }
+
+    [Fact]
+    public void AnEmptySlotIsFilledFromTheShopWhenTheBenchHasNothing()
+    {
+        var stand = Stand([F(Plan1, 0, 3)], []) with { Frei = true };
+        var plan = Baue(Rat("SPAREN"), stand, 2, 20, shop: [null, Plan1, Fremd[0], null, null]);
+        Assert.Equal((Fremd[0], 2), (Assert.Single(plan.Kaeufe).Unit.Bild, plan.Kaeufe[0].Plaetze[0]));
+        Assert.True(Assert.Single(plan.Stellen).AusShop);
+        Assert.Empty(Baue(Rat("SPAREN"), stand, 2, 0, shop: [null, Plan1, Fremd[0], null, null]).Kaeufe);
     }
 
     [Fact]
