@@ -13,7 +13,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **Who decides what.** The engine decides your gold, your comp, your shop and which item to build. In our test on recorded games of strong players it matched their gold decision in 90 percent of rounds, the AI in about 76 percent. The AI can stop a build when it wants to hold the components, and it plans the next round.
 - **What this changes for items.** We let the AI play through 46 recorded games. It stopped 9 of 133 builds, and the strong players had not built in any of those rounds either. When the AI wanted a different item than the engine, it was not right more often, so the engine keeps that choice.
 - In 487 recorded boards with a Gargoyle carrier, it stood alone in the front row in 60 percent. We found no clear effect on the result of the fight.
-- The AI player uses the AI account and model you picked. An answer took about three seconds in our tests. Without an AI account the engine works on its own as before.
+- The AI player uses the AI account and model you picked. It asks at most three times per round, and an answer took about three seconds in our tests. Without an AI account the engine works on its own as before.
 - The AI player has not been tested in a real match yet. The Mac app gets all of this in the next patch.
 
 ## Patch 0.23.1 (2026-12-31)
