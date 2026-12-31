@@ -12,7 +12,7 @@ public sealed partial class AppState
     private string _stellungSchluessel = "";
     private bool _stellungPfeile;
     private DateTime _naechsteLesung = DateTime.MinValue;
-    private static readonly TimeSpan Listenpause = TimeSpan.FromSeconds(2.5), Namenspause = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Listenpause = TimeSpan.FromSeconds(2.5), Namenspause = TimeSpan.FromSeconds(1), Bestandspause = TimeSpan.FromSeconds(1.5);
 
     public IGegnerLeser? GegnerLeser { get; set; }
     public string? StellungOrdner { get; set; }
@@ -126,8 +126,8 @@ public sealed partial class AppState
 
     private async Task<TimeSpan> StellungsschrittAsync(CancellationToken ct)
     {
-        bool merken = GegnerMerken, rechnen = StellungAktiv && StellungGestoert is null, prognose = PrognoseAktiv;
-        if (GegnerLeser is not { } leser || !(merken || rechnen || prognose) || !LiveAktiv || Einrichten || Runde is not { } runde || !Partien.Laeuft)
+        bool merken = GegnerMerken, rechnen = StellungAktiv && StellungGestoert is null, prognose = PrognoseAktiv, bestand = MitEngine;
+        if (GegnerLeser is not { } leser || !(merken || rechnen || prognose || bestand) || !LiveAktiv || Einrichten || Runde is not { } runde || !Partien.Laeuft)
         {
             if (!Partien.Laeuft || !(merken || rechnen) || !LiveAktiv)
             {
@@ -181,7 +181,7 @@ public sealed partial class AppState
                 }
                 if (schritt == TaktSchritt.Nichts && !takt.Fertig) return (blick, schritt, pause, []);
                 var gelesen = new List<GegnerBild>();
-                if (schritt == TaktSchritt.Planung && faellig && (rechnen || merken) && leser.Lies(img, inhalt, rechnen, merken) is { } bild) gelesen.Add(bild);
+                if (schritt == TaktSchritt.Planung && faellig && (rechnen || merken || bestand) && leser.Lies(img, inhalt, rechnen || bestand, merken) is { } bild) gelesen.Add(bild);
                 if (schritt == TaktSchritt.Planung && eigeneListe && PrognoseRegeln.ListeFaellig(prognose, merken, blick.Phase, gelesenBisher))
                 {
                     listeVersucht = true;
@@ -215,7 +215,8 @@ public sealed partial class AppState
         }
         else if (bilder.Count > 0 && schritt == TaktSchritt.Planung)
         {
-            _naechsteLesung = DateTime.UtcNow + Listenpause;
+            _naechsteLesung = DateTime.UtcNow + (bestand ? Bestandspause : Listenpause);
+            MerkeBestand(bilder[0], runde);
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);
         }
         ZeigeStellung();

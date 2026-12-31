@@ -251,16 +251,42 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         var stand = Blick(px, alle);
         if (!stand.ImSpiel || Erkenne(px, alle.Where(f => f.Rot ? gegner && stand.Phase != GegnerPhase.Planung : eigene)) is not { } erkannt) return null;
         var meine = erkannt.Where(e => !e.Rot).Select(e => e.Figur).ToList();
-        bool start = GegnerLeser.AufStart(alle);
-        if (!gegner) return new GegnerBild(stand.Phase, meine, [], [], Startbild: start);
+        bool start = GegnerLeser.AufStart(alle), ruhig = GegnerLeser.Ruhig(alle);
+        var bank = eigene && stand.Phase != GegnerPhase.Kampf ? LiesBank(px) : [];
+        if (!gegner) return new GegnerBild(stand.Phase, meine, [], [], Startbild: start) { Bank = bank, Ruhig = ruhig };
         var liste = Spielerliste(klar, px);
         return new GegnerBild(stand.Phase, meine, erkannt.Where(e => e.Rot).Select(e => e.Figur).ToList(), liste,
-            stand.Phase == GegnerPhase.Kampf ? Gegnername(klar, liste) : null, Startbild: start);
+            stand.Phase == GegnerPhase.Kampf ? Gegnername(klar, liste) : null, Startbild: start) { Bank = bank, Ruhig = ruhig };
     });
 
     public string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste) => MitPixeln(bild, inhalt, (klar, _) => Gegnername(klar, liste));
 
     public IReadOnlyList<ListenZeile>? Liste(Pixelbild bild, NormRect inhalt) => MitPixeln(bild, inhalt, (klar, px) => Spielerliste(klar, px) is { Count: > 0 } l ? l : null);
+
+    private List<BankFigur> LiesBank(ItemLeser.Pixel px)
+    {
+        var sitze = GegnerLeser.Bankfiguren(px);
+        if (sitze.Count == 0) return [];
+        var figuren = sitze.Select(s => s.Figur).ToList();
+        float[][] wer;
+        int[] sterne;
+        try
+        {
+            wer = netz.Wer(px, figuren);
+            sterne = netz.Sterne(px, figuren);
+        }
+        catch (OnnxRuntimeException) { return []; }
+        var bank = new List<BankFigur>(sitze.Count);
+        for (int n = 0; n < sitze.Count; n++)
+        {
+            var (f, p) = (figuren[n], wer[n]);
+            int nichts = p.Length - 1;
+            if (p[nichts] >= netz.Tafel.Nichts) continue;
+            int b = FigurenNetz.Groesste(p, nichts);
+            bank.Add(new BankFigur(p[b] >= netz.Tafel.Sicher ? netz.Tafel.Klassen[b] : null, sterne[n], items.LiesAusruestung(px, f.X, f.Y, false).Items, sitze[n].Platz, p[b]));
+        }
+        return bank;
+    }
 
     private List<(bool Rot, LeserFigur Figur)>? Erkenne(ItemLeser.Pixel px, IEnumerable<GegnerFigur> alle)
     {

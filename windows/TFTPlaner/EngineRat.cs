@@ -59,11 +59,12 @@ public static class EngineRat
 
     private static UnitInfo Unit(string schluessel, DataStore store) => store.UnitOderStart(schluessel) ?? new UnitInfo(schluessel, schluessel, 1);
 
-    private static int Sparziel(VerlaufRat r, EngineLage lage, int kaeufe)
+    private static int Sparziel(VerlaufRat r, EngineLage lage, int kaeufe) => Sparziel(r, Math.Max(0, lage.Gold - r.Noch - 4 * r.Teil - kaeufe));
+
+    public static int Sparziel(VerlaufRat r, int rest)
     {
         var ziel = r.Marker.FirstOrDefault(m => m.Id == "gold_ziel");
         int hoechstens = ziel is null ? 50 : ziel.Werte.TryGetValue("ziel", out var z) ? Convert.ToInt32(z, System.Globalization.CultureInfo.InvariantCulture) : 85;
-        int rest = Math.Max(0, lage.Gold - r.Noch - 4 * r.Teil - kaeufe);
         return Math.Min(hoechstens, (rest / 10 + 1) * 10);
     }
 

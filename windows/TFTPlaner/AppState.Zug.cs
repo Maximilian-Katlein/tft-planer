@@ -1,0 +1,41 @@
+namespace TFTPlaner;
+
+public sealed partial class AppState
+{
+    private Bestand _bestand = new();
+    private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string? Hinweis, Zugplan Plan)? _zugMerker;
+
+    public EigenerStand? EigenerStand => MitEngine ? _bestand.Gueltig(Runde) : null;
+
+    public Zugplan? Zugplan
+    {
+        get
+        {
+            if (!MitEngine || !LiveAktiv || VonHand || _engineStand.Rechnung is not { } rat || _engineStand.Lage is not { } lage || Runde is not { } runde || lage.Runde != runde) return null;
+            var stand = EigenerStand;
+            var items = ItemLage;
+            var hinweis = Zughinweis(rat);
+            if (_zugMerker is { } m && ReferenceEquals(m.Rat, rat) && ReferenceEquals(m.Stand, stand) && ReferenceEquals(m.Items, items) && (m.Comp, m.Phase, m.Sprache, m.Hinweis) == (CompIndex, PhaseIndex, Language, hinweis)) return m.Plan;
+            var plan = ZugPlaner.Baue(new ZugFrage(rat, lage, Comp.For(Language), CompIndex, PhaseIndex, stand, BrettKenntnis?.Sicher ?? [], items, ItemRat, hinweis), Store);
+            _zugMerker = (rat, stand, items, CompIndex, PhaseIndex, Language, hinweis, plan);
+            return plan;
+        }
+    }
+
+    private string? Zughinweis(VerlaufRat rat)
+    {
+        if (Rat?.Pivot.Empfohlen == true) return Lang.T($"Neuer Plan: {Comp.For(Language).Name}", $"New plan: {Comp.For(Language).Name}", Language);
+        if (RivalenWarnung is { Rat: RivalenRat.Wechseln } rivalen) return rivalen.Titel(Language);
+        return Freischaltungen.FirstOrDefault() is { } tipp
+            ? Lang.T($"{tipp.Unit.Name} freischalten: {tipp.Text(Language, Store)}", $"Unlock {tipp.Unit.Name}: {tipp.Text(Language, Store)}", Language) : null;
+    }
+
+    private void MerkeBestand(GegnerBild bild, Runde runde)
+    {
+        if (!MitEngine || !_bestand.Merke(bild, runde, OcrStand?.Level, _einkauf.Gekauft)) return;
+        OnPropertyChanged(nameof(EigenerStand));
+        EngineAnstossen();
+        RefreshOverlays();
+        if (_boardOverlay is not null && Laeuft) UpdateBoardVisibility();
+    }
+}
