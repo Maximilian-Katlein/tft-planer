@@ -59,7 +59,7 @@ public sealed class PartienView : DockPanel
         var liste = alle.Where(p => _filter is null || p.Comps.Any(c => c.Name == _filter)).ToList();
         Children.Clear();
 
-        var kopf = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
+        var kopf = new DockPanel { Margin = new Thickness(0, 0, 8, 18) };
         if (liste.Count > 0)
         {
             var bilanz = Bilanz(PartienBilanz.Von(liste), lang);
@@ -203,11 +203,12 @@ public sealed class PartienView : DockPanel
         var name = Kachel.Text(string.Join(" → ", p.Comps.Select(c => c.Title(lang))), 18, FontWeights.Bold);
         name.TextWrapping = TextWrapping.Wrap;
         texte.Children.Add(name);
-        var teile = new List<string> { p.Beginn.ToString("d MMM, HH:mm", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")), Lang.T($"bis {p.Stand().Text}", $"until {p.Stand().Text}", lang) };
+        var teile = new List<string> { p.Beginn.ToString(lang == AppLanguage.De ? "d. MMMM, HH:mm" : "d MMM, HH:mm", CultureInfo.GetCultureInfo(lang == AppLanguage.De ? "de-AT" : "en-GB")), Lang.T($"bis {p.Stand().Text}", $"until {p.Stand().Text}", lang) };
         if (p.Level is int level) teile.Add($"Level {level}");
         teile.Add($"{p.Minuten()} min");
         if (p.Coaches.Any(c => CoachStilExtensions.Parse(c) != CoachStil.Normal)) teile.Add($"Coach {string.Join(" + ", p.Coaches.Select(c => CoachStilExtensions.Parse(c).Title()))}");
         var details = Kachel.Text(string.Join("  ·  ", teile), 14.5, FontWeights.Medium, Kachel.Leise);
+        details.TextWrapping = TextWrapping.Wrap;
         details.Margin = new Thickness(0, 4, 0, 0);
         texte.Children.Add(details);
         if (p.Platz is null && !live)

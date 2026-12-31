@@ -276,6 +276,15 @@ public sealed class ChancenView : DockPanel
             var bild = new PrognoseKurve(verlauf) { Height = 230 };
             System.Windows.Automation.AutomationProperties.SetName(bild, Lang.T("Top 4 im Verlauf der Partie", "Top 4 over the game", lang));
             alles.Children.Add(bild);
+            var legende = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var (farbe, wort) in new[] { (Farben.Leben, Lang.T("Kampf gewonnen", "Fight won", lang)), (Farben.Fehler, Lang.T("Kampf verloren", "Fight lost", lang)) })
+            {
+                legende.Children.Add(new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = farbe, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+                var t = ZugStil.Wort(wort, 14.5, Kachel.Tinte, FontWeights.Medium);
+                t.Margin = new Thickness(0, 0, 20, 0);
+                legende.Children.Add(t);
+            }
+            alles.Children.Add(legende);
         }
         var (richtig, gesamt) = PrognoseAuswertung.Trefferquote(_state.Partien.Partien);
         if (gesamt >= PrognoseRegeln.Trefferkaempfe)

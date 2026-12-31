@@ -3,12 +3,16 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using CheckBox = System.Windows.Controls.CheckBox;
+using Color = System.Windows.Media.Color;
 using ComboBox = System.Windows.Controls.ComboBox;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Orientation = System.Windows.Controls.Orientation;
+using Point = System.Windows.Point;
 
 namespace TFTPlaner;
 
@@ -77,6 +81,10 @@ public sealed class AnalyseSeite : DockPanel
             Oben(zeile);
         }
 
+        var letzte = an.Akte.Analysen.MaxBy(a => a.Zeit);
+        var partie = letzte is null ? null : _state.Partien.Partien.FirstOrDefault(p => p.Id == letzte.Id);
+        if (partie is not null) Oben(Held(partie, lang), 20);
+
         var bilanz = an.Bilanz();
         if (bilanz.Count > 0)
         {
@@ -86,8 +94,7 @@ public sealed class AnalyseSeite : DockPanel
             Children.Add(rechts);
         }
         var inhalt = new StackPanel();
-        if (an.Akte.Analysen.MaxBy(a => a.Zeit) is { } letzte && _state.Partien.Partien.FirstOrDefault(p => p.Id == letzte.Id) is { } partie)
-            inhalt.Children.Add(LetzteAnalyse(letzte, partie, lang));
+        if (letzte is not null && partie is not null) inhalt.Children.Add(LetzteAnalyse(letzte, lang));
         _scroll.Content = inhalt;
         Children.Add(_scroll);
         _scroll.ScrollToVerticalOffset(stelle);
@@ -141,18 +148,48 @@ public sealed class AnalyseSeite : DockPanel
         return _state.Analysen.Akte.Analysen.Count > 0 ? null : Lang.T("Nach deiner nächsten Partie steht hier die Analyse.", "Your review shows up here after your next game.", lang);
     }
 
-    private StackPanel LetzteAnalyse(PartieAnalyse a, Partie p, AppLanguage lang)
+    private Grid Held(Partie p, AppLanguage lang)
+    {
+        var feld = new Grid { Height = 196 };
+        feld.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = new LinearGradientBrush(Color.FromRgb(27, 10, 82), Color.FromRgb(74, 23, 196), 0) });
+        if (p.Comps.LastOrDefault()?.Carry is { } carry)
+        {
+            var bild = new Border
+            {
+                Width = 430, HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(0, 12, 12, 0),
+                OpacityMask = new LinearGradientBrush([new GradientStop(Colors.Transparent, 0), new GradientStop(Color.FromArgb(150, 0, 0, 0), .28), new GradientStop(Colors.Black, .55)], new Point(0, 0), new Point(1, 0))
+            };
+            Kunst.Setze(bild, _state.Store, carry.Bild, 512, new Rect(0, .08, 1, .456));
+            feld.Children.Add(bild);
+        }
+        var text = new StackPanel { Margin = new Thickness(26, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        text.Children.Add(ZugStil.Wort(Lang.T("Deine letzte Partie", "Your last game", lang), 17, Brushes.White, FontWeights.SemiBold));
+        var name = ZugStil.Gross(p.Comps.LastOrDefault()?.Title(lang) ?? "", 34, Brushes.White);
+        name.MaxWidth = 560;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.Margin = new Thickness(0, 4, 0, 0);
+        text.Children.Add(name);
+        feld.Children.Add(text);
+
+        var unten = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(26, 0, 0, 22) };
+        var platz = new Border { Background = PartienView.PlatzFarbe(p.Platz), CornerRadius = new CornerRadius(9), Height = 46, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 10, 0) };
+        var wort = ZugStil.Gross(PartienView.PlatzText(p.Platz, lang), 20, PartienView.PlatzSchrift(p.Platz));
+        wort.VerticalAlignment = VerticalAlignment.Center;
+        platz.Child = wort;
+        unten.Children.Add(platz);
+        var auf = Kachel.Knopf(ZugStil.Wort(Lang.T("Ganze Analyse öffnen", "Open full review", lang), 17, ZugFarben.Tinte), ZugFarben.Gelb, 9, () => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog());
+        auf.Height = 46;
+        auf.Padding = new Thickness(20, 0, 20, 0);
+        System.Windows.Automation.AutomationProperties.SetName(auf, Lang.T("Ganze Analyse öffnen", "Open full review", lang));
+        unten.Children.Add(auf);
+        feld.Children.Add(unten);
+        return feld;
+    }
+
+    private static StackPanel LetzteAnalyse(PartieAnalyse a, AppLanguage lang)
     {
         var feld = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
-        var kopf = new DockPanel();
-        var auf = new Button { Content = Lang.T("Ganze Analyse öffnen", "Open full review", lang) };
-        if (TryFindResource("Haupt") is Style stil) auf.Style = stil;
-        auf.Click += (_, _) => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog();
-        SetDock(auf, Dock.Right);
-        kopf.Children.Add(auf);
-        kopf.Children.Add(Satz(Lang.T("Deine letzte Partie", "Your last game", lang), 20, FontWeights.Bold));
-        feld.Children.Add(kopf);
-        feld.Children.Add(Satz(a.Fazit.Text(lang), 18, FontWeights.SemiBold, abstand: 12));
+        feld.Children.Add(Satz(a.Fazit.Text(lang), 20, FontWeights.Bold));
         foreach (var f in a.Fehler.Take(3))
         {
             var reihe = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };

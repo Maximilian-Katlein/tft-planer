@@ -30,9 +30,9 @@
                             <UniformGrid Rows="1"/>
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
-                    <ListBoxItem Content="Normal"/>
-                    <ListBoxItem Content="Sologesang"/>
-                    <ListBoxItem Content="Engine"/>
+                    <ListBoxItem Content="Normal" Padding="3,7"/>
+                    <ListBoxItem Content="Sologesang" Padding="3,7"/>
+                    <ListBoxItem Content="Engine" Padding="3,7"/>
                 </ListBox>
                 <Grid x:Name="CompSuchFeld" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
                     <Border Background="White" BorderBrush="{StaticResource Rand}" BorderThickness="1" CornerRadius="9"/>

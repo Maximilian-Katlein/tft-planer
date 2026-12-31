@@ -103,7 +103,9 @@ public static partial class Program
             state.Seite = Seite.Chancen;
             await RuheAsync();
             var gesichter = Lobbynamen.Zip(["camille", "jinx", "ahri", "graves", "olaf", "kayle", "taric", "ekko"]).ToDictionary(p => p.First, p => p.Second);
-            Nachfahren<ChancenView>(haupt).Single().Gesicht = g => gesichter.TryGetValue(g.Name, out var u) ? Zugunit(state.Store, u) : null;
+            var ansicht = Nachfahren<ChancenView>(haupt).Single();
+            ansicht.Gesicht = g => gesichter.TryGetValue(g.Name, out var u) ? Zugunit(state.Store, u) : null;
+            ansicht.Render();
             foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
                 await ChancenbildAsync(state, sprache, () => haupt, Path.Combine(ziel, "chancen-reiter-live"), 1, false,
                     w => Marken(w, PrognoseAnsicht.TabellenMarke) == 1 && Marken(w, PrognoseAnsicht.KurvenMarke) == 1 && Fenstertext(w).Contains("Kupferkessel"),

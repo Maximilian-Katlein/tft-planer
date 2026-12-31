@@ -78,7 +78,7 @@ public sealed class RundenLeiste : FrameworkElement
         void Text(string t, Brush farbe, FontWeight gewicht, double x, double y)
         {
             var f = new FormattedText(t, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
-                new Typeface(ZugStil.Normal, FontStyles.Normal, gewicht, FontStretches.Normal), 11, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                new Typeface(ZugStil.Normal, FontStyles.Normal, gewicht, FontStretches.Normal), 12.5, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             dc.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2));
         }
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, breite, hoch));
@@ -441,6 +441,7 @@ public sealed class PartieFenster : Window
                 alles.Children.Add(jetzt);
             }
         }
+        alles.Margin = new Thickness(alles.Margin.Left + 8, alles.Margin.Top, alles.Margin.Right, alles.Margin.Bottom);
         _bericht.Content = alles;
     }
 

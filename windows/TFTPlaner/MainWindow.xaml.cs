@@ -221,8 +221,8 @@ public partial class MainWindow : Window
         OpacitySlider.ToolTip = Lang.T("Links durchsichtig, rechts deckend", "Left is see-through, right is solid", lang);
         OpacitySlider.Value = _state.Deckkraft;
         RegionBtn.Content = _state.Einrichten ? Lang.T("Fertig", "Done", lang) : Lang.T("Runden-Rahmen", "Round Frame", lang);
-        BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Board fertig", "Board Done", lang) : Lang.T("Board kalibrieren", "Calibrate Board", lang);
-        AutoBoardBtn.Content = Lang.T("Auto-Board", "Auto Board", lang);
+        BoardCalibBtn.Content = _state.BoardKalibrieren ? Lang.T("Brett fertig", "Board Done", lang) : Lang.T("Brett kalibrieren", "Calibrate Board", lang);
+        AutoBoardBtn.Content = Lang.T("Brett suchen", "Auto Board", lang);
         AutoBoardBtn.ToolTip = Lang.T("Findet das Brett im laufenden Spiel", "Finds the board in a running match", lang);
         LockCheckBox.Content = Lang.T("Fenster sperren", "Lock windows", lang);
         LockCheckBox.IsChecked = _state.Gesperrt;
@@ -234,13 +234,13 @@ public partial class MainWindow : Window
                      ("F", Lang.T("Jetzt prüfen", "Check now", lang)), ("H", Lang.T("Overlay ausblenden", "Hide overlay", lang)), ("B", Lang.T("Brettfelder", "Board hexes", lang)),
                      ("L", Lang.T("Fenster sperren", "Lock windows", lang)), ("P", "Pivot"), ("A", Lang.T("Augment ändern", "Change augment", lang)), ("→  ←", Lang.T("Runde wechseln", "Change round", lang))
                  })
-            TastenPanel.Children.Add(Taste(taste, was));
+            TastenPanel.Children.Add(Taste(lang == AppLanguage.De ? "Strg Alt " : "Ctrl Alt ", taste, was));
 
         PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
         AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);
     }
 
-    private static StackPanel Taste(string taste, string was)
+    private static StackPanel Taste(string griff, string taste, string was)
     {
         var name = taste.Contains('→') ? new TextBlock { Text = taste, FontFamily = new System.Windows.Media.FontFamily("Segoe UI"), FontWeight = FontWeights.Bold } : ZugStil.Wort(taste, 15, ZugFarben.Tinte);
         return new StackPanel
@@ -248,7 +248,7 @@ public partial class MainWindow : Window
             Orientation = Orientation.Horizontal, Width = 272, Margin = new Thickness(0, 0, 0, 9),
             Children =
             {
-                new Border { Background = ZugFarben.Grau, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 10, 0), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { ZugStil.Wort("Ctrl Alt ", 15, Kachel.Leise, FontWeights.SemiBold), name } } },
+                new Border { Background = ZugFarben.Grau, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 10, 0), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { ZugStil.Wort(griff, 15, Kachel.Leise, FontWeights.SemiBold), name } } },
                 ZugStil.Wort(was, 15, ZugFarben.Tinte, FontWeights.Medium)
             }
         };
