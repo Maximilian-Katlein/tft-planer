@@ -187,6 +187,88 @@ public static class Anweisung
         return knopf;
     }
 
+    public const string BrettMarke = "gegnerbrett";
+    private static readonly Brush Leerfeld = Halb(56), Fragefeld = Halb(178), Traegerfarbe = Kachel.Fest(222, 41, 41);
+
+    private static SolidColorBrush Halb(byte deckung)
+    {
+        var b = new SolidColorBrush(Color.FromArgb(deckung, 112, 130, 158));
+        b.Freeze();
+        return b;
+    }
+
+    private static Canvas Gegnerbrett(AppState state, StellungRivale r, double kante)
+    {
+        double hoehe = kante * 1.1547;
+        var brett = new Canvas { Width = kante * 7.5, Height = hoehe * 3.25, Tag = BrettMarke };
+        void Hex(double x, int y, double anteil, Brush farbe)
+        {
+            var (mx, my) = ((x + 0.5) * kante, hoehe * (0.5 + 0.75 * y));
+            var hex = new System.Windows.Shapes.Polygon { Fill = farbe };
+            for (int n = 0; n < 6; n++)
+            {
+                double w = (n * 60 - 90) * Math.PI / 180;
+                hex.Points.Add(new System.Windows.Point(mx + Math.Cos(w) * hoehe / 2 * anteil, my + Math.Sin(w) * hoehe / 2 * anteil));
+            }
+            brett.Children.Add(hex);
+        }
+        for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 7; x++) Hex(x + (y % 2 == 0 ? 0 : 0.5), y, 0.92, Leerfeld);
+        foreach (var u in r.Units)
+        {
+            var (x, y) = StellungRivale.Platz(u);
+            if (state.Store.UnitOderStart(u.Unit) is not { } info)
+            {
+                Hex(x, y, 0.92, Fragefeld);
+                var frage = Wort("?", kante * 0.6, FontWeights.Bold, Brushes.White);
+                frage.Width = kante;
+                frage.TextAlignment = TextAlignment.Center;
+                Canvas.SetLeft(frage, x * kante);
+                Canvas.SetTop(frage, hoehe * (0.5 + 0.75 * y) - kante * 0.4);
+                brett.Children.Add(frage);
+                continue;
+            }
+            bool traeger = u == r.Traeger;
+            Hex(x, y, 1.04, traeger ? Traegerfarbe : new SolidColorBrush(DataStore.CostColor(info.Kosten)));
+            Hex(x, y, traeger ? 0.8 : 0.88, Kachel.Bild(state, info.Bild));
+        }
+        return brett;
+    }
+
+    private static StackPanel Gegnerkarte(AppState state, StellungKarte karte, double f, OverlayStil stil)
+    {
+        var lang = state.Language;
+        var spalte = new StackPanel();
+        var bekannt = karte.Rivalen.Where(r => r.Bekannt).ToList();
+        double kante = (bekannt.Count > 1 ? 23 : 28) * f;
+        foreach (var r in bekannt)
+        {
+            var worte = new StackPanel { Margin = new Thickness(10 * f, 0, 0, 0) };
+            worte.Children.Add(Wort(r.Name, 14 * f, FontWeights.Bold, stil.Text));
+            worte.Children.Add(Wort(StellungTexte.Alter(r, lang), 12 * f, FontWeights.Medium, stil.Zweit));
+            foreach (var u in r.Staerkste.Take(2))
+                if (state.Store.UnitOderStart(u.Unit) is { } info)
+                {
+                    var reihe = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3 * f, 0, 0) };
+                    reihe.Children.Add(Kachel.Portraet(state, info, 24 * f));
+                    foreach (var i in u.Items.Take(3))
+                        reihe.Children.Add(new Border { Width = 18 * f, Height = 18 * f, CornerRadius = new CornerRadius(3 * f), Margin = new Thickness(2 * f, 0, 0, 0), Background = Kachel.Bild(state, i) });
+                    worte.Children.Add(reihe);
+                }
+            var zeile = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, spalte.Children.Count > 0 ? 10 * f : 0, 0, 0) };
+            zeile.Children.Add(Gegnerbrett(state, r, kante));
+            zeile.Children.Add(worte);
+            spalte.Children.Add(zeile);
+        }
+        if (karte.Rivalen.Where(r => !r.Bekannt).ToList() is { Count: > 0 } offen)
+        {
+            var rest = Wort($"{string.Join(", ", offen.Select(r => r.Name))}: {StellungTexte.Alter(offen[0], lang)}", 12 * f, FontWeights.Medium, stil.Zweit, umbruch: true);
+            rest.Margin = new Thickness(0, 8 * f, 0, 0);
+            spalte.Children.Add(rest);
+        }
+        return spalte;
+    }
+
     public static UIElement Karte(AppState state, double breite, double f, OverlayStil stil)
     {
         var lang = state.Language;
@@ -262,6 +344,19 @@ public static class Anweisung
                 System.Windows.Automation.AutomationProperties.SetName(warnzeichen, rivalen.Titel(lang));
                 DockPanel.SetDock(warnzeichen, Dock.Left);
                 zeile.Children.Add(warnzeichen);
+            }
+            if (state.StellungKarte is { } naechste)
+            {
+                var marke = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6 * f, 0, 0, 0), ToolTip = StellungTexte.Titel(naechste, lang) };
+                foreach (var u in naechste.Rivalen.Select(r => r.Traeger ?? r.Staerkste.FirstOrDefault()).OfType<StellungUnit>().Take(3))
+                    if (store.UnitOderStart(u.Unit) is { } info)
+                    {
+                        var bild = Kachel.Portraet(state, info, 26 * f);
+                        bild.Margin = new Thickness(0, 0, 3 * f, 0);
+                        marke.Children.Add(bild);
+                    }
+                DockPanel.SetDock(marke, Dock.Right);
+                zeile.Children.Add(marke);
             }
             if (pivot)
             {
@@ -367,6 +462,10 @@ public static class Anweisung
                 : rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
+        if (state.StellungKarte is { } gegner)
+            Dazu(Punkt(Blick, StellungTexte.Titel(gegner, lang), stil.Blau, Gegnerkarte(state, gegner, f, stil)));
+        if (state.StellungRat is { Passt: false } zuege)
+            Dazu(Wort(StellungTexte.Zuege(lang) + (zuege.GegenFeld ? ": " + StellungTexte.Feld(lang) : ""), 13.5 * f, FontWeights.Bold, stil.Schrift(stil.Blau), umbruch: true));
         if (state.AugmentWahl is { Count: > 0 } wahl)
         {
             var liste = new StackPanel();

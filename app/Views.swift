@@ -408,6 +408,8 @@ struct OverlayFenster: View {
             serie: z.serie,
             start: z.startLage,
             rivalen: z.rivalenWarnung,
+            karte: z.stellung.karte,
+            stellung: z.stellung.rat,
             liste: z.einkaufsliste,
             augmentWahl: z.augmentWahl,
             augment: z.augmentDieserRunde,
@@ -646,6 +648,10 @@ struct CompsSeite: View {
                     ForEach(Daten.plan.reihenfolge(fuer: z.rang), id: \.self) { i in compZeile(i) }
                 }
                 Toggle(L("Am Start passende Comp suchen", "Find the best comp early", s), isOn: $z.compSuche).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).padding(.top, 10)
+                ForEach([(StellungTexte.merken(s), StellungTexte.merkenHinweis(s), $z.gegnerMerken), (StellungTexte.schalter(s), StellungTexte.schalterHinweis(s), $z.stellungAn)], id: \.0) { name, hinweis, an in
+                    Toggle(name, isOn: an).toggleStyle(.switch).controlSize(.small).font(.system(size: 13)).disabled(!z.liveAktiv).padding(.top, 6)
+                    Text(hinweis).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 2).padding(.bottom, 4)
+                }
                 if !z.mitEngine { Spacer() }
                 Button(L("Konto & Meta-Agent (\(z.anbieter.kurz))", "Account & Meta Agent (\(z.anbieter.kurz))", s)) { z.zeigeKontoSheet = true }
                     .frame(maxWidth: .infinity)

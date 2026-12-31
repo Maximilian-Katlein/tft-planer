@@ -91,7 +91,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var deckkraft: Double { didSet { d.set(deckkraft, forKey: "deckkraft") } }
     @Published var gesperrt: Bool { didSet { d.set(gesperrt, forKey: "gesperrt"); aktualisiereInteraktion() } }
 
-    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if leisteSichtbar { zeigeLeisten() }; if liveAktiv { waermeCoachVor(); engineAnstossen() } else { Task { await coach.kaltstellen() } } } }
+    @Published var liveAktiv: Bool { didSet { d.set(liveAktiv, forKey: "liveAktiv"); if leisteSichtbar { zeigeLeisten() }; if liveAktiv { waermeCoachVor(); engineAnstossen() } else { Task { await coach.kaltstellen() } }; stellung.live = liveAktiv } }
     @Published var autoBeiRunde: Bool { didSet { d.set(autoBeiRunde, forKey: "autoBeiRunde") } }
     static func menueSprache(_ s: Sprache) {
         NSApplication.shared.mainMenu?.items.first?.submenu?.items.first?.title = L("TFT-Planer beenden", "Quit TFT-Planer", s)
@@ -142,6 +142,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart(); zeigeEngineRat(); engineAnstossen() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
+    @Published var stellungAn: Bool { didSet { d.set(stellungAn, forKey: "stellungAn"); stellung.an = stellungAn } }
+    @Published var gegnerMerken: Bool { didSet { d.set(gegnerMerken, forKey: "gegnerMerken"); stellung.merken = gegnerMerken } }
+    let stellung = StellungDienst()
+    var gegnerLeser: GegnerLeserArt? {
+        get { stellung.leser }
+        set { stellung.leser = newValue }
+    }
     private var compFest = false
     private var engineHud = EngineHud()
     private var xpGedaechtnis = XpGedaechtnis()
@@ -216,7 +223,18 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         ratShop.formUnion(shop)
         if coachLaedt { teilRat?.shopVorher = ratShop } else { rat?.shopVorher = ratShop }
     }
+    var stellungPfeile: [StellungPfeil] { augments.angebot.isEmpty ? stellung.rat?.pfeile ?? [] : [] }
+    private var stellungFelder: [HexPlatz]? {
+        guard augments.angebot.isEmpty, stellung.rat != nil, let felder = stellung.vorrang, !felder.isEmpty else { return nil }
+        let bisher = rat.flatMap { $0.aufstellung.isEmpty ? nil : $0.aufstellung } ?? comp.aktuelleAufstellung(phaseIndex: phase)
+        let rollen = Dictionary(bisher.map { ($0.bild, $0.rolle) }) { a, _ in a }
+        return felder.compactMap { f in
+            guard let u = f.unit, let info = Daten.unitOderStart(u) else { return nil }
+            return HexPlatz(name: info.name, bild: info.bild, kosten: info.kosten, row: f.row, col: f.col, rolle: rollen[info.bild] ?? "support", sterne: f.sterne <= 0 ? 2 : f.sterne)
+        }
+    }
     var aktuelleBoardPlaetze: [HexPlatz] {
+        if let felder = stellungFelder { return felder }
         if let r = rat, !r.aufstellung.isEmpty { return r.aufstellung }
         return comp.aktuelleAufstellung(phaseIndex: phase)
     }
@@ -269,6 +287,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         analysen = AnalyseSpeicher(ordner: speicher.ordner)
         film = FilmRekorder(ordner: speicher.ordner)
         compSuche = d.object(forKey: "compSuche") as? Bool ?? true
+        stellungAn = d.object(forKey: "stellungAn") as? Bool ?? false
+        gegnerMerken = d.object(forKey: "gegnerMerken") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
         festeComps = d.stringArray(forKey: "festeComps") ?? Akademie.standard
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
@@ -306,6 +326,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
         boardBezug = d.string(forKey: "boardBezug").map(NSRectFromString)
         rekorder.beiSchluss = { [film] in film.beende() }
+        verbindeStellung()
         engineStart = mitEngine ? Planwahl.anfang(d, Daten.plan, uebernommen: nil) : nil
         engineWechselVonFrueher = mitEngine && gewaehlt.wechsel != nil
         status = Daten.plan.comps.isEmpty || !Daten.planErneuert ? L("Bereit", "Ready", sprache) : L("Neue geprüfte Comps geladen, dein alter Meta-Check ist gesichert", "New checked comps loaded, your old meta check is backed up", sprache)
@@ -480,6 +501,30 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         }
     }
 
+    private func verbindeStellung() {
+        stellung.an = stellungAn
+        stellung.merken = gegnerMerken
+        stellung.live = liveAktiv
+        stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
+        stellung.aufnahme = { [weak self] in
+            guard let self, fensterRahmen != nil, let bild = try? await spielBild(maxBreite: 1920) else { return nil }
+            return (bild, bildInhalt(bild))
+        }
+        stellung.beiAenderung = { [weak self] in
+            guard let self else { return }
+            objectWillChange.send()
+            if laeuft { aktualisiereBoardSichtbarkeit() }
+        }
+        stellung.beiAusfall = { [weak self] grund in
+            guard let self else { return }
+            status = StellungTexte.aus(grund, sprache)
+        }
+    }
+
+    var stellungSpiel: StellungSpiel {
+        StellungSpiel(runde: runde, level: ocrStand?.level ?? rat?.level, gold: ocrStand?.gold, hp: hpJetzt, augments: augments.genommen.map(\.info.key), rang: rang)
+    }
+
     private func vergissPartie() {
         compFest = false
         startStimme = nil
@@ -490,6 +535,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         augments = AugmentGedaechtnis()
         augmentFlaeche = nil
         vergissEngine()
+        stellung.neuePartie()
     }
 
     func pivotUmschalten() {
@@ -862,7 +908,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let s = boardSchirm()
         if boardPanel?.frame != s.frame { boardPanel?.setFrame(s.frame, display: true) }
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
-        if (laeuft && (boardAktiv || !verkaufSichtbar.isEmpty)) || boardKalibrieren {
+        if (laeuft && (boardAktiv || !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
             if leisteSichtbar { zeigeLeisten() }
         } else {
@@ -946,6 +992,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     func beendePartie() {
+        stellung.neuePartie()
         partien.beenden()
         rekorder.schliesse()
         rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer)
@@ -1128,6 +1175,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if boardKalibrieren { boardKalibrierenUmschalten() }
         schleife?.cancel()
         schleife = nil
+        stellung.neuePartie()
         augmentFlaeche = nil
         partienSchleife?.cancel()
         partienSchleife = nil
@@ -1257,7 +1305,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
                 partien.merkeBild(jpg, comp: gezeigt)
             }
             partien.gelesen(platz: platz) { PartienSpeicher.jpg(bild) }
-            if !partien.laeuft { rekorder.schliesse(); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) }
+            if !partien.laeuft { stellung.ende(); rekorder.schliesse(); rekorder.raeumeAuf(partien.partien, videosFuer: videosFuer) }
         }
     }
 
@@ -1309,6 +1357,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             kopienRundenStart = einkauf.kopien
         }
         runde = r
+        stellung.runde(r)
+        if laeuft { stellung.partie(true) }
         rekorder.neueRunde(r, comp: comp)
         let neu = comp.index(fuer: r)
         if !vonHand { phase = neu }
@@ -2315,6 +2365,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
         tastenRegistrieren()
         Task { await Zustand.shared.bewacheAnalysen() }
         Task { await Zustand.shared.bewacheUpdates() }
+        Task {
+            let namen = (Daten.alleUnits + Daten.alteUnits).map(\.name)
+            Zustand.shared.gegnerLeser = await Task.detached(priority: .utility) { GegnerSeher(unitnamen: namen) }.value
+        }
         NSApp.activate(ignoringOtherApps: true)
         if CommandLine.arguments.contains("--leiste") { Zustand.shared.start() }
     }
@@ -2346,6 +2400,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @MainActor static func main() {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
+        if let i = a.firstIndex(of: "--stellung-pruefen"), i + 1 < a.count { stellungPruefen(a[i + 1]) }
+        if let i = a.firstIndex(of: "--stellung-film"), i + 1 < a.count { stellungFilm(Array(a[(i + 1)...])) }
         if a.contains("--meta-test") { metaTest() }
         if let i = a.firstIndex(of: "--update-test"), i + 1 < a.count { updateTest(URL(filePath: a[i + 1])) }
         if let i = a.firstIndex(of: "--film-test") { filmTest(Double(a[i + 1]) ?? 12, abbruch: a.contains("--abbruch")) }

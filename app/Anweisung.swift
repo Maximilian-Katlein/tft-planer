@@ -116,6 +116,8 @@ struct LiveFeedbackZeile: View {
     var serie: Serie? = nil
     var start: StartLage? = nil
     var rivalen: RivalenWarnung? = nil
+    var karte: StellungKarte? = nil
+    var stellung: StellungRat? = nil
     var liste: Einkaufsliste? = nil
     var augmentWahl: [AugmentUrteil] = []
     var augment: GewaehltesAugment? = nil
@@ -243,6 +245,7 @@ struct LiveFeedbackZeile: View {
                 .lineLimit(2).minimumScaleFactor(0.8).modifier(Lesbar(stil: stil))
             Spacer(minLength: 2)
             if rivalen != nil { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17 * f, weight: .bold)).foregroundStyle(stil.rot).accessibilityLabel(rivalen!.titel(sprache)) }
+            if let karte { GegnerMarke(karte: karte, sprache: sprache, f: f) }
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: true).padding(.trailing, 6) }
         }.frame(height: 46 * f)
     }
@@ -251,6 +254,8 @@ struct LiveFeedbackZeile: View {
         VStack(alignment: .leading, spacing: 10 * f) {
             if let rat, rat.pivot.empfohlen { pivotTafel(rat, f, kurz: false) }
             if let rivalen { RivalenPunkt(warnung: rivalen, sprache: sprache, f: f, engine: engine ? rivalenText(rivalen) : nil) }
+            if let karte { GegnerPunkt(karte: karte, sprache: sprache, f: f) }
+            if let stellung, !stellung.passt { Text(StellungTexte.zuege(sprache) + (stellung.gegenFeld ? ": " + StellungTexte.feld(sprache) : "")).font(.system(size: 13.5 * f, weight: .bold)).foregroundStyle(stil.schrift(stil.blau)).fixedSize(horizontal: false, vertical: true).modifier(Lesbar(stil: stil)) }
             if !augmentWahl.isEmpty { AugmentPunkt(wahl: augmentWahl, sprache: sprache, f: f) } else if let augment {
                 hinweis("Augment", "\(augment.info.name). \(augment.info.text.fuer(sprache))" + (augment.sicher ? "" : L(" Falsch erkannt? ⌃⌥A", " Wrong one? ⌃⌥A", sprache)), stil.violett, f)
             }

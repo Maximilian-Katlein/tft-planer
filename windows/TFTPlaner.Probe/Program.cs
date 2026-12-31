@@ -401,6 +401,7 @@ public static partial class Program
         await PartieAsync(ziel, arbeit, store, ocr, schirm);
         await StartUndRivalenAsync(ziel, arbeit, store, ocr, schirm);
         await EngineAsync(ziel, arbeit, ocr, schirm);
+        await StellungAsync(ziel, arbeit, ocr, schirm);
     }
 
     private static async Task PartieAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
