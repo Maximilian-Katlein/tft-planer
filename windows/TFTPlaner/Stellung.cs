@@ -25,6 +25,7 @@ public sealed record GegnerBild(GegnerPhase Phase, IReadOnlyList<LeserFigur> Eig
 {
     public IReadOnlyList<BankFigur> Bank { get; init; } = [];
     public bool Ruhig { get; init; } = true;
+    public bool? Frei { get; init; }
 }
 
 public interface IGegnerLeser

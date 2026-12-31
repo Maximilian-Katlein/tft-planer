@@ -147,6 +147,11 @@ public sealed class ZugPlanerTests
         Assert.False(b.Merke(Bild([F(Fremd[0], 0, 3)], [], ruhig: false), r, 5, []));
         Assert.False(b.Merke(Bild([F(Fremd[0], 0, 3), F(Fremd[1], 0, 2), F(Fremd[2], 3, 3), F(Fremd[3], 3, 4)], []), r, 5, []));
         Assert.Equal(Plan1, b.Stand!.Brett.First(f => f.Col == 3 && f.Row == 0).Unit);
+        var gegner = Bild([F(Fremd[0], 0, 3), F(Fremd[1], 0, 2), F(Fremd[2], 3, 3), F(Fremd[3], 3, 4)], []);
+        for (int n = 0; n < Bestand.FremdNoetig; n++) b.Merke(gegner, r, 5, []);
+        Assert.Equal(Fremd[0], b.Stand!.Brett.First(f => f.Col == 3 && f.Row == 0).Unit);
+        Assert.True(b.Merke(Bild([F(Plan1, 0, 3), F(Plan2, 0, 2), F(Plan3, 3, 3)], []), r, 5, []));
+        Assert.Equal(Plan1, b.Stand!.Brett.First(f => f.Col == 3 && f.Row == 0).Unit);
         Assert.NotNull(b.Gueltig(Runde.Parse("3-3")));
         Assert.Null(b.Gueltig(Runde.Parse("4-1")));
     }

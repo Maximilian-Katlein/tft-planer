@@ -47,6 +47,13 @@ public static class ZugPlaner
 
     private static int Feldzahl(ZugFrage q) => q.Rat.Zug is "LEVEL" or "LEVEL_ROLLEN" ? Math.Max(q.Lage.Level, q.Rat.Ziellevel) : q.Lage.Level;
 
+    private static int Freie(ZugFrage q, int figuren) => Feldzahl(q) - q.Lage.Level + ((q.Stand is { } s && s.Runde == q.Lage.Runde ? s.Frei : null) switch
+    {
+        false => 0,
+        true => Math.Max(1, q.Lage.Level - figuren),
+        _ => q.Lage.Level - figuren
+    });
+
     private static int Kopien(int sterne) => sterne switch { 3 => 9, 2 => 3, _ => 1 };
 
     public static Zugplan Baue(ZugFrage q, DataStore store)
@@ -72,7 +79,15 @@ public static class ZugPlaner
     {
         int Da(string b) => brett.Where(f => f.Unit == b).Sum(f => Kopien(f.Sterne)) + bank.Where(f => f.Unit == b).Sum(f => Kopien(f.Sterne)) is > 0 and var n
             ? n : q.Stand is null ? q.Lage.Stueck?.GetValueOrDefault(b) ?? 0 : 0;
-        return q.Rat.Karten.Where(k => !k.Spaeter && t.Echt(k.Unit)).GroupBy(k => k.Unit)
+        int rest = q.Lage.Gold - q.Rat.Noch - 4 * q.Rat.Teil;
+        bool Leistbar(VerlaufKarte k)
+        {
+            int kosten = t.Kosten(k.Unit);
+            if (kosten > rest) return false;
+            rest -= kosten;
+            return true;
+        }
+        return q.Rat.Karten.Where(k => !k.Spaeter && t.Echt(k.Unit)).OrderByDescending(k => k.Wert).Where(Leistbar).ToList().GroupBy(k => k.Unit)
             .Select(g => (Unit: g.Key, Plaetze: g.Select(k => k.Platz).Order().ToList(), Da: Da(g.Key)))
             .Where(k => k.Da < 9)
             .Select(k => new ZugKauf(t.Info(k.Unit), k.Plaetze, BrettPlaner.Sterne(k.Da + k.Plaetze.Count), false)).ToList();
@@ -94,7 +109,8 @@ public static class ZugPlaner
             else if (kandidaten.TryGetValue(k.Unit.Bild, out var alt)) kandidaten[k.Unit.Bild] = alt with { Sterne = Math.Max(alt.Sterne, k.Sterne) };
             else kandidaten[k.Unit.Bild] = new Kandidat(k.Unit.Bild, k.Sterne, null, true);
         }
-        for (int frei = Feldzahl(q) - brett.Count; frei > 0 && kandidaten.Count > 0; frei--)
+        int frei = Freie(q, brett.Count);
+        for (; frei > 0 && kandidaten.Count > 0; frei--)
         {
             var k = kandidaten.Values.OrderByDescending(k => t.Wert(new Dictionary<string, int>(feld) { [k.Unit] = k.Sterne })).ThenByDescending(k => t.Staerke(k.Unit, k.Sterne)).ThenBy(k => k.Unit, StringComparer.Ordinal).First();
             var (row, col) = Ort(q, t, k.Unit, orte);
@@ -103,6 +119,14 @@ public static class ZugPlaner
             orte.Add((row, col));
             kandidaten.Remove(k.Unit);
         }
+        if (q.Stand?.Frei == true)
+            foreach (var b in bank.Where(b => NichtVergeben(b)).OrderByDescending(b => t.Staerke(b.Unit!, b.Sterne)).ThenBy(b => b.Platz).Take(frei).ToList())
+            {
+                var (row, col) = Ort(q, t, b.Unit!, orte);
+                aus.Add(new ZugStellen(t.Info(b.Unit!), row, col, b.Platz, false, null));
+                orte.Add((row, col));
+            }
+        bool NichtVergeben(BankFigur b) => aus.All(s => s.VonBank != b.Platz) && kaeufe.All(k => k.Unit.Bild != b.Unit);
         var rein = kandidaten.Values.Where(k => t.Ziel.Contains(k.Unit)).OrderByDescending(k => t.Staerke(k.Unit, k.Sterne)).ThenBy(k => k.Unit, StringComparer.Ordinal).FirstOrDefault();
         var raus = brett.Where(f => f.Unit is { } u && !t.Ziel.Contains(u) && !t.Ende.Contains(u) && f.Items.Count == 0).OrderBy(f => t.Staerke(f.Unit!, feld[f.Unit!])).ThenBy(f => f.Unit, StringComparer.Ordinal).FirstOrDefault();
         if (rein is not null && raus is not null && t.Staerke(rein.Unit, rein.Sterne) >= Tauschfaktor * t.Staerke(raus.Unit!, feld[raus.Unit!]))
@@ -136,7 +160,8 @@ public static class ZugPlaner
     {
         var plan = t.Ziel.Concat(t.Ende).Concat(q.Comp.Phasen.Skip(q.PhaseIndex).SelectMany(p => p.Board).Select(u => u.Bild)).ToHashSet();
         var kopien = bank.GroupBy(b => b.Unit!).ToDictionary(g => g.Key, g => g.Sum(b => Kopien(b.Sterne)) + brett.Where(f => f.Unit == g.Key).Sum(f => Kopien(f.Sterne)));
-        bool Behalten(BankFigur b) => plan.Contains(b.Unit!) || kaeufe.Any(k => k.Unit.Bild == b.Unit) || stellen.Any(s => s.Unit.Bild == b.Unit)
+        var schwaechste = brett.Where(f => f.Unit is { } u && !plan.Contains(u)).Select(f => t.Staerke(f.Unit!, f.Sterne)).DefaultIfEmpty(double.PositiveInfinity).Min();
+        bool Behalten(BankFigur b) => t.Staerke(b.Unit!, b.Sterne) > schwaechste || plan.Contains(b.Unit!) || kaeufe.Any(k => k.Unit.Bild == b.Unit) || stellen.Any(s => s.Unit.Bild == b.Unit)
             || brett.Any(f => f.Unit == b.Unit) && kopien[b.Unit!] < 9 && q.Lage.Runde.Stage <= 3 || kopien[b.Unit!] % 3 == 2 && q.Lage.Runde.Stage <= 3;
         var uebrig = bank.Where(b => !Behalten(b)).OrderBy(b => t.Staerke(b.Unit!, b.Sterne)).ThenBy(b => b.Platz).ToList();
         if (uebrig.Count == 0) return [];

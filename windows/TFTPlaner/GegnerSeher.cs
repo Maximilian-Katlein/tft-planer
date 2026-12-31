@@ -252,11 +252,12 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         if (!stand.ImSpiel || Erkenne(px, alle.Where(f => f.Rot ? gegner && stand.Phase != GegnerPhase.Planung : eigene)) is not { } erkannt) return null;
         var meine = erkannt.Where(e => !e.Rot).Select(e => e.Figur).ToList();
         bool start = GegnerLeser.AufStart(alle), ruhig = GegnerLeser.Ruhig(alle);
+        bool? frei = eigene && stand.Phase != GegnerPhase.Kampf ? FreiLeser.Frei(px) : null;
         var bank = eigene && stand.Phase != GegnerPhase.Kampf ? LiesBank(px) : [];
-        if (!gegner) return new GegnerBild(stand.Phase, meine, [], [], Startbild: start) { Bank = bank, Ruhig = ruhig };
+        if (!gegner) return new GegnerBild(stand.Phase, meine, [], [], Startbild: start) { Bank = bank, Ruhig = ruhig, Frei = frei };
         var liste = Spielerliste(klar, px);
         return new GegnerBild(stand.Phase, meine, erkannt.Where(e => e.Rot).Select(e => e.Figur).ToList(), liste,
-            stand.Phase == GegnerPhase.Kampf ? Gegnername(klar, liste) : null, Startbild: start) { Bank = bank, Ruhig = ruhig };
+            stand.Phase == GegnerPhase.Kampf ? Gegnername(klar, liste) : null, Startbild: start) { Bank = bank, Ruhig = ruhig, Frei = frei };
     });
 
     public string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste) => MitPixeln(bild, inhalt, (klar, _) => Gegnername(klar, liste));
