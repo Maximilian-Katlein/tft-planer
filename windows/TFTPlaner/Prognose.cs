@@ -210,7 +210,20 @@ public sealed class PrognoseModell
         }
     }
 
-    public PrognoseSimulation Spiele(IReadOnlyList<double[]> zustaende, int stage, int runde, ulong samen, int moeglich, int anzahl = Laeufe, int faeden = 1, CancellationToken ct = default)
+    public static (double? Sieg, double? Niederlage) Weiche(double top4, PrognoseSimulation ruhig, int mindest)
+    {
+        static double Logit(double v)
+        {
+            double p = Math.Clamp(v, .004, .996);
+            return Math.Log(p / (1 - p));
+        }
+        if (Math.Min(ruhig.Sieg[Spieler], ruhig.Niederlage[Spieler]) < mindest) return (null, null);
+        double d = Logit(top4) - Logit(ruhig.Plaetze[0].Take(4).Sum());
+        double Angebunden(double[] zaehler) => 1 / (1 + Math.Exp(-(Logit(zaehler.Take(4).Sum() / zaehler[Spieler]) + d)));
+        return (Angebunden(ruhig.Sieg), Angebunden(ruhig.Niederlage));
+    }
+
+    public PrognoseSimulation Spiele(IReadOnlyList<double[]> zustaende, int stage, int runde, ulong samen, int moeglich, int anzahl = Laeufe, int faeden = 1, CancellationToken ct = default, bool ohneTagesform = false)
     {
         var anfang = new Figur[Spieler];
         for (int i = 0; i < Spieler; i++)
@@ -221,7 +234,7 @@ public sealed class PrognoseModell
         var aus = new int[Spieler * Spieler];
         var auf = new int[2 * (Spieler + 1)];
         var tod = new int[Spieler];
-        double frisch = _frisch[Gewichtsreihe(stage)];
+        double frisch = ohneTagesform ? 0 : _frisch[Gewichtsreihe(stage)];
         int teile = Math.Max(1, faeden);
         if (teile == 1)
             Block(0, anzahl, anfang, stage, runde, samen, frisch, moeglich, aus, auf, tod, ct);

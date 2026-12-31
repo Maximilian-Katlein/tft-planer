@@ -37,3 +37,7 @@ def zustand(h,lv,n):
     l=[lv[j] for j in sorted(lv) if j<=n]; lvl=3.
     if l: lvl=float(l[-1] if len(l)<2 or 0<=l[-1]-l[-2]<=1 else sorted(l[-3:])[len(l[-3:])//2])
     return [1. if hp>0 else 0.,hp,*e,*w,ser,dm,wd,lvl]
+def weiche(top4,o0,a0):
+    lo=lambda v:math.log(min(max(v,.004),.996)/(1-min(max(v,.004),.996)))
+    d=lo(top4)-lo(sum(o0[0][:4]))
+    return [1/(1+math.exp(-(lo(sum(a0[s][:4])/a0[s][8])+d))) if min(a0[0][8],a0[1][8])>=300 else None for s in (1,0)]

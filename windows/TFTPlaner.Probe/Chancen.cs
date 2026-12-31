@@ -10,6 +10,10 @@ public static partial class Program
 {
     private static readonly string[] Lobbynamen = ["Nordlicht", "Kupferkessel", "Wolke", "Birke", "Falter", "Kiesel", "Laterne"];
 
+    private static bool ZeigtAusgaenge(string text, AppLanguage sprache) => sprache == AppLanguage.De
+        ? text.Contains("Nach Sieg: ") && text.Contains("Nach Niederlage: ") && text.Contains(" HP weniger")
+        : text.Contains("After a win: ") && text.Contains("After a loss: ") && text.Contains(" HP less");
+
     private static List<ListenZeile> Lobbyliste(int ich, int level, params int[] hp) =>
         [new("Du", ich, false, true, level), .. hp.Select((h, i) => new ListenZeile(Lobbynamen[i], h, i < 4, false, level - i % 2))];
 
@@ -87,10 +91,11 @@ public static partial class Program
                 await Task.Delay(3000);
             }
             Soll(state.Gewinnchance is { Top4: not null, Gesamt: not null, Markiert: true } g && g.Gegner.Count == 4, $"Chancen in 3-2: Top 4 {state.Gewinnchance?.Top4}, Gegner {state.Gewinnchance?.Gegner.Count}");
+            Soll(state.Prognoseverlauf.Where(p => p.Top4 is not null).Select(p => p.Runde).SequenceEqual(["3-1", "3-2"]), $"Verlauf hält 3-1 und 3-2: {string.Join(", ", state.Prognoseverlauf.Select(p => p.Runde))}");
             foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
                 await ChancenbildAsync(state, sprache, Coachfenster, Path.Combine(ziel, "chancen-karte"), 2, true,
-                    w => Fenstertext(w) is var t && t.Contains(PrognoseTexte.Titel(sprache)) && t.Contains("Top 4") && Lobbynamen.Take(4).Count(t.Contains) >= 3 && t.Contains('%') && Marken(w, PrognoseAnsicht.BalkenMarke) == 4,
-                    "Karte mit Balken und drei Gegnern");
+                    w => Fenstertext(w) is var t && t.Contains(PrognoseTexte.Titel(sprache)) && t.Contains("Top 4") && Lobbynamen.Take(4).Count(t.Contains) >= 3 && Marken(w, PrognoseAnsicht.BalkenMarke) == 4 && ZeigtAusgaenge(t, sprache),
+                    "Karte mit Balken, drei Gegnern und beiden Ausgängen");
 
             state.Language = AppLanguage.De;
             haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
@@ -109,7 +114,7 @@ public static partial class Program
             Soll(await WarteAsync(() => state.Kampfchance is { Brett: true }, 20), "Kampfchance nimmt die beiden Bretter dazu");
             foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
                 await ChancenbildAsync(state, sprache, Coachfenster, Path.Combine(ziel, "chancen-kampf"), 2, true,
-                    w => Fenstertext(w).Contains(sprache == AppLanguage.De ? "Kampf gegen Nordlicht:" : "Fight against Nordlicht:"), "Karte im Kampf");
+                    w => Fenstertext(w) is var t && t.Contains(sprache == AppLanguage.De ? "Kampf gegen Nordlicht:" : "Fight against Nordlicht:") && ZeigtAusgaenge(t, sprache), "Karte im Kampf");
 
             state.Schmal = true;
             foreach (var sprache in new[] { AppLanguage.De, AppLanguage.En })
@@ -166,7 +171,7 @@ public static partial class Program
                 var fenster = new PartieFenster(state, partien.Partien[0]) { Owner = haupt };
                 fenster.Show();
                 await ChancenbildAsync(state, sprache, () => fenster, Path.Combine(ziel, "chancen-partie"), 1, false,
-                    w => Marken(w, PrognoseAnsicht.KurvenMarke) == 1 && Fenstertext(w).Contains(sprache == AppLanguage.De ? "4-2: Niederlage, Top 4 von 61 % auf 44 %" : "4-2: loss, top 4 from 61% to 44%"),
+                    w => Marken(w, PrognoseAnsicht.KurvenMarke) == 1 && Fenstertext(w).Contains(sprache == AppLanguage.De ? "4-1: Niederlage, Top 4 von 61 % auf 44 %" : "4-1: loss, top 4 from 61% to 44%"),
                     "Partiedetail mit Kurve und Wendepunkten");
                 fenster.Close();
             }

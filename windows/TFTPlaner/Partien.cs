@@ -190,7 +190,7 @@ public sealed class PartienSpeicher
         if (_entwurf is not { } p) return;
         var alle = p.Prognose?.Where(x => x?.Runde is not null).ToList() ?? [];
         bool neu = false;
-        if (punkt is not null && Runde.Parse(punkt.Runde) is { } r && StellungRegeln.Abstand(r, p.Stand()) <= 2 && StellungRegeln.Abstand(p.Stand(), r) <= 2)
+        if (punkt is not null && Runde.Parse(punkt.Runde) is { } r && StellungRegeln.Abstand(r, p.Stand()) <= 2 && StellungRegeln.Abstand(p.Stand(), r) <= 7)
         {
             int i = alle.FindIndex(x => x.Runde == punkt.Runde);
             var zusammen = i < 0 ? punkt : alle[i].Mit(punkt);

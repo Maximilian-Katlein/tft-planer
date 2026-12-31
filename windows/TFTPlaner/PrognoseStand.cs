@@ -251,9 +251,12 @@ public sealed class PrognoseStand
             ? moeglich.Select(i => new PrognoseGegner(i, lage.Spieler[i].Name, PrognoseModell.Chance(staerke[0], staerke[i]))).OrderBy(g => g.Chance).ToList()
             : [];
         bool partie = r.CompareTo(PrognoseRegeln.PartieAb) >= 0 && lebt[0] && lage.Spieler.All(s => s.Hp.Count > 0);
-        var sim = partie ? modell.Spiele(z, r.Stage, r.Round, (ulong)n + 1, moeglich.Aggregate(0, (m, i) => m | 1 << i), faeden: faeden, ct: ct) : null;
-        double? Vorne(double[] zaehler) => zaehler.Take(4).Sum() / zaehler[Spieler];
-        bool beide = sim is not null && kampfrunde && sim.Sieg[Spieler] >= PrognoseRegeln.MindestZaehler && sim.Niederlage[Spieler] >= PrognoseRegeln.MindestZaehler;
+        int maske = moeglich.Aggregate(0, (m, i) => m | 1 << i);
+        PrognoseSimulation Lauf(bool ohneTagesform) => modell.Spiele(z, r.Stage, r.Round, (ulong)n + 1, maske, faeden: faeden, ct: ct, ohneTagesform: ohneTagesform);
+        var sim = partie ? Lauf(false) : null;
+        var (beiSieg, beiNiederlage) = sim is not null && kampfrunde
+            ? PrognoseModell.Weiche(sim.Plaetze[0].Take(4).Sum(), Lauf(true), PrognoseRegeln.MindestZaehler)
+            : (null, null);
         var lebende = Enumerable.Range(0, Spieler).Where(i => lebt[i]).ToList();
         double mittel = lebende.Count > 0 ? lebende.Average(i => staerke[i]) : 0;
         var zeilen = Enumerable.Range(0, Spieler).Select(i =>
@@ -274,8 +277,8 @@ public sealed class PrognoseStand
             zeilen[0].Top4,
             zeilen[0].Sieg,
             sim is null ? null : Enumerable.Range(0, Spieler).Sum(p => (p + 1) * sim.Plaetze[0][p]),
-            beide ? Vorne(sim!.Sieg) : null,
-            beide ? Vorne(sim!.Niederlage) : null,
+            beiSieg,
+            beiNiederlage,
             kampfrunde ? sim?.Tod[0] : null,
             zeilen, verlauf);
     }
@@ -336,8 +339,15 @@ public static class PrognoseTexte
         index == 0 ? T("Du", "You", lang) : name.Length > 0 ? name : T($"Spieler {index + 1}", $"Player {index + 1}", lang);
     public static string Zufaellig(AppLanguage lang) => T("Zufälliger Gegner", "Random opponent", lang);
     public static string Platz1(double p, AppLanguage lang) => T("Platz 1: ", "1st: ", lang) + Prozent(p, lang);
-    public static string Weiche(double sieg, double niederlage, AppLanguage lang) =>
-        T($"Sieg {Prozent(sieg, lang)}, Niederlage {Prozent(niederlage, lang)} Top 4", $"Win {Prozent(sieg, lang)}, loss {Prozent(niederlage, lang)} top 4", lang);
+    public static string NachSieg(double top4, AppLanguage lang) =>
+        T($"Nach Sieg: {Prozent(top4, lang)} Top 4", $"After a win: {Prozent(top4, lang)} top 4", lang);
+    public static string NachNiederlage(double top4, int? hp, AppLanguage lang) =>
+        T($"Nach Niederlage: {Prozent(top4, lang)} Top 4", $"After a loss: {Prozent(top4, lang)} top 4", lang)
+        + (hp is int h ? T($", etwa {h} HP weniger", $", about {h} HP less", lang) : "");
+    public static string Kostet(int hp, AppLanguage lang) => T($"Niederlage kostet etwa {hp} HP", $"A loss costs about {hp} HP", lang);
+    public static IReadOnlyList<(bool Sieg, string Satz)> Ausgaenge(Prognose p, AppLanguage lang) =>
+        Weichen(p) ? [(true, NachSieg(p.Top4BeiSieg!.Value, lang)), (false, NachNiederlage(p.Top4BeiNiederlage!.Value, p.HpVerlust, lang))]
+        : p.HpVerlust is int hp ? [(false, Kostet(hp, lang))] : [];
     public static string Gefahr(double tod, AppLanguage lang) =>
         T($"{Prozent(tod, lang)} Gefahr, jetzt auszuscheiden", $"{Prozent(tod, lang)} risk of going out now", lang);
     public static string AbDreiEins(AppLanguage lang) => T("Partiechancen ab 3-1", "Match odds from 3-1", lang);

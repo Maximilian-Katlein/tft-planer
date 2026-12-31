@@ -8,7 +8,6 @@ static inline double u(uint64_t*s){ return (nx(s)>>11)*(1.0/9007199254740992.0);
 static const double Q[3]={.5,.75,.92}; static const double BAS[9]={0,0,5,10,11.5,14,16,17,18};
 static double st(const P*p,const double*w){ double hp=p->hp>1?p->hp:1, s=p->ser>5?5:p->ser<-5?-5:p->ser; return w[0]*p->e[0]/(p->w[0]+1)+w[1]*p->e[1]/(p->w[1]+1)+w[2]*p->e[2]/(p->w[2]+1)+w[3]*s/5+w[4]*p->dm/(p->wd+.5)+w[5]*p->hp/100+w[6]*log(hp/50)+w[7]*p->lv; }
 static void neu(P*p,int sieg,double d,int stage){ double s=sieg?1:-1; for(int q=0;q<3;q++){p->e[q]=p->e[q]*Q[q]+s;p->w[q]=p->w[q]*Q[q]+1;} p->ser=sieg?(p->ser>=0?p->ser+1:1):(p->ser<=0?p->ser-1:-1); if(!sieg){p->dm=p->dm*.7+(d-BAS[stage>8?8:stage])/3;p->wd=p->wd*.7+1;p->hp-=d;} else {p->dm*=.7;p->wd*=.7;} }
-/* in: 8*11; W: 5*M; dmg: 7*21 quantiles by stage 2..8 ; out: 8*8 places ; auf: 2*8 places of player 0 given win/loss of first fight ; n1: counts */
 void spiel(const double*in,int stage,int rnd,const double*W,const double*dmg,int n,uint64_t seed,double frisch,int moeg,double*out,double*auf,double*tod){
   static const int R[5]={1,2,3,5,6}; P a[8]; for(int i=0;i<8;i++){const double*x=in+i*12;a[i].leb=x[0]>0;a[i].hp=x[1];for(int q=0;q<3;q++){a[i].e[q]=x[2+q];a[i].w[q]=x[5+q];}a[i].ser=x[8];a[i].dm=x[9];a[i].wd=x[10];a[i].lv=x[11];}
   memset(out,0,64*8);memset(auf,0,18*8);memset(tod,0,8*8);

@@ -30,8 +30,8 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
     public void StatesStrengthsAndSimulationMatchTheReference()
     {
         using var datei = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json")));
-        int faelle = 0;
-        double groesste = 0;
+        int faelle = 0, angebunden = 0;
+        double groesste = 0, weichen = 0;
         foreach (var fall in datei.RootElement.EnumerateArray())
         {
             var runde = Runde.Parse(fall.GetProperty("runde").GetString())!;
@@ -61,8 +61,20 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
                 Assert.InRange(sim.Sieg[p] - sieg[p], -8, 8);
                 Assert.InRange(sim.Niederlage[p] - niederlage[p], -8, 8);
             }
+            var ruhig = Modell.Spiele(zustaende, runde.Stage, runde.Round, fall.GetProperty("samen").GetUInt64(), fall.GetProperty("moeglich").GetInt32(), fall.GetProperty("anzahl").GetInt32(), ohneTagesform: true);
+            var (beiSieg, beiNiederlage) = PrognoseModell.Weiche(sim.Plaetze[0].Take(4).Sum(), ruhig, PrognoseRegeln.MindestZaehler);
+            foreach (var (erwartet, ist) in fall.GetProperty("weiche").EnumerateArray().Zip(new[] { beiSieg, beiNiederlage }))
+            {
+                Assert.Equal(erwartet.ValueKind == JsonValueKind.Null, ist is null);
+                if (ist is not double wert) continue;
+                weichen = Math.Max(weichen, Math.Abs(erwartet.GetDouble() - wert));
+                angebunden++;
+            }
             faelle++;
         }
+        aus.WriteLine($"Weichen {angebunden}, größte Abweichung {weichen}");
+        Assert.True(angebunden >= 20);
+        Assert.InRange(weichen, 0, .003);
         aus.WriteLine($"Fälle {faelle}, größte Abweichung {groesste}");
         Assert.True(faelle >= 50);
         Assert.InRange(groesste, 0, .002);
@@ -328,6 +340,34 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
     }
 
     [Fact]
+    public void TheCardNamesBothOutcomesOrOnlyTheHealthALossCosts()
+    {
+        var voll = Rechne(Verlauf(BisDreiEins), "3-1");
+        Assert.Equal([(true, PrognoseTexte.NachSieg(voll.Top4BeiSieg!.Value, AppLanguage.De)), (false, PrognoseTexte.NachNiederlage(voll.Top4BeiNiederlage!.Value, voll.HpVerlust, AppLanguage.De))],
+            PrognoseTexte.Ausgaenge(voll, AppLanguage.De));
+        (bool, string)[] nurHp = [(false, PrognoseTexte.Kostet(voll.HpVerlust!.Value, AppLanguage.De))];
+        Assert.Equal(nurHp, PrognoseTexte.Ausgaenge(voll with { Top4BeiSieg = null, Top4BeiNiederlage = null }, AppLanguage.De));
+        Assert.Equal(nurHp, PrognoseTexte.Ausgaenge(voll with { Top4BeiSieg = .51, Top4BeiNiederlage = .48 }, AppLanguage.De));
+        Assert.Empty(PrognoseTexte.Ausgaenge(voll with { Top4BeiSieg = null, HpVerlust = null }, AppLanguage.De));
+    }
+
+    [Fact]
+    public void TheProbeLobbyShowsBothOutcomes()
+    {
+        var buch = Verlauf(("2-3", 96, [100, 92, 94, 100, 88, 100, 96]), ("2-5", 92, [92, 84, 94, 93, 88, 90, 96]), ("3-1", 81, [92, 76, 84, 93, 80, 90, 87]), ("3-2", 74, [83, 76, 70, 93, 71, 84, 87]));
+        buch.Lies(Liste(74, [83, 76, 70, 93, 71, 84, 87], marken: [0, 1, 2, 3]), new Runde(3, 2));
+        var p = Rechne(buch, "3-2");
+        aus.WriteLine($"Probe 3-2: {p.Top4} {p.Top4BeiSieg} {p.Top4BeiNiederlage} {p.HpVerlust}");
+        Assert.Equal(2, PrognoseTexte.Ausgaenge(p, AppLanguage.De).Count);
+        foreach (int faeden in new[] { 1, 2 })
+        {
+            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            PrognoseStand.Rechne(Modell, buch.Lage(new Runde(3, 2))!, [], faeden);
+            aus.WriteLine($"Ganze Rechnung mit {faeden} Fäden: {uhr.ElapsedMilliseconds} ms");
+        }
+    }
+
+    [Fact]
     public void MarkedPlayersAreTheOnlyPossibleOpponents()
     {
         var buch = Verlauf(BisDreiEins);
@@ -390,8 +430,13 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
     [Fact]
     public void SentencesReadInBothLanguages()
     {
-        Assert.Equal("Sieg 71 %, Niederlage 52 % Top 4", PrognoseTexte.Weiche(.71, .52, AppLanguage.De));
-        Assert.Equal("Win 71%, loss 52% top 4", PrognoseTexte.Weiche(.71, .52, AppLanguage.En));
+        Assert.Equal("Nach Sieg: 69 % Top 4", PrognoseTexte.NachSieg(.69, AppLanguage.De));
+        Assert.Equal("After a win: 69% top 4", PrognoseTexte.NachSieg(.69, AppLanguage.En));
+        Assert.Equal("Nach Niederlage: 32 % Top 4, etwa 9 HP weniger", PrognoseTexte.NachNiederlage(.32, 9, AppLanguage.De));
+        Assert.Equal("After a loss: 32% top 4, about 9 HP less", PrognoseTexte.NachNiederlage(.32, 9, AppLanguage.En));
+        Assert.Equal("Nach Niederlage: 32 % Top 4", PrognoseTexte.NachNiederlage(.32, null, AppLanguage.De));
+        Assert.Equal("Niederlage kostet etwa 9 HP", PrognoseTexte.Kostet(9, AppLanguage.De));
+        Assert.Equal("A loss costs about 9 HP", PrognoseTexte.Kostet(9, AppLanguage.En));
         Assert.Equal("34 % Gefahr, jetzt auszuscheiden", PrognoseTexte.Gefahr(.34, AppLanguage.De));
         Assert.Equal("34% risk of going out now", PrognoseTexte.Gefahr(.34, AppLanguage.En));
         Assert.Equal("Kampf gegen Nordlicht: 72 %", PrognoseTexte.Kampf("Nordlicht", .72, AppLanguage.De));
@@ -451,6 +496,7 @@ public sealed class PrognoseTests(ITestOutputHelper aus)
             speicher.MerkePrognose(new PrognosePunkt("3-1", Chance: .7));
             speicher.MerkePrognose(null, r => r == new Runde(3, 1) ? false : null);
             speicher.MerkePrognose(new PrognosePunkt("9-7", .9));
+            speicher.MerkePrognose(new PrognosePunkt("2-1", .9));
             speicher.Beenden();
 
             var geladen = new PartienSpeicher(ordner).Partien[0];

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -66,6 +65,22 @@ public static class PrognoseAnsicht
         return zeile;
     }
 
+    private static FrameworkElement Ausgangszeile(bool sieg, string satz, double abstand, double f, OverlayStil stil)
+    {
+        var zeile = new DockPanel { Margin = new Thickness(0, abstand * f, 0, 0) };
+        var zeichen = Wort(sieg ? Haken : Kreuz, 12 * f, FontWeights.Normal, stil.Schrift(sieg ? stil.Gruen : stil.Rot));
+        zeichen.FontFamily = Symbole;
+        zeichen.VerticalAlignment = VerticalAlignment.Top;
+        zeichen.Width = 19 * f;
+        zeichen.Margin = new Thickness(0, 3 * f, 0, 0);
+        DockPanel.SetDock(zeichen, Dock.Left);
+        var text = Wort(satz, 13 * f, FontWeights.SemiBold, stil.Text);
+        text.TextWrapping = TextWrapping.Wrap;
+        zeile.Children.Add(zeichen);
+        zeile.Children.Add(text);
+        return zeile;
+    }
+
     public static StackPanel Abschnitt(Prognose p, PrognoseKampf? kampf, AppLanguage lang, double f, OverlayStil stil)
     {
         var spalte = new StackPanel();
@@ -117,16 +132,11 @@ public static class PrognoseAnsicht
             else spalte.Children.Add(Gegnerzeile(PrognoseTexte.Zufaellig(lang), gesamt, lang, f, stil));
         }
 
-        if (PrognoseTexte.Weichen(p))
+        double abstand = 6;
+        foreach (var (sieg, satz) in PrognoseTexte.Ausgaenge(p, lang))
         {
-            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 * f, FontWeight = FontWeights.SemiBold, Foreground = stil.Text, Margin = new Thickness(0, 6 * f, 0, 0) };
-            var ganz = PrognoseTexte.Weiche(p.Top4BeiSieg!.Value, p.Top4BeiNiederlage!.Value, lang);
-            int schnitt = ganz.IndexOf(", ", StringComparison.Ordinal) + 2;
-            tb.Inlines.Add(new Run(Haken + " ") { FontFamily = Symbole, Foreground = stil.Schrift(stil.Gruen) });
-            tb.Inlines.Add(new Run(ganz[..schnitt]));
-            tb.Inlines.Add(new Run(Kreuz + " ") { FontFamily = Symbole, Foreground = stil.Schrift(stil.Rot) });
-            tb.Inlines.Add(new Run(ganz[schnitt..]));
-            spalte.Children.Add(tb);
+            spalte.Children.Add(Ausgangszeile(sieg, satz, abstand, f, stil));
+            abstand = 2;
         }
         if (PrognoseTexte.Gefaehrlich(p))
         {
