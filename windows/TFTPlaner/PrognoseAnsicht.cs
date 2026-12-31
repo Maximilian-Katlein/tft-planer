@@ -16,7 +16,7 @@ public static class PrognoseAnsicht
     public const string BalkenMarke = "chancenbalken", KurvenMarke = "chancenkurve", TabellenMarke = "lobbytabelle";
     private const string Haken = "\uE73E", Kreuz = "\uE711";
     private static readonly FontFamily Symbole = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-    private static readonly Brush Leer = Kachel.Fest(228, 232, 238);
+    private static readonly Brush Leer = Kachel.Fest(227, 225, 238);
 
     private static TextBlock Wort(string text, double groesse, FontWeight staerke, Brush farbe) => new()
     {
@@ -206,12 +206,12 @@ public sealed class PrognoseKurve : FrameworkElement
         void Text(string t, Brush farbe, FontWeight gewicht, double x, double y, bool mittig)
         {
             var f = new FormattedText(t, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, gewicht, FontStretches.Normal), 11, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                new Typeface(ZugStil.Normal, FontStyles.Normal, gewicht, FontStretches.Normal), 13, farbe, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             dc.DrawText(f, new Point(mittig ? Math.Clamp(x - f.Width / 2, 0, Math.Max(0, breite - f.Width)) : x - f.Width, y - f.Height / 2));
         }
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, breite, hoch));
-        var fein = new System.Windows.Media.Pen(Kachel.Fest(228, 232, 238), 1);
-        var halb = new System.Windows.Media.Pen(Kachel.Fest(160, 170, 184), 1.4);
+        var fein = new System.Windows.Media.Pen(Kachel.Fest(227, 225, 238), 1);
+        var halb = new System.Windows.Media.Pen(Kachel.Fest(138, 131, 168), 1.4);
         foreach (var (wert, stift) in new[] { (0.0, fein), (0.5, halb), (1.0, fein) })
         {
             dc.DrawLine(stift, new Point(Links, Y(wert)), new Point(breite - Rechts, Y(wert)));
@@ -245,49 +245,112 @@ public sealed class ChancenView : DockPanel
     public ChancenView(AppState state)
     {
         _state = state;
-        Margin = new Thickness(24);
+        Margin = new Thickness(26, 22, 18, 0);
     }
 
     public void Render()
     {
         var lang = _state.Language;
         Children.Clear();
-        var titel = Kachel.Text(PrognoseTexte.Reiter(lang), 26, FontWeights.Bold);
-        titel.Margin = new Thickness(0, 0, 0, 18);
-        SetDock(titel, Dock.Top);
-        Children.Add(titel);
         if (!_state.Gewinnchancen) return;
 
-        var alles = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+        var alles = new StackPanel { Margin = new Thickness(0, 0, 8, 24) };
         IReadOnlyList<PrognosePunkt> punkte = _state.Partien.Laeuft
             ? _state.Prognoseverlauf
             : _state.Partien.Partien.FirstOrDefault(p => p.Prognose is { } l && l.Any(x => x?.Top4 is not null))?.Prognose ?? [];
         var verlauf = PrognoseAuswertung.Geordnet(punkte);
-        var lobby = _state.Partien.Laeuft ? _state.Gewinnchance?.Lobby : null;
+        var lage = _state.Partien.Laeuft ? _state.Gewinnchance : null;
+        var lobby = lage?.Lobby;
         bool kurve = verlauf.Any(t => t.Punkt.Top4 is not null);
-        if (kurve)
-        {
-            alles.Children.Add(Kachel.Text("Top 4", 14, FontWeights.Bold, Farben.Akzent));
-            var bild = new PrognoseKurve(verlauf) { Height = 230, Margin = new Thickness(0, 8, 0, 0) };
-            System.Windows.Automation.AutomationProperties.SetName(bild, Lang.T("Top 4 im Verlauf der Partie", "Top 4 over the game", lang));
-            alles.Children.Add(bild);
-        }
-        else if (lobby is null) alles.Children.Add(Satz(PrognoseTexte.Leer(lang), 15, Kachel.Leise));
+        if (lage?.Top4 is null) alles.Children.Add(ZugStil.Gross(PrognoseTexte.Reiter(lang), 40, Kachel.Tinte));
+        else alles.Children.Add(Oben(lage, lang));
+        if (!kurve && lobby is null) alles.Children.Add(Satz(PrognoseTexte.Leer(lang), 16, Kachel.Tinte));
         if (lobby is not null)
         {
-            if (lobby[0].Top4 is null) alles.Children.Add(Satz(PrognoseTexte.AbDreiEins(lang), 14, Kachel.Leise));
+            if (lobby[0].Top4 is null) alles.Children.Add(Satz(PrognoseTexte.AbDreiEins(lang), 16, Kachel.Tinte));
             alles.Children.Add(Tabelle(lobby, lang));
+        }
+        if (kurve)
+        {
+            alles.Children.Add(Titel(Lang.T("Top 4 im Verlauf", "Top 4 over the match", lang), 26));
+            var bild = new PrognoseKurve(verlauf) { Height = 230 };
+            System.Windows.Automation.AutomationProperties.SetName(bild, Lang.T("Top 4 im Verlauf der Partie", "Top 4 over the game", lang));
+            alles.Children.Add(bild);
         }
         var (richtig, gesamt) = PrognoseAuswertung.Trefferquote(_state.Partien.Partien);
         if (gesamt >= PrognoseRegeln.Trefferkaempfe)
         {
-            var t = Satz(PrognoseTexte.Treffer(richtig, gesamt, lang), 15, Kachel.Tinte);
+            var t = Satz(PrognoseTexte.Treffer(richtig, gesamt, lang), 16, Kachel.Tinte);
             t.FontWeight = FontWeights.SemiBold;
             t.Margin = new Thickness(0, 22, 0, 0);
             alles.Children.Add(t);
         }
         _scroll.Content = alles;
         Children.Add(_scroll);
+    }
+
+    private static TextBlock Titel(string text, double oben)
+    {
+        var t = ZugStil.Wort(text, 20, Kachel.Tinte);
+        t.Margin = new Thickness(0, oben, 0, 12);
+        return t;
+    }
+
+    private Grid Oben(Prognose lage, AppLanguage lang)
+    {
+        var feld = new Grid();
+        feld.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        feld.ColumnDefinitions.Add(new ColumnDefinition());
+        TextBlock Zahl(double wert, double groesse, string wort)
+        {
+            var t = new TextBlock { Foreground = Kachel.Tinte };
+            t.Inlines.Add(new System.Windows.Documents.Run(PrognoseTexte.Prozent(wert, lang)) { FontFamily = ZugStil.Breit, FontWeight = FontWeights.ExtraBold, FontSize = groesse });
+            t.Inlines.Add(new System.Windows.Documents.Run(" " + wort) { FontSize = 18, FontWeight = FontWeights.SemiBold });
+            return t;
+        }
+        var links = new StackPanel();
+        links.Children.Add(Zahl(lage.Top4!.Value, 66, "Top 4"));
+        if (lage.Sieg is double sieg) links.Children.Add(Zahl(sieg, 36, ZugTexte.Erster(lang)));
+        if (lage is { Top4BeiSieg: double beiSieg, Top4BeiNiederlage: double beiNiederlage })
+        {
+            var gabel = ZugKarte.Gabel(lage.Top4.Value, beiSieg, beiNiederlage, lang, Kachel.Tinte, ZugFarben.Violett);
+            gabel.LayoutTransform = new ScaleTransform(.92, .92);
+            gabel.Margin = new Thickness(0, 6, 0, 0);
+            links.Children.Add(gabel);
+        }
+        feld.Children.Add(links);
+
+        var kampf = _state.Kampfchance;
+        IReadOnlyList<PrognoseGegner> gegner = kampf is null ? ZugTexte.Naechste(lage).Where(g => g.Spieler >= 0).ToList() : [new PrognoseGegner(kampf.Spieler, kampf.Name, kampf.Chance)];
+        if (gegner.Count == 0) return feld;
+        var rechts = new StackPanel();
+        rechts.Children.Add(Titel(kampf is null ? ZugTexte.Naechsterkampf(lang) : Lang.T("Dieser Kampf", "This fight", lang), 4));
+        var karten = new Grid();
+        var gesicht = ZugLage.Von(_state).Gesicht;
+        for (int i = 0; i < PrognoseRegeln.Gegnerzeilen; i++) karten.ColumnDefinitions.Add(new ColumnDefinition());
+        for (int i = 0; i < gegner.Count; i++)
+        {
+            var g = gegner[i];
+            var name = PrognoseTexte.Spieler(g.Spieler, g.Name, lang);
+            var bild = new Border { Height = 176, CornerRadius = new CornerRadius(12), Background = ZugFarben.Dunkel };
+            if (gesicht?.Invoke(g) is { } unit) Kunst.Setze(bild, _state.Store, unit.Bild, 384, new Rect(0, 0, 1, .9));
+            else
+            {
+                var zeichen = ZugStil.Gross(g.Name.Length > 0 ? g.Name[..1].ToUpperInvariant() : $"{g.Spieler + 1}", 60, Brushes.White);
+                zeichen.HorizontalAlignment = HorizontalAlignment.Center;
+                bild.Child = zeichen;
+            }
+            var wer = ZugStil.Wort(name, 16, Kachel.Tinte, FontWeights.SemiBold);
+            wer.TextTrimming = TextTrimming.CharacterEllipsis;
+            wer.Margin = new Thickness(0, 9, 0, 0);
+            var spalte = new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { bild, wer, ZugStil.Gross(PrognoseTexte.Prozent(g.Chance, lang), 32, Kachel.Tinte) } };
+            Grid.SetColumn(spalte, i);
+            karten.Children.Add(spalte);
+        }
+        rechts.Children.Add(karten);
+        Grid.SetColumn(rechts, 1);
+        feld.Children.Add(rechts);
+        return feld;
     }
 
     private static TextBlock Satz(string text, double groesse, Brush farbe)
@@ -313,7 +376,7 @@ public sealed class ChancenView : DockPanel
             Grid.SetColumn(inhalt, spalte);
             g.Children.Add(inhalt);
         }
-        TextBlock Text(string t, FontWeight gewicht, Brush farbe, double groesse = 14)
+        TextBlock Text(string t, FontWeight gewicht, Brush farbe, double groesse = 16)
         {
             var b = Kachel.Text(t, groesse, gewicht, farbe);
             b.VerticalAlignment = VerticalAlignment.Center;
@@ -327,29 +390,28 @@ public sealed class ChancenView : DockPanel
             Lang.T("Spieler", "Player", lang), "HP", "Level", Lang.T("Stärke", "Strength", lang), "Top 4", Lang.T("Platz 1", "1st", lang),
             Lang.T("Raus im nächsten Kampf", "Out next fight", lang)
         ];
-        for (int i = 0; i < namen.Length; i++) Zelle(kopf, i, Text(namen[i], FontWeights.SemiBold, Kachel.Leise, 12.5));
+        for (int i = 0; i < namen.Length; i++) Zelle(kopf, i, Text(namen[i], FontWeights.SemiBold, Kachel.Leise, 14));
         kopf.Margin = new Thickness(0, 0, 0, 4);
         tabelle.Children.Add(kopf);
         foreach (var z in lobby.OrderByDescending(z => z.Hp ?? -1).ThenBy(z => z.Spieler))
         {
             var g = Reihe();
-            g.Height = 34;
+            g.Height = 42;
             bool ich = z.Spieler == 0;
-            var farbe = z.Lebt ? Kachel.Tinte : Kachel.Leise;
+            var farbe = ich ? Brushes.White : z.Lebt ? Kachel.Tinte : Kachel.Leise;
             Zelle(g, 0, Text(PrognoseTexte.Spieler(z.Spieler, z.Name, lang), ich ? FontWeights.Bold : FontWeights.SemiBold, farbe));
             Zelle(g, 1, Text(z.Hp?.ToString(CultureInfo.InvariantCulture) ?? "", FontWeights.Medium, farbe));
             Zelle(g, 2, Text(z.Level?.ToString(CultureInfo.InvariantCulture) ?? "", FontWeights.Medium, farbe));
             if (z.Lebt)
             {
-                var balken = PrognoseAnsicht.Balken(z.Staerke, Farben.Akzent, 8);
+                var balken = PrognoseAnsicht.Balken(z.Staerke, ich ? ZugFarben.Gelb : Farben.Akzent, 8);
                 balken.Margin = new Thickness(8, 0, 16, 0);
                 Zelle(g, 3, balken);
                 Zelle(g, 4, Text(z.Top4 is double t4 ? PrognoseTexte.Prozent(t4, lang) : "", FontWeights.SemiBold, farbe));
                 Zelle(g, 5, Text(z.Sieg is double s ? PrognoseTexte.Prozent(s, lang) : "", FontWeights.Medium, farbe));
-                Zelle(g, 6, Text(z.Tod is double d ? PrognoseTexte.Prozent(d, lang) : "", FontWeights.Medium, z.Tod is >= .05 ? Farben.Fehler : farbe));
+                Zelle(g, 6, Text(z.Tod is double d ? PrognoseTexte.Prozent(d, lang) : "", FontWeights.Medium, z.Tod is >= .05 && !ich ? Farben.Fehler : farbe));
             }
-            tabelle.Children.Add(new Border { Background = ich ? Kachel.Gewaehlt : Brushes.Transparent, CornerRadius = new CornerRadius(6), Child = g });
-            tabelle.Children.Add(new Border { Height = 1, Background = Kachel.Fest(228, 232, 238) });
+            tabelle.Children.Add(new Border { Background = ich ? ZugFarben.Violett : Brushes.Transparent, CornerRadius = new CornerRadius(9), Child = g });
         }
         return tabelle;
     }

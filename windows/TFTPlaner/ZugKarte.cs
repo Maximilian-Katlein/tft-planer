@@ -133,6 +133,31 @@ public static class ZugTexte
 
 public static class ZugKarte
 {
+    public static Canvas Gabel(double jetzt, double sieg, double niederlage, AppLanguage lang, Brush schrift, Brush gut)
+    {
+        var flaeche = new Canvas { Width = 332, Height = 172, HorizontalAlignment = HorizontalAlignment.Left };
+        void Linie(string weg, Brush farbe) => flaeche.Children.Add(new Path { Data = Geometry.Parse(weg), Stroke = farbe, StrokeThickness = 4 });
+        void Text(TextBlock t, double x, double y)
+        {
+            Canvas.SetLeft(t, x);
+            Canvas.SetTop(t, y);
+            flaeche.Children.Add(t);
+        }
+        Linie("M0,90 H92", schrift);
+        Linie("M92,90 C158,90 162,36 240,36", gut);
+        Linie("M92,90 C158,90 162,142 240,142", ZugFarben.Pink);
+        var punkt = new Ellipse { Width = 14, Height = 14, Fill = schrift };
+        Canvas.SetLeft(punkt, 85);
+        Canvas.SetTop(punkt, 83);
+        flaeche.Children.Add(punkt);
+        Text(ZugStil.Wort($"Top 4  {PrognoseTexte.Prozent(jetzt, lang)}", 18, schrift, FontWeights.SemiBold), 0, 58);
+        Text(ZugStil.Gross(PrognoseTexte.Prozent(sieg, lang), 28, schrift), 256, 6);
+        Text(ZugStil.Wort(Lang.T("Sieg", "Win", lang), 18, schrift, FontWeights.SemiBold), 256, 46);
+        Text(ZugStil.Gross(PrognoseTexte.Prozent(niederlage, lang), 28, schrift), 256, 112);
+        Text(ZugStil.Wort(Lang.T("Niederlage", "Loss", lang), 18, schrift, FontWeights.SemiBold), 256, 152);
+        return flaeche;
+    }
+
     public const string Marke = "zugkarte";
     private const double Tafel = 380, Balkenbreite = 30, Luecke = 14, Rand = 24, Innen = Tafel - 2 * Rand;
 
@@ -284,26 +309,8 @@ public static class ZugKarte
 
         private FrameworkElement Gabel(double jetzt, double sieg, double niederlage)
         {
-            var flaeche = new Canvas { Width = 332, Height = 172, LayoutTransform = new ScaleTransform(f, f), HorizontalAlignment = HorizontalAlignment.Left };
-            void Linie(string weg, Brush farbe) => flaeche.Children.Add(new Path { Data = Geometry.Parse(weg), Stroke = farbe, StrokeThickness = 4 });
-            void Text(TextBlock t, double x, double y)
-            {
-                Canvas.SetLeft(t, x);
-                Canvas.SetTop(t, y);
-                flaeche.Children.Add(t);
-            }
-            Linie("M0,90 H92", Hauptfarbe);
-            Linie("M92,90 C158,90 162,36 240,36", stil.Hell ? Brushes.White : ZugFarben.Violett);
-            Linie("M92,90 C158,90 162,142 240,142", ZugFarben.Pink);
-            var punkt = new Ellipse { Width = 14, Height = 14, Fill = Hauptfarbe };
-            Canvas.SetLeft(punkt, 85);
-            Canvas.SetTop(punkt, 83);
-            flaeche.Children.Add(punkt);
-            Text(ZugStil.Wort($"Top 4  {PrognoseTexte.Prozent(jetzt, _lang)}", 18, Hauptfarbe, FontWeights.SemiBold), 0, 58);
-            Text(ZugStil.Gross(PrognoseTexte.Prozent(sieg, _lang), 28, Hauptfarbe), 256, 6);
-            Text(ZugStil.Wort(Lang.T("Sieg", "Win", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 46);
-            Text(ZugStil.Gross(PrognoseTexte.Prozent(niederlage, _lang), 28, Hauptfarbe), 256, 112);
-            Text(ZugStil.Wort(Lang.T("Niederlage", "Loss", _lang), 18, Hauptfarbe, FontWeights.SemiBold), 256, 152);
+            var flaeche = ZugKarte.Gabel(jetzt, sieg, niederlage, _lang, Hauptfarbe, stil.Hell ? Brushes.White : ZugFarben.Violett);
+            flaeche.LayoutTransform = new ScaleTransform(f, f);
             return flaeche;
         }
 

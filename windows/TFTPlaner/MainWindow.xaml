@@ -2,173 +2,142 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TFT-Planer"
-        Width="1150"
+        Width="1280"
         Height="860"
         MinWidth="1100"
-        MinHeight="560"
+        MinHeight="620"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontFamily="{StaticResource Schrift}"
+        FontSize="15"
+        FontWeight="Medium"
         UseLayoutRounding="True"
         Background="White"
-        Foreground="#17202B">
+        Foreground="{StaticResource Tinte}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="78"/>
+            <ColumnDefinition Width="318"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Border Background="#F1F3F6">
-            <StackPanel x:Name="TaschenPanel" Margin="0,24,0,0"/>
-        </Border>
-        <ContentControl x:Name="PartienHost" Grid.Column="1" Visibility="Collapsed"/>
-        <ContentControl x:Name="ChancenHost" Grid.Column="1" Visibility="Collapsed"/>
-        <ContentControl x:Name="AnalyseHost" Grid.Column="1" Visibility="Collapsed"/>
-
-        <Grid x:Name="CompsSeite" Grid.Column="1">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300"/>
-            <ColumnDefinition Width="1"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-
-        <DockPanel Grid.Column="0" Margin="24">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <ListBox x:Name="LangCombo" DockPanel.Dock="Right" Style="{StaticResource Segmente}" VerticalAlignment="Center" SelectionChanged="LangCombo_SelectionChanged">
-                    <ListBoxItem Content="DE"/>
-                    <ListBoxItem Content="EN"/>
-                </ListBox>
-                <TextBlock Text="Comps" FontSize="26" FontWeight="Bold"/>
-            </DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <TextBlock x:Name="RankLabel" Text="Rang" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="RankCombo" SelectionChanged="RankCombo_SelectionChanged"/>
-            </DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <TextBlock x:Name="CoachStilLabel" Text="Coach" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ListBox x:Name="CoachStilList" Style="{StaticResource Segmente}" HorizontalAlignment="Right" SelectionChanged="CoachStilList_SelectionChanged">
+        <Border Background="#F1F1F6">
+            <DockPanel Margin="16,20,16,14">
+                <DockPanel x:Name="Markenzeile" DockPanel.Dock="Top" Margin="8,0,0,16"/>
+                <Grid x:Name="NavPanel" DockPanel.Dock="Top" Margin="0,0,0,14"/>
+                <ListBox x:Name="CoachStilList" DockPanel.Dock="Top" Style="{StaticResource Segmente}" Margin="0,0,0,14" SelectionChanged="CoachStilList_SelectionChanged">
                     <ListBoxItem Content="Normal"/>
                     <ListBoxItem Content="Sologesang"/>
                     <ListBoxItem Content="Engine"/>
                 </ListBox>
+                <Grid x:Name="CompSuchFeld" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
+                    <TextBox x:Name="CompSuchBox" MinHeight="38" FontSize="15" Padding="10,0" VerticalContentAlignment="Center" BorderBrush="{StaticResource Rand}" TextChanged="CompSuchBox_TextChanged"/>
+                    <TextBlock x:Name="CompSuchHinweis" Text="Comp suchen" FontSize="15" Foreground="{StaticResource Leise}" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </Grid>
+                <StackPanel DockPanel.Dock="Bottom" Margin="8,12,8,0">
+                    <TextBlock x:Name="StatusText" FontSize="13.5" Foreground="{StaticResource Leise}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                    <Button x:Name="UpdateSchnellBtn" Style="{StaticResource Haupt}" Margin="0,8,0,0" Visibility="Collapsed" Click="UpdateBtn_Click"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="CompListPanel"/>
+                </ScrollViewer>
             </DockPanel>
-            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                <CheckBox x:Name="CompSucheCheckBox" Margin="0,0,0,10" Click="CompSucheCheckBox_Click">
-                    <TextBlock x:Name="CompSucheText" Text="Am Start passende Comp suchen" TextWrapping="Wrap"/>
-                </CheckBox>
-                <Button x:Name="AccountMetaBtn" Content="Konto &amp; Meta-Agent (Claude)" Margin="0,0,0,10" Click="AccountMetaBtn_Click"/>
-                <TextBlock x:Name="PatchInfoText" TextWrapping="Wrap" FontSize="13" Foreground="#5A6676"/>
-                <CheckBox x:Name="AutoUpdateCheckBox" Margin="0,10,0,0" Click="AutoUpdateCheckBox_Click">
-                    <TextBlock x:Name="AutoUpdateText" Text="Automatisch aktualisieren" TextWrapping="Wrap"/>
-                </CheckBox>
-                <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="13" Foreground="#5A6676" Margin="0,8,0,0"/>
-                <Button x:Name="UpdateBtn" Margin="0,8,0,0" Click="UpdateBtn_Click"/>
+        </Border>
+
+        <ContentControl x:Name="CompsHost" Grid.Column="1" Focusable="False"/>
+        <ContentControl x:Name="PartienHost" Grid.Column="1" Focusable="False" Visibility="Collapsed"/>
+        <ContentControl x:Name="ChancenHost" Grid.Column="1" Focusable="False" Visibility="Collapsed"/>
+        <ContentControl x:Name="AnalyseHost" Grid.Column="1" Focusable="False" Visibility="Collapsed"/>
+
+        <ScrollViewer x:Name="EinstellungenHost" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="34,26,34,30" MaxWidth="860" HorizontalAlignment="Left">
+                <TextBlock x:Name="EinstellungenTitel" Style="{StaticResource Seitentitel}" Margin="0,0,0,24"/>
+
+                <TextBlock x:Name="SpielTitel" Style="{StaticResource Abschnitt}"/>
+                <Grid Margin="0,0,0,28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="46"/>
+                        <RowDefinition Height="46"/>
+                        <RowDefinition Height="42"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="SpracheLabel" VerticalAlignment="Center"/>
+                    <ListBox x:Name="LangCombo" Grid.Column="1" Style="{StaticResource Segmente}" HorizontalAlignment="Left" VerticalAlignment="Center" SelectionChanged="LangCombo_SelectionChanged">
+                        <ListBoxItem Content="Deutsch"/>
+                        <ListBoxItem Content="English"/>
+                    </ListBox>
+                    <TextBlock x:Name="RankLabel" Grid.Row="1" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="RankCombo" Grid.Row="1" Grid.Column="1" Width="250" HorizontalAlignment="Left" VerticalAlignment="Center" SelectionChanged="RankCombo_SelectionChanged"/>
+                    <CheckBox x:Name="CompSucheCheckBox" Grid.Row="2" Grid.ColumnSpan="2" VerticalAlignment="Center" Click="CompSucheCheckBox_Click"/>
+                </Grid>
+
+                <TextBlock x:Name="CoachTitel" Style="{StaticResource Abschnitt}"/>
+                <WrapPanel Margin="0,0,0,16">
+                    <CheckBox x:Name="LiveCheckBox" Margin="0,0,26,8" Click="LiveCheckBox_Click"/>
+                    <CheckBox x:Name="AutoRoundCheckBox" Margin="0,0,26,8" Click="AutoRoundCheckBox_Click"/>
+                    <CheckBox x:Name="BoardHexCheckBox" ToolTip="Ctrl+Alt+B" Margin="0,0,0,8" Click="BoardHexCheckBox_Click"/>
+                </WrapPanel>
+                <Grid Margin="0,0,0,28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <CheckBox x:Name="MerkenCheckBox" Click="MerkenCheckBox_Click"/>
+                        <TextBlock x:Name="MerkenHinweisText" Style="{StaticResource Erklaerung}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <CheckBox x:Name="ChancenCheckBox" Click="ChancenCheckBox_Click"/>
+                        <TextBlock x:Name="ChancenHinweisText" Style="{StaticResource Erklaerung}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <CheckBox x:Name="StellungCheckBox" Click="StellungCheckBox_Click"/>
+                        <TextBlock x:Name="StellungHinweisText" Style="{StaticResource Erklaerung}"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="OverlayTitel" Style="{StaticResource Abschnitt}"/>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="260"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="38"/>
+                        <RowDefinition Height="38"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="SizeLabel" VerticalAlignment="Center"/>
+                    <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="0.75" Maximum="2" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
+                    <TextBlock x:Name="ScaleText" Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                    <TextBlock x:Name="OpacityLabel" Grid.Row="1" VerticalAlignment="Center"/>
+                    <Slider x:Name="OpacitySlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
+                </Grid>
+                <WrapPanel Margin="0,0,0,28">
+                    <Button x:Name="RegionBtn" Margin="0,0,8,8" Click="RegionBtn_Click"/>
+                    <Button x:Name="BoardCalibBtn" Margin="0,0,8,8" Click="BoardCalibBtn_Click"/>
+                    <Button x:Name="AutoBoardBtn" Margin="0,0,20,8" Click="AutoBoardBtn_Click"/>
+                    <CheckBox x:Name="LockCheckBox" ToolTip="Ctrl+Alt+L" Margin="0,0,0,8" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
+                </WrapPanel>
+
+                <TextBlock x:Name="TastenTitel" Style="{StaticResource Abschnitt}"/>
+                <TextBlock x:Name="FensterHinweisText" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                <WrapPanel x:Name="TastenPanel" Margin="0,0,0,24"/>
+
+                <TextBlock x:Name="AppTitel" Style="{StaticResource Abschnitt}"/>
+                <TextBlock x:Name="PatchInfoText" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <CheckBox x:Name="AutoUpdateCheckBox" HorizontalAlignment="Left" Click="AutoUpdateCheckBox_Click"/>
+                <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                <WrapPanel Margin="0,14,0,0">
+                    <Button x:Name="UpdateBtn" Margin="0,0,8,8" Click="UpdateBtn_Click"/>
+                    <Button x:Name="AccountMetaBtn" Margin="0,0,0,8" Click="AccountMetaBtn_Click"/>
+                </WrapPanel>
             </StackPanel>
-            <Grid x:Name="CompSuchFeld" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
-                <TextBox x:Name="CompSuchBox" MinHeight="34" FontSize="13" Padding="8,0" VerticalContentAlignment="Center" BorderBrush="{StaticResource Rand}" TextChanged="CompSuchBox_TextChanged"/>
-                <TextBlock x:Name="CompSuchHinweis" Text="Comp suchen" FontSize="13" Foreground="#5A6676" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-            </Grid>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="CompListPanel" Orientation="Vertical"/>
-            </ScrollViewer>
-        </DockPanel>
-
-        <Border Grid.Column="1" Background="#E4E8EE"/>
-
-        <Grid Grid.Column="2" Margin="24">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <!-- Header -->
-            <DockPanel Grid.Row="0" Margin="0,0,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="CopyCodeBtn" Content="Team-Code kopieren" Margin="0,0,8,0" Click="CopyCodeBtn_Click"/>
-                    <Button x:Name="StartStopBtn" Content="Leiste starten" Style="{StaticResource Haupt}" Click="StartStopBtn_Click"/>
-                </StackPanel>
-                <TextBlock x:Name="CompTitleText" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            </DockPanel>
-
-            <TextBlock x:Name="CompStartText" Grid.Row="1" FontSize="14.5" TextWrapping="Wrap" Margin="0,0,0,12"/>
-            <StackPanel Grid.Row="2" Margin="0,0,0,12">
-                <WrapPanel x:Name="MainKitsPanel" Margin="0,0,0,8"/>
-                <WrapPanel x:Name="ItemPlanPanel"/>
-                <WrapPanel x:Name="AlternativesPanel"/>
-            </StackPanel>
-
-            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
-                <StackPanel x:Name="PhasesPanel" Orientation="Vertical"/>
-            </ScrollViewer>
-
-            <StackPanel Grid.Row="4" Margin="0,0,0,12">
-                <TextBlock x:Name="PivotText" FontSize="14.5" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                <Border Height="1" Background="#E4E8EE"/>
-            </StackPanel>
-
-            <!-- Row 1: Live Coach & Board Hex Toggles -->
-            <DockPanel Grid.Row="5" Margin="0,0,0,10">
-                <Button x:Name="CheckNowBtn" DockPanel.Dock="Right" Content="Jetzt prüfen" ToolTip="Ctrl+Alt+F" Click="CheckNowBtn_Click"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="LiveCheckBox" Content="Live-Feedback" Margin="0,0,20,0" VerticalAlignment="Center" Click="LiveCheckBox_Click"/>
-                    <CheckBox x:Name="AutoRoundCheckBox" Content="Auto bei Rundenwechsel" Margin="0,0,20,0" VerticalAlignment="Center" Click="AutoRoundCheckBox_Click"/>
-                    <CheckBox x:Name="BoardHexCheckBox" Content="Board-Hex" ToolTip="Ctrl+Alt+B" VerticalAlignment="Center" Click="BoardHexCheckBox_Click"/>
-                </StackPanel>
-            </DockPanel>
-
-            <Grid Grid.Row="6" Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="20"/>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="20"/>
-                    <ColumnDefinition/>
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <CheckBox x:Name="MerkenCheckBox" Click="MerkenCheckBox_Click"/>
-                    <TextBlock x:Name="MerkenHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <CheckBox x:Name="ChancenCheckBox" Click="ChancenCheckBox_Click"/>
-                    <TextBlock x:Name="ChancenHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-                <StackPanel Grid.Column="4">
-                    <CheckBox x:Name="StellungCheckBox" Click="StellungCheckBox_Click"/>
-                    <TextBlock x:Name="StellungHinweisText" FontSize="11.5" Foreground="#5A6676" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Grid>
-
-            <!-- Row 2: Region, Board Calibration, Lock, Scale, Status -->
-            <DockPanel Grid.Row="7" Margin="0,0,0,8">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="RegionBtn" Content="Runden-Rahmen" Margin="0,0,8,0" Click="RegionBtn_Click"/>
-                    <Button x:Name="BoardCalibBtn" Content="Board kalibrieren" Margin="0,0,8,0" Click="BoardCalibBtn_Click"/>
-                    <Button x:Name="AutoBoardBtn" Content="Auto-Board" Margin="0,0,18,0" Click="AutoBoardBtn_Click"/>
-                    <CheckBox x:Name="LockCheckBox" Content="Sperren" ToolTip="Ctrl+Alt+L" Margin="0,0,18,0" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
-                </StackPanel>
-                <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="#4A5568" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
-            </DockPanel>
-
-            <StackPanel Grid.Row="8" Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock x:Name="SizeLabel" Text="Schrift" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <Slider x:Name="ScaleSlider" Minimum="0.75" Maximum="2" Width="140" VerticalAlignment="Center" ValueChanged="ScaleSlider_ValueChanged"/>
-                <TextBlock x:Name="ScaleText" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="42"/>
-                <TextBlock x:Name="OpacityLabel" Text="Hintergrund" FontSize="13" VerticalAlignment="Center" Margin="24,0,10,0"/>
-                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" Width="140" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
-            </StackPanel>
-
-            <!-- Hotkey legend -->
-            <TextBlock x:Name="HotkeyLegendText" Grid.Row="9" TextWrapping="Wrap" FontSize="11.5" Foreground="#5A6676"
-                       Text="Fenster an allen Kanten frei skalierbar &amp; ziehbar · Ctrl+Alt+B Board-Hex · Ctrl+Alt+F Live-Check · Ctrl+Alt+L Sperren · Ctrl+Alt+→/← Phase · Ctrl+Alt+P Pivot · Ctrl+Alt+H ausblenden"/>
-        </Grid>
-        </Grid>
+        </ScrollViewer>
     </Grid>
 </Window>

@@ -7,7 +7,7 @@ using Dispatcher = System.Windows.Threading.Dispatcher;
 
 namespace TFTPlaner;
 
-public enum Seite { Comps, Partien, Chancen, Analyse }
+public enum Seite { Comps, Partien, Chancen, Analyse, Einstellungen }
 
 public sealed partial class AppState : INotifyPropertyChanged
 {

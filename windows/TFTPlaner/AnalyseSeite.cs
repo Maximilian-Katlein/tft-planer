@@ -21,7 +21,7 @@ public sealed class AnalyseSeite : DockPanel
     public AnalyseSeite(AppState state)
     {
         _state = state;
-        Margin = new Thickness(24);
+        Margin = new Thickness(26, 22, 18, 0);
     }
 
     public static string Groesse(long bytes, AppLanguage lang)
@@ -65,14 +65,14 @@ public sealed class AnalyseSeite : DockPanel
         schalter.Children.Add(Schalter(Lang.T("Partien automatisch analysieren", "Review games automatically", lang), _state.AnalyseAktiv, v => _state.AnalyseAktiv = v));
         SetDock(schalter, Dock.Right);
         kopf.Children.Add(schalter);
-        kopf.Children.Add(Kachel.Text(Lang.T("Analyse", "Reviews", lang), 26, FontWeights.Bold));
+        kopf.Children.Add(ZugStil.Gross(Lang.T("Analyse", "Reviews", lang), 40, Kachel.Tinte));
         Oben(kopf);
         Oben(VideoZeile(lang));
 
         if (Stand(lang) is { } stand)
         {
             var zeile = new StackPanel { Orientation = Orientation.Horizontal };
-            zeile.Children.Add(Kachel.Text(stand, 14, FontWeights.Medium));
+            zeile.Children.Add(Kachel.Text(stand, 16, FontWeights.Medium));
             if (an.Beschaeftigt) zeile.Children.Add(new System.Windows.Controls.ProgressBar { IsIndeterminate = true, Width = 50, Height = 6, Margin = new Thickness(10, 0, 0, 0) });
             Oben(zeile);
         }
@@ -104,14 +104,14 @@ public sealed class AnalyseSeite : DockPanel
             reihe.Children.Add(e);
         }
         Dazu(Schalter(Lang.T("Partien als Video aufnehmen", "Record games as video", lang), _state.VideoAktiv, v => _state.VideoAktiv = v));
-        Dazu(Kachel.Text(Lang.T("Behalten", "Keep", lang), 13), 8);
+        Dazu(Kachel.Text(Lang.T("Behalten", "Keep", lang), 15), 8);
         var wahl = new ComboBox { MinWidth = 150, IsEnabled = _state.VideoAktiv, ItemsSource = Behalten.Select(n => Lang.T($"die letzten {n}", $"last {n}", lang)).ToList() };
         wahl.SelectedIndex = Array.IndexOf(Behalten, _state.VideosFuer);
         wahl.SelectionChanged += (_, _) => { if (wahl.SelectedIndex >= 0) _state.VideosFuer = Behalten[wahl.SelectedIndex]; };
         System.Windows.Automation.AutomationProperties.SetName(wahl, Lang.T("Behalten", "Keep", lang));
         Dazu(wahl);
-        Dazu(Kachel.Text(Groesse(film.Belegt(), lang), 13, farbe: Kachel.Leise));
-        var oeffnen = Kachel.Knopf(Kachel.Text(Lang.T("Ordner öffnen", "Open folder", lang), 13, farbe: Farben.Akzent), null, 6, () =>
+        Dazu(Kachel.Text(Groesse(film.Belegt(), lang), 15, farbe: Kachel.Leise));
+        var oeffnen = Kachel.Knopf(Kachel.Text(Lang.T("Ordner öffnen", "Open folder", lang), 15, farbe: Farben.Akzent), null, 6, () =>
         {
             Directory.CreateDirectory(film.Ordner);
             Process.Start("explorer.exe", $"\"{film.Ordner}\"");
@@ -122,12 +122,12 @@ public sealed class AnalyseSeite : DockPanel
         {
             var an = new StackPanel { Orientation = Orientation.Horizontal };
             an.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = Farben.Fehler, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-            an.Children.Add(Kachel.Text(Lang.T("Aufnahme läuft", "Recording", lang), 13, FontWeights.SemiBold, Farben.Fehler));
+            an.Children.Add(Kachel.Text(Lang.T("Aufnahme läuft", "Recording", lang), 15, FontWeights.SemiBold, Farben.Fehler));
             Dazu(an);
         }
         if (film.Fehler is { } f)
         {
-            var t = Satz(f, 13, farbe: Farben.Fehler);
+            var t = Satz(f, 15, farbe: Farben.Fehler);
             t.MaxWidth = 420;
             Dazu(t);
         }
@@ -150,20 +150,20 @@ public sealed class AnalyseSeite : DockPanel
         auf.Click += (_, _) => new PartieFenster(_state, p) { Owner = Window.GetWindow(this) }.ShowDialog();
         SetDock(auf, Dock.Right);
         kopf.Children.Add(auf);
-        kopf.Children.Add(Satz(Lang.T("Deine letzte Partie", "Your last game", lang), 17, FontWeights.Bold));
+        kopf.Children.Add(Satz(Lang.T("Deine letzte Partie", "Your last game", lang), 20, FontWeights.Bold));
         feld.Children.Add(kopf);
-        feld.Children.Add(Satz(a.Fazit.Text(lang), 15, FontWeights.SemiBold, abstand: 12));
+        feld.Children.Add(Satz(a.Fazit.Text(lang), 18, FontWeights.SemiBold, abstand: 12));
         foreach (var f in a.Fehler.Take(3))
         {
             var reihe = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var runde = Satz(f.Runde, 14, FontWeights.Bold, Farben.Fehler);
-            runde.Width = 42;
+            var runde = Satz(f.Runde, 16, FontWeights.Bold, Farben.Fehler);
+            runde.Width = 48;
             SetDock(runde, Dock.Left);
             reihe.Children.Add(runde);
-            reihe.Children.Add(Satz(f.Besser.Text(lang), 14));
+            reihe.Children.Add(Satz(f.Besser.Text(lang), 16));
             feld.Children.Add(reihe);
         }
-        feld.Children.Add(Satz(Lang.T("Nächstes Mal: ", "Next time: ", lang) + a.Fokus.Text(lang), 14, FontWeights.Medium, Farben.Leben, 12));
+        feld.Children.Add(Satz(Lang.T("Nächstes Mal: ", "Next time: ", lang) + a.Fokus.Text(lang), 16, FontWeights.Medium, Farben.Leben, 12));
         return feld;
     }
 
@@ -171,25 +171,25 @@ public sealed class AnalyseSeite : DockPanel
     {
         bool vergleich = bilanz.Any(b => b.Vorher > 0);
         var feld = new StackPanel { Width = 290 };
-        feld.Children.Add(Satz(Lang.T($"Fehler in den letzten {AnalyseSpeicher.Takt} Partien", $"Mistakes in your last {AnalyseSpeicher.Takt} games", lang), 17, FontWeights.Bold));
+        feld.Children.Add(Satz(Lang.T($"Fehler in den letzten {AnalyseSpeicher.Takt} Partien", $"Mistakes in your last {AnalyseSpeicher.Takt} games", lang), 20, FontWeights.Bold));
         foreach (var b in bilanz)
         {
-            var kopf = new DockPanel { Margin = new Thickness(0, 14, 0, 5) };
+            var kopf = new DockPanel { Margin = new Thickness(0, 16, 0, 5) };
             if (vergleich)
             {
-                var vorher = Kachel.Text(Lang.T($"vorher {b.Vorher}", $"was {b.Vorher}", lang), 13, farbe: b.Jetzt < b.Vorher ? Farben.Leben : Kachel.Leise);
+                var vorher = Kachel.Text(Lang.T($"vorher {b.Vorher}", $"was {b.Vorher}", lang), 15, farbe: b.Jetzt < b.Vorher ? Farben.Leben : Kachel.Leise);
                 vorher.Margin = new Thickness(8, 0, 0, 0);
                 SetDock(vorher, Dock.Right);
                 kopf.Children.Add(vorher);
             }
-            var zahl = Kachel.Text($"{b.Jetzt}", 14, FontWeights.Bold);
+            var zahl = Kachel.Text($"{b.Jetzt}", 16, FontWeights.Bold);
             SetDock(zahl, Dock.Right);
             kopf.Children.Add(zahl);
-            kopf.Children.Add(Kachel.Text(b.Art.Title(lang), 14, FontWeights.Medium));
+            kopf.Children.Add(Kachel.Text(b.Art.Title(lang), 16, FontWeights.Medium));
             feld.Children.Add(kopf);
             var spur = new Grid { Height = 7 };
-            spur.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Kachel.Fest(237, 240, 245) });
-            spur.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Farben.Fehler, Opacity = 0.8, HorizontalAlignment = HorizontalAlignment.Left, Width = 290.0 * b.Jetzt / AnalyseSpeicher.Takt });
+            spur.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ZugFarben.Grau });
+            spur.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = ZugFarben.Pink, HorizontalAlignment = HorizontalAlignment.Left, Width = 290.0 * b.Jetzt / AnalyseSpeicher.Takt });
             feld.Children.Add(spur);
         }
         return feld;
