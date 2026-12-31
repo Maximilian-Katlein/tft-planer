@@ -10,6 +10,7 @@ public sealed class Bestand
     private EigenerStand? _vorher;
 
     public EigenerStand? Stand { get; private set; }
+    public bool Unsicher => _fremd > 0 || _wartet is not null;
 
     public void Vergiss() => (Stand, _vorher, _fremd, _wartet) = (null, null, 0, null);
 

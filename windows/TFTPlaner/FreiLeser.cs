@@ -32,25 +32,26 @@ public static class FreiLeser
         "oooooooooooooooooooooooooooooooooo"
     ];
 
+    public static readonly (int X, int Y, bool Helm)[] Punkte =
+    [
+        .. from r in Enumerable.Range(0, Helm.Length)
+           from c in Enumerable.Range(0, Helm[r].Length)
+           where Helm[r][c] != '.'
+           from k in Enumerable.Range(0, 4)
+           select (Links + c * Schritt + k % 2, Oben + r * Schritt + k / 2, Helm[r][c] == '#')
+    ];
+
+    private static readonly int Helmpunkte = Punkte.Count(p => p.Helm);
+
     public static bool? Frei(ItemLeser.Pixel px)
     {
-        double hr = 0, hg = 0, hb = 0, ur = 0, ug = 0, ub = 0;
-        int helm = 0, rand = 0;
-        for (int r = 0; r < Helm.Length; r++)
-            for (int c = 0; c < Helm[r].Length; c++)
-            {
-                if (Helm[r][c] == '.') continue;
-                bool innen = Helm[r][c] == '#';
-                if (innen) helm += 4;
-                else rand += 4;
-                for (int k = 0; k < 4; k++)
-                {
-                    var p = px.Punkt(Links + c * Schritt + k % 2, Oben + r * Schritt + k / 2);
-                    if (innen) (hr, hg, hb) = (hr + p.R, hg + p.G, hb + p.B);
-                    else (ur, ug, ub) = (ur + p.R, ug + p.G, ub + p.B);
-                }
-            }
-        double rot = hr / helm - ur / rand, gruen = hg / helm - ug / rand, blau = hb / helm - ub / rand;
+        double rot = 0, gruen = 0, blau = 0;
+        foreach (var (x, y, helm) in Punkte)
+        {
+            var p = px.Punkt(x, y);
+            double anteil = helm ? 1.0 / Helmpunkte : -1.0 / (Punkte.Length - Helmpunkte);
+            (rot, gruen, blau) = (rot + p.R * anteil, gruen + p.G * anteil, blau + p.B * anteil);
+        }
         return Math.Max(rot, Math.Max(gruen, blau)) < -8 ? false : blau > 30 && blau - rot > 50 ? true : null;
     }
 }

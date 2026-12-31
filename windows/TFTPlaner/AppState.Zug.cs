@@ -30,12 +30,13 @@ public sealed partial class AppState
             ? Lang.T($"{tipp.Unit.Name} freischalten: {tipp.Text(Language, Store)}", $"Unlock {tipp.Unit.Name}: {tipp.Text(Language, Store)}", Language) : null;
     }
 
-    private void MerkeBestand(GegnerBild bild, Runde runde)
+    private bool MerkeBestand(GegnerBild bild, Runde runde)
     {
-        if (!MitEngine || !_bestand.Merke(bild, runde, OcrStand?.Level, _einkauf.Gekauft)) return;
+        if (!MitEngine || !_bestand.Merke(bild, runde, OcrStand?.Level, _einkauf.Gekauft)) return MitEngine && _bestand.Unsicher;
         OnPropertyChanged(nameof(EigenerStand));
         EngineAnstossen();
         RefreshOverlays();
         if (_boardOverlay is not null && Laeuft) UpdateBoardVisibility();
+        return true;
     }
 }

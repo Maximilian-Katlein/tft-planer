@@ -50,6 +50,8 @@ public static class ZugTexte
 
     public static List<ZugStellen> Stellen(Zugplan plan) => plan.Stellen.Where(s => !s.AusShop).ToList();
 
+    public static ZugStellen? Feldplatz(Zugplan plan, ZugKauf kauf) => plan.Stellen.FirstOrDefault(s => s.AusShop && s.Unit.Bild == kauf.Unit.Bild);
+
     public static List<PrognoseGegner> Naechste(Prognose? p) =>
         p is null ? [] : p.Markiert && p.Gegner.Count > 0 ? p.Gegner.Take(3).ToList() : p.Gesamt is double g ? [new PrognoseGegner(-1, "", g)] : [];
 
@@ -348,6 +350,12 @@ public static class ZugKarte
                     var t = Wort(sterne, 14, ZugFarben.Tinte);
                     t.HorizontalAlignment = HorizontalAlignment.Center;
                     spalte.Children.Add(t);
+                }
+                if (!Kampf && ZugTexte.Feldplatz(plan, kauf) is { } feld)
+                {
+                    var ort = Wort(ZugTexte.Ort(feld.Row, feld.Col, _lang), 13, ZugFarben.Tinte, FontWeights.SemiBold);
+                    ort.HorizontalAlignment = HorizontalAlignment.Center;
+                    spalte.Children.Add(ort);
                 }
                 karten.Children.Add(spalte);
             }

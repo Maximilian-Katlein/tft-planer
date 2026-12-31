@@ -11,7 +11,7 @@ public sealed partial class AppState
     private StellungRechner? _stellungRechner;
     private string _stellungSchluessel = "";
     private bool _stellungPfeile;
-    private DateTime _naechsteLesung = DateTime.MinValue;
+    private DateTime _naechsteLesung = DateTime.MinValue, _naechsterBestand = DateTime.MinValue;
     private static readonly TimeSpan Listenpause = TimeSpan.FromSeconds(2.5), Namenspause = TimeSpan.FromSeconds(1), Bestandspause = TimeSpan.FromSeconds(1.5);
 
     public IGegnerLeser? GegnerLeser { get; set; }
@@ -140,7 +140,8 @@ public sealed partial class AppState
             return StellungTakt.Ruhe;
         }
         var region = CurrentRegion;
-        bool faellig = rechnen || DateTime.UtcNow >= _naechsteLesung || !StellungRegeln.Kampfrunde(runde) || StellungKarte is null;
+        bool eigene = rechnen || bestand && DateTime.UtcNow >= _naechsterBestand;
+        bool faellig = eigene || DateTime.UtcNow >= _naechsteLesung || !StellungRegeln.Kampfrunde(runde) || StellungKarte is null;
         var takt = _stellungTakt;
         var gehalten = _standbilder;
         var namen = _stellung is { NameFehlt: true } offen ? offen.Namenliste : null;
@@ -181,7 +182,7 @@ public sealed partial class AppState
                 }
                 if (schritt == TaktSchritt.Nichts && !takt.Fertig) return (blick, schritt, pause, []);
                 var gelesen = new List<GegnerBild>();
-                if (schritt == TaktSchritt.Planung && faellig && (rechnen || merken || bestand) && leser.Lies(img, inhalt, rechnen || bestand, merken) is { } bild) gelesen.Add(bild);
+                if (schritt == TaktSchritt.Planung && faellig && (eigene || merken) && leser.Lies(img, inhalt, eigene, merken) is { } bild) gelesen.Add(bild);
                 if (schritt == TaktSchritt.Planung && eigeneListe && PrognoseRegeln.ListeFaellig(prognose, merken, blick.Phase, gelesenBisher))
                 {
                     listeVersucht = true;
@@ -215,8 +216,9 @@ public sealed partial class AppState
         }
         else if (bilder.Count > 0 && schritt == TaktSchritt.Planung)
         {
-            _naechsteLesung = DateTime.UtcNow + (bestand ? Bestandspause : Listenpause);
-            MerkeBestand(bilder[0], runde);
+            _naechsteLesung = DateTime.UtcNow + Listenpause;
+            if (eigene && bestand) _naechsterBestand = DateTime.UtcNow + (MerkeBestand(bilder[0], runde) ? Bestandspause : Listenpause);
+            if (!rechnen) bilder[0] = bilder[0] with { Eigene = [], Bank = [] };
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);
         }
         ZeigeStellung();

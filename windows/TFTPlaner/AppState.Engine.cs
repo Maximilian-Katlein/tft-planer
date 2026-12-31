@@ -46,7 +46,12 @@ public sealed partial class AppState
         }
     }
 
-    private void LiesEngineHud(HudStand hud) => _engineHud.Lies(hud);
+    private void LiesEngineHud(HudStand hud)
+    {
+        var alt = _engineHud.Stand;
+        _engineHud.Lies(hud);
+        if (_engineHud.Stand is { } neu && (alt?.Gold != neu.Gold || alt.Level != neu.Level || !alt.ShopAlle.SequenceEqual(neu.ShopAlle))) _naechsterBestand = DateTime.MinValue;
+    }
 
     private void LiesEngineHp(Rectangle spiel)
     {
