@@ -2,7 +2,7 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
-## Patch 0.28.0 (2027-01-01)
+## Patch 0.28.0 (2027-01-02)
 
 ### New
 - **The Engine recognizes your champions far more reliably.** We retrained the picture recognition with about 20,000 figures from recorded matches. Champions it used to mix up, such as Yone and Kayn, Shyvana and Elise or Yuumi and Lucian, are now told apart.
