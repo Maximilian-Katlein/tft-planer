@@ -441,6 +441,8 @@ public sealed class Engine
         return fertig;
     }
 
+    public static bool Notfall(int stage, int hp) => stage >= 4 && hp <= 20;
+
     public static int Untergrenze(int lv, int hp, int rest)
     {
         if (lv >= 9 || hp <= 20 || rest < 8) return 0;
@@ -507,7 +509,9 @@ public sealed class Engine
         string zug = lv == 10 && stage >= 5 ? gold >= 2 ? "ROLLEN" : "SPAREN"
             : leveln && rollen && gold - xg >= 10 ? "LEVEL_ROLLEN"
             : rollen && !(leveln && pr < pl * .8) ? "ROLLEN" : leveln ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
-        bool langsam = zug is ("SPAREN" or "XP_TEIL") && x.Stil == "reroll" && _langsamroll.TryGetValue(hk, out int ab) && lv == hk + 4 && stage >= ab && stage <= 4 && gold >= 54 && Stueck(st, h) < 9 && p[plan] >= .25;
+        bool notfall = Notfall(stage, hp);
+        if (notfall && gold >= 2) zug = lv < 10 && gold - xg >= (leveln ? 2 : 10) ? "LEVEL_ROLLEN" : zug is "SPAREN" or "XP_TEIL" ? "ROLLEN" : zug;
+        bool langsam = !notfall && zug is ("SPAREN" or "XP_TEIL") && x.Stil == "reroll" && _langsamroll.TryGetValue(hk, out int ab) && lv == hk + 4 && stage >= ab && stage <= 4 && gold >= 54 && Stueck(st, h) < 9 && p[plan] >= .25;
         if (langsam) zug = "ROLLEN";
         string? pyke = x.Gewichte.Select(g => g.Unit).FirstOrDefault(_goldziel.ContainsKey);
         int pz = pyke is null ? 0 : _goldziel[pyke];
@@ -542,7 +546,7 @@ public sealed class Engine
         }
         if (serie >= 3) M("siegesserie", .5 + .05 * Math.Min(serie, 6), "LEVEL", ("zahl", serie));
         if (serie <= -3) M("niederlagenserie", .5 + .05 * Math.Min(-serie, 6), "SPAREN", ("zahl", -serie));
-        if (spaet) M("letzte_chance", .9, zug == "LEVEL" ? "LEVEL" : "ROLLEN", ("hp", hp));
+        if (spaet || notfall) M("letzte_chance", .9, zug == "LEVEL" ? "LEVEL" : "ROLLEN", ("hp", hp));
         int? fig = st.Figuren;
         double summe = Summe(Geordnet(st.Brett).Select(x => x.Value));
         bool sicher = st.Brett.Count > 0 && Math.Abs(summe - (fig is int ff && ff != 0 ? ff : lv)) <= 1.5;

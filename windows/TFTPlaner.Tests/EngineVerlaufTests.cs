@@ -53,6 +53,25 @@ public sealed class EngineVerlaufTests
             .Select(a => a.GetProperty("schritte").EnumerateArray().Select(s => EngineTests.Lage(s.GetProperty("lage"))).ToList()).ToList();
 
     [Fact]
+    public void WithTwentyHealthOrLessTheGoldIsSpent()
+    {
+        int faelle = 0;
+        foreach (var lage in Partien().SelectMany(p => p).Where(l => l.Runde.Stage >= 4))
+            foreach (int hp in new[] { 2, 20 })
+                foreach (int gold in new[] { 7, 24, 45 })
+                {
+                    var verlauf = new EngineVerlauf(Kern, nurStark: true);
+                    var rat = verlauf.Neu(lage with { Hp = hp, Gold = gold });
+                    Assert.True(rat.Zug is "ROLLEN" or "LEVEL" or "LEVEL_ROLLEN", $"{lage.Runde.Text} {hp} HP {gold} Gold: {rat.Zug}");
+                    Assert.Equal(0, rat.Zug == "LEVEL" ? 0 : rat.Boden);
+                    faelle++;
+                }
+        Assert.True(faelle >= 300, $"{faelle} Fälle");
+        var ruhig = Partien().SelectMany(p => p).Where(l => l.Runde.Stage >= 4).Select(l => new EngineVerlauf(Kern, nurStark: true).Neu(l with { Hp = 60, Gold = 24 }).Zug).ToList();
+        Assert.Contains("SPAREN", ruhig);
+    }
+
+    [Fact]
     public void WholeGamesStayOnSAndATierWithoutMoreSwitches()
     {
         int vorher = 0, nachher = 0, schritte = 0;

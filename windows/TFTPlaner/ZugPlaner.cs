@@ -368,7 +368,7 @@ public static class ZugPlaner
             : q.Comp.Items.Select(k => k.Unit.Bild).Concat(t.Ende.OrderByDescending(t.Kosten).ThenBy(b => b, StringComparer.Ordinal)).FirstOrDefault(b => Offen(b) && Engine.Chance(feld, t.Kosten(b)) >= Rollchance) ?? (fehlt ? r.Ziel.Unit : null);
         var bis = ziel is null ? null : t.Info(ziel);
         int sterne = bis is null ? 0 : ziel == r.Ziel.Unit ? BrettPlaner.Sterne(r.Ziel.Will) : 2;
-        return (r.Zug == "ROLLEN" && ziel is null && r.Ziel.Unit.Length > 0 ? "SPAREN" : r.Zug) switch
+        return (r.Zug == "ROLLEN" && ziel is null && r.Ziel.Unit.Length > 0 && !Engine.Notfall(q.Lage.Runde.Stage, q.Lage.Hp) ? "SPAREN" : r.Zug) switch
         {
             "LEVEL" => new ZugGold(GoldArt.Level, r.Noch, r.Ziellevel),
             "LEVEL_ROLLEN" => new ZugGold(GoldArt.LevelRollen, r.Boden, r.Ziellevel, bis, sterne),

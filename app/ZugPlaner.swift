@@ -490,7 +490,7 @@ enum ZugPlaner {
         }
         let bis = ziel.map(t.info)
         let sterne = ziel == nil ? 0 : ziel == r.ziel.unit ? BrettPlaner.sterne(r.ziel.will) : 2
-        switch r.zug == .rollen && ziel == nil && !r.ziel.unit.isEmpty ? .sparen : r.zug {
+        switch r.zug == .rollen && ziel == nil && !r.ziel.unit.isEmpty && !Engine.notfall(q.runde.stage, q.hp) ? .sparen : r.zug {
         case .level: return ZugGold(art: .level, zahl: r.noch, level: r.ziellevel)
         case .levelRollen: return ZugGold(art: .levelRollen, zahl: r.boden, level: r.ziellevel, bis: bis, bisSterne: sterne)
         case .rollen: return ZugGold(art: .rollen, zahl: r.boden, bis: bis, bisSterne: sterne)

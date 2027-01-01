@@ -343,6 +343,8 @@ struct Engine {
     static func xprest(_ lv: Int, _ xp: Int) -> Int { (2..<10).contains(lv) ? max(0, xps[lv] - xp) : 99 }
     static func xpgold(_ rest: Int) -> Int { (min(rest, 80) + 3) / 4 * 4 }
 
+    static func notfall(_ stage: Int, _ hp: Int) -> Bool { stage >= 4 && hp <= 20 }
+
     static func untergrenze(_ lv: Int, _ hp: Int, _ rest: Int) -> Int {
         if lv >= 9 || hp <= 20 || rest < 8 { return 0 }
         if lv == 8 || hp <= 35 || rest < 45 { return 5 }
@@ -484,7 +486,11 @@ struct Engine {
         else if leveln { zug = .level }
         else if px >= 0.5 && teil >= 1 { zug = .xpTeil }
         else { zug = .sparen }
-        let langsam = (zug == .sparen || zug == .xpTeil) && x.stil == "reroll" && lv == hk + 4 && stage <= 4 && gold >= 54 && stueck(st, h) < 9 && p[plan]! >= 0.25
+        let notfall = Self.notfall(stage, hp)
+        if notfall && gold >= 2 {
+            if lv < 10 && gold - xg >= (leveln ? 2 : 10) { zug = .levelRollen } else if zug == .sparen || zug == .xpTeil { zug = .rollen }
+        }
+        let langsam = !notfall && (zug == .sparen || zug == .xpTeil) && x.stil == "reroll" && lv == hk + 4 && stage <= 4 && gold >= 54 && stueck(st, h) < 9 && p[plan]! >= 0.25
             && modell.langsamroll["\(hk)"].map { stage >= $0 } ?? false
         if langsam { zug = .rollen }
         let pyke = P.gew.first { modell.goldziel[$0.unit] != nil }?.unit
@@ -522,7 +528,7 @@ struct Engine {
         }
         if serie >= 3 { m("siegesserie", 0.5 + 0.05 * Double(min(serie, 6)), "LEVEL", ["zahl": .zahl(serie)]) }
         if serie <= -3 { m("niederlagenserie", 0.5 + 0.05 * Double(min(-serie, 6)), "SPAREN", ["zahl": .zahl(-serie)]) }
-        if spaet { m("letzte_chance", 0.9, zug == .level ? "LEVEL" : "ROLLEN", ["hp": .zahl(hp)]) }
+        if spaet || notfall { m("letzte_chance", 0.9, zug == .level ? "LEVEL" : "ROLLEN", ["hp": .zahl(hp)]) }
         let fig = st.figuren.flatMap { $0 == 0 ? nil : $0 }
         let summe = Self.summe(st.brett.values)
         let sicher = !st.brett.isEmpty && abs(summe - Double(fig ?? lv)) <= 1.5

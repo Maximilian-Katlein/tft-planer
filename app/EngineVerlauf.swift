@@ -128,7 +128,7 @@ struct EngineVerlauf {
         }
         let u = urteil!, start = beginn!, z = u.zug
         let hoch = st.level > start.level
-        let genug = jetzt.ziel.unit == u.ziel.unit && u.ziel.habe < u.ziel.will && u.ziel.will <= jetzt.ziel.habe
+        let genug = !Engine.notfall(r.stage, st.hp) && jetzt.ziel.unit == u.ziel.unit && u.ziel.habe < u.ziel.will && u.ziel.will <= jetzt.ziel.habe
         if z == .level && hoch
             || z == .xpTeil && (hoch || Self.xpGesamt(st) >= start.xp + 4 * u.teil)
             || genug && (z == .rollen || z == .levelRollen && hoch) {

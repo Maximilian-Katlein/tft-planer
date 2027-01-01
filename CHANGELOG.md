@@ -12,6 +12,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 
 ### Fixed
 We went through every wish from the past weeks and checked it against the code. These gaps in the **Engine** coach are closed:
+- **With 20 health or less you spend your gold.** The Engine almost ignored your health when it chose between saving and rolling. It could tell you to keep 45 gold with 2 health left. From stage 4 on, at 20 health or less, it now levels up or rolls until the gold is gone.
 - **No rolling for a locked champion.** If Vayne or another champion still has to be unlocked, the coach tells you how to unlock them and rolls for a different unit meanwhile. Only when nothing else is left does it still name the locked one.
 - **Units you may still need are not sold.** While your comp is still open, units of the three leading comps stay on the bench. So do units you need for an unlock and units you just bought. They are only marked when the bench is full.
 - **A late augment no longer throws out your comp.** An augment on 3-2 or 4-2 still counts, but less than the first one, and it no longer causes an instant switch. Two augments that contradict each other no longer make the coach jump between comps.

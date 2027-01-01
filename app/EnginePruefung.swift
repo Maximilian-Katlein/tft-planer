@@ -200,6 +200,19 @@ private func pruefeStufen(_ soll: (Bool, String) -> Void, _ engine: Engine) {
     }
     print("Engine Stufen: \(schritte) Schritte, Wechsel \(vorher) ohne und \(nachher) mit S/A-Regel")
     soll(schritte >= 200 && nachher <= vorher, "Engine Stufen: nicht mehr Wechsel (\(nachher) statt \(vorher))")
+    var not = 0, spart = 0
+    for lage in partien.flatMap({ $0 }) where lage.runde.stage >= 4 {
+        for hp in [2, 20] {
+            for gold in [7, 24, 45] {
+                var l = lage, v = EngineVerlauf(engine: engine, nurStark: true)
+                (l.hp, l.gold) = (hp, gold)
+                let r = v.neu(l)
+                not += 1
+                if r.zug == .sparen || r.zug == .xpTeil || (r.zug != .level && r.boden != 0) { spart += 1 }
+            }
+        }
+    }
+    soll(not >= 300 && spart == 0, "Engine: mit höchstens 20 HP wird das Gold ausgegeben (\(spart) von \(not) sparen)")
     guard let schwach = engine.buch.namen.first(where: { engine.buch.plaene[$0]?.comp.stufe == "B" }), let lagen = partien.first, var spaet = lagen.first(where: { $0.runde.stage >= 3 }) else {
         soll(false, "Engine Stufen: Beispiele da")
         return

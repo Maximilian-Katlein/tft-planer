@@ -93,7 +93,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null, bool nur
         var u = _u;
         var z = u.Zug;
         bool hoch = st.Level > _start.Level;
-        bool genug = jetzt.Ziel.Unit == u.Ziel.Unit && u.Ziel.Habe < u.Ziel.Will && u.Ziel.Will <= jetzt.Ziel.Habe;
+        bool genug = !Engine.Notfall(r.Stage, st.Hp) && jetzt.Ziel.Unit == u.Ziel.Unit && u.Ziel.Habe < u.Ziel.Will && u.Ziel.Will <= jetzt.Ziel.Habe;
         if (z == "LEVEL" && hoch || z == "XP_TEIL" && (hoch || XpGesamt(st) >= _start.Xp + 4 * u.Teil) || genug && (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch))
             _fertig = true;
         if (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch)
