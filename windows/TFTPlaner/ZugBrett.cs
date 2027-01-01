@@ -16,7 +16,7 @@ public static class ZugBrett
     public const string Marke = "zugbrett";
     private const double Kartenlinks = 476, Kartenschritt = 201, Kartenoben = 922, Kartenbreite = 206, Kartenhoehe = 155, Goldlinks = 1138, Goldoben = 874, Goldbreite = 150;
 
-    public static void Zeichne(Canvas flaeche, AppState state, Zugplan plan, BoardTrapez trapez, NormRect inhalt, Size size)
+    public static void Zeichne(Canvas flaeche, AppState state, Zugplan plan, BoardTrapez trapez, NormRect inhalt, Size size, bool kampf = false)
     {
         double k = inhalt.H * size.Height / 1080;
         if (k <= 0) return;
@@ -94,7 +94,8 @@ public static class ZugBrett
             Setze(passend, boden.X - w * .49, boden.Y + ring.Height / 2);
         }
 
-        foreach (var s in plan.Stellen)
+        var stellen = kampf ? [] : plan.Stellen;
+        foreach (var s in stellen)
         {
             var ecken = trapez.HexPolygon(s.Row, s.Col, size, 0.92);
             flaeche.Children.Add(new Polygon
@@ -107,14 +108,14 @@ public static class ZugBrett
             Setze(new Ellipse { Width = d, Height = d, Stroke = ZugFarben.Gelb, StrokeThickness = 3 * k, StrokeDashArray = [2.6, 2], Tag = Marke }, mitte.X - d / 2, mitte.Y - d / 2);
         }
 
-        foreach (var s in plan.Stellen.Where(s => s.VonBank is not null))
+        foreach (var s in stellen.Where(s => s.VonBank is not null))
         {
             var start = trapez.Project(Bank.U(s.VonBank!.Value), 1.229, size);
             var mitte = trapez.HexCenter(s.Row, s.Col, size);
             Bogen(start, Vor(start, mitte, Hexbreite(s.Row, s.Col) * 0.42), ZugFarben.Gelb);
         }
 
-        foreach (var s in plan.Stellen)
+        foreach (var s in stellen)
         {
             if (s.VonFeld is not var (row, col)) continue;
             var start = trapez.HexCenter(row, col, size);
@@ -126,7 +127,7 @@ public static class ZugBrett
             Bogen(start, Vor(start, mitte, Hexbreite(s.Row, s.Col) * 0.42), ZugFarben.Gelb);
         }
 
-        if (plan.Bau is { Row: int reihe, Col: int spalte } bau)
+        if (!kampf && plan.Bau is { Row: int reihe, Col: int spalte } bau)
         {
             var mitte = trapez.HexCenter(reihe, spalte, size);
             double g = 60 * k, seite = mitte.X > size.Width / 2 ? 1 : -1;
@@ -139,7 +140,7 @@ public static class ZugBrett
             }, start.X - g / 2, start.Y - g / 2);
         }
 
-        foreach (var s in plan.Stellen)
+        foreach (var s in stellen)
         {
             var ecken = trapez.HexPolygon(s.Row, s.Col, size, 0.92);
             var mitte = trapez.HexCenter(s.Row, s.Col, size);

@@ -20,6 +20,13 @@ public sealed record RivalenWarnung(RivalenRat Rat, int Gegner, IReadOnlyList<Ge
         ? Lang.T($"{Gegner} Gegner auf deiner Reroll-Comp", $"{Gegner} rivals on your reroll comp", lang)
         : Lang.T("Ein Gegner spielt deine Reroll-Comp", "A rival is on your reroll comp", lang);
 
+    public string Kurz(AppLanguage lang) => Titel(lang) + Rat switch
+    {
+        RivalenRat.Rollen => Lang.T(": jetzt rollen", ": roll now", lang),
+        RivalenRat.Wechseln => Lang.T(": wechseln", ": switch", lang),
+        _ => Lang.T(": Kopien halten", ": hold your copies", lang)
+    };
+
     public string Text(IReadOnlyList<Comp> comps, DataStore store, AppLanguage lang)
     {
         var gesehen = Lang.T($"Gesehen auf {Runde.Text}: {Liste(store)}.", $"Seen on {Runde.Text}: {Liste(store)}.", lang);

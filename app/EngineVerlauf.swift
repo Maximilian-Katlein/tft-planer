@@ -34,6 +34,7 @@ struct EngineVerlauf {
     }
 
     let engine: Engine
+    private let nurStark: Bool
     private var comp: String?
     private var runde: Runde?
     private var beginn: Beginn?
@@ -48,14 +49,15 @@ struct EngineVerlauf {
     private var hp = 0
     private var brett = false
 
-    init(engine: Engine, start: String? = nil) {
+    init(engine: Engine, start: String? = nil, nurStark: Bool = false) {
         self.engine = engine
+        self.nurStark = nurStark
         comp = start
         erbe = start != nil
     }
 
     mutating func vergiss() {
-        self = EngineVerlauf(engine: engine)
+        self = EngineVerlauf(engine: engine, nurStark: nurStark)
     }
 
     private static func xpGesamt(_ st: EngineLage) -> Int {
@@ -69,7 +71,8 @@ struct EngineVerlauf {
             vergiss()
             neueRunde = true
         }
-        let ko = letzte.flatMap { r.stage >= 3 && st.brett.isEmpty ? $0 : nil } ?? engine.kompass(st, bonus: bonus)
+        let nur = nurStark ? engine.auswahl(dazu: [comp, fest]) : nil
+        let ko = letzte.flatMap { l in r.stage >= 3 && st.brett.isEmpty && (fest == nil || l.contains { $0.name == fest }) ? l : nil } ?? engine.kompass(st, bonus: bonus, nur: nur)
         letzte = ko
         let p = Dictionary(ko.map { ($0.name, $0.wert) }) { a, _ in a }
         let top = ko[0].name, alt = comp, erst = erbe && !st.brett.isEmpty
@@ -81,7 +84,7 @@ struct EngineVerlauf {
             aktuell = c
             if top != c, gewechselt != r {
                 let frueh = r.stage == 2, schwelle = frueh ? engine.modell.offen : engine.modell.wechsel
-                let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = (bonus[c] ?? 0) <= -1
+                let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = frueh && (bonus[c] ?? 0) <= -1 && (bonus[top] ?? 0) > -1
                 let gewuenscht = wunsch.map { $0.comp == top && $0.runde != r } ?? false
                 if vor >= 0.3 || gesperrt || (vor >= schwelle && (erst || frueh || gewuenscht)) {
                     aktuell = top
@@ -105,7 +108,7 @@ struct EngineVerlauf {
             if r.stage >= 3, !erst { verlassen.insert(alt) }
         }
         if erst { erbe = false }
-        let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true)
+        let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true, nur: nur)
         if neueRunde || dreht || urteil == nil || st.gold >= beginn!.gold {
             runde = r
             beginn = Beginn(gold: st.gold, level: st.level, xp: Self.xpGesamt(st), xpStand: st.xp ?? 0)
@@ -119,13 +122,13 @@ struct EngineVerlauf {
             damals.gold = beginn!.gold
             damals.level = beginn!.level
             damals.xp = beginn!.xpStand
-            urteil = engine.urteil(damals, comp: aktuell, bonus: bonus, fest: true)
+            urteil = engine.urteil(damals, comp: aktuell, bonus: bonus, fest: true, nur: nur)
             hp = st.hp
             brett = !st.brett.isEmpty
         }
         let u = urteil!, start = beginn!, z = u.zug
         let hoch = st.level > start.level
-        let genug = jetzt.ziel.unit == u.ziel.unit && u.ziel.habe < u.ziel.will && u.ziel.will <= jetzt.ziel.habe
+        let genug = !Engine.notfall(r.stage, st.hp) && jetzt.ziel.unit == u.ziel.unit && u.ziel.habe < u.ziel.will && u.ziel.will <= jetzt.ziel.habe
         if z == .level && hoch
             || z == .xpTeil && (hoch || Self.xpGesamt(st) >= start.xp + 4 * u.teil)
             || genug && (z == .rollen || z == .levelRollen && hoch) {

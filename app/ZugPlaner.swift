@@ -17,6 +17,8 @@ struct ZugFrage: Hashable {
     var hinweis: String? = nil
     var hp = 100
     var mitItemRat = true
+    var schutz: Set<String> = []
+    var gesperrt: Set<String> = []
     var mit: MitZug? = nil
 }
 
@@ -33,7 +35,7 @@ func stabil<T>(_ l: [T], _ davor: (T, T) -> Bool) -> [T] {
 }
 
 enum ZugPlaner {
-    static let tauschfaktor = 2.2, fehlstellung = 2.5, baureif = -0.26, senkungswert = 0.6, fremditem = 0.7, zinskarte = 0.4, carryteil = 1 / 3.0, tankteil = 0.2, reserve = 0.25
+    static let tauschfaktor = 2.2, fehlstellung = 2.5, baureif = -0.26, senkungswert = 0.6, senkungspflicht = 1.5, fremditem = 0.7, zinskarte = 0.4, carryteil = 1 / 3.0, tankteil = 0.2, reserve = 0.25
     static let umzuege = 3, teilefuelle = 4, notlage = 40, spaetspiel = 5, bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50, drittsternlos = 4, rollchance = 10
     private static let wKosten = 0.5, wZweiStern = 2.28, wKostenZweiStern = -0.88, wZiel = 0.46, wEnde = 0.95, wCarry = 0.34, wTraits = 1.23, wTiefe = 0.89, wTank = 0.68, wSchaden = 1.13
 
@@ -357,7 +359,7 @@ enum ZugPlaner {
             if da >= 3 { return .immer }
             if da >= 2 && b.sterne <= 1 { return !plan.contains(u) || t.kosten(u) >= drittsternlos ? .immer : q.rat.ziel.unit == u ? .nie : .notfalls }
             if plan.contains(u) || da > 0 || b.platz == ersatz?.platz { return .nie }
-            return zahl[u]! % 3 == 2 && zahl[u]! < 9 ? .notfalls : .immer
+            return zahl[u]! % 3 == 2 && zahl[u]! < 9 || q.schutz.contains(u) ? .notfalls : .immer
         }
         func weg(_ b: BankFigur) -> ZugVerkauf { ZugVerkauf(unit: t.info(b.unit!), platz: b.platz, gold: preis(t.kosten(b.unit!), b.sterne)) }
         func bis(_ wahl: [BankFigur], _ ziel: Int) -> [ZugVerkauf]? {
@@ -375,7 +377,7 @@ enum ZugPlaner {
         let notfalls = sortiert(bank.filter { urteil($0) == .notfalls })
         let danach = gold + aus.reduce(0) { $0 + $1.gold }
         let fehlt = danach >= 0 && danach < 50 ? 10 - danach % 10 : 0
-        let einzel = notfalls.filter { $0.sterne <= 1 }
+        let einzel = notfalls.filter { $0.sterne <= 1 && !q.schutz.contains($0.unit!) }
         if fehlt > 0 && fehlt <= paarluecke && !einzel.isEmpty, let mitPaar = bis(einzel, fehlt) { return aus + mitPaar }
         let besetzt = q.stand.map { s in s.bank.count - aus.count - stellen.filter { $0.vonBank != nil }.count + kaeufe.filter { $0.sterne == 1 && !$0.aufsFeld }.count } ?? 0
         return aus + notfalls.prefix(max(0, besetzt - bankVoll + 1)).map(weg)
@@ -449,7 +451,7 @@ enum ZugPlaner {
             x += satz.contains { $0.contains(item) } ? g.satz : 0
             x += satz.isEmpty ? 0 : g.satzunit
             x += t.ende.contains(u) ? g.ende : 0
-            x += !senkt && senkung.contains(item) ? senkungswert : 0
+            x += !senkt && senkung.contains(item) ? (q.runde.stage >= 4 ? senkungspflicht : senkungswert) : 0
             x -= ItemSperre.erlaubt(u, item, q.comp) ? 0 : fremditem
             return x
         }
@@ -482,12 +484,13 @@ enum ZugPlaner {
         var ziel: String?
         if !r.ziel.unit.isEmpty {
             let ende = stabil(t.ende.sorted()) { t.kosten($0) > t.kosten($1) }
-            ziel = r.ziel.habe < r.ziel.will && t.echt(r.ziel.unit) ? r.ziel.unit
-                : (q.comp.items.map(\.unit.bild) + ende).first { t.echt($0) && (q.stueck[$0] ?? 0) < 3 && Engine.chance(feld, t.kosten($0)) >= rollchance }
+            let fehlt = r.ziel.habe < r.ziel.will && t.echt(r.ziel.unit)
+            ziel = fehlt && !q.gesperrt.contains(r.ziel.unit) ? r.ziel.unit
+                : (q.comp.items.map(\.unit.bild) + ende).first { t.echt($0) && !q.gesperrt.contains($0) && (q.stueck[$0] ?? 0) < 3 && Engine.chance(feld, t.kosten($0)) >= rollchance } ?? (fehlt ? r.ziel.unit : nil)
         }
         let bis = ziel.map(t.info)
         let sterne = ziel == nil ? 0 : ziel == r.ziel.unit ? BrettPlaner.sterne(r.ziel.will) : 2
-        switch r.zug == .rollen && ziel == nil && !r.ziel.unit.isEmpty ? .sparen : r.zug {
+        switch r.zug == .rollen && ziel == nil && !r.ziel.unit.isEmpty && !Engine.notfall(q.runde.stage, q.hp) ? .sparen : r.zug {
         case .level: return ZugGold(art: .level, zahl: r.noch, level: r.ziellevel)
         case .levelRollen: return ZugGold(art: .levelRollen, zahl: r.boden, level: r.ziellevel, bis: bis, bisSterne: sterne)
         case .rollen: return ZugGold(art: .rollen, zahl: r.boden, bis: bis, bisSterne: sterne)

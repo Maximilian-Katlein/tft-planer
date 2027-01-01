@@ -144,6 +144,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var updateGesucht: Date?
     @Published var festeComps: [String] { didSet { d.set(festeComps, forKey: "festeComps") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
+    @Published var teilenWahl: Bool? { didSet { d.set(teilenWahl, forKey: "teilen") } }
+    @Published var teilenAb: Date? { didSet { d.set(teilenAb, forKey: "teilenAb") } }
+    @Published var installation: String? { didSet { d.set(installation, forKey: "installation") } }
+    @Published var teilenMeldung: String?
+    @Published var loeschtDaten = false
+    var sendung: Task<Sendung, Never>?
+    lazy var versand = DatenVersand(ordner: partien.ordner, adresse: Daten.nurMitgeliefert ? "" : Spieldaten.adresse)
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart(); zeigeEngineRat(); engineAnstossen() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
@@ -313,6 +320,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         gegnerMerken = d.object(forKey: "gegnerMerken") as? Bool ?? true
         chancenAn = d.object(forKey: "chancen") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
+        teilenWahl = d.object(forKey: "teilen") as? Bool
+        teilenAb = d.object(forKey: "teilenAb") as? Date
+        installation = d.string(forKey: "installation")
         festeComps = d.stringArray(forKey: "festeComps") ?? Akademie.standard
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
@@ -507,7 +517,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             vorher = gelesen?.0
             guard let tafel = gelesen?.0, let bild = gelesen?.1 else { continue }
             letzteTafel = tafel
+            let gedacht = bestand.stand
             guard let ort = bestand.bestaetige(bild, tafel, plaetze, r, gekauft: einkauf.gekauft) else { return }
+            let war = if let sitz = ort.bank { gedacht?.bank.first { $0.platz == sitz }?.unit } else { gedacht?.brett.first { $0.row == ort.row && $0.col == ort.col }?.unit }
+            rekorder.korrektur(r, war: war, ist: tafel.unit, sterne: tafel.sterne, bank: ort.bank != nil)
             _ = merkeBestand(bestand.zugesagt(bild, r, gekauft: einkauf.gekauft), r)
             await zeigeGelesen(GeleseneFigur(name: Daten.unitOderStart(tafel.unit)?.name ?? tafel.unit, sterne: tafel.sterne, row: ort.row, col: ort.col, bank: ort.bank, nummer: nummer))
             return
@@ -592,6 +605,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             return bestand.zugesagt(bild, r, gekauft: einkauf.gekauft)
         }
         stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
+        stellung.beiGegner = { [weak self] gegner, r in self?.rekorder.gegner(r, gegner) }
         stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
         stellung.aufnahme = { [weak self] in
             guard let self, fensterRahmen != nil, let bild = try? await spielBild(maxBreite: 1920) else { return nil }
@@ -1719,10 +1733,25 @@ extension Zustand {
 
     private func zugfrage() -> ZugFrage? {
         guard mitEngine, liveAktiv, !vonHand, let rat = engineStand.rechnung, let lage = engineStand.lage, let runde, lage.runde == runde else { return nil }
-        let itemStand = itemRat
+        let itemStand = itemRat, zu = freischaltungen
         return ZugFrage(rat: rat, level: lage.level, gold: lage.gold, runde: runde, shop: lage.shop, stueck: lage.stueck, comp: comp.fuer(sprache), compIndex: compIndex,
-                        phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: itemLage?.lager ?? [], naechstes: itemStand?.naechstes,
-                        hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, mit: aktuellerMitZug)
+                        phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: itemLage?.lager ?? [], naechstes: itemStand?.schritte.first,
+                        hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, schutz: verkaufsschutz(rat, runde, zu), gesperrt: Set(zu.map(\.unit.bild)), mit: aktuellerMitZug)
+    }
+
+    private func verkaufsschutz(_ rat: VerlaufRat, _ r: Runde, _ zu: [FreischaltTipp]) -> Set<String> {
+        var schutz = Freischalt.schutz(zu).union(gekauftRunde)
+        if rat.offen, r.stage <= 3 {
+            for k in rat.kompass {
+                if let c = Daten.plan.comps.first(where: { $0.quelle == k.comp }), !c.phasen.isEmpty { schutz.formUnion(c.phasen[c.index(fuer: r)].board.map(\.bild)) }
+            }
+        }
+        return schutz
+    }
+
+    private func notiereZug() {
+        guard mitEngine, let runde, let plan = zugplan, plan.warten == nil, plan.runde == runde, let rat = engineStand.rechnung, let lage = engineStand.lage else { return }
+        rekorder.zug(runde, plan, anteil: rat.anteil, lage, lager: itemLage?.lager ?? [], augments: augments.genommen.map(\.info.key))
     }
 
     private var aktuellerMitZug: MitZug? {
@@ -1766,6 +1795,8 @@ extension Zustand {
                     weiter = true
                     if nr == mitNr, let zug = Mitspieler.lies(antwort, frage.runde, frage.lager) {
                         mitZug = zug
+                        rekorder.mitspieler(frage.runde, zug)
+                        notiereZug()
                         status = L("KI hat den nächsten Zug geplant", "AI planned the next move", sprache)
                         objectWillChange.send()
                         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -1808,13 +1839,22 @@ extension Zustand {
     }
 
     private var zughinweis: String? {
-        if rat?.pivot.empfohlen == true { return L("Neuer Plan: \(comp.fuer(sprache).name)", "New plan: \(comp.fuer(sprache).name)", sprache) }
-        if let rivalen = rivalenWarnung, rivalen.rat == .wechseln { return rivalen.titel(sprache) }
-        return freischaltungen.first.map { L("\($0.unit.name) freischalten: \($0.text(sprache))", "Unlock \($0.unit.name): \($0.text(sprache))", sprache) }
+        var aus: [String] = []
+        let rivalen = rivalenWarnung
+        if rat?.pivot.empfohlen == true { aus.append(L("Neuer Plan: \(comp.fuer(sprache).name)", "New plan: \(comp.fuer(sprache).name)", sprache)) }
+        else if let rivalen, rivalen.rat == .wechseln { aus.append(rivalen.kurz(sprache)) }
+        if let tipp = freischaltungen.first { aus.append(L("\(tipp.unit.name) freischalten: \(tipp.text(sprache))", "Unlock \(tipp.unit.name): \(tipp.text(sprache))", sprache)) }
+        if let rivalen, rivalen.rat != .wechseln { aus.append(rivalen.kurz(sprache)) }
+        if let runde, let augment = augments.genommen.last, !augment.sicher, Runde.lesen(augment.runde)?.stage == runde.stage {
+            aus.append(L("Augment \(augment.info.name)? ⌃⌥A zum Ändern", "Augment \(augment.info.name)? ⌃⌥A to change", sprache))
+        }
+        if let werkzeug = werkzeuge.first { aus.append(werkzeug.text) }
+        return aus.isEmpty ? nil : aus.prefix(2).joined(separator: "\n")
     }
 
     private func merkeBestand(_ bild: GegnerBild, _ r: Runde) -> Bool {
         guard mitEngine, bestand.merke(bild, r, level: ocrStand?.level, gekauft: einkauf.gekauft) else { return mitEngine && bestand.unsicher }
+        if let eigen = eigenerStand { rekorder.bestand(r, eigen) }
         objectWillChange.send()
         engineAnstossen()
         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -1901,6 +1941,7 @@ extension Zustand {
         }
         if ziel != nil && d.string(forKey: "engineComp") != e.rat.comp { merkeIndex() }
         zeigeEngineRat()
+        notiereZug()
         frageMitspieler()
         objectWillChange.send()
         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -2587,6 +2628,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         tastenRegistrieren()
         Task { await Zustand.shared.bewacheAnalysen() }
         Task { await Zustand.shared.bewacheUpdates() }
+        Task { await Zustand.shared.bewacheVersand() }
         Task {
             let namen = (Daten.alleUnits + Daten.alteUnits).map(\.name)
             Zustand.shared.gegnerLeser = await Task.detached(priority: .utility) { GegnerSeher(unitnamen: namen) }.value
@@ -2623,6 +2665,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--fenster-pruefen") { fensterTest(a[i + 1]) }
+        if let i = a.firstIndex(of: "--daten-pruefen") { datenPruefen(i + 1 < a.count ? a[i + 1] : nil) }
         if let i = a.firstIndex(of: "--stellung-pruefen"), i + 1 < a.count { stellungPruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-film"), i + 1 < a.count { stellungFilm(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }

@@ -11,16 +11,19 @@ struct Hauptfenster: View {
     var body: some View {
         HStack(spacing: 0) {
             Seitenleiste(z: z, update: z.update)
-            Group {
-                switch z.seite {
-                case .comps: CompsSeite(z: z, runde: $runde)
-                case .partien: PartienSeite(z: z, speicher: z.partien, analysen: z.analysen, rekorder: z.rekorder, filter: $filter)
-                case .analyse: AnalyseSeite(z: z, analysen: z.analysen, film: z.film)
-                case .chancen: ChancenSeite(z: z, speicher: z.partien)
-                case .einstellungen: EinstellungenSeite(z: z, update: z.update)
+            VStack(spacing: 0) {
+                Group {
+                    switch z.seite {
+                    case .comps: CompsSeite(z: z, runde: $runde)
+                    case .partien: PartienSeite(z: z, speicher: z.partien, analysen: z.analysen, rekorder: z.rekorder, filter: $filter)
+                    case .analyse: AnalyseSeite(z: z, analysen: z.analysen, film: z.film)
+                    case .chancen: ChancenSeite(z: z, speicher: z.partien)
+                    case .einstellungen: EinstellungenSeite(z: z, update: z.update)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if z.teilenFragen { TeilenFrage(z: z) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(minWidth: Self.mindest.width, maxWidth: .infinity, minHeight: Self.mindest.height, maxHeight: .infinity)
         .font(ZugStil.normal(15, .medium))
@@ -411,6 +414,33 @@ struct Brettbild: View {
     }
 }
 
+struct TeilenFrage: View {
+    @ObservedObject var z: Zustand
+
+    var body: some View {
+        let s = z.sprache
+        HStack(spacing: 28) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(TeilenTexte.frage(s)).font(ZugStil.normal(17)).fixedSize(horizontal: false, vertical: true)
+                Text(TeilenTexte.erklaerung(s)).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                Button { NSWorkspace.shared.open(TeilenTexte.seite) } label: {
+                    Text(TeilenTexte.mehr(s)).underline().foregroundStyle(ZugFarben.violett).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
+                .marke("teilen.mehr")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Button(TeilenTexte.nein(s)) { z.teilen = false }.buttonStyle(FensterKnopf()).marke("teilen.nein")
+                Button(TeilenTexte.ja(s)) { z.teilen = true }.buttonStyle(FensterKnopf()).marke("teilen.ja")
+            }
+        }
+        .padding(.horizontal, 34).padding(.vertical, 18)
+        .background(FensterFarben.hell)
+    }
+}
+
 struct EinstellungenSeite: View {
     @ObservedObject var z: Zustand
     @ObservedObject var update: Updater
@@ -424,6 +454,7 @@ struct EinstellungenSeite: View {
                 coach(s).padding(.bottom, 28)
                 overlay(s).padding(.bottom, 28)
                 tasten(s).padding(.bottom, 24)
+                if z.teilenMoeglich { teilen(s).padding(.bottom, 24) }
                 app(s)
             }
             .frame(maxWidth: 860, alignment: .leading)
@@ -533,6 +564,28 @@ struct EinstellungenSeite: View {
                     }
                 }
             }
+        }
+    }
+
+    private func teilen(_ s: Sprache) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            abschnitt(TeilenTexte.titel(s))
+            schalter(TeilenTexte.schalter(s), Binding(get: { z.teilen }, set: { z.teilen = $0 }), "teilen")
+            Text(TeilenTexte.erklaerung(s)).font(ZugStil.normal(13.5, .medium)).foregroundStyle(FensterFarben.leise)
+                .fixedSize(horizontal: false, vertical: true).padding(.leading, 28).padding(.top, 4)
+            if let meldung = z.teilenMeldung {
+                Text(meldung).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            }
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                Button(TeilenTexte.zeigen(s)) { if let o = z.zeigeSpieldaten() { NSWorkspace.shared.open(o) } }
+                    .buttonStyle(FensterKnopf())
+                    .marke("teilen.zeigen")
+                Button(TeilenTexte.loeschen(s)) { Task { await z.loescheGesendetes() } }
+                    .buttonStyle(FensterKnopf())
+                    .disabled(z.installation == nil || z.loeschtDaten)
+                    .marke("teilen.loeschen")
+            }
+            .padding(.top, 14)
         }
     }
 

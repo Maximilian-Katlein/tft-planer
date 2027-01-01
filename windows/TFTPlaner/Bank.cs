@@ -314,6 +314,6 @@ public static class Bank
             else if (k is null || bekannt(b.Unit) != k || b.Sicher < (gekauft.Contains(k) ? 40 : 75)) return false;
             if (stand.BalkenSichtbar && v.Platz <= stand.Balken.Length && !stand.Balken[v.Platz - 1]) return false;
             return gesehen.Add(v.Platz);
-        }).Take(3).Select(v => bekannt(v.Unit) is null || bank[v.Platz - 1]!.Fremd ? v with { Unit = "" } : v).ToList();
+        }).Select(v => bekannt(v.Unit) is null || bank[v.Platz - 1]!.Fremd ? v with { Unit = "" } : v).ToList();
     }
 }

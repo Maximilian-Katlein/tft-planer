@@ -180,10 +180,15 @@ enum AugmentPlaner {
         return z
     }
 
+    private static func starke(_ wahl: [Int], _ comps: [Comp]) -> [Int] {
+        let stark = wahl.filter { i in comps[i].quelle.flatMap { StrategieBasis.basis.comps[$0] }.map { ["S", "A"].contains($0.stufe) } ?? true }
+        return stark.isEmpty ? wahl : stark
+    }
+
     static func ziel(_ a: AugmentInfo, _ comps: [Comp], _ passung: [StartPassung], aktuell: Int) -> Int? {
         let b = StrategieBasis.basis
         let genannt = comps.indices.filter { i in comps[i].quelle.map(a.comps.contains) == true && a.meiden != b.stil(comps[i]) }
-        let wahl = genannt.isEmpty ? comps.indices.filter { a.richtung != nil && b.stil(comps[$0]) == a.richtung } : genannt
+        let wahl = starke(genannt.isEmpty ? comps.indices.filter { a.richtung != nil && b.stil(comps[$0]) == a.richtung } : genannt, comps)
         if passung.isEmpty, wahl.contains(aktuell) { return aktuell }
         func punkte(_ i: Int) -> Double { passung.first { $0.comp == i }?.punkte ?? 0 }
         return wahl.max { x, y in (punkte(x), x == aktuell ? 1 : 0, -x) < (punkte(y), y == aktuell ? 1 : 0, -y) }
@@ -216,7 +221,7 @@ enum AugmentPlaner {
         let standard = min(comps[aktuell].pivotZu, comps.count - 1), zu = gesperrt(genommen, comps, aktuell: aktuell)
         guard zu.contains(standard) else { return standard }
         func punkte(_ i: Int) -> Double { genommen.reduce(0) { $0 + zug($1.info, comps[i]) } }
-        return comps.indices.filter { $0 != aktuell && !zu.contains($0) }.max { (punkte($0), -$0) < (punkte($1), -$1) } ?? standard
+        return starke(comps.indices.filter { $0 != aktuell && !zu.contains($0) }, comps).max { (punkte($0), -$0) < (punkte($1), -$1) } ?? standard
     }
 
     static func ohneWiderspruch(_ rat: LiveRat, _ genommen: [GewaehltesAugment], _ comps: [Comp], aktuell: Int, runde: Runde?, _ s: Sprache) -> LiveRat {

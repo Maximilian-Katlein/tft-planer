@@ -72,7 +72,7 @@ public sealed class Updater
     }
 
     private static string StandardAblage => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TFT-Planer", "update");
-    private static Version DieseVersion => typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0);
+    public static Version DieseVersion => typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0);
     private static Version Glatt(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
     public static string NotizDatei(string ablage) => Path.TrimEndingDirectorySeparator(ablage) + "-fehler.json";
     public static Updater FuerDieseApp() => new(DieseVersion, AppContext.BaseDirectory, StandardAblage);

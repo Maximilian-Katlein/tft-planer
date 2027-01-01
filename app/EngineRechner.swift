@@ -24,7 +24,7 @@ private actor EngineKern {
     func rechne(_ a: EngineAnfrage, partie neu: Int) -> VerlaufRat {
         if neu != partie { verlauf = nil }
         partie = neu
-        var v = verlauf ?? EngineVerlauf(engine: engine, start: a.lage.runde.stage >= 3 ? a.start : nil)
+        var v = verlauf ?? EngineVerlauf(engine: engine, start: a.lage.runde.stage >= 3 ? a.start : nil, nurStark: true)
         let rat = v.neu(a.lage, bonus: a.bonus, fest: a.fest)
         verlauf = v
         return rat

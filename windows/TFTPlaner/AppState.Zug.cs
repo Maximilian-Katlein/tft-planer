@@ -5,7 +5,7 @@ public sealed record GeleseneFigur(string Name, int Sterne, int Row, int Col, in
 public sealed partial class AppState
 {
     private Bestand _bestand = new();
-    private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string? Hinweis, MitZug? Mit, Zugplan Plan)? _zugMerker;
+    private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string Zusatz, MitZug? Mit, Zugplan Plan)? _zugMerker;
 
     public EigenerStand? EigenerStand => MitEngine ? _bestand.Gueltig(Runde) : null;
 
@@ -14,15 +14,21 @@ public sealed partial class AppState
         get
         {
             if (Zugfrage() is not { } f) return null;
-            if (_zugMerker is { } m && ReferenceEquals(m.Rat, f.Rat) && ReferenceEquals(m.Stand, f.Stand) && ReferenceEquals(m.Items, f.Items) && ReferenceEquals(m.Mit, f.Mit) && (m.Comp, m.Phase, m.Sprache, m.Hinweis) == (CompIndex, PhaseIndex, Language, f.Hinweis)) return m.Plan;
+            var zusatz = string.Join('|', [f.Hinweis, .. (f.Schutz ?? new HashSet<string>()).Order(StringComparer.Ordinal), "", .. (f.Gesperrt ?? new HashSet<string>()).Order(StringComparer.Ordinal)]);
+            if (_zugMerker is { } m && ReferenceEquals(m.Rat, f.Rat) && ReferenceEquals(m.Stand, f.Stand) && ReferenceEquals(m.Items, f.Items) && ReferenceEquals(m.Mit, f.Mit) && (m.Comp, m.Phase, m.Sprache, m.Zusatz) == (CompIndex, PhaseIndex, Language, zusatz)) return m.Plan;
             var plan = ZugPlaner.Baue(f, Store);
-            _zugMerker = (f.Rat, f.Stand, f.Items, CompIndex, PhaseIndex, Language, f.Hinweis, f.Mit, plan);
+            _zugMerker = (f.Rat, f.Stand, f.Items, CompIndex, PhaseIndex, Language, zusatz, f.Mit, plan);
             return plan;
         }
     }
 
-    private ZugFrage? Zugfrage() => !MitEngine || !LiveAktiv || VonHand || _engineStand.Rechnung is not { } rat || _engineStand.Lage is not { } lage || Runde is not { } runde || lage.Runde != runde ? null
-        : new ZugFrage(rat, lage, Comp.For(Language), CompIndex, PhaseIndex, EigenerStand, BrettKenntnis?.Sicher ?? [], ItemLage, ItemRat, Zughinweis(rat), MitZug);
+    private ZugFrage? Zugfrage()
+    {
+        if (!MitEngine || !LiveAktiv || VonHand || _engineStand.Rechnung is not { } rat || _engineStand.Lage is not { } lage || Runde is not { } runde || lage.Runde != runde) return null;
+        var zu = Freischaltungen;
+        return new ZugFrage(rat, lage, Comp.For(Language), CompIndex, PhaseIndex, EigenerStand, BrettKenntnis?.Sicher ?? [], ItemLage, ItemRat, Zughinweis(rat), MitZug,
+            Verkaufsschutz(rat, runde, zu), zu.Select(t => t.Unit.Bild).ToHashSet());
+    }
 
     public bool Zugmarken
     {
@@ -64,13 +70,42 @@ public sealed partial class AppState
 
     private string? Zughinweis(VerlaufRat rat)
     {
-        if (Rat?.Pivot.Empfohlen == true) return Lang.T($"Neuer Plan: {Comp.For(Language).Name}", $"New plan: {Comp.For(Language).Name}", Language);
-        if (RivalenWarnung is { Rat: RivalenRat.Wechseln } rivalen) return rivalen.Titel(Language);
-        return Freischaltungen.FirstOrDefault() is { } tipp
-            ? Lang.T($"{tipp.Unit.Name} freischalten: {tipp.Text(Language, Store)}", $"Unlock {tipp.Unit.Name}: {tipp.Text(Language, Store)}", Language) : null;
+        var aus = new List<string>();
+        if (Rat?.Pivot.Empfohlen == true) aus.Add(Lang.T($"Neuer Plan: {Comp.For(Language).Name}", $"New plan: {Comp.For(Language).Name}", Language));
+        else if (RivalenWarnung is { Rat: RivalenRat.Wechseln } wechsel) aus.Add(wechsel.Kurz(Language));
+        if (Freischaltungen.FirstOrDefault() is { } tipp)
+            aus.Add(Lang.T($"{tipp.Unit.Name} freischalten: {tipp.Text(Language, Store)}", $"Unlock {tipp.Unit.Name}: {tipp.Text(Language, Store)}", Language));
+        if (RivalenWarnung is { Rat: not RivalenRat.Wechseln } rivalen) aus.Add(rivalen.Kurz(Language));
+        if (Runde is { } jetzt && Augments.LastOrDefault() is { Sicher: false } augment && Runde.Parse(augment.Runde) is { } bei && bei.Stage == jetzt.Stage)
+            aus.Add(Lang.T($"Augment {augment.Info.Name}? Alt+A zum Ändern", $"Augment {augment.Info.Name}? Alt+A to change", Language));
+        if (Werkzeuge.FirstOrDefault() is { } werkzeug) aus.Add(werkzeug.Text);
+        return aus.Count == 0 ? null : string.Join("\n", aus.Take(Hinweise));
     }
 
+    private const int Hinweise = 2;
     private volatile bool _inPlanung;
+    private Runde? _kampfRunde;
+
+    public bool ImKampf { get; private set; }
+
+    private void SetzeKampf(bool kampf, Runde runde)
+    {
+        if (kampf) _kampfRunde = runde;
+        if (ImKampf == kampf) return;
+        ImKampf = kampf;
+        if (_boardOverlay is not null && Laeuft) UpdateBoardVisibility();
+    }
+
+    private HashSet<string> Verkaufsschutz(VerlaufRat rat, Runde runde, IReadOnlyList<FreischaltTipp> zu)
+    {
+        var schutz = Freischalt.Schutz(zu);
+        foreach (var (unit, n) in _einkauf.Kopien) if (n > _kopienRundenStart.GetValueOrDefault(unit)) schutz.Add(unit);
+        if (rat.Offen && runde.Stage <= 3)
+            foreach (var k in rat.Kompass)
+                if (Store.Plan.Comps.Find(c => c.Quelle == k.Comp) is { Phasen.Count: > 0 } c) schutz.UnionWith(c.Phasen[c.IndexForRound(runde)].Board.Select(u => u.Bild));
+        return schutz;
+    }
+
     private int _klicknummer;
     private TafelFigur? _letzteTafel;
     private static readonly TimeSpan Anzeigedauer = TimeSpan.FromSeconds(2.5);
@@ -138,7 +173,9 @@ public sealed partial class AppState
             vorher = gelesen.Tafel;
             if (gelesen is not { Tafel: { } tafel, Bild: { } bild }) continue;
             _letzteTafel = tafel;
+            var gedacht = _bestand.Stand;
             if (_bestand.Bestaetige(bild, tafel, plaetze, runde, _einkauf.Gekauft) is not { } ort) return;
+            Rekorder.Korrektur(runde, ort.Bank is { } sitz ? gedacht?.Bank.FirstOrDefault(b => b.Platz == sitz)?.Unit : gedacht?.Brett.FirstOrDefault(f => f.Row == ort.Row && f.Col == ort.Col)?.Unit, ort.Unit, ort.Sterne, ort.Bank is not null);
             MerkeBestand(_bestand.Zugesagt(bild, runde, _einkauf.Gekauft), runde);
             await ZeigeGelesenAsync(new GeleseneFigur(Store.UnitOderStart(ort.Unit)?.Name ?? ort.Unit, ort.Sterne, ort.Row, ort.Col, ort.Bank), ct);
             return;
@@ -158,6 +195,7 @@ public sealed partial class AppState
     private bool MerkeBestand(GegnerBild bild, Runde runde)
     {
         if (!MitEngine || !_bestand.Merke(bild, runde, OcrStand?.Level, _einkauf.Gekauft)) return MitEngine && _bestand.Unsicher;
+        if (EigenerStand is { } eigen) Rekorder.Bestand(runde, eigen);
         OnPropertyChanged(nameof(EigenerStand));
         EngineAnstossen();
         RefreshOverlays();

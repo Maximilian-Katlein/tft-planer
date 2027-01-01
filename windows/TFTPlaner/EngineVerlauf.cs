@@ -6,7 +6,7 @@ public sealed record VerlaufRat(string Zug, string Comp, bool Wechsel, string? V
     IReadOnlyList<VerlaufKarte> Karten, bool Erledigt, IReadOnlyList<EngineMarker> Marker, EngineFaelle Faelle,
     IReadOnlyList<EngineAnteil> Kompass, EngineZiel Ziel, bool Offen, double Anteil, (int Level, Runde Bei)? Fahrplan = null);
 
-public sealed class EngineVerlauf(Engine engine, string? anfang = null)
+public sealed class EngineVerlauf(Engine engine, string? anfang = null, bool nurStark = false)
 {
     private const double Tipp = .2;
 
@@ -46,7 +46,9 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
             Vergiss();
             neu = true;
         }
-        var ko = _letzte is { } davor && r.Stage >= 3 && st.Brett.Count == 0 ? davor : engine.Kompass(st, bonus);
+        bool Gesperrt(string c) => (bonus?.GetValueOrDefault(c) ?? 0) <= -1;
+        var nur = nurStark ? engine.Auswahl(_comp, fest) : null;
+        var ko = _letzte is { } davor && r.Stage >= 3 && st.Brett.Count == 0 && (string.IsNullOrEmpty(fest) || davor.Any(x => x.Comp == fest)) ? davor : engine.Kompass(st, bonus, nur);
         _letzte = ko;
         var p = ko.ToDictionary(x => x.Comp, x => x.Wert);
         var top = ko[0].Comp;
@@ -59,7 +61,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
             bool frueh = r.Stage == 2;
             double schwelle = frueh ? engine.OffeneSchwelle : engine.Wechselschwelle;
             double vor = p[top] - p[_comp] - (_verlassen.Contains(top) ? engine.Rueckkehr : 0);
-            bool gesperrt = (bonus?.GetValueOrDefault(_comp) ?? 0) <= -1;
+            bool gesperrt = frueh && Gesperrt(_comp) && !Gesperrt(top);
             if (vor >= .3 || gesperrt || vor >= schwelle && (erst || frueh || _wunsch is { } w && w.Comp == top && w.Runde != r)) (_comp, _wunsch) = (top, null);
             else if (vor >= schwelle)
             {
@@ -75,7 +77,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
             if (r.Stage >= 3 && !erst) _verlassen.Add(alt!);
         }
         if (erst) _erbe = false;
-        var jetzt = engine.Urteil(st, _comp, bonus, true);
+        var jetzt = engine.Urteil(st, _comp, bonus, true, nur);
         if (neu || dreht || _u is null || _start is null || st.Gold >= _start.Gold)
         {
             _runde = r;
@@ -85,13 +87,13 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null)
         }
         else if (!_fertig && (Math.Abs(st.Hp - _hp) >= HpSprung || st.Brett.Count > 0 && !_brett))
         {
-            _u = engine.Urteil(st with { Gold = _start.Gold, Level = _start.Level, Xp = _start.XpStand }, _comp, bonus, true);
+            _u = engine.Urteil(st with { Gold = _start.Gold, Level = _start.Level, Xp = _start.XpStand }, _comp, bonus, true, nur);
             (_hp, _brett) = (st.Hp, st.Brett.Count > 0);
         }
         var u = _u;
         var z = u.Zug;
         bool hoch = st.Level > _start.Level;
-        bool genug = jetzt.Ziel.Unit == u.Ziel.Unit && u.Ziel.Habe < u.Ziel.Will && u.Ziel.Will <= jetzt.Ziel.Habe;
+        bool genug = !Engine.Notfall(r.Stage, st.Hp) && jetzt.Ziel.Unit == u.Ziel.Unit && u.Ziel.Habe < u.Ziel.Will && u.Ziel.Will <= jetzt.Ziel.Habe;
         if (z == "LEVEL" && hoch || z == "XP_TEIL" && (hoch || XpGesamt(st) >= _start.Xp + 4 * u.Teil) || genug && (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch))
             _fertig = true;
         if (z == "ROLLEN" || z == "LEVEL_ROLLEN" && hoch)

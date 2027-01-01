@@ -67,6 +67,7 @@ public partial class MainWindow : Window
 
         SyncUi();
         _ = _state.BewacheAnalysenAsync();
+        _ = _state.BewacheVersandAsync();
         _ = _state.LadeGegnerLeserAsync();
         _ = _state.BewacheUpdatesAsync();
 
@@ -124,6 +125,41 @@ public partial class MainWindow : Window
             handled = true;
         }
         return IntPtr.Zero;
+    }
+
+    private void SyncTeilen()
+    {
+        var lang = _state.Language;
+        TeilenFrage.Visibility = _state.TeilenFragen ? Visibility.Visible : Visibility.Collapsed;
+        TeilenFrageTitel.Text = TeilenTexte.Frage(lang);
+        TeilenFrageText.Text = TeilenTexte.Erklaerung(lang);
+        TeilenMehr.Inlines.Clear();
+        TeilenMehr.Inlines.Add(TeilenTexte.Mehr(lang));
+        TeilenJaBtn.Content = TeilenTexte.Ja(lang);
+        TeilenNeinBtn.Content = TeilenTexte.Nein(lang);
+        TeilenPanel.Visibility = _state.TeilenMoeglich ? Visibility.Visible : Visibility.Collapsed;
+        TeilenTitel.Text = TeilenTexte.Titel(lang);
+        TeilenCheckBox.Content = TeilenTexte.Schalter(lang);
+        TeilenCheckBox.IsChecked = _state.Teilen;
+        TeilenText.Text = TeilenTexte.Erklaerung(lang);
+        TeilenZeigenBtn.Content = TeilenTexte.Zeigen(lang);
+        TeilenLoeschenBtn.Content = TeilenTexte.Loeschen(lang);
+        TeilenLoeschenBtn.IsEnabled = _state.Settings.Installation is not null && !_state.LoeschtDaten;
+        TeilenMeldung.Text = _state.TeilenMeldung ?? "";
+        TeilenMeldung.Visibility = TeilenMeldung.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void TeilenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Teilen = TeilenCheckBox.IsChecked == true; }
+    private void TeilenJaBtn_Click(object sender, RoutedEventArgs e) => _state.Teilen = true;
+    private void TeilenNeinBtn_Click(object sender, RoutedEventArgs e) => _state.Teilen = false;
+    private void TeilenMehr_Click(object sender, RoutedEventArgs e) => Oeffne(TeilenTexte.Seite);
+    private async void TeilenLoeschenBtn_Click(object sender, RoutedEventArgs e) => await _state.LoescheGesendetesAsync();
+    private async void TeilenZeigenBtn_Click(object sender, RoutedEventArgs e) { if (await _state.ZeigeSpieldatenAsync() is { } ordner) Oeffne(ordner); }
+
+    private static void Oeffne(string ziel)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ziel) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 
     private void SyncUpdate()
@@ -191,6 +227,7 @@ public partial class MainWindow : Window
             StatusText.ToolTip = _state.Status;
             BuildCompSidebar(lang);
             if (_state.Seite == Seite.Einstellungen) SyncEinstellungen(lang);
+            SyncTeilen();
         }
         finally { _syncingUi = false; }
     }

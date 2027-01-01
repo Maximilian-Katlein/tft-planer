@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tft-planer-data",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "logpush": false,
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
+  "vars": {
+    "MAX_ROWS": "25000",
+    "MAX_BYTES": "209715200"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tft-planer-data",
+      "database_id": "49b77001-dc37-4767-bea8-ee083bec3080",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["17 3 * * *"]
+  },
+  "ratelimits": [
+    { "name": "POST_LIMIT", "namespace_id": "7101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "DELETE_LIMIT", "namespace_id": "7102", "simple": { "limit": 5, "period": 60 } },
+    { "name": "KEY_LIMIT", "namespace_id": "7103", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

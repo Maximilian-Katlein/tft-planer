@@ -305,17 +305,27 @@ public sealed class Engine
         return e.Select(x => x / s).ToArray();
     }
 
-    public List<EngineAnteil> Kompass(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null)
+    public IReadOnlySet<string> Auswahl(params string?[] dazu)
+    {
+        var stark = _folge.Where(c => c.Stufe is "S" or "A").Select(c => c.Name).ToHashSet();
+        stark.UnionWith(dazu.OfType<string>().Where(_comps.ContainsKey));
+        return stark;
+    }
+
+    public List<EngineAnteil> Kompass(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null, IReadOnlySet<string>? nur = null)
     {
         var (f, t) = KompassMerkmale(st);
         var a = Norm(f.Select(x => Summe(_gewichte.Select((w, i) => w * x[i]))).ToArray());
         var b = Norm(t.Select(x => Baum(_kompassBaum, x)).ToArray());
         var werte = _folge.Select((c, i) => a[i] + b[i] + (bonus?.GetValueOrDefault(c.Name) ?? 0.0)).ToArray();
+        if (nur is not null)
+            for (int i = 0; i < werte.Length; i++)
+                if (!nur.Contains(_folge[i].Name)) werte[i] = double.NegativeInfinity;
         int beste = 0;
         for (int i = 1; i < werte.Length; i++)
             if (werte[i] > werte[beste] || werte[i] == werte[beste] && string.CompareOrdinal(_folge[i].Name, _folge[beste].Name) < 0) beste = i;
         var p = Weich(werte, _schaerfe[Schaerfestufe(st, _folge[beste])]);
-        return _folge.Select((c, i) => new EngineAnteil(c.Name, p[i])).OrderByDescending(x => x.Wert).ThenBy(x => x.Comp, StringComparer.Ordinal).ToList();
+        return _folge.Select((c, i) => new EngineAnteil(c.Name, p[i])).Where(x => nur?.Contains(x.Comp) ?? true).OrderByDescending(x => x.Wert).ThenBy(x => x.Comp, StringComparer.Ordinal).ToList();
     }
 
     private static int Schaerfestufe(EngineLage st, Comp c) => st.Runde.Stage >= 2
@@ -431,6 +441,8 @@ public sealed class Engine
         return fertig;
     }
 
+    public static bool Notfall(int stage, int hp) => stage >= 4 && hp <= 20;
+
     public static int Untergrenze(int lv, int hp, int rest)
     {
         if (lv >= 9 || hp <= 20 || rest < 8) return 0;
@@ -476,9 +488,9 @@ public sealed class Engine
     public (int Ueblich, int Spaetestens)? Fahrplan(string comp, int level) =>
         _comps.TryGetValue(comp, out var c) && _fahrplan.TryGetValue($"{c.Stil}{(c.Stil == "reroll" ? Kosten(c.Haupt).ToString(CultureInfo.InvariantCulture) : "")}/{level}", out var z) ? (z[0], z[1]) : null;
 
-    public EngineUrteil Urteil(EngineLage st, string? comp = null, IReadOnlyDictionary<string, double>? bonus = null, bool fest = false)
+    public EngineUrteil Urteil(EngineLage st, string? comp = null, IReadOnlyDictionary<string, double>? bonus = null, bool fest = false, IReadOnlySet<string>? nur = null)
     {
-        var ko = Kompass(st, bonus);
+        var ko = Kompass(st, bonus, nur);
         var p = ko.ToDictionary(x => x.Comp, x => x.Wert);
         string top = ko[0].Comp, aktuell = comp is not null && p.ContainsKey(comp) ? comp : top;
         bool halten = fest || aktuell == top || p[top] < p[aktuell] + _wechsel;
@@ -497,7 +509,9 @@ public sealed class Engine
         string zug = lv == 10 && stage >= 5 ? gold >= 2 ? "ROLLEN" : "SPAREN"
             : leveln && rollen && gold - xg >= 10 ? "LEVEL_ROLLEN"
             : rollen && !(leveln && pr < pl * .8) ? "ROLLEN" : leveln ? "LEVEL" : px >= .5 && teil >= 1 ? "XP_TEIL" : "SPAREN";
-        bool langsam = zug is ("SPAREN" or "XP_TEIL") && x.Stil == "reroll" && _langsamroll.TryGetValue(hk, out int ab) && lv == hk + 4 && stage >= ab && stage <= 4 && gold >= 54 && Stueck(st, h) < 9 && p[plan] >= .25;
+        bool notfall = Notfall(stage, hp);
+        if (notfall && gold >= 2) zug = lv < 10 && gold - xg >= (leveln ? 2 : 10) ? "LEVEL_ROLLEN" : zug is "SPAREN" or "XP_TEIL" ? "ROLLEN" : zug;
+        bool langsam = !notfall && zug is ("SPAREN" or "XP_TEIL") && x.Stil == "reroll" && _langsamroll.TryGetValue(hk, out int ab) && lv == hk + 4 && stage >= ab && stage <= 4 && gold >= 54 && Stueck(st, h) < 9 && p[plan] >= .25;
         if (langsam) zug = "ROLLEN";
         string? pyke = x.Gewichte.Select(g => g.Unit).FirstOrDefault(_goldziel.ContainsKey);
         int pz = pyke is null ? 0 : _goldziel[pyke];
@@ -532,7 +546,7 @@ public sealed class Engine
         }
         if (serie >= 3) M("siegesserie", .5 + .05 * Math.Min(serie, 6), "LEVEL", ("zahl", serie));
         if (serie <= -3) M("niederlagenserie", .5 + .05 * Math.Min(-serie, 6), "SPAREN", ("zahl", -serie));
-        if (spaet) M("letzte_chance", .9, zug == "LEVEL" ? "LEVEL" : "ROLLEN", ("hp", hp));
+        if (spaet || notfall) M("letzte_chance", .9, zug == "LEVEL" ? "LEVEL" : "ROLLEN", ("hp", hp));
         int? fig = st.Figuren;
         double summe = Summe(Geordnet(st.Brett).Select(x => x.Value));
         bool sicher = st.Brett.Count > 0 && Math.Abs(summe - (fig is int ff && ff != 0 ? ff : lv)) <= 1.5;

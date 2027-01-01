@@ -171,12 +171,15 @@ public static class AugmentPlaner
             - (a.Richtung == "reroll" && stil != "reroll" ? 1.5 : 0);
     }
 
+    private static List<int> Starke(List<int> wahl, IReadOnlyList<Comp> comps, StrategieBasis basis) =>
+        wahl.Where(i => comps[i].Quelle is not { } q || !basis.Comps.TryGetValue(q, out var c) || c.Stufe is "S" or "A").ToList() is { Count: > 0 } stark ? stark : wahl;
+
     public static int? Ziel(AugmentInfo a, IReadOnlyList<Comp> comps, IReadOnlyList<StartPassung> passung, int aktuell, StrategieBasis basis)
     {
         double Passt(int i) => passung.FirstOrDefault(p => p.Comp == i)?.Punkte ?? 0;
         var genannt = Enumerable.Range(0, comps.Count).Where(i => comps[i].Quelle is { } q && a.Comps.Contains(q) && a.Meiden != basis.Stil(comps[i])).ToList();
         var stil = Enumerable.Range(0, comps.Count).Where(i => a.Richtung is { } r && basis.Stil(comps[i]) == r).ToList();
-        var wahl = genannt.Count > 0 ? genannt : stil;
+        var wahl = Starke(genannt.Count > 0 ? genannt : stil, comps, basis);
         return wahl.Count == 0 ? null : wahl.Contains(aktuell) && passung.Count == 0 ? aktuell
             : wahl.OrderByDescending(Passt).ThenByDescending(i => i == aktuell).ThenBy(i => i).First();
     }
@@ -209,7 +212,7 @@ public static class AugmentPlaner
         int standard = Math.Min(comps[aktuell].PivotZu, comps.Count - 1);
         var zu = Gesperrt(genommen, comps, aktuell, basis);
         if (!zu.Contains(standard)) return standard;
-        var frei = Enumerable.Range(0, comps.Count).Where(i => i != aktuell && !zu.Contains(i)).ToList();
+        var frei = Starke(Enumerable.Range(0, comps.Count).Where(i => i != aktuell && !zu.Contains(i)).ToList(), comps, basis);
         return frei.Count == 0 ? standard : frei.MaxBy(i => genommen.Sum(g => Zug(g.Info, comps[i], basis)));
     }
 

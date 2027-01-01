@@ -199,6 +199,7 @@ public sealed partial class AppState
         }, ct);
         if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || prognose != PrognoseAktiv || !LiveAktiv) return pause;
         _inPlanung = blick.ImSpiel && blick.Phase is GegnerPhase.Planung or GegnerPhase.PlanungEnde;
+        SetzeKampf(blick.ImSpiel && blick.Phase == GegnerPhase.Kampf ? true : blick.ImSpiel && _inPlanung ? false : ImKampf && runde == _kampfRunde, runde);
         if (listeVersucht)
         {
             _listen++;
@@ -206,7 +207,11 @@ public sealed partial class AppState
         }
         if (nameVersucht) _namensversuche++;
         var stand = Stellung;
-        if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder) stand.Kampf(b, runde, merken);
+        if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder)
+            {
+                stand.Kampf(b, runde, merken);
+                Rekorder.Gegner(runde, b.Gegner);
+            }
         if (stand.KampfGelesen) takt.Abschluss();
         if (takt.Fertig) stand.Abschliessen();
         if (name is not null) stand.Benenne(name);

@@ -9,7 +9,9 @@ struct ZugBrett: View {
     let inhalt: CGRect
     let size: CGSize
     let sprache: Sprache
+    var kampf = false
 
+    private var stellen: [ZugStellen] { kampf ? [] : plan.stellen }
     private var k: CGFloat { inhalt.height * size.height / 1080 }
 
     private func ort(_ x: Double, _ y: Double) -> CGPoint {
@@ -126,7 +128,7 @@ struct ZugBrett: View {
     }
 
     private var felder: some View {
-        ForEach(plan.stellen, id: \.self) { s in
+        ForEach(stellen, id: \.self) { s in
             let form = vieleck(trapez.hexPolygon(row: s.row, col: s.col, in: size, schrumpf: 0.92))
             let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
             let d = hexbreite(s.row, s.col) * 0.68
@@ -141,7 +143,7 @@ struct ZugBrett: View {
     }
 
     @ViewBuilder private var wege: some View {
-        ForEach(plan.stellen.filter { $0.vonBank != nil }, id: \.self) { s in
+        ForEach(stellen.filter { $0.vonBank != nil }, id: \.self) { s in
             let start = bank(Bank.u(s.vonBank!), 1.229)
             let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
             bogen(start, vor(start, mitte, hexbreite(s.row, s.col) * 0.42), ZugFarben.gelb)
@@ -149,7 +151,7 @@ struct ZugBrett: View {
     }
 
     @ViewBuilder private var zuege: some View {
-        ForEach(plan.stellen.filter { $0.vonFeld != nil }, id: \.self) { s in
+        ForEach(stellen.filter { $0.vonFeld != nil }, id: \.self) { s in
             let von = s.vonFeld!
             let start = trapez.hexMitte(row: von.row, col: von.col, in: size)
             let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
@@ -160,7 +162,7 @@ struct ZugBrett: View {
     }
 
     @ViewBuilder private var bauweg: some View {
-        if let bau = plan.bau, let reihe = bau.row, let spalte = bau.col {
+        if !kampf, let bau = plan.bau, let reihe = bau.row, let spalte = bau.col {
             let mitte = trapez.hexMitte(row: reihe, col: spalte, in: size)
             let g = 60 * k, seite: CGFloat = mitte.x > size.width / 2 ? 1 : -1
             let start = CGPoint(x: mitte.x + seite * 210 * k, y: mitte.y - 90 * k)
@@ -173,7 +175,7 @@ struct ZugBrett: View {
     }
 
     private var namen: some View {
-        ForEach(plan.stellen, id: \.self) { s in
+        ForEach(stellen, id: \.self) { s in
             let ecken = trapez.hexPolygon(row: s.row, col: s.col, in: size, schrumpf: 0.92)
             let mitte = trapez.hexMitte(row: s.row, col: s.col, in: size)
             schild(s.unit.name, mitte.x, s.row == 0 ? ecken[0].y - 26 * k : ecken[3].y - 6 * k, ZugFarben.gelb, ZugFarben.tinte)

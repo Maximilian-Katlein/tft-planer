@@ -614,6 +614,7 @@ public static class ZugKarte
                         break;
                     case ZugTeil.Hinweis:
                         var hinweis = (TextBlock)Hinweis();
+                        hinweis.Text = plan.Hinweis!.Split('\n')[0];
                         hinweis.MaxWidth = 260 * f;
                         hinweis.TextWrapping = TextWrapping.NoWrap;
                         hinweis.TextTrimming = TextTrimming.CharacterEllipsis;

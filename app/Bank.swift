@@ -267,7 +267,7 @@ enum Bank {
 
     static func pruefe(_ roh: [Verkauf], bank: [BankPlatz?], gekauft: Set<String> = [], geschuetzt: Set<String>, stand: BankStand, bekannt: (String) -> String? = championKey) -> [Verkauf] {
         var gesehen = Set<Int>()
-        return Array(roh.filter { v in
+        return roh.filter { v in
             guard (1...anzahl).contains(v.platz), bank.indices.contains(v.platz - 1), let b = bank[v.platz - 1] else { return false }
             let k = bekannt(v.unit)
             if let k, geschuetzt.contains(k) { return false }
@@ -278,7 +278,7 @@ enum Bank {
             }
             if stand.balkenSichtbar, stand.balken.indices.contains(v.platz - 1), !stand.balken[v.platz - 1] { return false }
             return gesehen.insert(v.platz).inserted
-        }.prefix(3)).map { v in
+        }.map { v in
             bekannt(v.unit) == nil || bank[v.platz - 1]?.fremd == true ? Verkauf(platz: v.platz, unit: "", grund: v.grund) : v
         }
     }

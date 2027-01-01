@@ -2,6 +2,34 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.27.0 (2027-01-01)
+
+### New
+- **Only S and A tier comps.** The **Engine** coach no longer leads you into a low tier comp. It picks and pivots only to comps that are S or A tier on [TFT Academy](https://tftacademy.com/tierlist/comps). If you choose a lower comp yourself, it stays with your choice. The written pivot tips of all 50 comps now lead to S or A tier too.
+- **Help make the coach better.** The app can now send your match data to the developer after each match. This lets us see where the advice of the **Engine** coach wins fights and where it loses them. The app asks you once in the main window, and nothing is sent until you say yes. You can change your mind at any time in the settings under **Match data**.
+- **See and delete what you shared.** **Show my data** saves your latest matches as readable files and opens the folder, even before you decide. **Delete my data** removes everything you sent from the server and turns sharing off.
+- **A full record of every match.** For each round the app now also saves your board, bench and shops, every advice the Engine gave, the enemy board and how the fight ended. This record stays on your computer unless you share it.
+
+### Fixed
+We went through every wish from the past weeks and checked it against the code. These gaps in the **Engine** coach are closed:
+- **With 20 health or less you spend your gold.** The Engine almost ignored your health when it chose between saving and rolling. It could tell you to keep 45 gold with 2 health left. From stage 4 on, at 20 health or less, it now levels up or rolls until the gold is gone.
+- **No rolling for a locked champion.** If Vayne or another champion still has to be unlocked, the coach tells you how to unlock them and rolls for a different unit meanwhile. Only when nothing else is left does it still name the locked one.
+- **Units you may still need are not sold.** While your comp is still open, units of the three leading comps stay on the bench. So do units you need for an unlock and units you just bought. They are only marked when the bench is full.
+- **A late augment no longer throws out your comp.** An augment on 3-2 or 4-2 still counts, but less than the first one, and it no longer causes an instant switch. Two augments that contradict each other no longer make the coach jump between comps.
+- **The board is clear during a fight.** Position and item arrows disappear when the fight starts.
+- **Rivals, augments and tools show up on the card.** You now also see when another player holds your reroll units and you should roll or hold, when the app is not sure which augment you took, and when an Item Remover or Reforger helps. The card shows up to two of these hints.
+- **The planned item appears before your board is read.**
+- **Armor or magic resist shred is not forgotten.** From stage 4 on, an item that lowers armor or magic resist comes first if your board has none and your components allow it.
+
+The **Normal** and **Sologesang** coaches now mark every spare unit on the bench. Before, they stopped at three.
+
+### Good to know
+- Sent are units, items, gold, level, health, augments, the advice, the corrections you made by right-click and your placement. Your name, other players' names, pictures, videos and texts written by the AI are never sent. The full list is in [docs/match-data.md](docs/match-data.md).
+- Only matches you start after saying yes are sent. The server deletes them after 12 months.
+- We replayed five recorded full matches with the new tier rule. Before, the Engine was on a comp below A tier in 89 of 237 steps, now in none, and it does not switch more often (9 times in both runs). This does not tell us yet whether you place higher.
+- We compared the tier list with TFT Academy on January 1, 2027. It is still patch 19.2b, and the S and A tier comps are the same as before.
+- Improvements from the shared match data come in later patches.
+
 ## Patch 0.26.0 (2027-01-01)
 
 ### New

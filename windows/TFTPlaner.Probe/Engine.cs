@@ -94,10 +94,10 @@ public static partial class Program
             await KartenAsync(ziel, state, "rollen", "Richtungen", "Directions");
 
             spiel.StandardInput.WriteLine("engine wechsel");
-            await EnginerundeAsync(state, "wechsel", "SPAREN");
+            await EnginerundeAsync(state, "wechsel", "ROLLEN");
             await BretttafelAsync(state, "wechsel");
             await WarteAsync(() => state.Comp.Quelle == Qiyana && state.EngineRechnung?.Comp == Qiyana, 15);
-            await EnginerundeAsync(state, "wechsel", "SPAREN");
+            await EnginerundeAsync(state, "wechsel", "ROLLEN");
             Soll(state.Comp.Quelle == Qiyana && state.Rat?.Pivot.Empfohlen == true, $"Die Engine wechselt mit Tafel: {state.Comp.Name}, {state.Rat?.Pivot.Grund}");
             await KartenAsync(ziel, state, "wechsel", $"Pivot → {state.Comp.For(AppLanguage.De).Name}", $"Pivot → {state.Comp.For(AppLanguage.En).Name}");
 
@@ -155,6 +155,7 @@ public static partial class Program
             await Task.Delay(8000);
             var danach = File.ReadLines(Path.Combine(arbeit, "claude.log")).Count(z => z.Contains("\"art\":\"MITSPIELER\""));
             Soll(danach == fragen.Count, $"Gleiche Lage, keine zweite Frage: {fragen.Count} und {danach}");
+            await SendeprobeAsync(state, ziel);
         }
         finally
         {

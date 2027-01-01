@@ -345,7 +345,7 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         Assert.Equal(.6, bonus[q]);
         var stil = store.Strategie.Stil(store.Plan.Comps[4]);
         var sperrt = verlangt with { Comps = [], Meiden = stil };
-        Assert.Equal(-1.0, EngineLagebau.Bonus([new GewaehltesAugment("2-1", verlangt, true), new GewaehltesAugment("3-2", sperrt, true)], store.Plan.Comps, store.Strategie)[q]);
+        Assert.Equal(-.6, EngineLagebau.Bonus([new GewaehltesAugment("2-1", verlangt, true), new GewaehltesAugment("3-2", sperrt, true)], store.Plan.Comps, store.Strategie)[q]);
         Assert.Empty(EngineLagebau.Bonus([new GewaehltesAugment("2-1", verlangt, false)], store.Plan.Comps, store.Strategie));
     }
 

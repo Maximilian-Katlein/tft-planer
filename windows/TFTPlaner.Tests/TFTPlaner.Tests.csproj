@@ -25,5 +25,7 @@
     <Content Include="engineverlauf.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\prognose\golden.json" Link="golden.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\match-data.md" Link="match-data.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\daten\golden.json" Link="daten-golden.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
