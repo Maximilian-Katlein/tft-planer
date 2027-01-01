@@ -302,7 +302,7 @@ private func pruefeMitspieler(_ soll: (Bool, String) -> Void) {
         var plan = ZugPlaner.baue(ZugFrage(rat: zugRat("SPAREN"), level: 6, gold: 50, runde: runde, shop: [], stueck: Bestand.kopien(s), comp: comp, compIndex: 2, phaseIndex: comp.index(fuer: runde),
                                            stand: s, brettSicher: [], lager: [], naechstes: nil, hp: 74))
         if sprache == .de {
-            soll(plan.stellen.count == 3 && plan.stellen.first { $0.unit.bild == "gnar" }?.row == 0 && plan.stellen.allSatisfy { $0.unit.bild == "gnar" || $0.row > 0 },
+            soll(plan.stellen.count == 3 && plan.stellen[0].unit.bild == "gnar" && plan.stellen[0].row == 0 && plan.stellen.allSatisfy { $0.unit.bild == "gnar" || $0.row > 0 },
                  "Gargoyle-Beispiel stellt den Halter vor die anderen: \(plan.stellen.map { "\($0.unit.bild) \($0.row),\($0.col)" })")
         }
         guard let kit = comp.items.first, let item = kit.items.first(where: { ItemBuch.rezept($0.bild)?.count == 2 }), let rezept = ItemBuch.rezept(item.bild) else {

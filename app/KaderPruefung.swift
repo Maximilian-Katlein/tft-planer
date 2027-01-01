@@ -75,6 +75,10 @@ func pruefeKader(_ soll: (Bool, String) -> Void) {
     _ = lies(&k, [], 3)
     _ = k.lies(bild([f(3, 0, 2, [], [("ahri", 0.95)]), f(3, 1, 2, [], [("zoe", 0.95)]), f(0, 0, 2, [], [("sett", 0.95)]), f(0, 6, 1, [], [("bard", 0.95)])]), r, nichts)
     soll(wer(k.lies(bild([f(0, 3, 1, [], [("amumu", 0.3), ("zac", 0.3)]), rest[1], rest[2]]), r, nichts), 0, 3) == "amumu", "Kader: fremdes Brett ändert das Gedächtnis nicht")
+
+    k = Kader()
+    let ohneListe = k.lies(bild([LeserFigur(unit: "zoe", sterne: 2, row: 3, col: 2, sicher: 0.8), LeserFigur(unit: "taric", sterne: 1, row: 0, col: 3, sicher: 0.97)], [BankFigur(unit: "jinx", sterne: 1, platz: 4, sicher: 0.7)]), r, nichts)
+    soll(ohneListe.eigene.map(\.unit) == ["zoe", "taric"] && ohneListe.bank[0].unit == "jinx", "Kader: ein Name ohne Kandidatenliste zählt")
 }
 
 func pruefePlatzierung(_ soll: (Bool, String) -> Void) {

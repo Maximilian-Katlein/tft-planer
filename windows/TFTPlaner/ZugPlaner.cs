@@ -225,7 +225,7 @@ public static class ZugPlaner
         int platz = Umzuege - stellen.Count(s => !s.AusShop);
         var orte = Platzierung.Ordne(units, gesperrt, layout, Math.Max(0, t.Gargoyle ? platz : q.Lage.Runde.Stage < 3 ? 0 : Math.Min(platz, Umstellungen)), t.Store.Zuglehre);
         return stellen.Select((s, i) => s with { Row = orte[bleibend.Count + i].Row, Col = orte[bleibend.Count + i].Col })
-            .Concat(bleibend.Select((f, i) => (F: f, Ort: orte[i])).Where(x => x.Ort != (x.F.Row, x.F.Col)).Select(x => new ZugStellen(t.Info(x.F.Unit!), x.Ort.Row, x.Ort.Col, null, false, null, (x.F.Row, x.F.Col)))).ToList();
+            .Concat(bleibend.Select((f, i) => (F: f, Ort: orte[i])).Where(x => x.Ort != (x.F.Row, x.F.Col)).OrderByDescending(x => Stellung.TraegtGargoyle(x.F.Items)).Select(x => new ZugStellen(t.Info(x.F.Unit!), x.Ort.Row, x.Ort.Col, null, false, null, (x.F.Row, x.F.Col)))).ToList();
     }
 
     private static int Carryspalte(ZugFrage q) =>

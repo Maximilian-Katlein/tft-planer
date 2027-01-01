@@ -107,4 +107,17 @@ public sealed class KaderTests
         k.Lies(Bild(F(3, 0, 2, [], ("ahri", .95)), F(3, 1, 2, [], ("zoe", .95)), F(0, 0, 2, [], ("sett", .95)), F(0, 6, 1, [], ("bard", .95))), R, Nichts);
         Assert.Equal("amumu", Wer(k.Lies(Bild(F(0, 3, 1, [], ("amumu", .3), ("zac", .3)), Rest[1], Rest[2]), R, Nichts), 0, 3));
     }
+
+    [Fact]
+    public void ANameWithoutOtherCandidatesCounts()
+    {
+        var k = new Kader();
+        LeserFigur[] brett = [new("zoe", 2, [], 3, 2, .8), new("taric", 1, [], 0, 3, .97), new("gnar", 2, [], 0, 2, .97)];
+        GegnerBild Mit(LeserFigur[] b) => Bild(b) with { Bank = [new BankFigur("jinx", 1, [], 4, .7)] };
+        var b = k.Lies(Mit(brett), R, Nichts);
+        Assert.Equal(["zoe", "taric", "gnar"], b.Eigene.Select(f => f.Unit));
+        Assert.Equal("jinx", b.Bank[0].Unit);
+        for (int i = 0; i < 4; i++) k.Lies(Mit(brett), R, Nichts);
+        Assert.Equal("ahri", Wer(k.Lies(Mit([brett[0] with { Unit = "ahri", Sicher = Kader.Gewiss }, .. brett[1..]]), R, Nichts), 3, 2));
+    }
 }

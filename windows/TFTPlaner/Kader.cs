@@ -44,8 +44,11 @@ public sealed class Kader
         _fremd = 0;
     }
 
-    private static List<Figur> Figuren(GegnerBild b) => b.Eigene.Select(f => new Figur(new Ort(f.Row, f.Col, 0), f.Unit, f.Sterne, f.Items, f.Sicher, f.Moeglich ?? []))
-        .Concat(b.Bank.Select(f => new Figur(new Ort(-1, -1, f.Platz), f.Unit, f.Sterne, f.Items, f.Sicher, f.Moeglich ?? []))).ToList();
+    private static List<Figur> Figuren(GegnerBild b) => b.Eigene.Select(f => new Figur(new Ort(f.Row, f.Col, 0), f.Unit, f.Sterne, f.Items, f.Sicher, Kandidaten(f.Unit, f.Sicher, f.Moeglich)))
+        .Concat(b.Bank.Select(f => new Figur(new Ort(-1, -1, f.Platz), f.Unit, f.Sterne, f.Items, f.Sicher, Kandidaten(f.Unit, f.Sicher, f.Moeglich)))).ToList();
+
+    private static IReadOnlyList<UnitWert> Kandidaten(string? unit, double sicher, IReadOnlyList<UnitWert>? moeglich) =>
+        moeglich is { Count: > 0 } ? moeglich : unit is null ? [] : [new UnitWert(unit, sicher)];
 
     private static double Vorwissen(string unit, bool brett, KaderWissen w)
     {

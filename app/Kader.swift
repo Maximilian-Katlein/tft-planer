@@ -59,8 +59,13 @@ struct Kader {
     mutating func vergiss() { self = Kader() }
 
     private static func figuren(_ b: GegnerBild) -> [Figur] {
-        b.eigene.map { Figur(ort: Ort(row: $0.row, col: $0.col), unit: $0.unit, sterne: $0.sterne, items: $0.items, sicher: $0.sicher, moeglich: $0.moeglich) }
-            + b.bank.map { Figur(ort: Ort(bank: $0.platz), unit: $0.unit, sterne: $0.sterne, items: $0.items, sicher: $0.sicher, moeglich: $0.moeglich) }
+        b.eigene.map { Figur(ort: Ort(row: $0.row, col: $0.col), unit: $0.unit, sterne: $0.sterne, items: $0.items, sicher: $0.sicher, moeglich: kandidaten($0.unit, $0.sicher, $0.moeglich)) }
+            + b.bank.map { Figur(ort: Ort(bank: $0.platz), unit: $0.unit, sterne: $0.sterne, items: $0.items, sicher: $0.sicher, moeglich: kandidaten($0.unit, $0.sicher, $0.moeglich)) }
+    }
+
+    private static func kandidaten(_ unit: String?, _ sicher: Double, _ moeglich: [UnitWert]) -> [UnitWert] {
+        guard let unit, moeglich.isEmpty else { return moeglich }
+        return [UnitWert(unit: unit, wert: sicher)]
     }
 
     private static func vorwissen(_ unit: String, _ brett: Bool, _ w: KaderWissen) -> Double {

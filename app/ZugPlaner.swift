@@ -325,9 +325,9 @@ enum ZugPlaner {
             (n.row, n.col) = (orte[bleibend.count + i].row, orte[bleibend.count + i].col)
             return n
         }
-        return gestellt + bleibend.enumerated().compactMap { i, f in
-            let von = Hexfeld(row: f.row, col: f.col)
-            return orte[i] == von ? nil : ZugStellen(unit: t.info(f.unit!), row: orte[i].row, col: orte[i].col, vonBank: nil, ausShop: false, statt: nil, vonFeld: von)
+        let umgestellt = zip(bleibend, orte).filter { f, ort in ort != Hexfeld(row: f.row, col: f.col) }
+        return gestellt + (umgestellt.filter { Stellung.traegtGargoyle($0.0.items) } + umgestellt.filter { !Stellung.traegtGargoyle($0.0.items) }).map { f, ort in
+            ZugStellen(unit: t.info(f.unit!), row: ort.row, col: ort.col, vonBank: nil, ausShop: false, statt: nil, vonFeld: Hexfeld(row: f.row, col: f.col))
         }
     }
 
