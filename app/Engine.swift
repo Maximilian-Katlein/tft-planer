@@ -391,6 +391,8 @@ struct Engine {
         return Double(Self.odds[level]![kosten - 1]) / 100 * min(1, rest / max(ges, rest, 1))
     }
 
+    static func chance(_ level: Int, _ kosten: Int) -> Int { (1...5).contains(kosten) ? odds[level]?[kosten - 1] ?? 0 : 0 }
+
     func treffer(level: Int, kosten: Int, habe: Int, will: Int, gold: Int, weg: Int = 0, andere: Double = 0.25) -> Double {
         let n = will - habe
         if n <= 0 { return 1 }

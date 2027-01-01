@@ -11,6 +11,7 @@ private struct Lesestand: Decodable {
     let bank: [[Json]]
     let gemerkt: [Bool]?
     let unsicher: Bool?
+    let fertig: [String: Int]?
 
     var felder: [LeserFigur] {
         brett.map { f in LeserFigur(unit: f[0].wort, sterne: f[1].ganz, items: f[2].woerter, row: f[3].ganz, col: f[4].ganz, sicher: f[5].kommazahl) }
@@ -238,6 +239,7 @@ struct Zugvergleich {
                     let a = merker.merke(bild, runde, level: f.lv, gekauft: [])
                     let b = merker.merke(bild, runde, level: f.lv, gekauft: [])
                     if [a, b] != f.lesung?.gemerkt || merker.unsicher != f.lesung?.unsicher { aus.bestand.append("\(ort): gemerkt \([a, b]) unsicher \(merker.unsicher)") }
+                    if let soll = f.lesung?.fertig, soll != merker.fertig { aus.bestand.append("\(ort): fertig \(merker.fertig) statt \(soll)") }
                 }
                 let ist = merker.gueltig(runde), soll = f.gemerkt?.stand
                 if ist != soll { aus.bestand.append("\(ort): \(ist.map(Bestand.schluessel) ?? "-") statt \(soll.map(Bestand.schluessel) ?? "-")") }

@@ -89,6 +89,7 @@ struct EngineEingabe {
     var items: ItemLage?
     var figuren: FigurenStand?
     var stand: EigenerStand? = nil
+    var fertig: [String: Int] = [:]
 }
 
 enum EngineLagebau {
@@ -115,7 +116,10 @@ enum EngineLagebau {
             brett = Dictionary(stand.brett.compactMap(\.unit).filter { engine.buch.kosten($0) > 0 }.map { ($0, 1.0) }) { a, _ in a }
             kopien = Bestand.kopien(stand).filter { engine.buch.kosten($0.key) > 0 }
             figuren = min(stand.brett.count, level + 1)
+        } else if let teils = e.stand {
+            kopien.merge(Bestand.kopien(teils).filter { engine.buch.kosten($0.key) > 0 }) { max($0, $1) }
         }
+        kopien.merge(e.fertig.filter { engine.buch.kosten($0.key) > 0 }) { max($0, $1) }
         return EngineLage(level: level, xp: merker.stand(level: level, gelesen: hud.xp, runde: runde), gold: gold,
                           hp: e.hp ?? engine.lageTabelle(runde)?.hp[1] ?? 100, serie: e.serie, brett: brett, traits: traits, traitFolge: traitFolge, kopien: kopien,
                           gesehen: umgeschluesselt(e.gesehen, schluessel), komponenten: items.filter { ItemBuch.nach[$0]?.art == .komponente },

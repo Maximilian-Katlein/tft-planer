@@ -2,6 +2,18 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.25.1 (2027-01-01)
+
+### Fixed
+- **The Engine coach knows when your main unit is done.** It kept telling you to roll for a two-star unit you already had. It now remembers every unit it has seen at two or three stars, even when a later look at the board misreads it. When your main unit is finished, the card names the next unit that is worth rolling for. When nothing is left to roll for, it tells you to save.
+- **Every unit you can sell is named.** On stages 2 and 3 the coach only named bench units when the gold took you to the next ten, and never more than three. Now it marks all units your comp does not use, on every stage. That includes spare copies of an expensive unit that already has two stars. Copies of cheap units stay for three stars, and pairs stay unless the gold or the space on the bench is needed.
+- Several copies of the same unit on the sell line are shown once with their number.
+
+### Good to know
+- We checked both on 3,352 situations from recorded games of strong players. The advice to roll for a unit that was already finished dropped from 41 cases to 17. In some of those the player had sold the unit in between.
+- On stages 2 and 3 the coach now names 43 percent of the bench units these players sold by the next round, up from 9 percent. About half of the units it marks are ones they sold right away, and about a quarter were played later.
+- The patch is the same on Windows and Mac. It has not been tested in a real match yet.
+
 ## Patch 0.25.0 (2027-01-01)
 
 ### New

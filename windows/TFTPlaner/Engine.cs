@@ -466,6 +466,8 @@ public sealed class Engine
         return new EngineFaelle(n, x, r, sp);
     }
 
+    public static int Chance(int level, int kosten) => level is >= 2 and <= 10 && kosten is >= 1 and <= 5 ? Chancen[level][kosten - 1] : 0;
+
     internal static int Stueck(EngineLage st, string b) =>
         st.Stueck is { } s && s.TryGetValue(b, out int n) ? n : Math.Max(st.Kopien.GetValueOrDefault(b), st.Brett.GetValueOrDefault(b) > .6 ? 1 : 0);
 

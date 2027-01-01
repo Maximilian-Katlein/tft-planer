@@ -76,7 +76,7 @@ public sealed partial class AppState
     {
         if (!MitEngine || !LiveAktiv || Rechner is not { } rechner || _engineKern is not { } kern || !_engineHud.Frisch(DateTime.UtcNow)) return Task.CompletedTask;
         var comp = Comp;
-        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis, EigenerStand);
+        var eingabe = new EngineEingabe(Runde, _engineHud.Stand, HpJetzt, Serie?.Wert, BrettKenntnis, _einkauf.Kopien, _einkauf.GesehenZahl, ItemLage, _figuren, _xpGedaechtnis, EigenerStand, _bestand.Fertig);
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
         _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);

@@ -1764,7 +1764,7 @@ extension Zustand {
         guard mitEngine, liveAktiv, let rechner = ladeRechner(), let kern = engineKern, engineHud.frisch() else { return }
         let comp = comp, hp = hpJetzt
         let eingabe = EngineEingabe(runde: runde, hud: engineHud.stand, hp: hp, serie: serie?.wert, brett: brettKenntnis, kopien: einkauf.kopien,
-                                    gesehen: einkauf.gesehenZahl, items: itemLage, figuren: figuren, stand: eigenerStand)
+                                    gesehen: einkauf.gesehenZahl, items: itemLage, figuren: figuren, stand: eigenerStand, fertig: bestand.fertig)
         guard let lage = EngineLagebau.baue(eingabe, kern, merker: &xpGedaechtnis, schluessel: { EngineLagebau.schluessel($0, kern, comp) }) else { return }
         var bonus = EngineLagebau.bonus(augments.genommen, Daten.plan.comps)
         rivalenMalus.wende(&bonus, rivalenWarnung, comp.quelle)
