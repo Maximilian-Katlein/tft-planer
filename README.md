@@ -13,16 +13,20 @@ A free overlay for **Teamfight Tactics** on **Windows and macOS**. It tells you 
 One card tells you what to do this round, in the order you do it. The same orders are marked in the game:
 
 - **Buy** (yellow): the units to take, framed in the shop.
-- **Place** (yellow): the unit and its hex, with an arrow from the bench.
+- **Place** (yellow): the unit and its hex, with an arrow from where it stands now.
 - **Sell** (pink): every bench unit you no longer need.
 - **Build** (aqua): the components, the finished item and the champion who gets it.
 - **Save, level or roll** (violet): what to do with your gold, and when to stop.
 
 The picture shows the simulated match that tests every patch. Opponents and numbers are made up.
 
-| Your way to the final comp | Your odds in this fight |
-|---|---|
-| ![Steps from round 2-5 to the final comp on level 9](docs/engine-path.png) | ![34 percent against the opponent, and what a win or a loss changes for the top 4](docs/engine-fight.png) |
+Your way to the final comp:
+
+![Steps from round 2-5 to the final comp on level 9](docs/engine-path.png)
+
+Your odds in this fight:
+
+<img src="docs/engine-fight.png" width="420" alt="34 percent against the opponent, and what a win or a loss changes for the top 4">
 
 ![Guinsoo's done, Kraken's next: Vayne with her item plan](docs/brand/items.jpg)
 
@@ -136,7 +140,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 ### Three coaches
 
-You choose the coach in the sidebar, below your rank.
+You choose the coach in the sidebar, above the comps.
 
 | Coach | How it works | Needs an AI account |
 |---|---|---|
