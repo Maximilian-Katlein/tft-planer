@@ -108,7 +108,7 @@ public static class Mitspieler
         var richtungen = q.Rat.Kompass.Take(4).Select(k => (Comp: store.Plan.Comps.FirstOrDefault(c => c.Quelle == k.Comp), k.Wert)).Where(k => k.Comp is not null).ToList();
         if (richtungen.Count > 0) z.Add("COMPS, die zu deinen Units und Items passen: " + string.Join(", ", richtungen.Select(k => $"{k.Comp!.Name} {Math.Round(100 * k.Wert)}%")));
         var ziele = richtungen.Take(2).Select(k => k.Comp!.Items.FirstOrDefault()?.Unit.Bild).OfType<string>()
-            .Concat((st.Stueck ?? st.Kopien).Where(k => k.Value >= 2).OrderByDescending(k => k.Value).Select(k => k.Key)).Distinct().Take(4).ToList();
+            .Concat((st.Stueck ?? st.Kopien).Where(k => k.Value >= 2).OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key)).Distinct().Take(4).ToList();
         z.Add("MÖGLICHE ZÜGE:\n" + string.Join("\n", Zuege(st, ziele, kern, store).Select(x => "- " + x)));
         z.Add($"RECHNER: Comp: {q.Comp.Name}");
         z.Add("RECHNER: Gold: " + ZugTexte.GoldMarke(plan.Gold, AppLanguage.De) + (ZugTexte.Rollziel(plan.Gold, AppLanguage.De) is { } fuer ? " " + fuer : ""));

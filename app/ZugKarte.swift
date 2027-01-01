@@ -109,6 +109,19 @@ enum ZugTexte {
     static func stellwort(_ s: Sprache) -> String { L("Stellen", "Place", s) }
     static func fuer(_ s: Sprache) -> String { L("für", "for", s) }
     static func verkaufwort(_ s: Sprache) -> String { L("Verkaufen", "Sell", s) }
+
+    static let verkaufsreihe = 4
+
+    static func verkaufsgruppen(_ plan: Zugplan) -> [(unit: UnitInfo, zahl: Int)] {
+        var aus: [(unit: UnitInfo, zahl: Int)] = []
+        for v in plan.verkaeufe {
+            if let i = aus.firstIndex(where: { $0.unit.bild == v.unit.bild }) { aus[i].zahl += 1 } else { aus.append((v.unit, 1)) }
+        }
+        return aus
+    }
+
+    static func verkaufsname(_ unit: UnitInfo, _ zahl: Int, _ gruppen: Int) -> String { (gruppen <= 3 ? unit.name : "") + (zahl > 1 ? " \(zahl)×" : "") }
+
     static func bauwort(_ plan: Zugplan, _ s: Sprache) -> String { plan.bau == nil ? L("Aufheben", "Hold", s) : L("Bauen", "Build", s) }
     static func fehlt(_ teil: String, _ s: Sprache) -> String { L("\(teil) fehlt noch", "\(teil) still missing", s) }
     static func vorschauwort(_ s: Sprache) -> String { L("Nächste Runde", "Next round", s) }
@@ -372,11 +385,17 @@ enum ZugTexte {
         zeile(VStack(alignment: .leading, spacing: 0) {
             gross(ZugTexte.verkaufwort(sprache), 28, ZugFarben.tinte)
             if let erloes = ZugTexte.erloes(plan, sprache) { wort(erloes, 17, ZugFarben.tinte).lineLimit(1) }
-        }, HStack(alignment: .top, spacing: 10 * f) {
-            ForEach(plan.verkaeufe, id: \.self) { v in
-                VStack(spacing: 0) {
-                    bild(v.unit, 46)
-                    wort(v.unit.name, 15, ZugFarben.tinte).lineLimit(1)
+        }, VStack(alignment: .leading, spacing: 6 * f) {
+            let gruppen = ZugTexte.verkaufsgruppen(plan)
+            ForEach(Array(stride(from: 0, to: gruppen.count, by: ZugTexte.verkaufsreihe)), id: \.self) { von in
+                HStack(alignment: .top, spacing: 10 * f) {
+                    ForEach(gruppen[von..<min(von + ZugTexte.verkaufsreihe, gruppen.count)], id: \.unit.bild) { g in
+                        let name = ZugTexte.verkaufsname(g.unit, g.zahl, gruppen.count)
+                        VStack(spacing: 0) {
+                            bild(g.unit, gruppen.count > 3 ? 42 : 46)
+                            if !name.isEmpty { wort(name, 15, ZugFarben.tinte).lineLimit(1) }
+                        }
+                    }
                 }
             }
         })

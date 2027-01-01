@@ -143,13 +143,8 @@ enum Mitspieler {
         }
         let richtungen = q.rat.kompass.prefix(4).compactMap { k in comps.first { $0.quelle == k.comp }.map { (comp: $0, wert: k.wert) } }
         if !richtungen.isEmpty { z.append("COMPS, die zu deinen Units und Items passen: " + richtungen.map { "\($0.comp.name) \(prozent($0.wert))%" }.joined(separator: ", ")) }
-        var folge: [String] = []
-        for u in stand.brett.map(\.unit) + stand.bank.map(\.unit) {
-            if let u, st.stueck[u] != nil, !folge.contains(u) { folge.append(u) }
-        }
-        folge += st.stueck.keys.filter { !folge.contains($0) }.sorted()
         var ziele: [String] = []
-        let paare = stabil(folge.filter { st.stueck[$0]! >= 2 }) { st.stueck[$0]! > st.stueck[$1]! }
+        let paare = stabil(st.stueck.keys.filter { st.stueck[$0]! >= 2 }.sorted()) { st.stueck[$0]! > st.stueck[$1]! }
         for u in richtungen.prefix(2).compactMap({ $0.comp.items.first?.unit.bild }) + paare where ziele.count < 4 && !ziele.contains(u) { ziele.append(u) }
         z.append("MÖGLICHE ZÜGE:\n" + zuege(st, ziele, kern).map { "- " + $0 }.joined(separator: "\n"))
         z.append("RECHNER: Comp: \(q.comp.name)")

@@ -111,6 +111,12 @@ public static class ZugTexte
     public static string Stellwort(AppLanguage lang) => T("Stellen", "Place", lang);
     public static string Fuer(AppLanguage lang) => T("für", "for", lang);
     public static string Verkaufwort(AppLanguage lang) => T("Verkaufen", "Sell", lang);
+
+    public const int Verkaufsreihe = 4;
+
+    public static IReadOnlyList<(UnitInfo Unit, int Zahl)> Verkaufsgruppen(Zugplan plan) => plan.Verkaeufe.GroupBy(v => v.Unit.Bild).Select(g => (g.First().Unit, g.Count())).ToList();
+
+    public static string Verkaufsname(UnitInfo unit, int zahl, int gruppen) => (gruppen <= 3 ? unit.Name : "") + (zahl > 1 ? $" {zahl}×" : "");
     public static string Bauwort(Zugplan plan, AppLanguage lang) => plan.Bau is null ? T("Aufheben", "Hold", lang) : T("Bauen", "Build", lang);
     public static string Erster(AppLanguage lang) => T("Platz 1", "First", lang);
     public static string Gegen(string name, AppLanguage lang) => T($"gegen {name}", $"against {name}", lang);
@@ -427,20 +433,24 @@ public static class ZugKarte
 
         private FrameworkElement Verkaufen()
         {
-            var bilder = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var v in plan.Verkaeufe)
+            var reihen = new StackPanel();
+            var bilder = new StackPanel();
+            var gruppen = ZugTexte.Verkaufsgruppen(plan);
+            foreach (var (unit, zahl) in gruppen)
             {
-                var name = Wort(v.Unit.Name, 15, ZugFarben.Tinte);
+                if (bilder.Children.Count % ZugTexte.Verkaufsreihe == 0)
+                    reihen.Children.Add(bilder = new StackPanel { Orientation = Orientation.Horizontal, Margin = Abstand(0, reihen.Children.Count == 0 ? 0 : 6) });
+                var name = Wort(ZugTexte.Verkaufsname(unit, zahl, gruppen.Count), 15, ZugFarben.Tinte);
                 name.HorizontalAlignment = HorizontalAlignment.Center;
                 var figur = new StackPanel { Margin = Abstand(bilder.Children.Count == 0 ? 0 : 10) };
-                figur.Children.Add(Bild(v.Unit, 46));
-                figur.Children.Add(name);
+                figur.Children.Add(Bild(unit, gruppen.Count > 3 ? 42 : 46));
+                if (name.Text.Length > 0) figur.Children.Add(name);
                 bilder.Children.Add(figur);
             }
             var worte = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             worte.Children.Add(Gross(ZugTexte.Verkaufwort(_lang), 28, ZugFarben.Tinte));
             if (ZugTexte.Erloes(plan, _lang) is { } erloes) worte.Children.Add(Wort(erloes, 17, ZugFarben.Tinte));
-            return Zeile(worte, bilder);
+            return Zeile(worte, reihen);
         }
 
         private StackPanel Bauweg(double groesse)

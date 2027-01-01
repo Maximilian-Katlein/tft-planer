@@ -118,19 +118,39 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
-    public void SavingSellsJustEnoughForTheNextTenAndNamesTheGold()
+    public void EveryUselessBenchUnitIsSoldAndTheGoldIsNamed()
     {
         var plan = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], [B(Fremd[0], 1), B(Fremd[1], 2), B(Fremd[2], 3), B(Fremd[3], 4)]), 1, 28);
-        Assert.Equal(2, plan.Verkaeufe.Count);
+        Assert.Equal([1, 2, 3, 4], plan.Verkaeufe.Select(v => v.Platz).Order());
         Assert.All(plan.Verkaeufe, v => Assert.Equal(1, v.Gold));
-        Assert.Equal(30, plan.NachVerkauf);
+        Assert.Equal(32, plan.NachVerkauf);
         Assert.Equal((GoldArt.Sparen, 30), (plan.Gold.Art, plan.Gold.Zahl));
-        Assert.Equal("+2 Gold, dann 30", ZugTexte.Erloes(plan, AppLanguage.De));
+        Assert.Equal("+4 Gold, dann 32", ZugTexte.Erloes(plan, AppLanguage.De));
+        Assert.Equal(4, ZugTexte.Verkaufsgruppen(plan).Count);
+    }
 
-        var fern = Baue(Rat("SPAREN"), Stand([F(Plan1, 0, 3)], [B(Fremd[0], 1), B(Fremd[1], 2)]), 1, 24);
-        Assert.Empty(fern.Verkaeufe);
-        Assert.Null(fern.NachVerkauf);
-        Assert.Equal(30, fern.Gold.Zahl);
+    [Fact]
+    public void CopiesOfAFinishedExpensiveUnitAreSoldAndCheapOnesStayForThreeStars()
+    {
+        int Kosten(string u) => Store.Strategie.Units[u].Kosten;
+        var teuer = Comp.Board.Select(b => b.Bild).First(u => Kosten(u) >= ZugPlaner.Drittsternlos);
+        var billig = Comp.Board.Select(b => b.Bild).First(u => Kosten(u) is > 0 and < ZugPlaner.Drittsternlos);
+        var plan = Baue(Rat("SPAREN"), Stand([F(teuer, 3, 3, 2), F(billig, 0, 3, 2)], [B(teuer, 1), B(teuer, 2), B(billig, 3)], "4-5"), 2, 34, "4-5");
+        Assert.Equal([1, 2], plan.Verkaeufe.Select(v => v.Platz).Order());
+        Assert.Equal((teuer, 2), (Assert.Single(ZugTexte.Verkaufsgruppen(plan)).Unit.Bild, ZugTexte.Verkaufsgruppen(plan)[0].Zahl));
+    }
+
+    [Fact]
+    public void AFinishedMainUnitIsNeverTheReasonToRoll()
+    {
+        int Kosten(string u) => Store.Strategie.Units[u].Kosten;
+        var haupt = Comp.Board.Select(b => b.Bild).First(u => Kosten(u) == 4);
+        var fertig = Baue(Rat("ROLLEN", boden: 20, ziel: new EngineZiel(haupt, 3, 3)), Stand([F(haupt, 3, 3, 2)], [], "4-5"), 8, 50, "4-5");
+        Assert.NotNull(fertig.Gold.Bis);
+        Assert.NotEqual(haupt, fertig.Gold.Bis!.Bild);
+        Assert.Equal(2, fertig.Gold.BisSterne);
+        var alle = Comp.Board.Where(b => Kosten(b.Bild) > 0).Select((b, i) => F(b.Bild, i / 7, i % 7, 2)).ToArray();
+        Assert.Equal(GoldArt.Sparen, Baue(Rat("ROLLEN", boden: 20, ziel: new EngineZiel(haupt, 3, 3)), Stand(alle, [], "4-5"), 8, 50, "4-5").Gold.Art);
     }
 
     [Fact]
@@ -364,5 +384,41 @@ public sealed class ZugPlanerTests
         Assert.Equal(Plan1, b.Stand!.Brett.First(f => f.Col == 3 && f.Row == 0).Unit);
         Assert.NotNull(b.Gueltig(Runde.Parse("3-3")));
         Assert.Null(b.Gueltig(Runde.Parse("4-1")));
+    }
+
+    private static (LeserFigur[] Brett, string[] Namen) Runde2(string haupt, int sterne, bool verdeckt = false) =>
+        ([new LeserFigur(verdeckt ? null : haupt, sterne, [], 3, 3, .9), F(Plan2, 0, 2), F(Plan3, 0, 3)], [haupt, Plan2, Plan3]);
+
+    [Fact]
+    public void AFinishedUnitStaysKnownWhenTheReaderMissesIt()
+    {
+        var b = new Bestand();
+        void Lies(string runde, int sterne, bool verdeckt = false)
+        {
+            for (int n = 0; n < 2; n++) b.Merke(Bild(Runde2(Plan1, sterne, verdeckt).Brett, []), Runde.Parse(runde)!, 7, []);
+        }
+        Lies("4-1", 2);
+        Assert.Empty(b.Fertig);
+        Lies("4-2", 2);
+        Assert.Equal(3, b.Fertig[Plan1]);
+        Lies("4-3", 0);
+        Assert.Equal(2, b.Stand!.Brett.First(f => f.Unit == Plan1).Sterne);
+        Lies("4-5", 1);
+        Assert.Equal(3, Bestand.Kopien(b.Stand!)[Plan1]);
+        Lies("5-1", 2, true);
+        Assert.Equal(3, b.Fertig[Plan1]);
+        b.Vergiss();
+        Assert.Empty(b.Fertig);
+    }
+
+    [Fact]
+    public void ASoldUnitIsForgottenAfterTwoRounds()
+    {
+        var b = new Bestand();
+        foreach (var r in new[] { "4-1", "4-2" }) b.Merke(Bild(Runde2(Plan1, 2).Brett, []), Runde.Parse(r)!, 7, []);
+        Assert.Equal(3, b.Fertig[Plan1]);
+        foreach (var r in new[] { "4-3", "4-5" })
+            for (int n = 0; n < 3; n++) b.Merke(Bild([F(Plan2, 0, 2), F(Plan3, 0, 3)], []), Runde.Parse(r)!, 7, []);
+        Assert.Empty(b.Fertig);
     }
 }

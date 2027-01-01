@@ -34,10 +34,12 @@ func stabil<T>(_ l: [T], _ davor: (T, T) -> Bool) -> [T] {
 
 enum ZugPlaner {
     static let tauschfaktor = 2.2, fehlstellung = 2.5, baureif = -0.26, senkungswert = 0.6, fremditem = 0.7, zinskarte = 0.4, carryteil = 1 / 3.0, tankteil = 0.2, reserve = 0.25
-    static let umzuege = 3, teilefuelle = 4, notlage = 40, spaetspiel = 5, bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50
+    static let umzuege = 3, teilefuelle = 4, notlage = 40, spaetspiel = 5, bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50, drittsternlos = 4, rollchance = 10
     private static let wKosten = 0.5, wZweiStern = 2.28, wKostenZweiStern = -0.88, wZiel = 0.46, wEnde = 0.95, wCarry = 0.34, wTraits = 1.23, wTiefe = 0.89, wTank = 0.68, wSchaden = 1.13
 
     private typealias Brettstand = [(unit: String, sterne: Int)]
+
+    private enum Abgabe { case nie, notfalls, immer }
 
     private struct Kandidat {
         var unit: String
@@ -335,28 +337,29 @@ enum ZugPlaner {
     private static func preis(_ kosten: Int, _ sterne: Int) -> Int { sterne <= 1 ? kosten : kosten * kopien(sterne) - (kosten > 1 ? 1 : 0) }
 
     private static func verkaeufe(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ bank: [BankFigur], _ stellen: [ZugStellen], _ kaeufe: [ZugKauf], _ gold: Int) -> [ZugVerkauf] {
-        let stage = q.runde.stage
         var plan = t.ziel.union(t.ende)
         plan.formUnion(q.comp.phasen.dropFirst(q.phaseIndex).flatMap(\.board).map(\.bild))
-        var zahl: [String: Int] = [:]
+        var zahl: [String: Int] = [:], feld: [String: Int] = [:]
         for b in bank { zahl[b.unit!, default: 0] += kopien(b.sterne) }
         for (u, n) in zahl { zahl[u] = n + brett.filter { $0.unit == u }.reduce(0) { $0 + kopien($1.sterne) } }
+        for f in brett { if let u = f.unit { feld[u] = max(feld[u] ?? f.sterne, f.sterne) } }
         let schwaechste = brett.filter { f in f.unit.map { !plan.contains($0) } ?? false }.map { t.staerke($0.unit!, $0.sterne) }.min() ?? .infinity
-        func gebraucht(_ b: BankFigur) -> Bool {
-            let u = b.unit!
-            return t.staerke(u, b.sterne) > schwaechste || plan.contains(u) || kaeufe.contains { $0.unit.bild == u } || stellen.contains { $0.unit.bild == u }
-        }
-        func paar(_ b: BankFigur) -> Bool {
-            let u = b.unit!
-            return stage <= 3 && (brett.contains { $0.unit == u } && zahl[u]! < 9 || zahl[u]! % 3 == 2)
-        }
-        func weg(_ b: BankFigur) -> ZugVerkauf { ZugVerkauf(unit: t.info(b.unit!), platz: b.platz, gold: preis(t.kosten(b.unit!), b.sterne)) }
-        func sortiert(_ l: [BankFigur]) -> [BankFigur] {
+        func sortiert(_ l: [BankFigur], _ staerkste: Bool = false) -> [BankFigur] {
             stabil(l) { a, b in
                 let x = t.staerke(a.unit!, a.sterne), y = t.staerke(b.unit!, b.sterne)
-                return x != y ? x < y : a.platz < b.platz
+                return x != y ? (staerkste ? x > y : x < y) : a.platz < b.platz
             }
         }
+        let ersatz = sortiert(bank.filter { !plan.contains($0.unit!) && feld[$0.unit!] == nil && t.staerke($0.unit!, $0.sterne) > schwaechste }, true).first
+        func urteil(_ b: BankFigur) -> Abgabe {
+            let u = b.unit!, da = feld[u] ?? 0
+            if kaeufe.contains(where: { $0.unit.bild == u }) || stellen.contains(where: { $0.unit.bild == u }) { return .nie }
+            if da >= 3 { return .immer }
+            if da >= 2 && b.sterne <= 1 { return !plan.contains(u) || t.kosten(u) >= drittsternlos ? .immer : q.rat.ziel.unit == u ? .nie : .notfalls }
+            if plan.contains(u) || da > 0 || b.platz == ersatz?.platz { return .nie }
+            return zahl[u]! % 3 == 2 && zahl[u]! < 9 ? .notfalls : .immer
+        }
+        func weg(_ b: BankFigur) -> ZugVerkauf { ZugVerkauf(unit: t.info(b.unit!), platz: b.platz, gold: preis(t.kosten(b.unit!), b.sterne)) }
         func bis(_ wahl: [BankFigur], _ ziel: Int) -> [ZugVerkauf]? {
             let preise = wahl.map(weg)
             var bestes: (wahl: [ZugVerkauf], summe: Int)?
@@ -368,17 +371,14 @@ enum ZugPlaner {
             }
             return bestes?.wahl
         }
-        let lose = bank.filter { !gebraucht($0) }
-        let uebrig = sortiert(lose.filter { !paar($0) })
-        if stage >= 4 || stage == 3 && (q.rat.zug == .rollen || q.rat.zug == .levelRollen || q.rat.zug == .level) { return uebrig.map(weg) }
-        let fehlt = gold >= 0 && gold < 50 ? 10 - gold % 10 : 0
-        if fehlt > 0 {
-            if !uebrig.isEmpty, let reicht = bis(uebrig, fehlt) { return reicht }
-            let einzel = sortiert(lose.filter { $0.sterne == 1 })
-            if fehlt <= paarluecke && !einzel.isEmpty, let mitPaar = bis(einzel, fehlt) { return mitPaar }
-        }
-        let besetzt = q.stand.map { s in s.bank.count - stellen.filter { $0.vonBank != nil }.count + kaeufe.filter { $0.sterne == 1 && !$0.aufsFeld }.count } ?? 0
-        return besetzt >= bankVoll && !uebrig.isEmpty ? [weg(uebrig[0])] : []
+        let aus = sortiert(bank.filter { urteil($0) == .immer }).map(weg)
+        let notfalls = sortiert(bank.filter { urteil($0) == .notfalls })
+        let danach = gold + aus.reduce(0) { $0 + $1.gold }
+        let fehlt = danach >= 0 && danach < 50 ? 10 - danach % 10 : 0
+        let einzel = notfalls.filter { $0.sterne <= 1 }
+        if fehlt > 0 && fehlt <= paarluecke && !einzel.isEmpty, let mitPaar = bis(einzel, fehlt) { return aus + mitPaar }
+        let besetzt = q.stand.map { s in s.bank.count - aus.count - stellen.filter { $0.vonBank != nil }.count + kaeufe.filter { $0.sterne == 1 && !$0.aufsFeld }.count } ?? 0
+        return aus + notfalls.prefix(max(0, besetzt - bankVoll + 1)).map(weg)
     }
 
     private static func bau(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ stellen: [ZugStellen]) -> ZugBau? {
@@ -478,9 +478,16 @@ enum ZugPlaner {
 
     private static func goldzug(_ q: ZugFrage, _ t: Tisch, _ gold: Int, _ danach: Int) -> ZugGold {
         let r = q.rat
-        let bis = !r.ziel.unit.isEmpty && r.ziel.habe < r.ziel.will && t.echt(r.ziel.unit) ? t.info(r.ziel.unit) : nil
-        let sterne = bis == nil ? 0 : BrettPlaner.sterne(r.ziel.will)
-        switch r.zug {
+        let feld = feldzahl(q)
+        var ziel: String?
+        if !r.ziel.unit.isEmpty {
+            let ende = stabil(t.ende.sorted()) { t.kosten($0) > t.kosten($1) }
+            ziel = r.ziel.habe < r.ziel.will && t.echt(r.ziel.unit) ? r.ziel.unit
+                : (q.comp.items.map(\.unit.bild) + ende).first { t.echt($0) && (q.stueck[$0] ?? 0) < 3 && Engine.chance(feld, t.kosten($0)) >= rollchance }
+        }
+        let bis = ziel.map(t.info)
+        let sterne = ziel == nil ? 0 : ziel == r.ziel.unit ? BrettPlaner.sterne(r.ziel.will) : 2
+        switch r.zug == .rollen && ziel == nil && !r.ziel.unit.isEmpty ? .sparen : r.zug {
         case .level: return ZugGold(art: .level, zahl: r.noch, level: r.ziellevel)
         case .levelRollen: return ZugGold(art: .levelRollen, zahl: r.boden, level: r.ziellevel, bis: bis, bisSterne: sterne)
         case .rollen: return ZugGold(art: .rollen, zahl: r.boden, bis: bis, bisSterne: sterne)
