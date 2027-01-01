@@ -84,6 +84,13 @@ public static class ZugPlaner
         return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, bau, ansage, Weg(q.Comp, q.CompIndex, q.PhaseIndex, Besitz(brett, bank, q.Stand is null ? q.Lage.Stueck : null), q.Rat.Offen, ansage), q.Hinweis, null, verkaeufe.Count > 0 ? danach : null, bau is null ? Halten(q, t, brett) : null, q.Mit is { } mit && (mit.Wartet || bau is null || (bau.Item.Bild, bau.Traeger.Bild) == (mit.Item, mit.Unit)) ? mit.Naechste : null);
     }
 
+    public static IReadOnlyList<ZugStellen> Zielfelder(IReadOnlyList<HexPlatz> plaetze) =>
+        plaetze.Select(h => new ZugStellen(new UnitInfo(h.Name + ((h.Sterne ?? 2) >= 3 ? " 3★" : "") + (h.Warnung == true ? " !" : ""), h.Bild, h.Kosten), h.Row, h.Col, null, false, null)).ToList();
+
+    public static Zugplan Zielbild(IReadOnlyList<ZugStellen> felder, IReadOnlyList<Verkauf> verkauf) =>
+        new(new Runde(2, 1), [], felder, verkauf.Select(v => new ZugVerkauf(new UnitInfo(v.Unit, "", 0), v.Platz)).ToList(), null, new ZugGold(GoldArt.Sparen, 0),
+            new GoldenerWeg(0, "", null, [], 0, 0, false), Warten: new ZugWarten("", ""));
+
     public static Zugplan Warte(Comp comp, int compIndex, int phaseIndex, Runde runde, EigenerStand? stand, bool offen, bool vorschau, ZugWarten warten, string? hinweis)
     {
         var ansage = new ZugGold(comp.Phasen.Count == 0 ? GoldArt.Sparen : Art(comp.Phasen[Math.Clamp(phaseIndex, 0, comp.Phasen.Count - 1)].Aktion), 0);

@@ -2,6 +2,15 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.27.1 (2027-01-01)
+
+### New
+- **The Engine is now the standard coach.** New installations start with it. If you were on **Normal**, this patch switches you to the **Engine** once. Choose **Normal** again in the sidebar and it stays that way. **Sologesang** is not touched.
+- **See the finished board without a match.** Start the overlay while TFT is closed and the **Engine** marks where every unit of your comp goes. The marks give way to the real orders as soon as the app sees your game.
+
+### Fixed
+- **The old board markers are gone.** The **Normal** and **Sologesang** coaches still drew the old orange, blue and green hexes and the red sell light. All three coaches now use the same yellow and pink marks.
+
 ## Patch 0.27.0 (2027-01-01)
 
 ### New

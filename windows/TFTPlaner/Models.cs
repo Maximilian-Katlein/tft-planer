@@ -86,19 +86,7 @@ public sealed record HexPlatz(
     [property: JsonPropertyName("col")] int Col,
     [property: JsonPropertyName("rolle")] string Rolle,
     [property: JsonPropertyName("sterne")] int? Sterne = 2,
-    [property: JsonPropertyName("warnung")] bool? Warnung = false)
-{
-    public MediaColor RoleColor()
-    {
-        if (Warnung == true) return MediaColor.FromRgb(219, 41, 61);
-        return (Rolle ?? "").ToLowerInvariant() switch
-        {
-            "carry" => MediaColor.FromRgb(28, 128, 235),
-            "tank" => MediaColor.FromRgb(224, 102, 10),
-            _ => MediaColor.FromRgb(28, 158, 112)
-        };
-    }
-}
+    [property: JsonPropertyName("warnung")] bool? Warnung = false);
 
 public static class HexOrdnung
 {
@@ -1142,6 +1130,7 @@ public sealed class AppSettings
     public string Sprache { get; set; } = "de";
     public string Rang { get; set; } = "ohne";
     public string CoachStil { get; set; } = "normal";
+    public bool EngineStandard { get; set; }
     public string MetaModell { get; set; } = "opus";
     public bool AnalyseAktiv { get; set; } = true;
     public DateTime? AnalyseAb { get; set; }
@@ -1196,12 +1185,20 @@ public sealed class AppSettings
                     loaded.RegionManuell ??= (loaded.RegionX, loaded.RegionY, loaded.RegionW, loaded.RegionH) != (680, 0, 360, 60);
                     loaded.ApiKey = SecretStore.Unprotect(loaded.ApiKeyProtected) ?? loaded.LegacyApiKey ?? "";
                     if (loaded.LegacyApiKey is not null) loaded.Save();
-                    return loaded;
+                    return loaded.MitEngineAlsStandard();
                 }
             }
         }
         catch { }
-        return new AppSettings();
+        return new AppSettings().MitEngineAlsStandard();
+    }
+
+    public AppSettings MitEngineAlsStandard()
+    {
+        if (EngineStandard) return this;
+        if (CoachStilExtensions.Parse(CoachStil) != TFTPlaner.CoachStil.Sologesang) CoachStil = TFTPlaner.CoachStil.Engine.Key();
+        EngineStandard = true;
+        return this;
     }
 
     public void Save()

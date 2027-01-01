@@ -58,15 +58,8 @@ public partial class BoardOverlayWindow : Window
         HexCanvas.Children.Clear();
         var size = new Size(Math.Max(1, Width), Math.Max(1, Height));
         var trapez = _state.BoardTrapez;
-        var plaetze = _state.CurrentBoardLayout;
-        var byCell = new Dictionary<(int, int), HexPlatz>();
-        foreach (var p in plaetze) byCell[(p.Row, p.Col)] = p;
-
-        var zug = _state.BoardKalibrieren ? null : _state.Zuganzeige;
-        if (_state.BoardKalibrieren || _state.BoardAktiv && zug is null) DrawBoard(trapez, plaetze, byCell, size);
-        if (zug is null)
-            foreach (var v in _state.Verkauf.Where(v => _state.VerkaufSichtbar.Contains(v.Platz))) DrawSale(v, trapez, size);
-        else if (_state.Brettmarken) ZugBrett.Zeichne(HexCanvas, _state, zug, trapez, _state.SpielFlaeche, size, _state.ImKampf);
+        if (_state.BoardKalibrieren) DrawGrid(trapez, size);
+        else if (_state.Brettansicht is { } plan) ZugBrett.Zeichne(HexCanvas, _state, plan, trapez, _state.SpielFlaeche, size, _state.ImKampf);
         if (!_state.BoardKalibrieren && _state.StellungRat is { } stellung)
             foreach (var p in stellung.Pfeile) DrawMove(p, trapez, size);
 
@@ -91,36 +84,6 @@ public partial class BoardOverlayWindow : Window
         Canvas.SetLeft(schild, ort.X - schild.DesiredSize.Width / 2);
         Canvas.SetTop(schild, ort.Y - 118 * k);
         HexCanvas.Children.Add(schild);
-    }
-
-    private void DrawSale(Verkauf v, BoardTrapez trapez, Size size)
-    {
-        var red = Color.FromRgb(242, 20, 36);
-        var floor = trapez.Project(Bank.U(v.Platz), 1.30, size);
-        double w = Math.Abs(trapez.Project(Bank.U(v.Platz) + Bank.Abstand, 1.30, size).X - floor.X), h = w * 1.55;
-        HexCanvas.Children.Add(new Polygon
-        {
-            Points = [new(floor.X - w * 0.13, floor.Y - h), new(floor.X + w * 0.13, floor.Y - h), new(floor.X + w * 0.46, floor.Y), new(floor.X - w * 0.46, floor.Y)],
-            Fill = new LinearGradientBrush(Color.FromArgb(13, red.R, red.G, red.B), Color.FromArgb(107, red.R, red.G, red.B), 90)
-        });
-        var ring = new Ellipse
-        {
-            Width = w * 0.94, Height = w * 0.36, StrokeThickness = 3, Stroke = new SolidColorBrush(red),
-            Fill = new SolidColorBrush(Color.FromArgb(89, red.R, red.G, red.B)),
-            Effect = new DropShadowEffect { Color = red, BlurRadius = 18, ShadowDepth = 0 }
-        };
-        Canvas.SetLeft(ring, floor.X - ring.Width / 2);
-        Canvas.SetTop(ring, floor.Y - ring.Height / 2);
-        HexCanvas.Children.Add(ring);
-        var pill = new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(204, 13, 26)), CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 3, 8, 3),
-            Child = new TextBlock { Text = v.Marke(_state.Language), Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold }
-        };
-        pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(pill, floor.X - pill.DesiredSize.Width / 2);
-        Canvas.SetTop(pill, floor.Y + w * 0.3 + v.Platz % 2 * 18 - pill.DesiredSize.Height / 2);
-        HexCanvas.Children.Add(pill);
     }
 
     public const string PfeilMarke = "stellung-pfeil";
@@ -173,92 +136,17 @@ public partial class BoardOverlayWindow : Window
         HexCanvas.Children.Add(zahl);
     }
 
-    private void DrawBoard(BoardTrapez trapez, List<HexPlatz> plaetze, Dictionary<(int, int), HexPlatz> byCell, Size size)
+    private void DrawGrid(BoardTrapez trapez, Size size)
     {
         for (int r = 0; r < 4; r++)
-        {
             for (int c = 0; c < 7; c++)
-            {
-                var pts = trapez.HexPolygon(r, c, size, 0.90);
-                var poly = new Polygon { Points = new PointCollection(pts) };
-
-                if (byCell.TryGetValue((r, c), out var platz))
+                HexCanvas.Children.Add(new Polygon
                 {
-                    var col = platz.RoleColor();
-                    poly.Fill = new SolidColorBrush(Color.FromArgb(84, col.R, col.G, col.B));
-                    poly.Stroke = new SolidColorBrush(Color.FromArgb(245, col.R, col.G, col.B));
-                    poly.StrokeThickness = platz.Warnung == true ? 3.5 : 2.6;
-                    poly.Effect = new DropShadowEffect { Color = col, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.9 };
-                    HexCanvas.Children.Add(poly);
-
-                    var inner = new Polygon
-                    {
-                        Points = new PointCollection(trapez.HexPolygon(r, c, size, 0.78)),
-                        Stroke = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255)),
-                        StrokeThickness = 1.0,
-                        Fill = Brushes.Transparent
-                    };
-                    HexCanvas.Children.Add(inner);
-                }
-                else if (_state.BoardKalibrieren)
-                {
-                    poly.Fill = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255));
-                    poly.Stroke = new SolidColorBrush(Color.FromArgb(145, 255, 140, 0));
-                    poly.StrokeThickness = 1.2;
-                    HexCanvas.Children.Add(poly);
-                }
-                else
-                {
-                    poly.Fill = Brushes.Transparent;
-                    poly.Stroke = new SolidColorBrush(Color.FromArgb(42, 255, 255, 255));
-                    poly.StrokeThickness = 1.0;
-                    HexCanvas.Children.Add(poly);
-                }
-            }
-        }
-
-        foreach (var p in plaetze)
-        {
-            var center = trapez.HexCenter(p.Row, p.Col, size);
-            var col = p.RoleColor();
-
-            var badge = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
-            var portrait = new Border
-            {
-                Width = 28,
-                Height = 28,
-                CornerRadius = new CornerRadius(14),
-                BorderBrush = new SolidColorBrush(col),
-                BorderThickness = new Thickness(2.2),
-                ClipToBounds = true,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                Background = Kachel.Bild(_state, p.Bild)
-            };
-            badge.Children.Add(portrait);
-
-            var pill = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(235, col.R, col.G, col.B)),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(6, 1, 6, 1),
-                Margin = new Thickness(0, 2, 0, 0),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = (p.Sterne ?? 2) >= 3 ? $"{p.Name} 3★" : p.Name,
-                    Foreground = Brushes.White,
-                    FontSize = 10.5,
-                    FontWeight = FontWeights.Bold
-                }
-            };
-            badge.Children.Add(pill);
-
-            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(badge, center.X - badge.DesiredSize.Width / 2);
-            Canvas.SetTop(badge, center.Y - badge.DesiredSize.Height / 2);
-            HexCanvas.Children.Add(badge);
-        }
-
+                    Points = new PointCollection(trapez.HexPolygon(r, c, size, 0.90)),
+                    Fill = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255)),
+                    Stroke = new SolidColorBrush(Color.FromArgb(145, 255, 140, 0)),
+                    StrokeThickness = 1.2
+                });
     }
 
     private void DrawHandles(BoardTrapez trapez, Size size)

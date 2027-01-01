@@ -94,6 +94,25 @@ public static partial class Program
             Dispatcher.CurrentDispatcher, new PartienSpeicher(Path.Combine(arbeit, "zug")));
         try
         {
+            state.CoachStil = CoachStil.Engine;
+            var zielfelder = state.Comp.CurrentLayout(state.Comp.Phasen.Count - 1);
+            Soll(state.Brettansicht is { Warten: not null } vorher && vorher.Stellen.Count == zielfelder.Count && zielfelder.Count >= 7, $"Vor dem Spiel zeigt die Engine das fertige Board: {state.Brettansicht?.Stellen.Count} Units");
+            Zielbild("zielbrett-engine.png");
+            state.CoachStil = CoachStil.Normal;
+            Soll(state.Brettansicht is null, "Normal ohne Board-Felder zeigt nichts");
+            state.BoardAktiv = true;
+            Soll(state.Brettansicht?.Stellen.Count == state.CurrentBoardLayout.Count, "Normal nutzt dieselben Marken");
+            Zielbild("zielbrett-normal.png");
+            state.BoardAktiv = false;
+
+            void Zielbild(string datei)
+            {
+                var flaeche = new System.Windows.Controls.Canvas { Width = 1440, Height = 810, Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(64, 92, 97)) };
+                ZugBrett.Zeichne(flaeche, state, state.Brettansicht!, BoardTrapez.Standard(), NormRect.Full, new System.Windows.Size(1440, 810));
+                Soll(flaeche.Children.OfType<System.Windows.Shapes.Polygon>().Count() == state.Brettansicht!.Stellen.Count, $"{datei}: jedes Feld gezeichnet");
+                Schreibe(Zeichne(flaeche, 1440, 1), Path.Combine(ziel, datei));
+            }
+
             foreach (var (sprache, deckkraft, art, gold) in new[] { (AppLanguage.De, 0.95, "hell-de", "Sparen"), (AppLanguage.En, 0.95, "hell-en", "Save"), (AppLanguage.En, 0.3, "dunkel-en", "Save") })
             {
                 state.Language = sprache;

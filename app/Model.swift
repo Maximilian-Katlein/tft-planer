@@ -24,15 +24,6 @@ struct HexPlatz: Codable, Hashable {
         self.sterne = sterne
         self.warnung = warnung
     }
-
-    var rollenFarbe: Color {
-        if warnung == true { return Color(red: 0.86, green: 0.16, blue: 0.24) }
-        switch rolle.lowercased() {
-        case "carry": return Color(red: 0.11, green: 0.50, blue: 0.92)
-        case "tank": return Color(red: 0.88, green: 0.40, blue: 0.04)
-        default: return Color(red: 0.11, green: 0.62, blue: 0.44)
-        }
-    }
 }
 
 enum HexOrdnung {
