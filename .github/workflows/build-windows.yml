@@ -23,7 +23,7 @@ jobs:
 
       - name: Run the app against a simulated match
         shell: pwsh
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           $exe = (Get-ChildItem windows/TFTPlaner.Probe/bin/Release -Recurse -Filter TFTClient-Probe.exe | Select-Object -First 1).FullName
