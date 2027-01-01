@@ -140,7 +140,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 ### Three coaches
 
-You choose the coach in the sidebar, above the comps.
+The app starts with the Engine. You choose the coach in the sidebar, above the comps.
 
 | Coach | How it works | Needs an AI account |
 |---|---|---|
@@ -184,7 +184,7 @@ An experiment, off by default: a fight simulator can suggest up to three moves a
 
 | macOS | Windows | Action |
 |---|---|---|
-| `⌃⌥B` | `Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
+| `⌃⌥B` | `Alt+B` | Show / hide the marks in the game |
 | `⌃⌥F` | `Alt+F` | Run live coach analysis now |
 | `⌃⌥L` | `Alt+L` | Lock / unlock both overlay windows (click-through mode) |
 | `⌃⌥P` | `Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |

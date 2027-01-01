@@ -69,7 +69,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 }
 
 @MainActor final class Zustand: ObservableObject {
-    static let shared = Zustand()
+    static let shared: Zustand = {
+        Planwahl.engineAlsStandard(.standard)
+        return Zustand()
+    }()
     private let d: UserDefaults
     private let schluesselbund: Schluesselbund?
     private let coach = ClaudeCoach()
@@ -783,6 +786,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private func merkeFenster(_ r: CGRect?) {
         guard let r else { return }
         if let alt = fensterRahmen, max(abs(alt.minX - r.minX), abs(alt.minY - r.minY), abs(alt.width - r.width), abs(alt.height - r.height)) < 2 { return }
+        if fensterRahmen == nil { objectWillChange.send() }
         fensterRahmen = r
         oben = nil
         obenVersuche = 0
@@ -1820,6 +1824,19 @@ extension Zustand {
         if let rivalen = rivalenWarnung { aus.append("RIVALEN: " + rivalen.titel(.de)) }
         for tipp in freischaltungen.prefix(2) { aus.append("NOCH GESPERRT: \(tipp.unit.name), \(tipp.text(.de))") }
         return aus
+    }
+
+    private var vorDemSpiel: Bool { runde == nil && !vonHand && fensterRahmen == nil }
+
+    var brettansicht: Zugplan? {
+        if mitEngine {
+            guard zugmarken, var plan = zuganzeige else { return nil }
+            if plan.warten != nil && vorDemSpiel { plan.stellen = ZugPlaner.zielfelder(comp.fuer(sprache).aktuelleAufstellung(phaseIndex: comp.phasen.count - 1)) }
+            return plan
+        }
+        let felder = boardAktiv ? ZugPlaner.zielfelder(aktuelleBoardPlaetze) : []
+        let marken = verkauf.filter { verkaufSichtbar.contains($0.platz) }
+        return felder.isEmpty && marken.isEmpty ? nil : ZugPlaner.zielbild(felder, marken)
     }
 
     var zuganzeige: Zugplan? {

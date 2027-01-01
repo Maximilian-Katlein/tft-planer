@@ -16,6 +16,32 @@ public class CoachStilTests
         Assert.Equal("normal", new AppSettings().CoachStil);
     }
 
+    [Theory]
+    [InlineData(null, "engine")]
+    [InlineData("normal", "engine")]
+    [InlineData("engine", "engine")]
+    [InlineData("sologesang", "sologesang")]
+    public void EngineBecomesTheStandardOnce(string? vorher, string nachher)
+    {
+        var s = new AppSettings();
+        if (vorher is not null) s.CoachStil = vorher;
+        Assert.Equal(nachher, s.MitEngineAlsStandard().CoachStil);
+        s.CoachStil = "normal";
+        var gespeichert = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(System.Text.Json.JsonSerializer.Serialize(s))!;
+        Assert.Equal("normal", gespeichert.MitEngineAlsStandard().CoachStil);
+    }
+
+    [Fact]
+    public void TargetBoardAndSalesUseTheNewMarks()
+    {
+        var felder = ZugPlaner.Zielfelder([new HexPlatz("Vayne", "vayne", 4, 3, 0, "carry", 3), new HexPlatz("Zac", "zac", 5, 0, 3, "tank", 2, true)]);
+        var bild = ZugPlaner.Zielbild(felder, [new Verkauf(4, "Galio", "")]);
+        Assert.Equal(["Vayne 3★", "Zac !"], bild.Stellen.Select(s => s.Unit.Name));
+        Assert.Equal([(3, 0), (0, 3)], bild.Stellen.Select(s => (s.Row, s.Col)));
+        Assert.Equal(4, Assert.Single(bild.Verkaeufe).Platz);
+        Assert.NotNull(bild.Warten);
+    }
+
     [Fact]
     public void StyleReplacesOnlyKnownRules()
     {

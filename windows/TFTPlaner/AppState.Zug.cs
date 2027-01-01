@@ -49,6 +49,23 @@ public sealed partial class AppState
         set { if (MitEngine) Zugmarken = value; else BoardAktiv = value; }
     }
 
+    private bool VorDemSpiel => Runde is null && !VonHand && _spiel is null;
+
+    public Zugplan? Brettansicht
+    {
+        get
+        {
+            if (MitEngine)
+            {
+                if (!Zugmarken || Zuganzeige is not { } plan) return null;
+                return plan.Warten is not null && VorDemSpiel ? plan with { Stellen = ZugPlaner.Zielfelder(Comp.For(Language).CurrentLayout(Comp.Phasen.Count - 1)) } : plan;
+            }
+            var felder = BoardAktiv ? ZugPlaner.Zielfelder(CurrentBoardLayout) : [];
+            var marken = Verkauf.Where(v => VerkaufSichtbar.Contains(v.Platz)).ToList();
+            return felder.Count == 0 && marken.Count == 0 ? null : ZugPlaner.Zielbild(felder, marken);
+        }
+    }
+
     public Zugplan? Zuganzeige
     {
         get

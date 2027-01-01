@@ -679,6 +679,7 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     z.coachStil = .engine
     soll(z.zugplan == nil && z.stellung.bestand, "Engine ohne Rat noch ohne Zugplan, Brett wird gelesen")
     soll(z.zuganzeige?.warten != nil && z.brettmarken && !z.boardAktiv, "Engine zeigt nie die alte Karte, Marken im Spiel ab Werk an")
+    soll(z.zuganzeige?.stellen.isEmpty == true && z.brettansicht?.stellen.isEmpty == true, "Im Spiel ohne Rat keine Felder")
     z.taste(9)
     soll(!z.brettmarken && !z.zugmarken && !z.boardAktiv && d.bool(forKey: "zugmarkenAus"), "Taste schaltet nur die Zugmarken aus")
     z.taste(9)
@@ -695,6 +696,46 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     soll(z.zugplan?.runde == Runde(stage: 3, round: 3) && z.zugplan?.weg.compIndex == z.compIndex, "Engine-Rat ergibt einen Zugplan zur Runde")
     z.coachStil = .normal
     soll(z.zugplan == nil && !z.stellung.bestand, "Zurück auf Normal: alte Karte")
+    pruefeZielbrett(soll, ordner)
+}
+
+@MainActor private func pruefeZielbrett(_ soll: (Bool, String) -> Void, _ ordner: String) {
+    let name = "tft-planer-zielbrett"
+    let d = UserDefaults(suiteName: name)!
+    let platz = FileManager.default.temporaryDirectory.appending(path: name)
+    defer {
+        d.removePersistentDomain(forName: name)
+        try? FileManager.default.removeItem(at: platz)
+        Daten.waehle(.normal)
+    }
+    for (vorher, nachher) in [(nil, "engine"), ("normal", "engine"), ("engine", "engine"), ("sologesang", "sologesang")] as [(String?, String)] {
+        d.removePersistentDomain(forName: name)
+        if let vorher { d.set(vorher, forKey: "coachStil") }
+        Planwahl.engineAlsStandard(d)
+        let einmal = d.string(forKey: "coachStil")
+        d.set("normal", forKey: "coachStil")
+        Planwahl.engineAlsStandard(d)
+        soll(einmal == nachher && d.string(forKey: "coachStil") == "normal", "Engine wird einmal Standard, vorher \(vorher ?? "nichts")")
+    }
+    d.removePersistentDomain(forName: name)
+    Planwahl.engineAlsStandard(d)
+    let z = Zustand(d: d, schluesselbund: nil, partien: PartienSpeicher(ordner: platz))
+    z.sprache = .en
+    z.boardTrapez = .standard
+    let ende = z.comp.fuer(.en).aktuelleAufstellung(phaseIndex: z.comp.phasen.count - 1)
+    soll(z.mitEngine && z.brettansicht?.stellen.count == ende.count && ende.count >= 7 && z.brettansicht?.warten != nil, "Vor dem Spiel zeigt die Engine das fertige Board: \(ende.count) Units")
+    func bild(_ datei: String) { speichere(BoardOverlayView(z: z).frame(width: 1440, height: 810).background(Color(red: 0.25, green: 0.36, blue: 0.38)), ordner + "/" + datei) }
+    bild("zielbrett-engine.png")
+    z.taste(9)
+    soll(z.brettansicht == nil, "Marken aus: auch vor dem Spiel nichts auf dem Board")
+    z.taste(9)
+    z.coachStil = .normal
+    soll(z.brettansicht == nil, "Normal ohne Board-Felder zeigt nichts")
+    z.boardAktiv = true
+    z.setzeVerkauf([Verkauf(platz: 4, unit: "Galio", grund: "")], vorlage: BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
+    z.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
+    soll(z.brettansicht?.stellen.map { [$0.row, $0.col] } == z.aktuelleBoardPlaetze.map { [$0.row, $0.col] } && z.brettansicht?.verkaeufe.map(\.platz) == [4], "Normal nutzt dieselben Marken für Felder und Verkauf")
+    bild("zielbrett-normal.png")
 }
 
 @MainActor func zugPruefen(_ ordner: String) -> Never {

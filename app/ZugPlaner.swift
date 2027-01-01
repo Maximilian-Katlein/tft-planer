@@ -142,6 +142,18 @@ enum ZugPlaner {
                        nachVerkauf: verkaeufe.isEmpty ? nil : danach, halten: bau == nil ? halten(q, brett) : nil, naechste: naechste)
     }
 
+    static func zielfelder(_ plaetze: [HexPlatz]) -> [ZugStellen] {
+        plaetze.map { h in
+            let name = h.name + ((h.sterne ?? 2) >= 3 ? " 3★" : "") + (h.warnung == true ? " !" : "")
+            return ZugStellen(unit: UnitInfo(name: name, bild: h.bild, kosten: h.kosten), row: h.row, col: h.col, vonBank: nil, ausShop: false, statt: nil)
+        }
+    }
+
+    static func zielbild(_ felder: [ZugStellen], _ verkauf: [Verkauf]) -> Zugplan {
+        Zugplan(runde: Runde(stage: 2, round: 1), kaeufe: [], stellen: felder, verkaeufe: verkauf.map { ZugVerkauf(unit: UnitInfo(name: $0.unit, bild: "", kosten: 0), platz: $0.platz) }, bau: nil,
+                gold: ZugGold(art: .sparen, zahl: 0), weg: GoldenerWeg(compIndex: 0, comp: "", carry: nil, schritte: [], da: 0, von: 0, offen: false), warten: ZugWarten(titel: "", text: ""))
+    }
+
     static func warte(_ comp: Comp, _ compIndex: Int, _ phaseIndex: Int, _ runde: Runde, _ stand: EigenerStand?, offen: Bool, vorschau: Bool, _ warten: ZugWarten, _ hinweis: String?) -> Zugplan {
         let ansage = ZugGold(art: comp.phasen.isEmpty ? .sparen : art(comp.phasen[min(max(phaseIndex, 0), comp.phasen.count - 1)].aktion), zahl: 0)
         let stellen = vorschau ? comp.aktuelleAufstellung(phaseIndex: phaseIndex).map { h in

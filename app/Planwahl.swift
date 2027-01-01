@@ -1,6 +1,12 @@
 import Foundation
 
 enum Planwahl {
+    static func engineAlsStandard(_ d: UserDefaults) {
+        guard !d.bool(forKey: "engineStandard") else { return }
+        if d.string(forKey: "coachStil") != CoachStil.sologesang.rawValue { d.set(CoachStil.engine.rawValue, forKey: "coachStil") }
+        d.set(true, forKey: "engineStandard")
+    }
+
     private static func finde(_ plan: Plan, _ quelle: String?) -> Int? {
         quelle.flatMap { q in plan.comps.firstIndex { $0.quelle == q } }
     }
