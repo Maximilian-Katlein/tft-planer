@@ -28,6 +28,7 @@ public sealed record RundenNotiz
     public List<string> Fehlt { get; init; } = [];
     public List<RatNotiz> Raete { get; init; } = [];
     public string? Bild { get; init; }
+    public string? KampfBild { get; init; }
     public DateTime? KampfAb { get; init; }
     public DateTime? KampfBis { get; init; }
 
@@ -68,6 +69,7 @@ public sealed record RundenNotiz
         Fehlt = neu.Fehlt.Count == 0 ? Fehlt : neu.Fehlt,
         Raete = [.. Raete, .. neu.Raete],
         Bild = neu.Bild ?? Bild,
+        KampfBild = neu.KampfBild ?? KampfBild,
         KampfAb = KampfAb ?? neu.KampfAb,
         KampfBis = neu.KampfBis ?? KampfBis
     };
@@ -113,7 +115,7 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
     private Bestaetigt _gold = new(), _level = new();
     private Einkauf _kauf = new();
     private List<string> _shop = [];
-    private (Runde Runde, Pixelbild Bild)? _wartend;
+    private (Runde Runde, Pixelbild Bild)? _wartend, _wartendKampf;
     private List<FilmTeil> _filme = [];
 
     public Action? BeiSchluss { get; set; }
@@ -192,15 +194,16 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         });
     }
 
-    public void Bild(Pixelbild bild, Runde? runde)
+    public void Bild(Pixelbild bild, Runde? runde, bool kampf = false)
     {
         if (runde is null || runde != _runden.LastOrDefault()?.Runde())
         {
             bild.Dispose();
             return;
         }
-        _wartend?.Bild.Dispose();
-        _wartend = (runde, bild);
+        ref var platz = ref kampf ? ref _wartendKampf : ref _wartend;
+        platz?.Bild.Dispose();
+        platz = (runde, bild);
     }
 
     public void Kampf(bool laeuft, Runde? runde, DateTime? jetzt = null)
@@ -233,18 +236,19 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
 
     private void Sichere()
     {
-        var wartend = _wartend;
-        _wartend = null;
+        var wartend = new[] { (Da: _wartend, Kampf: false), (Da: _wartendKampf, Kampf: true) };
+        (_wartend, _wartendKampf) = (null, null);
         if (Id is not { } id || _runden.Count == 0)
         {
-            wartend?.Bild.Dispose();
+            foreach (var w in wartend) w.Da?.Bild.Dispose();
             return;
         }
-        if (wartend is { } w)
+        foreach (var (da, kampf) in wartend)
         {
+            if (da is not { } w) continue;
             int i = _runden.FindIndex(r => r.Runde() == w.Runde);
-            var name = $"{id}-r{w.Runde.Text}.jpg";
-            if (i >= 0) _runden[i] = _runden[i] with { Bild = name };
+            var name = $"{id}-r{w.Runde.Text}{(kampf ? "-kampf" : "")}.jpg";
+            if (i >= 0) _runden[i] = kampf ? _runden[i] with { KampfBild = name } : _runden[i] with { Bild = name };
             _ = Task.Run(() =>
             {
                 using var bild = w.Bild;

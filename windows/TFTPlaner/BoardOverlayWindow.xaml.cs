@@ -70,8 +70,27 @@ public partial class BoardOverlayWindow : Window
         if (!_state.BoardKalibrieren && _state.StellungRat is { } stellung)
             foreach (var p in stellung.Pfeile) DrawMove(p, trapez, size);
 
+        if (!_state.BoardKalibrieren && _state.Gelesen is { } gelesen) DrawRead(gelesen, trapez, size);
+
         if (_dragging) return;
         DrawHandles(trapez, size);
+    }
+
+    public const string GelesenMarke = "gelesen";
+
+    private void DrawRead(GeleseneFigur f, BoardTrapez trapez, Size size)
+    {
+        double k = _state.SpielFlaeche.H * size.Height / 1080;
+        var ort = f.Bank is int platz ? trapez.Project(Bank.U(platz), Bank.Tiefe, size) : trapez.HexCenter(f.Row, f.Col, size);
+        var schild = new Border
+        {
+            Background = ZugFarben.Gelb, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(10 * k, 2 * k, 10 * k, 3 * k), Tag = GelesenMarke,
+            Child = ZugStil.Wort($"{f.Name} {new string('★', f.Sterne)}", 20 * k, ZugFarben.Tinte)
+        };
+        schild.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(schild, ort.X - schild.DesiredSize.Width / 2);
+        Canvas.SetTop(schild, ort.Y - 118 * k);
+        HexCanvas.Children.Add(schild);
     }
 
     private void DrawSale(Verkauf v, BoardTrapez trapez, Size size)

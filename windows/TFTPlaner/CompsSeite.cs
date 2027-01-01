@@ -110,7 +110,7 @@ public sealed class CompsSeite : DockPanel
             var pruefen = Knopf(_state.CoachLaedt ? Lang.T("Prüfe…", "Checking…", lang) : Lang.T("Jetzt prüfen", "Check Now", lang), null, false, () => _state.TriggerLiveAnalysis(Lang.T("Manuell", "Manual", lang)));
             pruefen.IsEnabled = _state.LiveAktiv && !_state.CoachLaedt;
             pruefen.Opacity = pruefen.IsEnabled ? 1 : .55;
-            pruefen.ToolTip = "Ctrl+Alt+F";
+            pruefen.ToolTip = "Alt+F";
             Dazu(pruefen, 10);
         }
         Dazu(Knopf(_state.Kopiert ? Lang.T("Kopiert", "Copied", lang) : Lang.T("Team-Code kopieren", "Copy Team Code", lang), null, false, _state.CopyTeamCode), 0);

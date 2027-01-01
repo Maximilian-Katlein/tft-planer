@@ -61,9 +61,9 @@ public sealed class CoachException(string de, string en) : Exception(de)
     public static CoachException CutOff() => new("Antwort war zu lang und wurde abgeschnitten.", "The answer was too long and got cut off.");
     public static CoachException Refused() => new("Die KI hat die Anfrage abgelehnt.", "The AI declined the request.");
     public static CoachException GameNotFound() =>
-        new("TFT-Fenster nicht gefunden, nichts gesendet. Spiel sichtbar machen und Ctrl+Alt+F drücken.", "TFT window not found, nothing sent. Bring the game to the front and press Ctrl+Alt+F.");
+        new("TFT-Fenster nicht gefunden, nichts gesendet. Spiel sichtbar machen und Alt+F drücken.", "TFT window not found, nothing sent. Bring the game to the front and press Alt+F.");
     public static CoachException BlackImage() =>
-        new("Das Spielbild ist schwarz. Stell TFT unter Einstellungen, Video auf „Randlos“ und drück Ctrl+Alt+F.", "The game image is black. In TFT, set Settings, Video to Borderless and press Ctrl+Alt+F.");
+        new("Das Spielbild ist schwarz. Stell TFT unter Einstellungen, Video auf „Randlos“ und drück Alt+F.", "The game image is black. In TFT, set Settings, Video to Borderless and press Alt+F.");
 }
 
 public sealed class StreamCollector(Action<string> report)

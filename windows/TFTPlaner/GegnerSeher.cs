@@ -180,17 +180,19 @@ public sealed class FigurenNetz : IDisposable
 
 public delegate IReadOnlyList<IReadOnlyList<Wort>> Texterkennung(Pixelbild ausschnitt);
 
-public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null) : IGegnerLeser
+public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null, IReadOnlyList<(string Key, string Name)>? units = null) : IGegnerLeser
 {
+    private static readonly Dictionary<string, string> Doppelt = new() { ["akalikda"] = "K/DA", ["akali_truedamage"] = "True Damage" };
+
     private const int Breite = 1920, Hoehe = 1080, NahAmFeld = 20;
 
     public static readonly System.Drawing.Rectangle[] Blickfelder = [new(324, 71, 1322, 698), new(1826, 180, 24, 640), new(742, 43, 434, 11)];
 
     private readonly HashSet<string> _unitnamen = unitnamen.Select(Namensabgleich.Kurz).ToHashSet();
 
-    public static GegnerSeher? Lade(string ordner, Func<ItemLeser> items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null)
+    public static GegnerSeher? Lade(string ordner, Func<ItemLeser> items, IEnumerable<string> unitnamen, Texterkennung erkenne, ZahlenLeser? zahlen = null, IReadOnlyList<(string Key, string Name)>? units = null)
     {
-        try { return new GegnerSeher(new FigurenNetz(ordner), items(), unitnamen, erkenne, zahlen); }
+        try { return new GegnerSeher(new FigurenNetz(ordner), items(), unitnamen, erkenne, zahlen, units); }
         catch (Exception) { return null; }
     }
 
@@ -264,6 +266,23 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
 
     public IReadOnlyList<ListenZeile>? Liste(Pixelbild bild, NormRect inhalt) => MitPixeln(bild, inhalt, (klar, px) => Spielerliste(klar, px) is { Count: > 0 } l ? l : null);
 
+    public TafelFigur? Tafel(Pixelbild bild, NormRect inhalt) => MitPixeln(bild, inhalt, (klar, px) =>
+    {
+        if (units is null || TafelLeser.Finde(px) is not { } lage) return null;
+        int sterne = TafelLeser.Sterne(px, lage);
+        if (sterne == 0) return null;
+        var texte = Lese(klar, TafelLeser.Textfeld(lage), 2);
+        var unit = TafelLeser.Unit(texte, lage, units, Doppelt);
+        foreach (var (feld, umgekehrt) in TafelLeser.Namensfelder(lage))
+        {
+            if (unit is not null) break;
+            unit = TafelLeser.Unit([.. texte, .. Lese(klar, feld, umgekehrt: umgekehrt)], lage, units, Doppelt);
+        }
+        if (unit is null) return null;
+        var (tragen, unklar) = items.LiesFelder(px, TafelLeser.Itemfelder(lage));
+        return new TafelFigur(unit, sterne, tragen, unklar);
+    });
+
     private List<BankFigur> LiesBank(ItemLeser.Pixel px)
     {
         var sitze = GegnerLeser.Bankfiguren(px);
@@ -316,10 +335,13 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         return erkannt;
     }
 
-    private List<OcrStueck> Lese(Pixelbild klar, System.Drawing.Rectangle feld)
+    private List<OcrStueck> Lese(Pixelbild klar, System.Drawing.Rectangle feld, int mal = 1, bool umgekehrt = false)
     {
-        using var teil = klar.Ausschnitt(feld, feld.Width, feld.Height);
-        return ListenLeser.Stuecke(erkenne(teil), feld.X, feld.Y);
+        using var teil = klar.Ausschnitt(feld, feld.Width * mal, feld.Height * mal);
+        if (umgekehrt) TafelLeser.Kehre(teil);
+        var zeilen = erkenne(teil);
+        if (mal > 1) zeilen = zeilen.Select(z => (IReadOnlyList<Wort>)z.Select(w => new Wort(w.Text, w.X / mal, w.Y / mal, w.Breite / mal, w.Hoehe / mal)).ToList()).ToList();
+        return ListenLeser.Stuecke(zeilen, feld.X, feld.Y);
     }
 
     private List<ListenZeile> Spielerliste(Pixelbild klar, ItemLeser.Pixel px)

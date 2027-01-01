@@ -1133,6 +1133,8 @@ public sealed class AppSettings
     public bool BoardAktiv { get; set; } = false;
     public bool ZugmarkenAus { get; set; }
     public bool StellungAktiv { get; set; } = false;
+    public bool FilmOhneGpu { get; set; }
+    public bool TafelAus { get; set; }
     public bool GegnerMerken { get; set; } = true;
     public bool Gewinnchancen { get; set; } = true;
     public string Anbieter { get; set; } = "claude";

@@ -94,6 +94,22 @@ enum GegnerLeser {
         return plaetze.keys.sorted().map { (plaetze[$0]!, $0) }
     }
 
+    struct Platz: Hashable {
+        let row, col: Int
+        let bank: Int?
+        let abstand: Double
+    }
+
+    static func plaetze(x: Double, y: Double) -> [Platz] {
+        let groesse = CGSize(width: 1920, height: 1080)
+        func weite(_ p: CGPoint, _ schub: Double = 0) -> Double { hypot((p.x + schub - x) / 58, (p.y - 24 - y) / 58) }
+        let hex = (0..<4).flatMap { r in
+            (0..<7).map { c in Platz(row: r, col: c, bank: nil, abstand: weite(BoardTrapez.standard.punkt(u: (Double(c) + 0.5 + (r % 2 == 0 ? 0 : 0.5)) / 7.5, v: (Double(r) + 0.5) / 4, in: groesse))) }
+        }
+        let bank = (1...Bank.anzahl).map { i in Platz(row: -1, col: -1, bank: i, abstand: weite(BoardTrapez.standard.punkt(u: Bank.u(i), v: 1.229, in: groesse), -17 + 4.5 * Double(i - 1))) }
+        return (hex + bank).filter { $0.abstand < 1.35 }.sorted { $0.abstand < $1.abstand }
+    }
+
     static func ruhig(_ figuren: [GegnerFigur]) -> Bool {
         let gruen = figuren.filter { !$0.rot }
         return Double(gruen.filter { $0.abstand < 17 }.count) >= 0.8 * Double(gruen.count)

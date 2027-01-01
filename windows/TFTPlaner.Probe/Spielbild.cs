@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TFTPlaner.Probe;
 
-public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4, string? Xp = null, int Hp = 74, string[]? Ohne = null)
+public sealed record Szene(string Runde, Comp Comp, int Phase, Dictionary<int, string> Bank, string[] Shop, int Level, int Gold, int? Ende = null, string Schrift = "Cambria", Dictionary<string, string[]>? Items = null, string[]? Lager = null, bool Kampf = false, string[]? Augments = null, int Serie = 4, string? Xp = null, int Hp = 74, string[]? Ohne = null, (string Name, int Sterne, string[] Items)? Tafel = null)
 {
     public string? XpText => Xp ?? (Level >= 2 && Level < Engine.XpBedarf.Length ? $"{Math.Min(8, Engine.XpBedarf[Level] - 2)}/{Engine.XpBedarf[Level]}" : null);
 }
@@ -66,6 +66,18 @@ public static class Zeichner
             Kreis(x + r - 5, y + r - 4, 11, kasten);
             g.DrawString($"{9 - i % 3}", klein, zahl, x + r - 5, y + r - 4, mitte);
         }
+    }
+
+    private static Bitmap Tafel(DataStore store, string name, int sterne, string[] items)
+    {
+        var bilder = items.Select(i => SkiaSharp.SKBitmap.Decode(store.ImagePath(i)).Resize(new SkiaSharp.SKImageInfo(132, 132), new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell))).ToList();
+        using var ganz = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(1920, 1080));
+        using (var c = new SkiaSharp.SKCanvas(ganz)) TFTPlaner.Tests.Tafelbild.Male(c, name, sterne, bilder, SkiaSharp.SKTypeface.FromFamilyName("Trebuchet MS"), ohneMana: name.Length % 2 == 1);
+        foreach (var b in bilder) b.Dispose();
+        using var daten = ganz.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        using var strom = new MemoryStream(daten.ToArray());
+        using var voll = new Bitmap(strom);
+        return voll.Clone(new Rectangle(1680, 0, 240, 1080), voll.PixelFormat);
     }
 
     public static Bitmap Zeichne(DataStore store, Szene s, int breite, int hoehe)
@@ -231,6 +243,11 @@ public static class Zeichner
                 using (var p = Portraet(store, u.Bild)) if (p is not null) g.DrawImage(p, x + 51, 932, 90, 90);
             using (var fuss = new SolidBrush(Color.FromArgb(18, 24, 42))) g.FillRectangle(fuss, x, 1031, 192, 37);
             Text(s.Shop[i], x + 8, 1050, 23, Color.White);
+        }
+        if (s.Tafel is { } tafel)
+        {
+            using var oben = Tafel(store, tafel.Name, tafel.Sterne, tafel.Items);
+            g.DrawImage(oben, 1680, 0, 240, 1080);
         }
         return bmp;
     }

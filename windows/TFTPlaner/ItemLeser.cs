@@ -45,7 +45,7 @@ public sealed record ItemStand(IReadOnlyList<ItemTraeger> Traeger, IReadOnlyList
 public sealed class ItemLeser
 {
     private const int Breite = 1920, Hoehe = 1080, Kante = 22, Grob = 11;
-    private const double Mindest = 0.70, MindestLager = 0.80;
+    private const double Mindest = 0.70, MindestLager = 0.80, MindestTafel = 0.75;
 
     private sealed record Muster(string Bild, bool Werkzeug, float[] Fein, float[] Farbe, float[] Klein);
     private readonly record struct Fund(string Bild, double Wert, double X, double Y);
@@ -228,6 +228,21 @@ public sealed class ItemLeser
             xx += 25.8;
         }
         return new Ausruestung(sterne, items, unbekannt);
+    }
+
+    public (List<string> Items, int Unklar) LiesFelder(Pixel px, IEnumerable<(double X, double Y, double Seite)> felder)
+    {
+        var items = new List<string>();
+        int unklar = 0;
+        foreach (var (x, y, seite) in felder)
+        {
+            if (px.Feld(x + seite * 0.15, y + seite * 0.15, seite * 0.7, 8) is not { } innen) continue;
+            float m = innen.Average();
+            if (m < 30 && innen.Max() < 60) continue;
+            if (Suche(px, x, y, seite, 3, true) is { Wert: >= MindestTafel } f) items.Add(f.Bild);
+            else unklar++;
+        }
+        return (items, unklar);
     }
 
     private static int SattesGold(Pixel px, int x, int y)

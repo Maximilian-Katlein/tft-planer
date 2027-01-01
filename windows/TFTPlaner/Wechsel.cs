@@ -16,8 +16,8 @@ public sealed record Wechsel(int Anfang, int Von, int Zu, string Runde, DateTime
         + $"Führe ihn jede Runde ein Stück weiter: Units, Items, Level und Rollen für {comps[Zu].Name}. Alte Units sind nur Übergang: erst ersetzen, dann verkaufen. Eine alte Unit mit drei Sternen bleibt auf dem Board. Rolle und kaufe nicht mehr für {comps[Von].Name}.";
 
     public string Hinweis(IReadOnlyList<Comp> comps, AppLanguage lang) => Lang.T(
-        $"Gewechselt auf {Runde}, vorher {comps[Von].For(lang).Name} · Ctrl+Alt+P zurück",
-        $"Pivoted at {Runde} from {comps[Von].For(lang).Name} · Ctrl+Alt+P to undo", lang);
+        $"Gewechselt auf {Runde}, vorher {comps[Von].For(lang).Name} · Alt+P zurück",
+        $"Pivoted at {Runde} from {comps[Von].For(lang).Name} · Alt+P to undo", lang);
 }
 
 public sealed class PivotVerlauf

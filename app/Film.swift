@@ -257,9 +257,18 @@ enum FilmBilder {
         filme.filter { $0.beginn <= d }.max { $0.beginn < $1.beginn }.map { ($0, d.timeIntervalSince($0.beginn)) }
     }
 
-    static func boegen(_ m: Mitschnitt, ordner: URL) async -> AnalyseBilder? {
-        var quellen: [FilmTeil: AVAssetImageGenerator] = [:]
-        func bild(_ d: Date) async -> CGImage? {
+    static func foto(_ url: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }.flatMap { Bildpruefung.schwarz($0) ? nil : $0 }
+    }
+
+    static func boegen(_ m: Mitschnitt, ordner: URL, bilder: URL? = nil) async -> AnalyseBilder? {
+        guard !m.filme.isEmpty else { return nil }
+        var quellen: [FilmTeil: AVAssetImageGenerator] = [:], ausVideo = false
+        func bild(_ d: Date, _ ersatz: String?) async -> CGImage? {
+            if let b = await ausFilm(d), !Bildpruefung.schwarz(b) { ausVideo = true; return b }
+            return bilder.flatMap { o in ersatz.flatMap { foto(o.appending(path: $0)) } }
+        }
+        func ausFilm(_ d: Date) async -> CGImage? {
             guard let (teil, sekunde) = stelle(d, in: m.filme) else { return nil }
             let g: AVAssetImageGenerator
             if let da = quellen[teil] { g = da } else {
@@ -273,7 +282,8 @@ enum FilmBilder {
         }
         var zeilen: [(String, CGImage?, CGImage?)] = []
         for s in szenen(m) {
-            let a = await bild(s.vorher), b = await bild(s.kampf)
+            let notiz = m.runden.last { $0.id == s.runde }
+            let a = await bild(s.vorher, notiz?.bild), b = await bild(s.kampf, notiz?.kampfBild)
             if a != nil || b != nil { zeilen.append((s.runde, a, b)) }
         }
         let bogen = stride(from: 0, to: zeilen.count, by: jeBogen).compactMap { i -> (Data, String)? in
@@ -282,17 +292,32 @@ enum FilmBilder {
         }
         guard !bogen.isEmpty else { return nil }
         let liste = bogen.enumerated().map { "Bild \($0 + 1) = \($1.1)" }.joined(separator: "; ")
-        return AnalyseBilder(jpegs: bogen.map(\.0), text: "Die Bilder stammen aus dem Video der Partie. Jede Zeile ist eine Runde: links das eigene Board kurz vor dem Kampf, rechts der laufende Kampf mit Gegner. Runden von oben nach unten: \(liste).")
+        let luecken = zeilen.contains { $0.1 == nil || $0.2 == nil } ? " Graue Felder mit der Aufschrift KEIN BILD sind Lücken der Aufnahme. Werte sie nicht und erwähne sie nicht." : ""
+        return AnalyseBilder(jpegs: bogen.map(\.0), text: "\(ausVideo ? "Die Bilder stammen aus dem Video der Partie." : "Die Bilder wurden während der Partie gespeichert.") Jede Zeile ist eine Runde: links das eigene Board kurz vor dem Kampf, rechts der laufende Kampf mit Gegner. Runden von oben nach unten: \(liste).\(luecken)")
     }
 }
 
 enum Bildraster {
+    static let lueckentext = "KEIN BILD"
+
+    private static func luecke(_ ctx: CGContext, _ feld: CGRect) {
+        let text = NSAttributedString(string: lueckentext, attributes: [.font: NSFont.boldSystemFont(ofSize: feld.height / 12), .foregroundColor: NSColor.white])
+        let zeile = CTLineCreateWithAttributedString(text)
+        ctx.textPosition = CGPoint(x: feld.midX - text.size().width / 2, y: feld.midY)
+        CTLineDraw(zeile, ctx)
+    }
+
     static func jpeg(_ bilder: [CGImage?], spalten: Int, breite b: Int, hoehe h: Int) -> Data? {
         let zeilen = (bilder.count + spalten - 1) / spalten
         guard zeilen > 0, let ctx = CGContext(data: nil, width: b * spalten, height: h * zeilen, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
+        ctx.setFillColor(CGColor(gray: 0.5, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: b * spalten, height: h * zeilen))
         for (i, teil) in bilder.enumerated() {
-            guard let bild = teil else { continue }
+            guard let bild = teil else {
+                luecke(ctx, CGRect(x: i % spalten * b, y: (zeilen - 1 - i / spalten) * h, width: b, height: h))
+                continue
+            }
             let f = min(Double(b) / Double(bild.width), Double(h) / Double(bild.height)), w = Double(bild.width) * f, ho = Double(bild.height) * f
             ctx.draw(bild, in: CGRect(x: Double(i % spalten * b) + (Double(b) - w) / 2, y: Double((zeilen - 1 - i / spalten) * h) + (Double(h) - ho) / 2, width: w, height: ho))
         }

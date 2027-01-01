@@ -122,6 +122,12 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         return GegnerBlick(phase: marken > 0 && (rest ?? 1) < 0.17 ? .planungEnde : .planung, roteBalken: rote)
     }
 
+    func tafel(_ bild: CGImage, inhalt: CGRect) -> TafelFigur? {
+        Self.pixel(bild, inhalt).flatMap { TafelLeser.lies($0.0, $0.1, Self.units) }
+    }
+
+    private static let units = StrategieBasis.basis.units.map { (key: $0.key, name: $0.value.name) }
+
     func blick(_ bild: CGImage, inhalt: CGRect) -> GegnerBlick {
         guard let (_, px) = Self.pixel(bild, inhalt) else { return GegnerBlick(phase: .unklar, roteBalken: 0, imSpiel: false) }
         return Self.blick(px, GegnerLeser.figuren(px))

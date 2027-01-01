@@ -96,6 +96,16 @@ internal static class NativeWin32
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+
+    public delegate void WinEventProc(IntPtr hook, uint ereignis, IntPtr hWnd, int objekt, int kind, uint thread, uint zeit);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetWinEventHook(uint von, uint bis, IntPtr modul, WinEventProc rueckruf, uint prozess, uint thread, uint art);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWinEvent(IntPtr hook);
+
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
 
@@ -103,6 +113,10 @@ internal static class NativeWin32
     private static extern bool GetCursorPos(out System.Drawing.Point punkt);
 
     public static System.Drawing.Point? Klickpunkt() => (GetAsyncKeyState(1) & 0x8000) != 0 && GetCursorPos(out var p) ? p : null;
+
+    public static bool RechteTaste() => (GetAsyncKeyState(2) & 0x8000) != 0;
+
+    public static System.Drawing.Point? Zeiger() => GetCursorPos(out var p) ? p : null;
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);

@@ -688,7 +688,7 @@ public sealed class EngineAppTests(ITestOutputHelper ausgabe)
         Assert.DoesNotContain("Rolle", Text(warnung, r with { Zug = "ROLLEN" }));
         Assert.DoesNotContain("Alternative", Text(warnung with { Rat = RivalenRat.Halten }, r));
         Assert.StartsWith("2 rivals are playing", Text(warnung, r, AppLanguage.En));
-        Assert.DoesNotContain("Ctrl", Text(warnung, r));
+        Assert.DoesNotContain("Alt+", Text(warnung, r));
     }
 
     [Fact]

@@ -102,6 +102,10 @@ struct BoardOverlayView: View {
                     StellungPfeile(pfeile: z.stellungPfeile, trapez: trapez, size: size)
                 }
 
+                if !z.boardKalibrieren, let figur = z.gelesen {
+                    GelesenSchild(figur: figur, trapez: trapez, bankTrapez: z.bankTrapez, k: (z.spielFlaeche?.height ?? 1) * size.height / 1080, size: size)
+                }
+
                 // 3. Interactive 4-corner handles when calibrating
                 if z.boardKalibrieren {
                     let s = z.sprache
@@ -199,5 +203,23 @@ private struct EckenGriff: View {
                     gezogen()
                 }
         )
+    }
+}
+
+struct GelesenSchild: View {
+    let figur: GeleseneFigur
+    let trapez, bankTrapez: BoardTrapez
+    let k: CGFloat
+    let size: CGSize
+
+    var body: some View {
+        let ort = figur.bank.map { bankTrapez.punkt(u: Bank.u($0), v: 1.229, in: size) } ?? trapez.hexMitte(row: figur.row, col: figur.col, in: size)
+        ZugStil.wort("\(figur.name) \(String(repeating: "★", count: figur.sterne))", 20 * k, ZugFarben.tinte)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 10 * k).padding(.top, 2 * k).padding(.bottom, 3 * k)
+            .background(ZugFarben.gelb, in: RoundedRectangle(cornerRadius: 6 * k))
+            .frame(width: size.width, alignment: .center)
+            .offset(x: ort.x - size.width / 2, y: ort.y - 118 * k)
+            .allowsHitTesting(false)
     }
 }

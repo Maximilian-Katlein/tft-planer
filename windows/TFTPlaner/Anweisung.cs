@@ -306,17 +306,17 @@ public static class Anweisung
             : state.MitEngine
             ? Lang.T("Die Engine wartet auf Runde, Level und Gold.", "The engine is waiting for round, level and gold.", lang)
             : treffer.Count > 0
-            ? Lang.T("Passende Units im Shop. Ctrl+Alt+F prüft Board und Pivot.", "Matching units in shop. Ctrl+Alt+F checks board and pivot.", lang)
+            ? Lang.T("Passende Units im Shop. Alt+F prüft Board und Pivot.", "Matching units in shop. Alt+F checks board and pivot.", lang)
             : state.AutoBeiRunde
-                ? Lang.T($"Coach ({name}) bereit. Er prüft bei jedem Rundenwechsel und mit Ctrl+Alt+F.", $"Coach ({name}) ready. It checks on every round change and with Ctrl+Alt+F.", lang)
-                : Lang.T($"Coach ({name}) bereit. Ctrl+Alt+F holt eine Empfehlung.", $"Coach ({name}) ready. Press Ctrl+Alt+F for advice.", lang));
+                ? Lang.T($"Coach ({name}) bereit. Er prüft bei jedem Rundenwechsel und mit Alt+F.", $"Coach ({name}) ready. It checks on every round change and with Alt+F.", lang)
+                : Lang.T($"Coach ({name}) bereit. Alt+F holt eine Empfehlung.", $"Coach ({name}) ready. Press Alt+F for advice.", lang));
         var textFarbe = state.CoachFehler is not null && rat is null ? stil.Schrift(stil.Rot) : stil.Text;
 
         UIElement PivotTafel(bool kurz)
         {
             var comps = store.Plan.Comps;
             var ziel = rat!.PivotCompIndex is int pi && pi >= 0 && pi < comps.Count ? comps[pi].For(lang).Name : rat.Pivot.Comp ?? state.Comp.For(lang).PivotKurz;
-            var taste = state.Wechsel is not null && rat.PivotCompIndex == state.CompIndex ? Lang.T("Ctrl+Alt+P zurück", "Ctrl+Alt+P undo", lang) : "Ctrl+Alt+P";
+            var taste = state.Wechsel is not null && rat.PivotCompIndex == state.CompIndex ? Lang.T("Alt+P zurück", "Alt+P undo", lang) : "Alt+P";
             var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
             tb.Inlines.Add(new Run(kurz ? "Pivot  " : $"Pivot → {ziel}  ") { FontSize = 14 * f, FontWeight = FontWeights.Bold });
             tb.Inlines.Add(new Run(taste) { FontSize = 12 * f, FontWeight = FontWeights.SemiBold });
@@ -468,7 +468,7 @@ public static class Anweisung
         {
             var warnung = state.MitEngine
                 ? EngineRat.Rivalentext(rivalen, state.EngineRechnung, state.Comp, store.Plan.Comps, lang)
-                : rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Ctrl+Alt+P" : "");
+                : rivalen.Text(store.Plan.Comps, store, lang) + (rivalen.Rat == RivalenRat.Wechseln ? " Alt+P" : "");
             Dazu(Punkt(Achtung, rivalen.Titel(lang), stil.Rot, Wort(warnung, 14.5 * f, FontWeights.SemiBold, stil.Text, umbruch: true)));
         }
         if (state.StellungKarte is { } gegner)
@@ -492,7 +492,7 @@ public static class Anweisung
             Dazu(Punkt(Stern, "Augment", stil.Violett, liste));
         }
         else if (state.Augments.LastOrDefault() is { } genommen && state.Runde?.Text == genommen.Runde)
-            Hinweis("Augment", $"{genommen.Info.Name}. {genommen.Info.Text.Fuer(lang)}" + (genommen.Sicher ? "" : Lang.T(" Falsch erkannt? Ctrl+Alt+A", " Wrong one? Ctrl+Alt+A", lang)), stil.Violett);
+            Hinweis("Augment", $"{genommen.Info.Name}. {genommen.Info.Text.Fuer(lang)}" + (genommen.Sicher ? "" : Lang.T(" Falsch erkannt? Alt+A", " Wrong one? Alt+A", lang)), stil.Violett);
         if (start is not null && (rat?.Start is not null || start.Passt().Any()))
         {
             var tempo = rat?.Start?.Tempo;
@@ -730,8 +730,8 @@ public static class Anweisung
             Hinweis("Board", rat.BoardTipp, stil.Orange);
             if (pivot && ansicht?.Gruende.Contains(rat.Pivot.Grund) != true) Hinweis("Pivot", rat.Pivot.Grund, stil.Rot);
         }
-        string fuss = rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Ctrl+Alt+F" : "Ctrl+Alt+F";
-        if (state.MitEngine && state.EngineKiFehler is not null) fuss = Lang.T("KI-Details fehlen · Ctrl+Alt+F", "AI details missing · Ctrl+Alt+F", lang);
+        string fuss = rat?.DauerMs is int ms ? $"{(ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s · Alt+F" : "Alt+F";
+        if (state.MitEngine && state.EngineKiFehler is not null) fuss = Lang.T("KI-Details fehlen · Alt+F", "AI details missing · Alt+F", lang);
         if (!laedt) Dazu(Wort(fuss, 11 * f, FontWeights.Normal, stil.Zweit), 7);
         return karte;
     }

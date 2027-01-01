@@ -2,6 +2,20 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.26.0 (2027-01-01)
+
+### New
+- **Right-click a champion to correct the coach.** When the **Engine** coach mixes up one of your champions, right-click it on your board or bench. The app reads name, stars and items from the info window the game opens on the right and uses them from then on. A short label on the champion shows what it read. It keeps the name when you move the champion, and drops it when the champion is gone. You can turn this off in the settings.
+- **Shorter shortcuts on Windows.** Every shortcut now needs only `Alt`, for example `Alt+F` to ask the coach and `Alt+H` to hide the overlay. They work while TFT or the app is in front, so `Alt+←` still goes back in your browser. The old `Ctrl+Alt` shortcuts keep working. Nothing changes on the Mac.
+
+### Fixed
+- **Match reviews no longer complain about black pictures.** The review AI got black pictures when the video had none for a round or came out black, and then wrote that it could not check your positioning. The app now saves one picture of your board and one of the fight each round as a backup. The review uses those when the video has nothing to show, and never gets a black picture. On Windows the app also tests the recording before it starts and switches to another way of recording when the picture stays black.
+
+### Good to know
+- The app only reads the screen for this. It does not click or type anything in the game.
+- We checked the reading on 289 recorded pictures of the info window from five players. It found the window in 284 of them, with the right stars every time.
+- We could not reproduce the black video ourselves, so please tell us if a review still mentions missing pictures. The patch has not been tested in a real match yet.
+
 ## Patch 0.25.1 (2027-01-01)
 
 ### Fixed

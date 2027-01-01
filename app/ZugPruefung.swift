@@ -17,6 +17,7 @@ import SwiftUI
     pruefeZugHalten(soll)
     pruefeMitspieler(soll)
     pruefeBestand(soll)
+    pruefeTafel(soll)
     let v = Zugvergleich.pruefe("zugfaelle.jsonl")
     soll(v.faelle > 100 && v.plaene.isEmpty, "Zugplan wie unter Windows: \(v.faelle) Fälle, \(v.plaene.count) Abweichungen \(v.plaene.first ?? "")")
     soll(v.lesungen > 20 && v.bestand.isEmpty, "Brettgedächtnis wie unter Windows: \(v.lesungen) Lesungen, \(v.bestand.count) Abweichungen \(v.bestand.first ?? "")")
@@ -353,6 +354,100 @@ private func pruefeBestand(_ soll: (Bool, String) -> Void) {
     lies(5, 2, 2, 3, weg: true)
     lies(5, 3, 2, 3, weg: true)
     soll(m.fertig.isEmpty, "Verkaufte Unit ist nach zwei Runden vergessen")
+}
+
+private func tafelbild(_ sterne: Int, _ items: [String], tiefer: Double = 0) -> CGImage? {
+    let c = CGContext(data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    func feld(_ x: Double, _ y: Double, _ b: Double, _ h: Double, _ farbe: (Double, Double, Double)) {
+        c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [farbe.0 / 255, farbe.1 / 255, farbe.2 / 255, 1])!)
+        c.fill(CGRect(x: x, y: 1080 - y - h, width: b, height: h))
+    }
+    func wort(_ t: String, _ x: Double, _ y: Double) {
+        c.textPosition = CGPoint(x: x, y: 1080 - y)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [.font: NSFont.systemFont(ofSize: 19), .foregroundColor: NSColor.white])), c)
+    }
+    feld(0, 0, 1920, 1080, (70, 110, 60))
+    guard sterne > 0 else { return c.makeImage() }
+    feld(1680, 185, 240, 560, (19, 29, 28))
+    feld(1680, 206, 240, 142, (60, 40, 90))
+    wort("Encore", 1725, 290)
+    wort("Hitmaker", 1725, 328)
+    feld(1680, 348 + tiefer, 240, 28, (25, 30, 70))
+    wort("Ahri", 1687, 369 + tiefer)
+    wort("3", 1900, 369 + tiefer)
+    feld(1696, 519, 208, 2, (60, 60, 60))
+    for i in 0..<3 { feld(1697 + 72 * Double(i), 540, 62, 62, (12, 18, 18)) }
+    for (i, name) in items.enumerated() {
+        guard let bild = Daten.bild(name).cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+        let rand = 62.0 * 6 / 120, x = 1697 + 72 * Double(i)
+        c.saveGState()
+        c.clip(to: CGRect(x: x, y: 1080 - 601.5, width: 62, height: 62))
+        c.draw(bild, in: CGRect(x: x - rand, y: 1080 - 601.5 - rand, width: 62 + 2 * rand, height: 62 + 2 * rand))
+        c.restoreGState()
+    }
+    let farbe = [(152.0, 82.0, 30.0), (185, 204, 215), (240, 190, 50)][sterne - 1]
+    for i in 0..<sterne { feld(Double(1800 - sterne * 7 + i * 14 + 1), 189, 11, 11, farbe) }
+    return c.makeImage()
+}
+
+private func pruefeTafel(_ soll: (Bool, String) -> Void) {
+    let units = StrategieBasis.basis.units.map { (key: $0.key, name: $0.value.name) }, items = ["da_guinsoosrageblade", "da_warmogsarmor"]
+    let gelesen = (1...3).map { s in tafelbild(s, items).flatMap { b in ItemLeser.Pixel(b, breite: 1920, hoehe: 1080).flatMap { TafelLeser.lies(b, $0, units) } } }
+    soll(gelesen == (1...3).map { TafelFigur(unit: "ahri", sterne: $0, items: items) }, "Infofenster: Name, Sterne und Items: \(gelesen)")
+    soll(tafelbild(2, [], tiefer: 24).flatMap { b in ItemLeser.Pixel(b, breite: 1920, hoehe: 1080).flatMap { TafelLeser.lies(b, $0, units)?.unit } } == "ahri", "Infofenster ohne Manaleiste")
+    soll(tafelbild(0, []).flatMap { ItemLeser.Pixel($0, breite: 1920, hoehe: 1080) }.map { TafelLeser.finde($0) == nil } == true, "Ohne Infofenster wird nichts gelesen")
+    let lage = TafelLage(x: 1696, y: 520, breite: 208)
+    func wer(_ t: String, _ trait: String = "") -> String? { TafelLeser.unit([TextStueck(text: trait, links: 1725, y: 284), TextStueck(text: t, links: 1687, y: 362)], lage, units) }
+    soll(wer("Viego 3") == "viego" && wer("Kai'5a") == "kaisa" && wer("MeI") == "mel" && wer("Me1") == "mel" && wer("Attack Fighter") == nil && wer("Akali", "True Damage") == "akali_truedamage" && wer("Akali", "K/DA") == "akalikda" && wer("Akali") == nil,
+         "Namen trotz kleiner Lesefehler, die zwei Akali am Trait")
+    let hex = BoardTrapez.standard.punkt(u: 4.5 / 7.5, v: 2.5 / 4, in: CGSize(width: 1920, height: 1080)), platz = BoardTrapez.standard.punkt(u: Bank.u(6), v: 1.229, in: CGSize(width: 1920, height: 1080))
+    let erster = GegnerLeser.plaetze(x: hex.x + 6, y: hex.y - 30).first
+    soll(erster?.row == 2 && erster?.col == 4 && GegnerLeser.plaetze(x: platz.x, y: platz.y - 25).first?.bank == 6 && GegnerLeser.plaetze(x: 1700, y: 400).isEmpty, "Klick trifft Feld und Bankplatz")
+
+    let r = Runde(stage: 3, round: 2), r3 = Runde(stage: 3, round: 3)
+    let rest = [f("taric", 0, 3), f("gnar", 0, 2, 2), f("varus", 3, 5)]
+    func auf(_ row: Int, _ col: Int, _ weit: Double = 0.2) -> GegnerLeser.Platz { GegnerLeser.Platz(row: row, col: col, bank: nil, abstand: weit) }
+    func lies(_ m: inout Bestand, _ g: GegnerBild, _ runde: Runde, _ mal: Int = 2) {
+        for _ in 0..<mal { let g = m.zugesagt(g, runde, gekauft: []); _ = m.merke(g, runde, level: 6, gekauft: []) }
+    }
+    func gesagt(_ falsch: LeserFigur, _ sterne: Int) -> Bestand {
+        var m = Bestand()
+        let g = bild(rest + [falsch])
+        _ = m.merke(g, r, level: 6, gekauft: [])
+        _ = m.bestaetige(g, TafelFigur(unit: "ahri", sterne: sterne), [auf(falsch.row, falsch.col)], r, gekauft: [])
+        lies(&m, g, r, 1)
+        return m
+    }
+    func wo(_ m: Bestand, _ row: Int, _ col: Int) -> String? { m.stand?.brett.first { $0.row == row && $0.col == col }?.unit }
+    var m = gesagt(f("zoe", 3, 2, 2), 2)
+    let sofort = wo(m, 3, 2) == "ahri" && m.fertig["ahri"] == 3
+    lies(&m, bild(rest + [f("zoe", 3, 2, 2)]), r)
+    lies(&m, bild(rest + [f("zoe", 3, 2, 2)]), r3)
+    soll(sofort && wo(m, 3, 2) == "ahri" && m.stand?.brett.contains { $0.unit == "zoe" } == false, "Gelesener Champion ersetzt den verlesenen und bleibt")
+    m = gesagt(f("zoe", 3, 2, 2), 2)
+    lies(&m, bild(rest + [f("zoe", 3, 0, 2)]), r)
+    let gezogen = wo(m, 3, 0)
+    lies(&m, bild(rest, [BankFigur(unit: "zoe", sterne: 2, platz: 4, sicher: 0.95)]), r)
+    soll(gezogen == "ahri" && m.stand?.bank.map(\.unit) == ["ahri"], "Er behält den Namen auf neuem Feld und auf der Bank")
+    m = gesagt(f("zoe", 3, 2), 1)
+    var anderer = f("jinx", 3, 2)
+    anderer.sicher = 0.97
+    lies(&m, bild(rest + [anderer]), r, 3)
+    let jinx = wo(m, 3, 2)
+    m = Bestand()
+    let beide = bild(rest + [f("zoe", 3, 2), f("zoe", 3, 0)])
+    _ = m.merke(beide, r, level: 6, gekauft: [])
+    _ = m.bestaetige(beide, TafelFigur(unit: "ahri", sterne: 1), [auf(3, 2)], r, gekauft: [])
+    lies(&m, beide, r)
+    let getrennt = wo(m, 3, 2) == "ahri" && wo(m, 3, 0) == "zoe"
+    lies(&m, bild(rest + [f("zoe", 3, 0)]), r, Bestand.zusageFehlt + 1)
+    soll(jinx == "jinx" && getrennt && wo(m, 3, 0) == "zoe", "Andere Units behalten ihren Namen")
+    m = Bestand()
+    _ = m.merke(bild(rest), r, level: 6, gekauft: [])
+    let t = TafelFigur(unit: "ahri", sterne: 2)
+    let leer = m.bestaetige(bild(rest), t, [auf(2, 2)], r, gekauft: []), kampf = m.bestaetige(bild(rest, phase: .kampf), t, [auf(0, 3)], r, gekauft: [])
+    let fremdes = m.bestaetige(bild([f("jinx", 0, 3), f("kayn", 1, 1), f("sett", 2, 2, 2)]), t, [auf(0, 3)], r, gekauft: [])
+    soll(leer == nil && kampf == nil && fremdes == nil, "Klicks auf leere Felder, fremde Bretter und im Kampf ändern nichts")
 }
 
 private func pruefeFreiLeser(_ soll: (Bool, String) -> Void) {

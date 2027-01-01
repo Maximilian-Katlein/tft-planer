@@ -199,6 +199,7 @@ public static class Auswertung
         - „Coach“ ist der Rat, den der Live-Coach in dieser Runde gab, mit der Messung, ob der Spieler ihm gefolgt ist.
         - Gegner und Kämpfe siehst du nur in Kampfbildern. Fehlen sie oder ist etwas nicht klar zu erkennen, behaupte nichts darüber.
         - Prüfe in den Bildern Aufstellung, Itemträger, Boardstärke und Bank. Ein Bild ist ein Augenblick, kein ganzer Kampf.
+        - Fehlt ein Bild oder ist es nicht zu erkennen, werte nur den Mitschnitt. Schreib nie über fehlende, schwarze oder unlesbare Bilder und auch nicht, dass du etwas nicht prüfen konntest.
 
         ARBEITSWEISE:
         1. Geh die Partie Runde für Runde durch und vergleiche jede Entscheidung mit den Regeln, die für diese Runde, dieses Level und diese Comp gelten.

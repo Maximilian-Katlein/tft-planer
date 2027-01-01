@@ -19,7 +19,7 @@ public static partial class Program
     {
         if (args.FirstOrDefault() == "spiel") return Spiel(int.Parse(args[1]), int.Parse(args[2]));
         if (args.FirstOrDefault() == "ocr") return OcrAsync().GetAwaiter().GetResult() ? 0 : 1;
-        if (args.FirstOrDefault() == "film") return Filme((IntPtr)long.Parse(args[1]), int.Parse(args[2]), args[3]);
+        if (args.FirstOrDefault() == "film") return Filme((IntPtr)long.Parse(args[1]), int.Parse(args[2]), args[3], args.Length > 4);
         var ziel = Path.GetFullPath(args.ElementAtOrDefault(0) ?? "bilder");
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Directory.CreateDirectory(ziel);
@@ -80,7 +80,7 @@ public static partial class Program
         {
             while (Console.ReadLine() is { } zeile)
             {
-                var s = zeile.StartsWith("engine ") ? Engineszene(engine, Enginelagen[zeile[7..]]) : zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "augment" => Anfang(store) with { Augments = Augmentwahl }, "kampf" => Kampf(store), _ => Mitte(store, zeile) };
+                var s = zeile.StartsWith("tafel ") ? Tafelszene(engine, zeile.Split(' ')) : zeile.StartsWith("engine ") ? Engineszene(engine, Enginelagen[zeile[7..]]) : zeile switch { "verkauft" => Mitte(store, ohneLillia: true), "ende" => Mitte(store) with { Ende = 4 }, "start" => Anfang(store), "augment" => Anfang(store) with { Augments = Augmentwahl }, "kampf" => Kampf(store), _ => Mitte(store, zeile) };
                 fenster.Invoke(() => bild.Image = Zeichner.Zeichne(store, s, breite, hoehe));
             }
             fenster.Invoke(fenster.Close);
@@ -89,8 +89,9 @@ public static partial class Program
         return 0;
     }
 
-    private static int Filme(IntPtr fenster, int prozess, string pfad)
+    private static int Filme(IntPtr fenster, int prozess, string pfad, bool vomBildschirm)
     {
+        FilmAufnahme.NurBildschirm = vomBildschirm;
         try { FilmAufnahme.StarteAsync(fenster, prozess, pfad).GetAwaiter().GetResult(); }
         catch (Exception e)
         {
@@ -410,13 +411,13 @@ public static partial class Program
             await RuheAsync();
             Schreibe(Render(haupt, 1), Path.Combine(ziel, $"fenster-einstellungen-{(sprache == AppLanguage.De ? "de" : "en")}.png"));
         }
-        foreach (var name in new[] { "LiveCheckBox", "AutoRoundCheckBox", "BoardHexCheckBox", "MerkenCheckBox", "ChancenCheckBox", "StellungCheckBox", "CompSucheCheckBox", "LockCheckBox" })
+        foreach (var name in new[] { "LiveCheckBox", "AutoRoundCheckBox", "BoardHexCheckBox", "MerkenCheckBox", "ChancenCheckBox", "StellungCheckBox", "CompSucheCheckBox", "TafelCheckBox", "LockCheckBox" })
         {
             var schalter = (System.Windows.Controls.CheckBox)haupt.FindName(name);
             Func<bool> wert = name switch
             {
                 "LiveCheckBox" => () => schau.LiveAktiv, "AutoRoundCheckBox" => () => schau.AutoBeiRunde, "BoardHexCheckBox" => () => schau.BoardAktiv, "MerkenCheckBox" => () => schau.GegnerMerken,
-                "ChancenCheckBox" => () => schau.Gewinnchancen, "StellungCheckBox" => () => schau.StellungAktiv, "CompSucheCheckBox" => () => schau.CompSuche, _ => () => schau.Gesperrt
+                "ChancenCheckBox" => () => schau.Gewinnchancen, "StellungCheckBox" => () => schau.StellungAktiv, "CompSucheCheckBox" => () => schau.CompSuche, "TafelCheckBox" => () => schau.TafelAktiv, _ => () => schau.Gesperrt
             };
             bool vorher = wert(), gezeigt = schalter.IsChecked == vorher;
             void Klick()
@@ -512,6 +513,7 @@ public static partial class Program
         await ZugbilderAsync(ziel, arbeit, ocr);
         await StellungAsync(ziel, arbeit, ocr, schirm);
         await ChancenAsync(ziel, arbeit, ocr, schirm);
+        await TafelAsync(ziel, arbeit, ocr, schirm);
     }
 
     private static async Task PartieAsync(string ziel, string arbeit, DataStore store, ScreenService ocr, Rectangle schirm)
@@ -550,7 +552,7 @@ public static partial class Program
             if (GameWindow.FindWindow() is { } fensterSpiel)
             {
                 var pfad = Path.Combine(arbeit, "abbruch.mp4");
-                zweite = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"film {fensterSpiel.Handle} {fensterSpiel.Pid} \"{pfad}\"") { RedirectStandardOutput = true })!;
+                zweite = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"film {fensterSpiel.Handle} {fensterSpiel.Pid} \"{pfad}\" bildschirm") { RedirectStandardOutput = true })!;
                 abbruch = AbbruchAsync(zweite, pfad);
             }
 
@@ -680,6 +682,8 @@ public static partial class Program
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }
+        Soll(await Task.Run(() => FilmAufnahme.Kodierprobe(arbeit, false, false)), "Probeaufnahme mit dem Software-Encoder zeigt ein Bild");
+        Console.WriteLine($"Probeaufnahme mit Hardware: {await Task.Run(() => FilmAufnahme.Kodierprobe(arbeit, true, false))}, über die Grafikkarte: {await Task.Run(() => FilmAufnahme.Kodierprobe(arbeit, true, true))}");
         if (video is not null) await AnalyseAsync(ziel, arbeit, store, ocr, video);
     }
 

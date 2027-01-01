@@ -44,7 +44,7 @@ struct ItemStand: Hashable {
 
 enum ItemLeser {
     private static let breite = 1920, hoehe = 1080, kante = 22, grob = 11
-    static let mindest = 0.70, mindestLager = 0.80
+    static let mindest = 0.70, mindestLager = 0.80, mindestTafel = 0.75
 
     private struct Muster {
         let bild: String
@@ -71,6 +71,18 @@ enum ItemLeser {
         func bild() -> CGImage? {
             guard let d = CGDataProvider(data: Data(roh) as CFData) else { return nil }
             return CGImage(width: b, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: b * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: d, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        }
+
+        func innen(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < b && y < h }
+
+        func farbe(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+            let i = (y * b + x) * 4
+            return (Int(roh[i]), Int(roh[i + 1]), Int(roh[i + 2]))
+        }
+
+        func summe(_ x: Int, _ y: Int) -> Int {
+            let c = farbe(x, y)
+            return c.r + c.g + c.b
         }
 
         func gruen(_ x: Int, _ y: Int) -> Bool {
@@ -220,6 +232,16 @@ enum ItemLeser {
             }
         }
         return gruen >= 30 && kupfer >= (rand >= 55 && gruen >= 55 ? 12 : 25) ? 1 : nil
+    }
+
+    static func liesFelder(_ px: Pixel, _ felder: [(x: Double, y: Double, seite: Double)]) -> (items: [String], unklar: Int) {
+        var items: [String] = [], unklar = 0
+        for f in felder {
+            guard let innen = px.feld(x: f.x + f.seite * 0.15, y: f.y + f.seite * 0.15, seite: f.seite * 0.7, punkte: 8) else { continue }
+            if innen.reduce(0, +) / Float(innen.count) < 30, innen.max() ?? 0 < 60 { continue }
+            if let t = suche(px, x: f.x, y: f.y, seite: f.seite, spiel: 3, lager: true), t.wert >= mindestTafel { items.append(t.bild) } else { unklar += 1 }
+        }
+        return (items, unklar)
     }
 
     struct Ausruestung: Hashable { var sterne: Int?; var items: [String]; var unbekannt: Int }

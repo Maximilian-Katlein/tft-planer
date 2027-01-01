@@ -45,6 +45,31 @@ public sealed class FilmTests
         Assert.Null(FilmBilder.Boegen(Gefilmt(), System.IO.Path.GetTempPath() + Guid.NewGuid().ToString("N")));
 
     [Fact]
+    public void OhneBrauchbaresVideoKommenDieRundenbilder()
+    {
+        var ordner = System.IO.Directory.CreateTempSubdirectory("tft-bogen").FullName;
+        void Foto(string name, SkiaSharp.SKColor farbe)
+        {
+            using var b = new SkiaSharp.SKBitmap(320, 180);
+            b.Erase(farbe);
+            using var d = b.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(ordner, name), d.ToArray());
+        }
+        Foto("gut.jpg", new(30, 160, 60));
+        Foto("schwarz.jpg", new(0, 0, 0));
+        var m = Gefilmt();
+        var kampfrunden = m.Runden.Select((r, i) => r with { Bild = i % 2 == 0 ? "gut.jpg" : "schwarz.jpg", KampfBild = null }).ToList();
+        var bogen = FilmBilder.Boegen(m with { Runden = kampfrunden }, ordner, n => System.IO.Path.Combine(ordner, n))!;
+        Assert.Contains("KEIN BILD", bogen.Text);
+        foreach (var s in FilmBilder.Szenen(m)) Assert.Equal(kampfrunden.Any(r => r.Id() == s.Runde && r.Bild == "gut.jpg"), bogen.Text.Contains(s.Runde));
+        using var blatt = SkiaSharp.SKBitmap.Decode(bogen.Jpegs[0]);
+        for (int y = 20; y < blatt.Height; y += 97)
+            for (int x = 20; x < blatt.Width; x += 97) Assert.True(blatt.GetPixel(x, y) is var c && c.Red + c.Green + c.Blue > 60, $"{x},{y}");
+        Assert.Null(FilmBilder.Boegen(m with { Runden = kampfrunden.Select(r => r with { Bild = "schwarz.jpg" }).ToList() }, ordner, n => System.IO.Path.Combine(ordner, n)));
+        System.IO.Directory.Delete(ordner, true);
+    }
+
+    [Fact]
     public void MasseGeradeUndBegrenzt()
     {
         Assert.Equal((1920, 1200), FilmAufnahme.Masse(1440, 900, 2));

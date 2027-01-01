@@ -34,6 +34,7 @@ public interface IGegnerLeser
     GegnerBild? Lies(Pixelbild bild, NormRect inhalt, bool eigene, bool gegner);
     string? Name(Pixelbild bild, NormRect inhalt, IReadOnlyList<ListenZeile> liste);
     IReadOnlyList<ListenZeile>? Liste(Pixelbild bild, NormRect inhalt) => null;
+    TafelFigur? Tafel(Pixelbild bild, NormRect inhalt) => null;
 }
 
 public sealed record StellungUnit(
@@ -628,6 +629,12 @@ public static class StellungTexte
     public static string MerkenHinweis(AppLanguage lang) => Lang.T(
         "Riot erlaubt Apps laut Entwicklerseite nicht, gegnerische Champions zu verfolgen.",
         "According to Riot's developer site, apps may not track opponents' champions.", lang);
+
+    public static string Tafel(AppLanguage lang) => Lang.T("Rechtsklick liest den Champion", "Right-click reads the champion", lang);
+
+    public static string TafelHinweis(AppLanguage lang) => Lang.T(
+        "Nur mit dem Coach Engine: Rechtsklick auf einen eigenen Champion, die App liest Name, Sterne und Items aus dem Infofenster rechts und merkt sie sich.",
+        "Engine coach only: right-click one of your champions, the app reads name, stars and items from the info window on the right and remembers them.", lang);
 
     public static string Schalter(AppLanguage lang) => Lang.T("Simulierte Züge (Experiment)", "Simulated moves (experiment)", lang);
 
