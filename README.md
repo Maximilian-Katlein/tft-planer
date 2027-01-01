@@ -34,7 +34,7 @@ The app reads which items your champions already carry and names the next one to
 
 ![Draven contested? Go Vayne.](docs/brand/pivot.jpg)
 
-If another comp is clearly better for you, the coach says so, and plan, items and hexes switch with it. The Engine coach only pivots to comps that are S or A tier.
+If another comp is clearly better for you, the coach says so, and plan, items and hexes switch with it. The Engine coach only pivots to comps that are S or A tier. It also leaves out comps that do not fit the damage items you already built.
 
 ## Before and after the match
 
@@ -162,7 +162,7 @@ None of these players has anything to do with this app. The sources are in `app/
 - **Streaks:** It tells the red flame of a win streak from the blue one of a loss streak and plans your gold around it.
 - **Win chance:** From round 3-1 you see your chance for the top 4 and for first place, and later your odds against the next opponents. In recorded games it had not seen, it called 67 of 100 fights right.
 - **Opponent boards:** With the Normal and Sologesang coach, the card draws the last boards of the players you can meet next. It has its own switch, because Riot's developer site says apps may not track opponents' champions.
-- **Right-click to correct:** If the Engine coach mixes up a champion, right-click it. The app reads the name, stars and items from the info window of the game.
+- **Right-click to correct:** If the Engine coach mixes up a champion, right-click it. The app reads the name, stars and items from the info window of the game. It keeps that name until the champion is gone.
 
 ### After the match
 

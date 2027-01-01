@@ -175,10 +175,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var hpTask: Task<Void, Never>?
     private var engineStand = EngineStand()
     private var bestand = Bestand()
+    private var kader = Kader()
     @Published private(set) var gelesen: GeleseneFigur?
     private var rechtsSchleife: Task<Void, Never>?
     private var klicknummer = 0
     private var letzteTafel: TafelFigur?
+    private var letzteTafelVon = 0
     private var zugMerker: (frage: ZugFrage, plan: Zugplan)?
     private static let mitRuhe = Duration.milliseconds(1200)
     private var mitCoach = ClaudeCoach()
@@ -439,8 +441,13 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private func saeubere(_ r: LiveRat) -> LiveRat {
-        AugmentPlaner.ohneWiderspruch(Freischalt.saeubere(ItemSperre.saeubere(r, comp, itemLage, sprache), freischaltungen), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
+        let ohne = AugmentPlaner.ohneWiderspruch(Freischalt.saeubere(ItemSperre.saeubere(r, comp, itemLage, sprache), freischaltungen), augments.genommen, Daten.plan.comps, aktuell: compIndex, runde: runde, sprache)
+        return Bauart.ohneWiderspruch(ohne, gebaut, Daten.plan.comps, aktuell: compIndex, sprache)
     }
+
+    private var gebaut: [String] { Bauart.gebaut((itemLage?.lager ?? []) + (itemLage?.traeger.flatMap(\.items) ?? []), eigenerStand) }
+
+    private var bauartGesperrt: [Int] { Bauart.gesperrt(gebaut, Daten.plan.comps, aktuell: compIndex) }
 
     var brettLage: BrettLage? {
         guard let runde, let level = ocrStand?.level ?? rat?.level else { return nil }
@@ -482,22 +489,24 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     private var tafelBereit: Bool {
-        tafelAktiv && mitEngine && laeuft && liveAktiv && !einrichten && !boardKalibrieren && stellung.liest && stellung.inPlanung && stellung.leser != nil && fensterRahmen != nil
+        tafelAktiv && mitEngine && laeuft && liveAktiv && !einrichten && !boardKalibrieren && stellung.liest && !stellung.imKampf && stellung.leser != nil && fensterRahmen != nil
     }
 
     private func achteAufRechtsklick() {
         rechtsSchleife?.cancel()
         rechtsSchleife = Task { [weak self] in
-            var unten = false
+            var taste = Klicktaste()
             while !Task.isCancelled {
                 guard let self else { return }
-                let bereit = tafelBereit, jetzt = bereit && CGEventSource.buttonState(.combinedSessionState, button: .right)
-                if jetzt, !unten, let p = CGEvent(source: nil)?.location { Task { await self.liesTafel(p) } }
-                unten = jetzt
-                try? await Task.sleep(for: .milliseconds(bereit ? 20 : 400))
+                let bereit = tafelBereit
+                let klick = taste.neu(unten: CGEventSource.buttonState(.combinedSessionState, button: .right), zahl: CGEventSource.counterForEventType(.combinedSessionState, eventType: .rightMouseDown))
+                if klick, bereit, let p = CGEvent(source: nil)?.location { Task { await self.liesTafel(p) } }
+                try? await Task.sleep(for: .milliseconds(bereit ? 15 : 100))
             }
         }
     }
+
+    private static let leseversuche = 14, alteTafelAb = 5
 
     private func liesTafel(_ klick: CGPoint) async {
         guard tafelBereit, let leser = stellung.leser, let r = runde, let f = fensterRahmen, f.width > 0, f.height > 0 else { return }
@@ -506,33 +515,62 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         guard !plaetze.isEmpty else { return }
         klicknummer += 1
         let nummer = klicknummer
-        var vorher: TafelFigur?
-        for versuch in 0..<7 {
-            try? await Task.sleep(for: .milliseconds(150))
-            guard nummer == klicknummer, r == runde, tafelBereit else { return }
-            guard let aufnahme = try? await spielBild(maxBreite: 1920) else { vorher = nil; continue }
-            let feld = bildInhalt(aufnahme), bisher = vorher, alte = letzteTafel
-            let gelesen = await Task.detached(priority: .userInitiated) { () -> (TafelFigur, GegnerBild?)? in
-                guard let t = leser.tafel(aufnahme, inhalt: feld) else { return nil }
-                return (t, t == bisher && (versuch >= 4 || t != alte) ? leser.lies(aufnahme, inhalt: feld, eigene: true, gegner: false) : nil)
-            }.value
-            guard nummer == klicknummer, r == runde else { return }
-            vorher = gelesen?.0
-            guard let tafel = gelesen?.0, let bild = gelesen?.1 else { continue }
-            letzteTafel = tafel
-            let gedacht = bestand.stand
-            guard let ort = bestand.bestaetige(bild, tafel, plaetze, r, gekauft: einkauf.gekauft) else { return }
-            let war = if let sitz = ort.bank { gedacht?.bank.first { $0.platz == sitz }?.unit } else { gedacht?.brett.first { $0.row == ort.row && $0.col == ort.col }?.unit }
-            rekorder.korrektur(r, war: war, ist: tafel.unit, sterne: tafel.sterne, bank: ort.bank != nil)
-            _ = merkeBestand(bestand.zugesagt(bild, r, gekauft: einkauf.gekauft), r)
-            await zeigeGelesen(GeleseneFigur(name: Daten.unitOderStart(tafel.unit)?.name ?? tafel.unit, sterne: tafel.sterne, row: ort.row, col: ort.col, bank: ort.bank, nummer: nummer))
+        var brett: GegnerBild?
+        let brettLauf = Task { [weak self] in
+            guard let self, let aufnahme = try? await spielBild(maxBreite: 1920) else { return }
+            let feld = bildInhalt(aufnahme)
+            brett = await Task.detached(priority: .userInitiated) { leser.lies(aufnahme, inhalt: feld, eigene: true, gegner: false) }.value
+        }
+        var vorher: TafelFigur?, tafel: TafelFigur?, neu = false
+        for versuch in 0..<Self.leseversuche where tafel == nil {
+            try? await Task.sleep(for: .milliseconds(versuch == 0 ? 60 : 90))
+            guard r == runde, tafelBereit else { return }
+            let alte = letzteTafel
+            if nummer != klicknummer {
+                if let vorher, vorher != alte { (tafel, neu) = (vorher, true) }
+                break
+            }
+            var gelesen: TafelFigur?
+            if let aufnahme = try? await spielBild(maxBreite: 1920) {
+                let feld = bildInhalt(aufnahme)
+                gelesen = await Task.detached(priority: .userInitiated) { leser.tafel(aufnahme, inhalt: feld) }.value
+            }
+            if let gelesen, gelesen == vorher, versuch >= Self.alteTafelAb || gelesen != alte { (tafel, neu) = (gelesen, gelesen != alte) }
+            vorher = gelesen ?? vorher
+            if versuch == 1, tafel == nil, nummer == klicknummer, let brett, let ring = Bestand.getroffen(brett, plaetze) {
+                gelesenSetzen(ring)
+            }
+        }
+        await brettLauf.value
+        guard var bild = brett, bild.phase == .planung || bild.phase == .planungEnde, r == runde else { return }
+        var getroffen = Bestand.getroffen(bild, plaetze)
+        getroffen?.art = .nichts
+        getroffen?.nummer = nummer
+        guard let tafel else {
+            if nummer == klicknummer, let getroffen { await zeigeGelesen(getroffen) }
             return
         }
+        guard getroffen != nil || neu else { return }
+        if nummer >= letzteTafelVon { (letzteTafel, letzteTafelVon) = (tafel, nummer) }
+        bild = Bestand.ergaenzt(bild, tafel, plaetze)
+        let gedacht = bestand.stand
+        guard let ort = bestand.bestaetige(bild, tafel, plaetze, r, gekauft: einkauf.gekauft) else {
+            if nummer == klicknummer, let getroffen { await zeigeGelesen(getroffen) }
+            return
+        }
+        let war = if let sitz = ort.bank { gedacht?.bank.first { $0.platz == sitz }?.unit } else { gedacht?.brett.first { $0.row == ort.row && $0.col == ort.col }?.unit }
+        rekorder.korrektur(r, war: war, ist: tafel.unit, sterne: tafel.sterne, bank: ort.bank != nil)
+        _ = merkeBestand(mitKader(bild, r), r)
+        await zeigeGelesen(GeleseneFigur(name: Daten.unitOderStart(tafel.unit)?.name ?? tafel.unit, sterne: tafel.sterne, row: ort.row, col: ort.col, bank: ort.bank, nummer: nummer))
+    }
+
+    private func gelesenSetzen(_ figur: GeleseneFigur) {
+        gelesen = figur
+        aktualisiereBoardSichtbarkeit()
     }
 
     private func zeigeGelesen(_ figur: GeleseneFigur) async {
-        gelesen = figur
-        aktualisiereBoardSichtbarkeit()
+        gelesenSetzen(figur)
         try? await Task.sleep(for: .seconds(2.5))
         guard gelesen == figur else { return }
         gelesen = nil
@@ -561,7 +599,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     }
 
     @discardableResult func uebernimmStart(_ r: LiveRat) -> Bool {
-        guard let l = startLage, !l.festgelegt, let ziel = r.start?.comp, Daten.plan.comps.indices.contains(ziel), !AugmentPlaner.gesperrt(augments.genommen, Daten.plan.comps, aktuell: compIndex).contains(ziel) else { return false }
+        guard let l = startLage, !l.festgelegt, let ziel = r.start?.comp, Daten.plan.comps.indices.contains(ziel), !AugmentPlaner.gesperrt(augments.genommen, Daten.plan.comps, aktuell: compIndex).contains(ziel), !bauartGesperrt.contains(ziel) else { return false }
         let sicher = StartPlaner.traegt(ziel, l) || startStimme == ziel
         startStimme = ziel
         guard sicher, ziel != compIndex else { return false }
@@ -573,7 +611,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
 
     var rivalenWarnung: RivalenWarnung? {
         guard startLage == nil || compFest, var w = Rivalen.warnung(sichtungen, comp: comp, runde: runde, gold: ocrStand?.gold, gewechselt: wechsel != nil) else { return nil }
-        w.ziel = AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex)
+        w.ziel = AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex, dazu: bauartGesperrt)
         return w
     }
 
@@ -605,7 +643,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         stellung.merkeBestand = { [weak self] bild, r in self?.merkeBestand(bild, r) ?? false }
         stellung.berichtige = { [weak self] bild, r in
             guard let self, mitEngine else { return bild }
-            return bestand.zugesagt(bild, r, gekauft: einkauf.gekauft)
+            return mitKader(bild, r)
         }
         stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
         stellung.beiGegner = { [weak self] gegner, r in self?.rekorder.gegner(r, gegner) }
@@ -652,7 +690,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             stelleUm(auf: w.von)
             wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
         } else {
-            wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex))
+            wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex, dazu: bauartGesperrt))
         }
         rat = nil
         loescheVerkauf()
@@ -1869,6 +1907,13 @@ extension Zustand {
         return aus.isEmpty ? nil : aus.prefix(2).joined(separator: "\n")
     }
 
+    private func mitKader(_ bild: GegnerBild, _ r: Runde) -> GegnerBild {
+        let brett = brettGedaechtnis.kenntnis
+        let wissen = KaderWissen(kopien: einkauf.kopien, gesehen: einkauf.gesehen, brett: brett?.units ?? [:], brettGanz: brett?.ganz == true,
+                                 kosten: { Daten.unitOderStart($0)?.kosten ?? 0 }, level: ocrStand?.level ?? rat?.level)
+        return kader.lies(bestand.zugesagt(bild, r, gekauft: einkauf.gekauft), r, wissen)
+    }
+
     private func merkeBestand(_ bild: GegnerBild, _ r: Runde) -> Bool {
         guard mitEngine, bestand.merke(bild, r, level: ocrStand?.level, gekauft: einkauf.gekauft) else { return mitEngine && bestand.unsicher }
         if let eigen = eigenerStand { rekorder.bestand(r, eigen) }
@@ -1894,6 +1939,7 @@ extension Zustand {
         guard let lage = EngineLagebau.baue(eingabe, kern, merker: &xpGedaechtnis, schluessel: { EngineLagebau.schluessel($0, kern, comp) }) else { return }
         var bonus = EngineLagebau.bonus(augments.genommen, Daten.plan.comps)
         rivalenMalus.wende(&bonus, rivalenWarnung, comp.quelle)
+        Bauart.wende(&bonus, gebaut, Daten.plan.comps, comp.quelle, lage.runde)
         (engineLage, engineBonus) = (lage, bonus)
         rechner.rechne(EngineAnfrage(lage: lage, bonus: bonus, fest: engineFest ? comp.quelle : nil, hp: hp, start: engineStart)) { [weak self] e in
             self?.uebernimmEngine(e)
@@ -1990,6 +2036,7 @@ extension Zustand {
         hpTakt = HpTakt()
         engineStand = EngineStand()
         bestand.vergiss()
+        kader.vergiss()
         zugMerker = nil
         engineStart = nil
         rivalenMalus = RivalenMalus()
@@ -2034,7 +2081,7 @@ extension Zustand {
                 stelleUm(auf: w.von)
                 wechsel = w.von == w.anfang ? nil : Wechsel(anfang: w.anfang, von: w.anfang, zu: w.von, runde: w.runde, zeit: w.zeit)
             } else {
-                wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex))
+                wechsle(zu: AugmentPlaner.ausweg(augments.genommen, Daten.plan.comps, aktuell: compIndex, dazu: bauartGesperrt))
             }
             compFest = true
             vonHandGewechselt = true

@@ -118,8 +118,9 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
             return GegnerBlick(phase: .kampf, roteBalken: rote, start: GegnerLeser.aufStart(figuren), rote: figuren.filter(\.rot).map { BildPunkt(x: $0.x, y: $0.y) },
                                sieg: lage.flatMap { ZahlenLeser.zeichen(px, $0.mitte($0.eigen), eigen: true).sieg })
         }
-        guard marken > 0 || lage != nil else { return GegnerBlick(phase: .unklar, roteBalken: rote) }
-        return GegnerBlick(phase: marken > 0 && (rest ?? 1) < 0.17 ? .planungEnde : .planung, roteBalken: rote)
+        let fenster = lage == nil && rest != nil && rote == 0 && TafelLeser.finde(px) != nil
+        guard marken > 0 || lage != nil || fenster else { return GegnerBlick(phase: .unklar, roteBalken: rote) }
+        return GegnerBlick(phase: (marken > 0 || fenster) && (rest ?? 1) < 0.17 ? .planungEnde : .planung, roteBalken: rote)
     }
 
     func tafel(_ bild: CGImage, inhalt: CGRect) -> TafelFigur? {
@@ -163,6 +164,10 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
         Self.pixel(bild, inhalt).flatMap { Self.name($0.0, liste) }
     }
 
+    private func moeglich(_ p: [Float]) -> [UnitWert] {
+        (0..<p.count - 1).filter { p[$0] >= 0.004 }.sorted { (p[$1], $0) < (p[$0], $1) }.prefix(8).map { UnitWert(unit: netz.tafel.klassen[$0], wert: Double(p[$0])) }
+    }
+
     private func liesBank(_ px: ItemLeser.Pixel) -> [BankFigur] {
         let sitze = GegnerLeser.bankfiguren(px)
         let figuren = sitze.map(\.figur)
@@ -171,7 +176,7 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
             let p = wer[n], nichts = p.count - 1
             guard Double(p[nichts]) < netz.tafel.nichts, let b = (0..<nichts).max(by: { p[$0] < p[$1] }) else { return nil }
             return BankFigur(unit: Double(p[b]) >= netz.tafel.sicher ? netz.tafel.klassen[b] : nil, sterne: sterne[n],
-                             items: ItemLeser.ausruestung(px, x: figuren[n].x, y: figuren[n].y, rot: false).items, platz: sitze[n].platz, sicher: Double(p[b]))
+                             items: ItemLeser.ausruestung(px, x: figuren[n].x, y: figuren[n].y, rot: false).items, platz: sitze[n].platz, sicher: Double(p[b]), moeglich: moeglich(p))
         }
     }
 
@@ -187,7 +192,7 @@ final class GegnerSeher: GegnerLeserArt, @unchecked Sendable {
             let p = wer[n], nichts = p.count - 1
             guard Double(p[nichts]) < netz.tafel.nichts, let b = (0..<nichts).max(by: { p[$0] < p[$1] }) else { return nil }
             let a = ItemLeser.ausruestung(px, x: f.x, y: f.y, rot: f.rot)
-            return (f.rot, LeserFigur(unit: Double(p[b]) >= (f.rot ? netz.tafel.sicherRot : netz.tafel.sicher) ? netz.tafel.klassen[b] : nil, sterne: sterne[n], items: a.items, row: f.feld.row, col: f.feld.col, sicher: Double(p[b])))
+            return (f.rot, LeserFigur(unit: Double(p[b]) >= (f.rot ? netz.tafel.sicherRot : netz.tafel.sicher) ? netz.tafel.klassen[b] : nil, sterne: sterne[n], items: a.items, row: f.feld.row, col: f.feld.col, sicher: Double(p[b]), moeglich: f.rot ? [] : moeglich(p)))
         }
     }
 

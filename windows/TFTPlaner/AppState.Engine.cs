@@ -80,6 +80,7 @@ public sealed partial class AppState
         if (EngineLagebau.Baue(eingabe, kern, Store.Items, k => EngineLagebau.Schluessel(k, kern, comp, Store)) is not { } lage) return Task.CompletedTask;
         var bonus = EngineLagebau.Bonus(Augments, Store.Plan.Comps, Store.Strategie);
         _rivalenMalus.Wende(bonus, RivalenWarnung, comp.Quelle);
+        Bauart.Wende(bonus, Gebaut, Store.Plan.Comps, comp.Quelle, lage.Runde, Store.Traits.Rollen);
         return rechner.Rechne(new EngineAnfrage(lage, bonus, EngineFest ? comp.Quelle : null, HpJetzt, _engineAnfang));
     }
 
@@ -143,6 +144,7 @@ public sealed partial class AppState
         _hpTakt = new();
         _engineStand.Vergiss();
         _bestand.Vergiss();
+        _kader.Vergiss();
         _zugMerker = null;
         _rechner?.Vergiss();
         _engineNotiert = null;

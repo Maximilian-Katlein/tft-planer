@@ -207,10 +207,10 @@ public static class AugmentPlaner
     public static List<int> Gesperrt(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, StrategieBasis basis) =>
         Enumerable.Range(0, comps.Count).Where(i => i != aktuell && genommen.Any(g => g.Sicher && Zug(g.Info, comps[i], basis) < 0 && Zug(g.Info, comps[aktuell], basis) >= 0)).ToList();
 
-    public static int Ausweg(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, StrategieBasis basis)
+    public static int Ausweg(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, int aktuell, StrategieBasis basis, IReadOnlyList<int>? dazu = null)
     {
         int standard = Math.Min(comps[aktuell].PivotZu, comps.Count - 1);
-        var zu = Gesperrt(genommen, comps, aktuell, basis);
+        var zu = Gesperrt(genommen, comps, aktuell, basis).Union(dazu ?? []).ToList();
         if (!zu.Contains(standard)) return standard;
         var frei = Starke(Enumerable.Range(0, comps.Count).Where(i => i != aktuell && !zu.Contains(i)).ToList(), comps, basis);
         return frei.Count == 0 ? standard : frei.MaxBy(i => genommen.Sum(g => Zug(g.Info, comps[i], basis)));

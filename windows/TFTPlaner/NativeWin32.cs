@@ -114,7 +114,7 @@ internal static class NativeWin32
 
     public static System.Drawing.Point? Klickpunkt() => (GetAsyncKeyState(1) & 0x8000) != 0 && GetCursorPos(out var p) ? p : null;
 
-    public static bool RechteTaste() => (GetAsyncKeyState(2) & 0x8000) != 0;
+    public static short RechteTaste() => GetAsyncKeyState(2);
 
     public static System.Drawing.Point? Zeiger() => GetCursorPos(out var p) ? p : null;
 

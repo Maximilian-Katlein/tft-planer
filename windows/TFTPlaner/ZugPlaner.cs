@@ -8,7 +8,7 @@ public sealed record Bauplan(string Item, IReadOnlyList<string> Teile, string Un
 public static class ZugPlaner
 {
     public const double Tauschfaktor = 2.2, Fehlstellung = 2.5, Baureif = -.26, Senkungswert = .6, Senkungspflicht = 1.5, Fremditem = .7, Zinskarte = .4, Carryteil = 1 / 3.0, Tankteil = .2, Reserve = .25;
-    public const int Umzuege = 3, Teilefuelle = 4, Notlage = 40, Spaetspiel = 5, BankVoll = 8, Notbauteile = 3, Paarluecke = 2, Zinsdeckel = 50, Drittsternlos = 4, Rollchance = 10;
+    public const int Umzuege = 3, Umstellungen = 2, Teilefuelle = 4, Notlage = 40, Spaetspiel = 5, BankVoll = 8, Notbauteile = 3, Paarluecke = 2, Zinsdeckel = 50, Drittsternlos = 4, Rollchance = 10;
     private const double WKosten = .5, WZweiStern = 2.28, WKostenZweiStern = -.88, WZiel = .46, WEnde = .95, WCarry = .34, WTraits = 1.23, WTiefe = .89, WTank = .68, WSchaden = 1.13;
 
     private enum Abgabe { Nie, Notfalls, Immer }
@@ -79,7 +79,7 @@ public static class ZugPlaner
         var verkaeufe = Verkaeufe(q, t, brett, bank, stellen, kaeufe, gold);
         int danach = Math.Max(0, gold) + verkaeufe.Sum(v => v.Gold);
         var ansage = Gold(q, t, Math.Max(0, gold), danach);
-        stellen.AddRange(Umstellen(q, t, brett, stellen));
+        stellen = Ordne(q, t, brett, bank, stellen);
         var bau = Bau(q, t, brett, stellen);
         return new Zugplan(q.Lage.Runde, kaeufe, stellen, verkaeufe, bau, ansage, Weg(q.Comp, q.CompIndex, q.PhaseIndex, Besitz(brett, bank, q.Stand is null ? q.Lage.Stueck : null), q.Rat.Offen, ansage), q.Hinweis, null, verkaeufe.Count > 0 ? danach : null, bau is null ? Halten(q, t, brett) : null, q.Mit is { } mit && (mit.Wartet || bau is null || (bau.Item.Bild, bau.Traeger.Bild) == (mit.Item, mit.Unit)) ? mit.Naechste : null);
     }
@@ -209,37 +209,23 @@ public static class ZugPlaner
         return frei.MinBy(Weg);
     }
 
-    private static List<ZugStellen> Umstellen(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<ZugStellen> stellen)
+    private static List<ZugStellen> Ordne(ZugFrage q, Tisch t, IReadOnlyList<LeserFigur> brett, IReadOnlyList<BankFigur> bank, List<ZugStellen> stellen)
     {
-        if (q.Stand is null) return [];
-        var belegt = brett.Where(f => f.Row >= 0).Select(f => (f.Row, f.Col)).Concat(stellen.Select(s => (s.Row, s.Col))).ToHashSet();
-        var bleibend = brett.Where(f => f.Unit is not null && f.Row >= 0 && stellen.All(s => s.Statt?.Bild != f.Unit)).ToList();
-        ZugStellen Zug(LeserFigur f, (int Row, int Col) ort) => new(t.Info(f.Unit!), ort.Row, ort.Col, null, false, null, (f.Row, f.Col));
-        if (t.Gargoyle)
+        if (q.Stand is null) return stellen;
+        PlatzUnit Unit(string u, IReadOnlyList<string> items, (int Row, int Col)? von)
         {
-            var aus = new List<ZugStellen>();
-            int platz = Umzuege - stellen.Count(s => !s.AusShop);
-            var falsch = bleibend.Where(f => Stellung.TraegtGargoyle(f.Items) ? f.Row > 0 : f.Row == 0)
-                .OrderByDescending(f => Stellung.TraegtGargoyle(f.Items)).ThenByDescending(f => t.Rolle(f.Unit!) == "tank").ThenBy(f => f.Col);
-            foreach (var f in falsch.Take(Math.Max(0, platz)))
-            {
-                var ort = Ort(q, t, f.Unit!, f.Items, belegt);
-                belegt.Add(ort);
-                aus.Add(Zug(f, ort));
-            }
-            if (aus.Count > 0) return aus;
+            string klasse = Zuglehre.Klasse(items, t.Store.Items), rolle = t.Rolle(u);
+            return new PlatzUnit(u, klasse == "tank" ? "tank" : rolle, klasse == "schaden", Stellung.TraegtGargoyle(items), t.Store.Zuglehre.Feld(u, klasse), von);
         }
-        if (q.Lage.Runde.Stage < 3 || stellen.Count(s => !s.AusShop) > 1) return [];
-        ZugStellen? bestes = null;
-        double hoch = Fehlstellung;
-        foreach (var f in bleibend)
-        {
-            if (t.Store.Zuglehre.Feld(f.Unit!, Zuglehre.Klasse(f.Items, t.Store.Items)) is not { } feld) continue;
-            var ort = Ort(q, t, f.Unit!, f.Items, belegt);
-            double gewinn = Zuglehre.Reihe(feld, ort.Row) - Zuglehre.Reihe(feld, f.Row);
-            if (gewinn > hoch) (bestes, hoch) = (Zug(f, ort), gewinn);
-        }
-        return bestes is null ? [] : [bestes];
+        var bleibend = brett.Where(f => f.Unit is not null && f.Row >= 0 && stellen.All(s => s.Statt?.Bild != f.Unit)).OrderBy(f => f.Row).ThenBy(f => f.Col).ToList();
+        var units = bleibend.Select(f => Unit(f.Unit!, f.Items, (f.Row, f.Col))).Concat(stellen.Select(s => Unit(s.Unit.Bild, s.VonBank is int p ? bank.FirstOrDefault(b => b.Platz == p)?.Items ?? [] : [], null))).ToList();
+        var gesperrt = brett.Where(f => f.Unit is null && f.Row >= 0).Select(f => (f.Row, f.Col)).ToHashSet();
+        var layout = new Dictionary<string, (int Row, int Col)>();
+        foreach (var h in Enumerable.Range(q.PhaseIndex, Math.Max(1, q.Comp.Phasen.Count - q.PhaseIndex)).Select(q.Comp.CurrentLayout).Append(q.Comp.Aufstellung ?? []).FirstOrDefault(l => l.Count > 0) ?? []) layout.TryAdd(h.Bild, (h.Row, h.Col));
+        int platz = Umzuege - stellen.Count(s => !s.AusShop);
+        var orte = Platzierung.Ordne(units, gesperrt, layout, Math.Max(0, t.Gargoyle ? platz : q.Lage.Runde.Stage < 3 ? 0 : Math.Min(platz, Umstellungen)), t.Store.Zuglehre);
+        return stellen.Select((s, i) => s with { Row = orte[bleibend.Count + i].Row, Col = orte[bleibend.Count + i].Col })
+            .Concat(bleibend.Select((f, i) => (F: f, Ort: orte[i])).Where(x => x.Ort != (x.F.Row, x.F.Col)).OrderByDescending(x => Stellung.TraegtGargoyle(x.F.Items)).Select(x => new ZugStellen(t.Info(x.F.Unit!), x.Ort.Row, x.Ort.Col, null, false, null, (x.F.Row, x.F.Col)))).ToList();
     }
 
     private static int Carryspalte(ZugFrage q) =>

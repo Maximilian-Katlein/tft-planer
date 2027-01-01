@@ -1,7 +1,7 @@
 import Foundation
 
 struct Bestand {
-    static let alter = 1, fremdNoetig = 5, fertigNoetig = 2, fehltRunden = 2, wenigerRunden = 4, zusageFehlt = 6
+    static let alter = 1, fremdNoetig = 5, fertigNoetig = 2, fehltRunden = 2, wenigerRunden = 4, zusageLocker = 6, zusageRunden = 3
     private static let mindestAnteil = 0.8, umzugSicher = 0.9
 
     private var fremdZahl = 0
@@ -33,6 +33,10 @@ struct Bestand {
         var roh: Set<String>
         let runde: Runde
         var fehlt = 0
+        var ohne = 0
+        var ohneBei: Runde?
+
+        var fest: Bool { fehlt < Bestand.zusageLocker }
     }
 
     private struct Merk {
@@ -92,16 +96,16 @@ struct Bestand {
         guard !zusagen.isEmpty, bild.ruhig, bild.phase == .planung || bild.phase == .planungEnde, !gehoertAnderen(bild, runde, gekauft) else { return bild }
         let figuren = Self.figuren(bild), gesehen = zuletzt
         var frei = figuren, neu: [Ort: Figur] = [:], treffer: [Int: Figur] = [:]
-        func roh(_ z: Zusage, _ f: Figur) -> Bool { f.unit.map { $0 == z.unit || z.roh.contains($0) } ?? true }
+        func roh(_ z: Zusage, _ f: Figur) -> Bool { f.unit == z.unit || z.fest && (f.unit.map(z.roh.contains) ?? true) }
         func items(_ z: Zusage, _ f: Figur) -> Bool { Self.vertraegt(f.items, z.items, z.unklar) }
         func passt(_ z: Zusage, _ f: Figur) -> Bool { (f.sterne <= 0 || f.sterne >= z.sterne) && items(z, f) }
         func neuDort(_ f: Figur) -> Bool { !gesehen.contains(Spur(ort: f.ort, unit: f.unit)) }
         let regeln: [(Zusage, Figur) -> Bool] = [
             { z, f in f.ort == z.ort && roh(z, f) && items(z, f) },
             { z, f in f.ort != z.ort && f.unit == z.unit && passt(z, f) },
-            { z, f in f.ort != z.ort && f.unit.map(z.roh.contains) ?? false && passt(z, f) && neuDort(f) },
+            { z, f in f.ort != z.ort && z.fest && f.unit.map(z.roh.contains) ?? false && passt(z, f) && neuDort(f) },
             { z, f in f.ort != z.ort && f.unit == nil && !z.items.isEmpty && !f.items.isEmpty && passt(z, f) && neuDort(f) },
-            { z, f in f.ort == z.ort && f.sicher < Self.umzugSicher && passt(z, f) }
+            { z, f in f.ort == z.ort && z.fest && f.sicher < Self.umzugSicher && passt(z, f) }
         ]
         for regel in regeln {
             for (n, z) in zusagen.enumerated() where treffer[n] == nil {
@@ -112,17 +116,37 @@ struct Bestand {
             }
         }
         for n in zusagen.indices {
-            guard let f = treffer[n] else { zusagen[n].fehlt += 1; continue }
+            guard let f = treffer[n] else {
+                zusagen[n].fehlt += 1
+                if zusagen[n].ohneBei != runde { (zusagen[n].ohne, zusagen[n].ohneBei) = (zusagen[n].ohne + 1, runde) }
+                continue
+            }
+            (zusagen[n].ohne, zusagen[n].ohneBei) = (0, nil)
             (zusagen[n].ort, zusagen[n].sterne, zusagen[n].fehlt) = (f.ort, max(zusagen[n].sterne, f.sterne), 0)
             if let r = f.unit, r != zusagen[n].unit { zusagen[n].roh.insert(r) }
         }
-        zusagen.removeAll { $0.fehlt >= Self.zusageFehlt }
+        zusagen.removeAll { $0.ohne >= Self.zusageRunden }
         zuletzt = Set(figuren.map { Spur(ort: $0.ort, unit: $0.unit) })
         return Self.mit(bild, neu)
     }
 
+    static func getroffen(_ bild: GegnerBild, _ plaetze: [GegnerLeser.Platz]) -> GeleseneFigur? {
+        let orte = Set(figuren(bild).map(\.ort))
+        return plaetze.first { orte.contains(Ort(row: $0.row, col: $0.col, bank: $0.bank ?? 0)) }.map { GeleseneFigur(name: "", sterne: 0, row: $0.row, col: $0.col, bank: $0.bank, art: .laeuft) }
+    }
+
+    static func ergaenzt(_ bild: GegnerBild, _ t: TafelFigur, _ plaetze: [GegnerLeser.Platz]) -> GegnerBild {
+        guard let p = plaetze.first, getroffen(bild, plaetze) == nil else { return bild }
+        var aus = bild
+        if let platz = p.bank { aus.bank.append(BankFigur(unit: t.unit, sterne: t.sterne, items: t.items, platz: platz, sicher: 1)) }
+        else { aus.eigene.append(LeserFigur(unit: t.unit, sterne: t.sterne, items: t.items, row: p.row, col: p.col, sicher: 1)) }
+        return aus
+    }
+
     mutating func bestaetige(_ bild: GegnerBild, _ t: TafelFigur, _ plaetze: [GegnerLeser.Platz], _ runde: Runde, gekauft: Set<String>) -> (row: Int, col: Int, bank: Int?)? {
-        guard bild.phase == .planung || bild.phase == .planungEnde, !gehoertAnderen(bild, runde, gekauft) else { return nil }
+        guard bild.phase == .planung || bild.phase == .planungEnde else { return nil }
+        let bekannt = gekauft.contains(t.unit) || zusagen.contains { $0.unit == t.unit } || gueltig(runde).map { s in s.brett.contains { $0.unit == t.unit } || s.bank.contains { $0.unit == t.unit } } ?? false
+        if !bekannt && gehoertAnderen(bild, runde, gekauft) { return nil }
         let figuren = Self.figuren(bild)
         func wert(_ f: Figur, _ abstand: Double) -> Double {
             abstand + (f.sterne > 0 && f.sterne != t.sterne ? 0.5 : 0) + (Self.vertraegt(f.items, t.items, t.unklar) ? 0 : 0.5) - (f.unit == t.unit ? 0.35 : 0)

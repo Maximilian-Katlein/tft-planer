@@ -109,7 +109,7 @@ public static partial class Program
             await Task.Delay(600);
             var uhr = Stopwatch.StartNew();
             RechtsklickAuf(hex.X, hex.Y - 24 * hoehe / 1080.0);
-            Soll(await WarteAsync(() => state.Gelesen is not null, 8), $"Rechtsklick liest den Champion: {state.Gelesen} nach {uhr.ElapsedMilliseconds} ms");
+            Soll(await WarteAsync(() => state.Gelesen is { Art: Leseart.Erkannt }, 8), $"Rechtsklick liest den Champion: {state.Gelesen} nach {uhr.ElapsedMilliseconds} ms");
             Soll(Auf(3, 2) == "ahri" && state.Bestandsblick!.Brett.First(f => f.Unit == "ahri").Items.Count == 2, $"Der Champion heißt jetzt richtig: {Auf(3, 2)}");
             await RuheAsync();
             var tafel = System.Windows.Application.Current.Windows.OfType<BoardOverlayWindow>().LastOrDefault(w => w.IsVisible);
@@ -123,7 +123,7 @@ public static partial class Program
             spiel.StandardInput.WriteLine("tafel jinx 1 ,");
             await Task.Delay(600);
             RechtsklickAuf(bank.X * breite, bank.Y * hoehe - 24 * hoehe / 1080.0);
-            Soll(await WarteAsync(() => state.Gelesen is { Bank: 4 }, 8) && state.Bestandsblick?.Bank.FirstOrDefault()?.Unit == "jinx", $"Rechtsklick auf die Bank: {state.Gelesen}, {state.Bestandsblick?.Bank.FirstOrDefault()?.Unit}");
+            Soll(await WarteAsync(() => state.Gelesen is { Bank: 4, Art: Leseart.Erkannt }, 8) && state.Bestandsblick?.Bank.FirstOrDefault()?.Unit == "jinx", $"Rechtsklick auf die Bank: {state.Gelesen}, {state.Bestandsblick?.Bank.FirstOrDefault()?.Unit}");
             await WarteAsync(() => state.Gelesen is null, 8);
 
             bool vorher = state.Brettmarken;

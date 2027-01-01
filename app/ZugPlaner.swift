@@ -36,7 +36,7 @@ func stabil<T>(_ l: [T], _ davor: (T, T) -> Bool) -> [T] {
 
 enum ZugPlaner {
     static let tauschfaktor = 2.2, fehlstellung = 2.5, baureif = -0.26, senkungswert = 0.6, senkungspflicht = 1.5, fremditem = 0.7, zinskarte = 0.4, carryteil = 1 / 3.0, tankteil = 0.2, reserve = 0.25
-    static let umzuege = 3, teilefuelle = 4, notlage = 40, spaetspiel = 5, bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50, drittsternlos = 4, rollchance = 10
+    static let umzuege = 3, umstellungen = 2, teilefuelle = 4, notlage = 40, spaetspiel = 5, bankVoll = 8, notbauteile = 3, paarluecke = 2, zinsdeckel = 50, drittsternlos = 4, rollchance = 10
     private static let wKosten = 0.5, wZweiStern = 2.28, wKostenZweiStern = -0.88, wZiel = 0.46, wEnde = 0.95, wCarry = 0.34, wTraits = 1.23, wTiefe = 0.89, wTank = 0.68, wSchaden = 1.13
 
     private typealias Brettstand = [(unit: String, sterne: Int)]
@@ -134,7 +134,7 @@ enum ZugPlaner {
         let verkaeufe = self.verkaeufe(q, t, brett, bank, stellen, kaeufe, gold)
         let danach = max(0, gold) + verkaeufe.reduce(0) { $0 + $1.gold }
         let ansage = goldzug(q, t, max(0, gold), danach)
-        stellen.append(contentsOf: umstellen(q, t, brett, stellen))
+        stellen = ordne(q, t, brett, bank, stellen)
         let bau = self.bau(q, t, brett, stellen)
         let naechste = q.mit.flatMap { m in m.wartet || bau.map { $0.item.bild == m.item && $0.traeger.bild == m.unit } ?? true ? m.naechste : nil }
         return Zugplan(runde: q.runde, kaeufe: kaeufe, stellen: stellen, verkaeufe: verkaeufe, bau: bau, gold: ansage,
@@ -307,40 +307,28 @@ enum ZugPlaner {
         return bester
     }
 
-    private static func umstellen(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ stellen: [ZugStellen]) -> [ZugStellen] {
-        if q.stand == nil { return [] }
-        var belegt = Set(brett.filter { $0.row >= 0 }.map { Hexfeld(row: $0.row, col: $0.col) } + stellen.map { Hexfeld(row: $0.row, col: $0.col) })
-        let bleibend = brett.filter { f in f.unit != nil && f.row >= 0 && stellen.allSatisfy { $0.statt?.bild != f.unit } }
-        func zug(_ f: LeserFigur, _ h: Hexfeld) -> ZugStellen {
-            ZugStellen(unit: t.info(f.unit!), row: h.row, col: h.col, vonBank: nil, ausShop: false, statt: nil, vonFeld: Hexfeld(row: f.row, col: f.col))
+    private static func ordne(_ q: ZugFrage, _ t: Tisch, _ brett: [LeserFigur], _ bank: [BankFigur], _ stellen: [ZugStellen]) -> [ZugStellen] {
+        if q.stand == nil { return stellen }
+        func unit(_ u: String, _ items: [String], _ von: Hexfeld?) -> PlatzUnit {
+            let klasse = Zuglehre.klasse(items)
+            return PlatzUnit(unit: u, rolle: klasse == "tank" ? "tank" : t.rolle(u), carry: klasse == "schaden", gargoyle: Stellung.traegtGargoyle(items), feld: Zuglehre.buch.feld(u, klasse), von: von)
         }
-        if t.gargoyle {
-            var aus: [ZugStellen] = []
-            let platz = umzuege - stellen.filter { !$0.ausShop }.count
-            let falsch = stabil(bleibend.filter { Stellung.traegtGargoyle($0.items) ? $0.row > 0 : $0.row == 0 }) { a, b in
-                let x = Stellung.traegtGargoyle(a.items), y = Stellung.traegtGargoyle(b.items)
-                if x != y { return x }
-                let v = t.rolle(a.unit!) == "tank", w = t.rolle(b.unit!) == "tank"
-                if v != w { return v }
-                return a.col < b.col
-            }
-            for f in falsch.prefix(max(0, platz)) {
-                let h = ort(q, t, f.unit!, f.items, belegt)
-                belegt.insert(h)
-                aus.append(zug(f, h))
-            }
-            if !aus.isEmpty { return aus }
+        let bleibend = stabil(brett.filter { f in f.unit != nil && f.row >= 0 && stellen.allSatisfy { $0.statt?.bild != f.unit } }) { ($0.row, $0.col) < ($1.row, $1.col) }
+        let units = bleibend.map { unit($0.unit!, $0.items, Hexfeld(row: $0.row, col: $0.col)) } + stellen.map { s in unit(s.unit.bild, s.vonBank.flatMap { p in bank.first { $0.platz == p }?.items } ?? [], nil) }
+        let gesperrt = Set(brett.filter { $0.unit == nil && $0.row >= 0 }.map { Hexfeld(row: $0.row, col: $0.col) })
+        let layouts = (q.phaseIndex..<(q.phaseIndex + max(1, q.comp.phasen.count - q.phaseIndex))).map { q.comp.aktuelleAufstellung(phaseIndex: $0) } + [q.comp.aufstellung ?? []]
+        let layout = Dictionary((layouts.first { !$0.isEmpty } ?? []).map { ($0.bild, Hexfeld(row: $0.row, col: $0.col)) }) { a, _ in a }
+        let platz = umzuege - stellen.filter { !$0.ausShop }.count
+        let orte = Platzierung.ordne(units, gesperrt, layout, max(0, t.gargoyle ? platz : q.runde.stage < 3 ? 0 : min(platz, umstellungen)))
+        let gestellt = stellen.enumerated().map { i, s in
+            var n = s
+            (n.row, n.col) = (orte[bleibend.count + i].row, orte[bleibend.count + i].col)
+            return n
         }
-        if q.runde.stage < 3 || stellen.filter({ !$0.ausShop }).count > 1 { return [] }
-        var bestes: ZugStellen?
-        var hoch = fehlstellung
-        for f in bleibend {
-            guard let feld = Zuglehre.buch.feld(f.unit!, Zuglehre.klasse(f.items)) else { continue }
-            let h = ort(q, t, f.unit!, f.items, belegt)
-            let gewinn = Zuglehre.reihe(feld, h.row) - Zuglehre.reihe(feld, f.row)
-            if gewinn > hoch { (bestes, hoch) = (zug(f, h), gewinn) }
+        let umgestellt = zip(bleibend, orte).filter { f, ort in ort != Hexfeld(row: f.row, col: f.col) }
+        return gestellt + (umgestellt.filter { Stellung.traegtGargoyle($0.0.items) } + umgestellt.filter { !Stellung.traegtGargoyle($0.0.items) }).map { f, ort in
+            ZugStellen(unit: t.info(f.unit!), row: ort.row, col: ort.col, vonBank: nil, ausShop: false, statt: nil, vonFeld: Hexfeld(row: f.row, col: f.col))
         }
-        return bestes.map { [$0] } ?? []
     }
 
     private static func carryspalte(_ q: ZugFrage) -> Int {

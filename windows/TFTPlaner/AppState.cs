@@ -830,7 +830,11 @@ public sealed partial class AppState : INotifyPropertyChanged
         ? Rivalen.Warnung(_sichtungen, Comp, Runde, OcrStand?.Gold, Wechsel is not null) is { } w ? w with { Ziel = Ausweg } : null
         : null;
 
-    private int Ausweg => AugmentPlaner.Ausweg(Augments, Store.Plan.Comps, CompIndex, Store.Strategie);
+    private int Ausweg => AugmentPlaner.Ausweg(Augments, Store.Plan.Comps, CompIndex, Store.Strategie, BauartGesperrt);
+
+    private List<string> Gebaut => Bauart.Gebaut((ItemLage?.Lager ?? []).Concat((ItemLage?.Traeger ?? []).SelectMany(t => t.Items)), EigenerStand, Store.Items);
+
+    private List<int> BauartGesperrt => Bauart.Gesperrt(Gebaut, Store.Plan.Comps, CompIndex, Store.Traits.Rollen);
 
     public IReadOnlyList<GewaehltesAugment> Augments => _augments.Genommen;
 
@@ -841,7 +845,8 @@ public sealed partial class AppState : INotifyPropertyChanged
 
     private LiveRat Saeubere(LiveRat r)
     {
-        return AugmentPlaner.OhneWiderspruch(Freischalt.Saeubere(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Freischaltungen, Store), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
+        var ohne = AugmentPlaner.OhneWiderspruch(Freischalt.Saeubere(ItemSperre.Saeubere(r, Comp, ItemLage, Store, Language), Freischaltungen, Store), Augments, Store.Plan.Comps, CompIndex, Runde, Store.Strategie, Language);
+        return Bauart.OhneWiderspruch(ohne, Gebaut, Store.Plan.Comps, CompIndex, Store, Language);
     }
 
     public List<StartPassung> Bindung => StartPlaner.Passung(Store.Plan.Comps, _einkauf.Gekauft.ToList(), [], StartPlaner.Komponenten(ItemLage, Store.Items), _augments.Genommen, Store.Strategie);
@@ -916,7 +921,7 @@ public sealed partial class AppState : INotifyPropertyChanged
     public bool UebernimmStart(LiveRat rat)
     {
         if (_startLage is not { Festgelegt: false } lage || rat.Start?.Comp is not int ziel || ziel < 0 || ziel >= Store.Plan.Comps.Count) return false;
-        if (AugmentPlaner.Gesperrt(Augments, Store.Plan.Comps, CompIndex, Store.Strategie).Contains(ziel)) return false;
+        if (AugmentPlaner.Gesperrt(Augments, Store.Plan.Comps, CompIndex, Store.Strategie).Contains(ziel) || BauartGesperrt.Contains(ziel)) return false;
         bool sicher = StartPlaner.Traegt(ziel, lage) || _startStimme == ziel;
         _startStimme = ziel;
         if (!sicher || ziel == CompIndex || Bleibt(ziel)) return false;

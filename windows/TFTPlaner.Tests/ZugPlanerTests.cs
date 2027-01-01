@@ -246,6 +246,14 @@ public sealed class ZugPlanerTests
     }
 
     [Fact]
+    public void TheGargoyleHolderMovesFirst()
+    {
+        var plan = Baue(Rat("SPAREN"), Stand([F(Tanks[1], 0, 3), F(Tanks[0], 1, 2, 2, "da_gargoylestoneplate"), F(Tanks[2], 0, 2)], [], "3-2"), 3, 20);
+        Assert.Equal((Tanks[0], 0), (plan.Stellen[0].Unit.Bild, plan.Stellen[0].Row));
+        Assert.All(plan.Stellen.Skip(1), s => Assert.True(s.Row > 0));
+    }
+
+    [Fact]
     public void ArrowsThatPutAnotherUnitBesideTheGargoyleHolderAreDropped()
     {
         LeserFigur[] brett = [F(Tanks[0], 0, 3, 2, "da_gargoylestoneplate"), F(Tanks[1], 1, 2), F(Tanks[2], 0, 5)];

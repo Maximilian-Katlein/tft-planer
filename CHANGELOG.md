@@ -2,6 +2,23 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.28.0 (2027-01-02)
+
+### New
+- **The Engine recognizes your champions far more reliably.** We retrained the picture recognition with about 20,000 figures from recorded matches. Champions it used to mix up, such as Yone and Kayn, Shyvana and Elise or Yuumi and Lucian, are now told apart.
+- **The Engine remembers your champions.** It follows every champion on your board and bench over the whole match. An unclear look, a move to another hex or something covering the champion no longer changes the name. What you bought in the shop helps to decide when a look is unclear.
+- **Pivots respect the items you already built.** With two finished AP damage items the coach no longer sends you into an AD comp, and the other way around. Tank items and items that suit both never block a comp. This counts for the Engine, for the written AI advice and for the comp named in a rival warning.
+- **Placement looks at the whole board.** The **Engine** now places all units together instead of one by one. It follows the guide board of your comp, accepts the mirrored version, keeps tanks in front of your carry and leaves a Gargoyle holder alone in the front row. It asks for at most two moves of units that already stand on the board, and picks the two that help most.
+
+### Fixed
+- **Right-click works on the first try.** Short clicks were often missed, and the app gave up when the info window opened a little late. It now catches short clicks too, waits longer for the window and marks the champion while it is reading. If it cannot read the window, it says so.
+- **A right-click is not forgotten.** The name you corrected stays until the champion is really gone. It also works on champions the app had not seen at all, and while the info window covers the player list.
+
+### Good to know
+- We checked 392 champions on boards and benches from three recorded matches by eye. For each match we used a model that had not been trained on it. From a single picture, the old recognition got 281 right and 34 wrong, the new one 357 right and 2 wrong. With the new memory it is 380 right, 3 wrong and 9 left open. The model in this patch was trained on all recordings, including these three.
+- The recordings are streams in 1080p. We have not measured it on other resolutions or in a live match yet.
+- For Sona, the K/DA Akali and Baron Nashor we found no pictures for the training, so they may be read wrong more often. Right-click them if that happens.
+
 ## Patch 0.27.1 (2027-01-01)
 
 ### New

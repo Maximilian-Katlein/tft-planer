@@ -66,7 +66,7 @@ public sealed class TafelTests
         b.Bestaetige(bild, new TafelFigur("ahri", 1, []), Auf(3, 2), R, []);
         Lies(b, bild);
         Assert.Equal(("ahri", "zoe"), (Wer(b, 3, 2), Wer(b, 3, 0)));
-        Lies(b, Bild([.. Rest, F("zoe", 1, 3, 0)]), mal: Bestand.ZusageFehlt + 1);
+        Lies(b, Bild([.. Rest, F("zoe", 1, 3, 0)]), mal: Bestand.ZusageLocker + 1);
         Assert.Equal("zoe", Wer(b, 3, 0));
     }
 
@@ -96,6 +96,54 @@ public sealed class TafelTests
         Assert.Null(b.Bestaetige(bild, t, Auf(2, 2), R, []));
         Assert.Null(b.Bestaetige(bild with { Phase = GegnerPhase.Kampf }, t, Auf(0, 3), R, []));
         Assert.Null(b.Bestaetige(Bild([F("jinx", 1, 0, 3), F("kayn", 1, 1, 1), F("sett", 2, 2, 2)]), t, Auf(0, 3), R, []));
+    }
+
+    [Fact]
+    public void AReadChampionOutlastsManyReadsWithoutIt()
+    {
+        var b = Gesagt(F("zoe", 2, 3, 2, .95, "da_bluebuff"), new TafelFigur("ahri", 2, ["da_bluebuff"]), out var bild);
+        Lies(b, Bild(Rest), mal: 5);
+        Lies(b, bild);
+        Assert.Equal("ahri", Wer(b, 3, 2));
+        Lies(b, Bild([.. Rest, F("jinx", 1, 1, 1)]), mal: 30);
+        Lies(b, Bild([.. Rest, F("ahri", 1, 3, 2, .6)]), "3-3");
+        Assert.Equal(2, b.Stand!.Brett.Single(f => f.Unit == "ahri").Sterne);
+    }
+
+    [Fact]
+    public void AClickOnAFigureTheReaderMissedAddsIt()
+    {
+        var b = new Bestand();
+        var bild = Bild(Rest);
+        b.Merke(bild, R, 6, []);
+        var t = new TafelFigur("ahri", 2, []);
+        Assert.Null(Bestand.Getroffen(bild, Auf(3, 2)));
+        Assert.NotNull(Bestand.Getroffen(bild, Auf(3, 5)));
+        Assert.Same(bild, Bestand.Ergaenzt(bild, t, Auf(3, 5)));
+        var mit = Bestand.Ergaenzt(bild, t, Auf(3, 2));
+        Assert.NotNull(b.Bestaetige(mit, t, Auf(3, 2), R, []));
+        b.Merke(b.Zugesagt(mit, R, []), R, 6, []);
+        Assert.Equal("ahri", Wer(b, 3, 2));
+    }
+
+    [Fact]
+    public void AKnownChampionIsAcceptedEvenWhenTheRestLooksForeign()
+    {
+        var b = new Bestand();
+        b.Merke(Bild(Rest), R, 6, []);
+        var fremd = Bild([F("jinx", 1, 0, 3), F("kayn", 1, 1, 1), F("sett", 2, 2, 2)]);
+        Assert.NotNull(b.Bestaetige(fremd, new TafelFigur("ahri", 1, []), Auf(0, 3), R, ["ahri"]));
+    }
+
+    [Theory]
+    [InlineData(new short[] { 0, 1, 0 }, 1)]
+    [InlineData(new short[] { -32768, -32768, -32768, 0 }, 1)]
+    [InlineData(new short[] { -32767, -32768, 0, -32767, 0 }, 2)]
+    [InlineData(new short[] { 0, 0 }, 0)]
+    public void ShortAndLongClicksCountOnce(short[] zustaende, int klicks)
+    {
+        var taste = new Klicktaste();
+        Assert.Equal(klicks, zustaende.Count(taste.Neu));
     }
 
     [Fact]

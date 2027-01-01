@@ -77,8 +77,13 @@ public partial class BoardOverlayWindow : Window
         var ort = f.Bank is int platz ? trapez.Project(Bank.U(platz), Bank.Tiefe, size) : trapez.HexCenter(f.Row, f.Col, size);
         var schild = new Border
         {
-            Background = ZugFarben.Gelb, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(10 * k, 2 * k, 10 * k, 3 * k), Tag = GelesenMarke,
-            Child = ZugStil.Wort($"{f.Name} {new string('★', f.Sterne)}", 20 * k, ZugFarben.Tinte)
+            Background = f.Art == Leseart.Erkannt ? ZugFarben.Gelb : ZugFarben.Grau, CornerRadius = new CornerRadius(6 * k), Padding = new Thickness(10 * k, 2 * k, 10 * k, 3 * k), Tag = GelesenMarke,
+            Child = ZugStil.Wort(f.Art switch
+            {
+                Leseart.Laeuft => Lang.T("liest …", "reading …", _state.Language),
+                Leseart.Nichts => Lang.T("Nicht erkannt, nochmal rechts klicken", "Not recognised, right-click again", _state.Language),
+                _ => $"{f.Name} {new string('★', f.Sterne)}"
+            }, 20 * k, ZugFarben.Tinte)
         };
         schild.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(schild, ort.X - schild.DesiredSize.Width / 2);
