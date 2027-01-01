@@ -110,6 +110,8 @@ enum ZugTexte {
     static func fuer(_ s: Sprache) -> String { L("für", "for", s) }
     static func verkaufwort(_ s: Sprache) -> String { L("Verkaufen", "Sell", s) }
 
+    static let verkaufsreihe = 4
+
     static func verkaufsgruppen(_ plan: Zugplan) -> [(unit: UnitInfo, zahl: Int)] {
         var aus: [(unit: UnitInfo, zahl: Int)] = []
         for v in plan.verkaeufe {
@@ -383,13 +385,17 @@ enum ZugTexte {
         zeile(VStack(alignment: .leading, spacing: 0) {
             gross(ZugTexte.verkaufwort(sprache), 28, ZugFarben.tinte)
             if let erloes = ZugTexte.erloes(plan, sprache) { wort(erloes, 17, ZugFarben.tinte).lineLimit(1) }
-        }, HStack(alignment: .top, spacing: 10 * f) {
+        }, VStack(alignment: .leading, spacing: 6 * f) {
             let gruppen = ZugTexte.verkaufsgruppen(plan)
-            ForEach(gruppen, id: \.unit.bild) { g in
-                let name = ZugTexte.verkaufsname(g.unit, g.zahl, gruppen.count)
-                VStack(spacing: 0) {
-                    bild(g.unit, 46)
-                    if !name.isEmpty { wort(name, 15, ZugFarben.tinte).lineLimit(1) }
+            ForEach(Array(stride(from: 0, to: gruppen.count, by: ZugTexte.verkaufsreihe)), id: \.self) { von in
+                HStack(alignment: .top, spacing: 10 * f) {
+                    ForEach(gruppen[von..<min(von + ZugTexte.verkaufsreihe, gruppen.count)], id: \.unit.bild) { g in
+                        let name = ZugTexte.verkaufsname(g.unit, g.zahl, gruppen.count)
+                        VStack(spacing: 0) {
+                            bild(g.unit, gruppen.count > 3 ? 42 : 46)
+                            if !name.isEmpty { wort(name, 15, ZugFarben.tinte).lineLimit(1) }
+                        }
+                    }
                 }
             }
         })

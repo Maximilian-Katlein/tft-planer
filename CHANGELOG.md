@@ -7,7 +7,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 ### Fixed
 - **The Engine coach knows when your main unit is done.** It kept telling you to roll for a two-star unit you already had. It now remembers every unit it has seen at two or three stars, even when a later look at the board misreads it. When your main unit is finished, the card names the next unit that is worth rolling for. When nothing is left to roll for, it tells you to save.
 - **Every unit you can sell is named.** On stages 2 and 3 the coach only named bench units when the gold took you to the next ten, and never more than three. Now it marks all units your comp does not use, on every stage. That includes spare copies of an expensive unit that already has two stars. Copies of cheap units stay for three stars, and pairs stay unless the gold or the space on the bench is needed.
-- Several copies of the same unit on the sell line are shown once with their number.
+- Several copies of the same unit on the sell line are shown once with their number, and more than four units go on a second row.
 
 ### Good to know
 - We checked both on 3,352 situations from recorded games of strong players. The advice to roll for a unit that was already finished dropped from 41 cases to 17. In some of those the player had sold the unit in between.
