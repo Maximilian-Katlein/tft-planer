@@ -117,6 +117,16 @@ public sealed class PivotTests
     }
 
     [Fact]
+    public void EverySpareUnitOnTheBenchIsMarked()
+    {
+        var store = LoadStore();
+        var stand = new BankStand(Enumerable.Repeat(true, 9).ToArray(), Enumerable.Repeat(new double[] { 1, 0 }, 9).ToArray());
+        var bank = Enumerable.Repeat(BankPlatz.Parse("FREMD 90"), 9).ToArray();
+        var roh = Enumerable.Range(1, 6).Select(n => new Verkauf(n, "Nasus", "")).ToArray();
+        Assert.Equal([1, 2, 3, 4, 5, 6], Bank.Pruefe(roh, bank, new HashSet<string>(), new HashSet<string>(), stand, store.ChampionKey).Select(v => v.Platz));
+    }
+
+    [Fact]
     public void NeededPortraitsHangUnderTheBench()
     {
         var store = LoadStore();

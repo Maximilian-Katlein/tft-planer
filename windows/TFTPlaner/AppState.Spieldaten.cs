@@ -52,7 +52,7 @@ public sealed partial class AppState
             if (Teilen && !_loeschtDaten && Settings.TeilenAb is { } ab && Versand.Faellig(Partien.Partien, Partien.Aktive?.Id, ab, DateTime.Now) is { } p)
             {
                 var install = Settings.Installation;
-                var ergebnis = Datensatz(p) is { } d ? await Task.Run(() => Versand.SendeAsync(d, _ende.Token)) : Sendung.Abgelehnt;
+                var ergebnis = await VersendeAsync(p);
                 if (ergebnis == Sendung.Spaeter) pause *= Math.Min(60, 1 << Math.Min(6, fehler++));
                 else
                 {
@@ -62,6 +62,13 @@ public sealed partial class AppState
             }
             try { await Task.Delay(pause, _ende.Token); } catch (OperationCanceledException) { return; }
         }
+    }
+
+    private async Task<Sendung> VersendeAsync(Partie p)
+    {
+        try { return Datensatz(p) is { } d ? await Task.Run(() => Versand.SendeAsync(d, _ende.Token)) : Sendung.Abgelehnt; }
+        catch (Exception) when (!_ende.IsCancellationRequested) { return Sendung.Abgelehnt; }
+        catch (OperationCanceledException) { return Sendung.Spaeter; }
     }
 
     public async Task LoescheGesendetesAsync()

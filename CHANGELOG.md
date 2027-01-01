@@ -20,6 +20,8 @@ We went through every wish from the past weeks and checked it against the code. 
 - **The planned item appears before your board is read.**
 - **Armor or magic resist shred is not forgotten.** From stage 4 on, an item that lowers armor or magic resist comes first if your board has none and your components allow it.
 
+The **Normal** and **Sologesang** coaches now mark every spare unit on the bench. Before, they stopped at three.
+
 ### Good to know
 - Sent are units, items, gold, level, health, augments, the advice, the corrections you made by right-click and your placement. Your name, other players' names, pictures, videos and texts written by the AI are never sent. The full list is in [docs/match-data.md](docs/match-data.md).
 - Only matches you start after saying yes are sent. The server deletes them after 12 months.
