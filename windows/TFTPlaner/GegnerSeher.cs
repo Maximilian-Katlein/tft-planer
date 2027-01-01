@@ -273,10 +273,10 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         if (sterne == 0) return null;
         var texte = Lese(klar, TafelLeser.Textfeld(lage), 2);
         var unit = TafelLeser.Unit(texte, lage, units, Doppelt);
-        foreach (var (feld, mal) in TafelLeser.Namensfelder(lage))
+        foreach (var (feld, umgekehrt) in TafelLeser.Namensfelder(lage))
         {
             if (unit is not null) break;
-            unit = TafelLeser.Unit([.. texte, .. Lese(klar, feld, mal)], lage, units, Doppelt);
+            unit = TafelLeser.Unit([.. texte, .. Lese(klar, feld, umgekehrt: umgekehrt)], lage, units, Doppelt);
         }
         if (unit is null) return null;
         var (tragen, unklar) = items.LiesFelder(px, TafelLeser.Itemfelder(lage));
@@ -335,9 +335,10 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         return erkannt;
     }
 
-    private List<OcrStueck> Lese(Pixelbild klar, System.Drawing.Rectangle feld, int mal = 1)
+    private List<OcrStueck> Lese(Pixelbild klar, System.Drawing.Rectangle feld, int mal = 1, bool umgekehrt = false)
     {
         using var teil = klar.Ausschnitt(feld, feld.Width * mal, feld.Height * mal);
+        if (umgekehrt) TafelLeser.Kehre(teil);
         var zeilen = erkenne(teil);
         if (mal > 1) zeilen = zeilen.Select(z => (IReadOnlyList<Wort>)z.Select(w => new Wort(w.Text, w.X / mal, w.Y / mal, w.Breite / mal, w.Hoehe / mal)).ToList()).ToList();
         return ListenLeser.Stuecke(zeilen, feld.X, feld.Y);

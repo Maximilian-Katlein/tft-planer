@@ -95,11 +95,23 @@ public static class TafelLeser
         return new((int)(l.X - 18 * s), (int)(l.Y - 290 * s), (int)(222 * s), (int)(174 * s));
     }
 
-    public static IEnumerable<(System.Drawing.Rectangle Feld, int Mal)> Namensfelder(TafelLage l)
+    public static IEnumerable<(System.Drawing.Rectangle Feld, bool Umgekehrt)> Namensfelder(TafelLage l)
     {
         double s = l.Mass;
-        foreach (int y in new[] { 158, 134 })
-            foreach (int mal in new[] { 3, 4 }) yield return (new((int)(l.X - 18 * s), (int)(l.Y - (y + 17) * s), (int)(170 * s), (int)(34 * s)), mal);
+        int links = (int)(l.X - 18 * s);
+        foreach (bool umgekehrt in new[] { true, false })
+            foreach (int y in new[] { 158, 134 })
+                yield return (new(links, (int)(l.Y - (y + 23) * s), Math.Min((int)(240 * s), 1920 - links), (int)(46 * s)), umgekehrt);
+    }
+
+    public static void Kehre(Pixelbild bild)
+    {
+        var p = bild.Punkte;
+        for (int i = 0; i < p.Length; i++)
+        {
+            byte v = (byte)(255 - Math.Max(p[i].R, Math.Max(p[i].G, p[i].B)));
+            p[i] = new Farbpunkt(v, v, v, 255);
+        }
     }
 
     public static IEnumerable<(double X, double Y, double Seite)> Itemfelder(TafelLage l)

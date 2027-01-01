@@ -181,4 +181,28 @@ public sealed class TafelTests
         Assert.True(feld.Top < y - 14 && feld.Bottom > y + 14);
         Assert.Equal("kennen", TafelLeser.Unit([new OcrStueck("Kennen", 1687, 1750, y)], Tafelbild.Lage, Units));
     }
+
+    [Theory]
+    [InlineData(1696, 520, 208)]
+    [InlineData(1671, 511, 201)]
+    public void TheNameStripsStayInsideThePictureAndHoldBothHeights(int x, int y, int breite)
+    {
+        var l = Tafelbild.Lage with { X = x, Y = y, Breite = breite };
+        var felder = TafelLeser.Namensfelder(l).ToList();
+        Assert.Equal(4, felder.Count);
+        Assert.All(felder, f => Assert.True(f.Feld.Left >= 0 && f.Feld.Right <= 1920 && f.Feld.Top > 0));
+        foreach (int ueber in new[] { 158, 134 })
+            Assert.Contains(felder, f => f.Umgekehrt && f.Feld.Top < y - ueber * l.Mass - 14 && f.Feld.Bottom > y - ueber * l.Mass + 14);
+    }
+
+    [Fact]
+    public void TurningTheStripMakesLightTextDark()
+    {
+        using var bild = new Pixelbild(2, 1, new Farbpunkt(0, 0, 0));
+        bild.Punkte[0] = new Farbpunkt(255, 240, 230);
+        bild.Punkte[1] = new Farbpunkt(25, 30, 70);
+        TafelLeser.Kehre(bild);
+        Assert.Equal(new Farbpunkt(0, 0, 0), bild.Punkte[0]);
+        Assert.Equal(new Farbpunkt(185, 185, 185), bild.Punkte[1]);
+    }
 }
