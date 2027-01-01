@@ -95,7 +95,7 @@ struct BoardOverlayView: View {
                 }
 
                 if z.brettmarken, let zug {
-                    ZugBrett(plan: zug, trapez: trapez, bankTrapez: z.bankTrapez, inhalt: z.spielFlaeche ?? CGRect(x: 0, y: 0, width: 1, height: 1), size: size, sprache: z.sprache)
+                    ZugBrett(plan: zug, trapez: trapez, bankTrapez: z.bankTrapez, inhalt: z.spielFlaeche ?? CGRect(x: 0, y: 0, width: 1, height: 1), size: size, sprache: z.sprache, kampf: z.stellung.imKampf)
                 }
 
                 if !z.boardKalibrieren {

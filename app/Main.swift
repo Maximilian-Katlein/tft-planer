@@ -149,7 +149,8 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published var installation: String? { didSet { d.set(installation, forKey: "installation") } }
     @Published var teilenMeldung: String?
     @Published var loeschtDaten = false
-    lazy var versand = DatenVersand(ordner: partien.ordner)
+    var sendung: Task<Sendung, Never>?
+    lazy var versand = DatenVersand(ordner: partien.ordner, adresse: Daten.nurMitgeliefert ? "" : Spieldaten.adresse)
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart(); zeigeEngineRat(); engineAnstossen() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
@@ -1732,10 +1733,20 @@ extension Zustand {
 
     private func zugfrage() -> ZugFrage? {
         guard mitEngine, liveAktiv, !vonHand, let rat = engineStand.rechnung, let lage = engineStand.lage, let runde, lage.runde == runde else { return nil }
-        let itemStand = itemRat
+        let itemStand = itemRat, zu = freischaltungen
         return ZugFrage(rat: rat, level: lage.level, gold: lage.gold, runde: runde, shop: lage.shop, stueck: lage.stueck, comp: comp.fuer(sprache), compIndex: compIndex,
-                        phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: itemLage?.lager ?? [], naechstes: itemStand?.naechstes,
-                        hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, mit: aktuellerMitZug)
+                        phaseIndex: phase, stand: eigenerStand, brettSicher: brettKenntnis?.sicher ?? [], lager: itemLage?.lager ?? [], naechstes: itemStand?.schritte.first,
+                        hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, schutz: verkaufsschutz(rat, runde, zu), gesperrt: Set(zu.map(\.unit.bild)), mit: aktuellerMitZug)
+    }
+
+    private func verkaufsschutz(_ rat: VerlaufRat, _ r: Runde, _ zu: [FreischaltTipp]) -> Set<String> {
+        var schutz = Freischalt.schutz(zu).union(gekauftRunde)
+        if rat.offen, r.stage <= 3 {
+            for k in rat.kompass {
+                if let c = Daten.plan.comps.first(where: { $0.quelle == k.comp }), !c.phasen.isEmpty { schutz.formUnion(c.phasen[c.index(fuer: r)].board.map(\.bild)) }
+            }
+        }
+        return schutz
     }
 
     private func notiereZug() {
@@ -1828,9 +1839,17 @@ extension Zustand {
     }
 
     private var zughinweis: String? {
-        if rat?.pivot.empfohlen == true { return L("Neuer Plan: \(comp.fuer(sprache).name)", "New plan: \(comp.fuer(sprache).name)", sprache) }
-        if let rivalen = rivalenWarnung, rivalen.rat == .wechseln { return rivalen.titel(sprache) }
-        return freischaltungen.first.map { L("\($0.unit.name) freischalten: \($0.text(sprache))", "Unlock \($0.unit.name): \($0.text(sprache))", sprache) }
+        var aus: [String] = []
+        let rivalen = rivalenWarnung
+        if rat?.pivot.empfohlen == true { aus.append(L("Neuer Plan: \(comp.fuer(sprache).name)", "New plan: \(comp.fuer(sprache).name)", sprache)) }
+        else if let rivalen, rivalen.rat == .wechseln { aus.append(rivalen.kurz(sprache)) }
+        if let tipp = freischaltungen.first { aus.append(L("\(tipp.unit.name) freischalten: \(tipp.text(sprache))", "Unlock \(tipp.unit.name): \(tipp.text(sprache))", sprache)) }
+        if let rivalen, rivalen.rat != .wechseln { aus.append(rivalen.kurz(sprache)) }
+        if let runde, let augment = augments.genommen.last, !augment.sicher, Runde.lesen(augment.runde)?.stage == runde.stage {
+            aus.append(L("Augment \(augment.info.name)? ⌃⌥A zum Ändern", "Augment \(augment.info.name)? ⌃⌥A to change", sprache))
+        }
+        if let werkzeug = werkzeuge.first { aus.append(werkzeug.text) }
+        return aus.isEmpty ? nil : aus.prefix(2).joined(separator: "\n")
     }
 
     private func merkeBestand(_ bild: GegnerBild, _ r: Runde) -> Bool {

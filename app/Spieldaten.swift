@@ -306,7 +306,7 @@ struct DatenPartie: Codable, Hashable {
 }
 
 enum Spieldaten {
-    static let adresse = ""
+    static let adresse = "https://tft-planer-data.tft-planer-data.workers.dev"
     static let hoechstens = 256 * 1024
 
     private static func erlaubt(_ z: Unicode.Scalar) -> Bool {
@@ -562,7 +562,10 @@ extension Zustand {
             var pause = takt
             if teilen, !loeschtDaten, let ab = teilenAb, let p = versand.faellig(partien.partien, aktiv: partien.aktive?.id, ab: ab, jetzt: Date()) {
                 let bisher = installation
-                let ergebnis: Sendung = if let d = datensatz(p) { await versand.sende(d) } else { .abgelehnt }
+                let satz = datensatz(p), v = versand
+                let lauf = Task { if let satz { await v.sende(satz) } else { Sendung.abgelehnt } }
+                sendung = lauf
+                let ergebnis = await lauf.value
                 if ergebnis == .spaeter {
                     pause *= Double(min(60, 1 << min(6, fehler)))
                     fehler += 1
@@ -579,6 +582,7 @@ extension Zustand {
         guard !loeschtDaten, let install = installation else { return }
         loeschtDaten = true
         teilenMeldung = L("Deine Daten werden gelöscht…", "Deleting your data…", sprache)
+        _ = await sendung?.value
         let weg = await versand.loesche(install)
         loeschtDaten = false
         if weg {

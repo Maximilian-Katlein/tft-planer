@@ -4,6 +4,7 @@ public sealed partial class AppState
 {
     private DatenVersand? _versand;
     private bool _loeschtDaten;
+    private Task<Sendung>? _sendung;
 
     public DatenVersand Versand { get => _versand ??= new(Partien.Ordner, Spieldaten.Adresse); set => _versand = value; }
     public bool TeilenMoeglich => Versand.Moeglich;
@@ -52,7 +53,8 @@ public sealed partial class AppState
             if (Teilen && !_loeschtDaten && Settings.TeilenAb is { } ab && Versand.Faellig(Partien.Partien, Partien.Aktive?.Id, ab, DateTime.Now) is { } p)
             {
                 var install = Settings.Installation;
-                var ergebnis = await VersendeAsync(p);
+                _sendung = VersendeAsync(p);
+                var ergebnis = await _sendung;
                 if (ergebnis == Sendung.Spaeter) pause *= Math.Min(60, 1 << Math.Min(6, fehler++));
                 else
                 {
@@ -76,6 +78,7 @@ public sealed partial class AppState
         if (_loeschtDaten || Settings.Installation is not { } install) return;
         _loeschtDaten = true;
         MeldeTeilen(Lang.T("Deine Daten werden gelöscht…", "Deleting your data…", Language));
+        if (_sendung is { } laufend) await laufend;
         bool weg = await Task.Run(() => Versand.LoescheAsync(install, _ende.Token));
         _loeschtDaten = false;
         if (weg)

@@ -53,6 +53,8 @@ private final class Empfang: @unchecked Sendable {
     private let horcher: NWListener
     private var liste: [Anfrage] = []
     private var status = 204
+    private var warten = 0.0
+    private var ablauf: [String] = []
     private(set) var adresse = ""
 
     var anfragen: [Anfrage] { sperre.withLock { liste } }
@@ -73,7 +75,9 @@ private final class Empfang: @unchecked Sendable {
         adresse = "http://127.0.0.1:\(horcher.port?.rawValue ?? 0)"
     }
 
-    func antworte(_ code: Int) { sperre.withLock { status = code } }
+    func antworte(_ code: Int, nach: Double = 0) { sperre.withLock { (status, warten) = (code, nach) } }
+
+    var reihenfolge: [String] { sperre.withLock { ablauf } }
 
     func zu() { horcher.cancel() }
 
@@ -100,12 +104,16 @@ private final class Empfang: @unchecked Sendable {
         let leib = Data(daten[schnitt.upperBound...])
         guard leib.count >= Int(a.kopf["content-length"] ?? "0") ?? 0 else { return false }
         a.text = leib.isEmpty ? "" : entpackt(leib).map { String(decoding: $0, as: UTF8.self) } ?? "kein gzip"
-        let code = sperre.withLock {
+        let (code, pause) = sperre.withLock {
             liste.append(a)
-            return status
+            ablauf.append(a.art)
+            return (status, a.art == "POST" ? warten : 0)
         }
         let ziel = (300..<400).contains(code) ? "Location: /v1/anderswo\r\n" : ""
-        v.send(content: Data("HTTP/1.1 \(code) X\r\n\(ziel)Content-Length: 0\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in v.cancel() })
+        reihe.asyncAfter(deadline: .now() + pause) { [self] in
+            sperre.withLock { ablauf.append(a.art + " fertig") }
+            v.send(content: Data("HTTP/1.1 \(code) X\r\n\(ziel)Content-Length: 0\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in v.cancel() })
+        }
         return true
     }
 }
@@ -394,7 +402,7 @@ private func abweichung(_ a: Any, _ b: Any, _ ort: String) -> String? {
         for (adresse, erwartet) in [("", false), ("http://daten.invalid", false), ("https://daten.invalid", true), ("http://127.0.0.1:5000", true), ("http://localhost:5000", true), ("http://[::1]:5000", true), ("http://127.daten.invalid", false), ("ftp://127.0.0.1", false), ("daten.invalid", false)] {
             soll(DatenVersand(ordner: b.ordner, adresse: adresse).moeglich == erwartet, "Adresse '\(adresse)' \(erwartet ? "gilt" : "gilt nicht")")
         }
-        soll(Spieldaten.adresse.isEmpty && !DatenVersand(ordner: b.ordner).moeglich, "Die eingebaute Adresse ist leer")
+        soll(Spieldaten.adresse.isEmpty || DatenVersand(ordner: b.ordner).moeglich, "Die eingebaute Adresse ist leer oder gilt")
     }
     mit { b in
         let basis = b.satz(b.spiele())
@@ -458,6 +466,7 @@ private func abweichung(_ a: Any, _ b: Any, _ ort: String) -> String? {
         soll(Zustand(d: d, schluesselbund: nil, partien: b.partien).teilenWahl == false, "Nein bleibt nach Neustart")
         z.teilen = true
         soll(z.teilen && z.installation.flatMap { UUID(uuidString: $0) } != nil && z.installation == z.installation?.lowercased() && z.teilenAb.map { abs($0.timeIntervalSinceNow) < 5 } == true, "Ja: Installations-ID und Zeitpunkt gemerkt")
+        z.teilenAb = beginn.addingTimeInterval(60)
         abwarten(0.5)
         soll(netz.anfragen.isEmpty, "Partien von vor der Zustimmung bleiben da")
         z.teilenAb = beginn.addingTimeInterval(-3600)
@@ -501,6 +510,27 @@ private func abweichung(_ a: Any, _ b: Any, _ ort: String) -> String? {
         abwarten(5, bis: { netz.anfragen.count - vorher > versuche })
         abwarten(1)
         soll(netz.anfragen.count - vorher == versuche + 1, "Nach der Störung kommt die Partie einmal an")
+    }
+    mit { b in
+        let suite = b.ordner.appending(path: "loeschen").path
+        let d = UserDefaults(suiteName: suite)!
+        d.removePersistentDomain(forName: suite)
+        defer { d.removePersistentDomain(forName: suite) }
+        _ = b.spiele()
+        netz.antworte(204, nach: 1)
+        defer { netz.antworte(204) }
+        let z = Zustand(d: d, schluesselbund: nil, partien: b.partien)
+        z.versand = DatenVersand(ordner: b.partien.ordner, adresse: netz.adresse)
+        z.teilen = true
+        z.teilenAb = beginn.addingTimeInterval(-3600)
+        let vorher = netz.reihenfolge.count
+        let schleife = Task { await z.bewacheVersand(takt: 0.2) }
+        defer { schleife.cancel() }
+        abwarten(5, bis: { netz.reihenfolge.count > vorher })
+        ausfuehren { await z.loescheGesendetes() }
+        abwarten(0.6)
+        let folge = Array(netz.reihenfolge.dropFirst(vorher))
+        soll(folge == ["POST", "POST fertig", "DELETE", "DELETE fertig"] && z.installation == nil, "Löschen wartet auf eine laufende Sendung: \(folge)")
     }
 }
 

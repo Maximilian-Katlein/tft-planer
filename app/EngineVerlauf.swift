@@ -71,7 +71,7 @@ struct EngineVerlauf {
             vergiss()
             neueRunde = true
         }
-        let nur = nurStark ? engine.auswahl(bonus, dazu: [comp, fest]) : nil
+        let nur = nurStark ? engine.auswahl(dazu: [comp, fest]) : nil
         let ko = letzte.flatMap { l in r.stage >= 3 && st.brett.isEmpty && (fest == nil || l.contains { $0.name == fest }) ? l : nil } ?? engine.kompass(st, bonus: bonus, nur: nur)
         letzte = ko
         let p = Dictionary(ko.map { ($0.name, $0.wert) }) { a, _ in a }
@@ -84,7 +84,7 @@ struct EngineVerlauf {
             aktuell = c
             if top != c, gewechselt != r {
                 let frueh = r.stage == 2, schwelle = frueh ? engine.modell.offen : engine.modell.wechsel
-                let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = (bonus[c] ?? 0) <= -1
+                let vor = p[top]! - p[c]! - (verlassen.contains(top) ? engine.modell.zurueck : 0), gesperrt = frueh && (bonus[c] ?? 0) <= -1 && (bonus[top] ?? 0) > -1
                 let gewuenscht = wunsch.map { $0.comp == top && $0.runde != r } ?? false
                 if vor >= 0.3 || gesperrt || (vor >= schwelle && (erst || frueh || gewuenscht)) {
                     aktuell = top

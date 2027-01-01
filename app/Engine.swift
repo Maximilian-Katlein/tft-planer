@@ -324,10 +324,9 @@ struct Engine {
         return (min(st.runde.stage, 4) - 2) * 2 + ((st.kopien[h] ?? 0) > 0 || (st.brett[h] ?? 0) >= 0.4 ? 1 : 0)
     }
 
-    func auswahl(_ bonus: [String: Double], dazu: [String?] = []) -> Set<String>? {
-        let stark = Set(buch.namen.filter { ["S", "A"].contains(buch.plaene[$0]!.comp.stufe) })
-        if stark.allSatisfy({ (bonus[$0] ?? 0) <= -1 }) { return nil }
-        return stark.union(dazu.compactMap { $0 }.filter { buch.plaene[$0] != nil })
+    func auswahl(dazu: [String?] = []) -> Set<String> {
+        Set(buch.namen.filter { ["S", "A"].contains(buch.plaene[$0]!.comp.stufe) })
+            .union(dazu.compactMap { $0 }.filter { buch.plaene[$0] != nil })
     }
 
     func kompass(_ st: EngineLage, bonus: [String: Double] = [:], nur: Set<String>? = nil) -> [(name: String, wert: Double)] {

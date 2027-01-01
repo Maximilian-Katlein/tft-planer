@@ -33,6 +33,16 @@ struct RivalenWarnung: Hashable {
         gegner > 1 ? L("\(gegner) Gegner auf deiner Reroll-Comp", "\(gegner) rivals on your reroll comp", s) : L("Ein Gegner spielt deine Reroll-Comp", "A rival is on your reroll comp", s)
     }
 
+    func kurz(_ s: Sprache) -> String {
+        titel(s) + {
+            switch rat {
+            case .rollen: L(": jetzt rollen", ": roll now", s)
+            case .wechseln: L(": wechseln", ": switch", s)
+            case .halten: L(": Kopien halten", ": hold your copies", s)
+            }
+        }()
+    }
+
     func text(_ comps: [Comp], _ s: Sprache) -> String {
         let gesehen = L("Gesehen auf \(runde.text): \(liste(s)).", "Seen on \(runde.text): \(liste(s)).", s)
         let name = comps.indices.contains(ziel) ? comps[ziel].fuer(s).name : ""

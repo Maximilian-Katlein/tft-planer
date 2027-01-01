@@ -91,6 +91,8 @@ struct StellungSpiel: Hashable {
     var merkeBestand: ((GegnerBild, Runde) -> Bool)?
     var berichtige: ((GegnerBild, Runde) -> GegnerBild)?
     private(set) var inPlanung = false
+    private(set) var imKampf = false
+    private var kampfrunde: Runde?
 
     func bestandFaellig() { naechsterBestand = .distantPast }
 
@@ -168,6 +170,12 @@ struct StellungSpiel: Hashable {
         let blick = await Task.detached(priority: .userInitiated) { leser.blick(bild, inhalt: inhalt) }.value
         guard g == generation, spiel().runde == r else { return StellungTakt.ruhe }
         inPlanung = blick.imSpiel && (blick.phase == .planung || blick.phase == .planungEnde)
+        let kaempft = blick.imSpiel && blick.phase == .kampf || !inPlanung && imKampf && kampfrunde == r
+        if kaempft { kampfrunde = r }
+        if kaempft != imKampf {
+            imKampf = kaempft
+            beiAenderung?()
+        }
         if sagt {
             if r != prognose.runde { prognoseNr += 1 }
             prognose.neueRunde(r)

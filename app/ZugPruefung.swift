@@ -51,10 +51,10 @@ private func stand(_ brett: [LeserFigur], _ bank: [BankFigur], _ runde: String =
     EigenerStand(runde: Runde.lesen(runde)!, brett: brett, bank: bank, frei: frei)
 }
 
-private func baue(_ rat: VerlaufRat, _ s: EigenerStand?, _ level: Int, _ gold: Int, _ runde: String = "3-2", lager: [String] = [], shop: [String?] = []) -> Zugplan {
+private func baue(_ rat: VerlaufRat, _ s: EigenerStand?, _ level: Int, _ gold: Int, _ runde: String = "3-2", lager: [String] = [], shop: [String?] = [], schutz: Set<String> = [], gesperrt: Set<String> = []) -> Zugplan {
     let r = Runde.lesen(runde)!
     return ZugPlaner.baue(ZugFrage(rat: rat, level: level, gold: gold, runde: r, shop: shop, stueck: s.map(Bestand.kopien) ?? [:], comp: zugComp, compIndex: zugIndex,
-                                   phaseIndex: zugComp.index(fuer: r), stand: s, brettSicher: [], lager: lager, naechstes: nil))
+                                   phaseIndex: zugComp.index(fuer: r), stand: s, brettSicher: [], lager: lager, naechstes: nil, schutz: schutz, gesperrt: gesperrt))
 }
 
 private func ohneTausch(_ p: Zugplan) -> Bool { !p.stellen.contains { $0.vonBank != nil || $0.statt != nil } }
@@ -134,6 +134,16 @@ private func pruefeZugRegeln(_ soll: (Bool, String) -> Void) {
     let alle = preise.filter { $0.1 > 0 }.enumerated().map { f($0.element.0, $0.offset / 7, $0.offset % 7, 2) }
     soll(weiter.gold.art == .rollen && weiter.gold.bis != nil && weiter.gold.bis?.bild != haupt && weiter.gold.bisSterne == 2
          && baue(zugRat("ROLLEN", boden: 20, ziel: erreicht), stand(alle, [], "4-5"), 8, 50, "4-5").gold.art == .sparen, "Fertige Haupt-Unit ist nie der Grund zum Rollen")
+
+    let offen = EngineZiel(unit: haupt, habe: 0, will: 3), ohneHaupt = preise.filter { $0.1 > 0 && $0.0 != haupt }.enumerated().map { f($0.element.0, $0.offset / 7, $0.offset % 7, 2) }
+    func rolle(_ brett: [LeserFigur], _ zu: Set<String>) -> ZugGold { baue(zugRat("ROLLEN", boden: 20, ziel: offen), stand(brett, [], "4-2"), 8, 50, "4-2", gesperrt: zu).gold }
+    let gesperrt = rolle([f(plan1, 0, 3)], [haupt])
+    soll(rolle([f(plan1, 0, 3)], []).bis?.bild == haupt && gesperrt.art == .rollen && gesperrt.bis != nil && gesperrt.bis?.bild != haupt
+         && rolle(ohneHaupt, [haupt]).art == .rollen && rolle(ohneHaupt, [haupt]).bis?.bild == haupt, "Gesperrte Unit ist kein Rollziel, solange eine andere offen ist")
+    let wenig = baue(zugRat("SPAREN", offen: true), stand([f(plan1, 0, 3)], [b(x[0], 1), b(x[1], 2)], "2-3"), 1, 18, "2-3", schutz: [x[0]])
+    let voll = (1...9).map { b(x[$0 - 1], $0) }
+    soll(wenig.verkaeufe.map(\.unit.bild) == [x[1]]
+         && baue(zugRat("SPAREN", offen: true), stand([f(plan1, 0, 3)], voll, "2-3"), 1, 18, "2-3", schutz: Set(x.prefix(9))).verkaeufe.count == 2, "Geschützte Units gehen nur bei voller Bank")
 
     let karte = stand([f(plan1, 0, 3)], [])
     func schwach(_ zug: String, _ wert: Double, _ gold: Int) -> Int {

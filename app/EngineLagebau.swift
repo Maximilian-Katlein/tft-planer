@@ -152,14 +152,19 @@ enum EngineLagebau {
         return eigene?.bild ?? Daten.unitOderStart(champion)?.bild ?? champion
     }
 
+    static func augmentmalus(_ runde: String) -> Double {
+        guard let r = Runde.lesen(runde), r.stage > 2 else { return 1 }
+        return r.stage == 3 ? 0.6 : 0.3
+    }
+
     static func bonus(_ genommen: [GewaehltesAugment], _ comps: [Comp]) -> [String: Double] {
         let sicher = genommen.filter(\.sicher)
         guard !sicher.isEmpty else { return [:] }
         var bonus: [String: Double] = [:]
         for c in comps {
             guard let q = c.quelle else { continue }
-            let zuege = sicher.map { AugmentPlaner.zug($0.info, c) }
-            if zuege.contains(where: { $0 < 0 }) { bonus[q] = -1.0 } else if zuege.contains(where: { $0 > 0 }) { bonus[q] = 0.6 }
+            let zuege = sicher.map { (zug: AugmentPlaner.zug($0.info, c), malus: augmentmalus($0.runde)) }
+            if let malus = zuege.filter({ $0.zug < 0 }).map(\.malus).max() { bonus[q] = -malus } else if zuege.contains(where: { $0.zug > 0 }) { bonus[q] = 0.6 }
         }
         return bonus
     }

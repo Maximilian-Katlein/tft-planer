@@ -263,6 +263,24 @@ public sealed class SpieldatenTests
     }
 
     [Fact]
+    public void TheMacBuildsTheSameDocument()
+    {
+        var d = Satz(Spiele()) with { Match = "11111111-2222-3333-4444-555555555555" };
+        if (Environment.GetEnvironmentVariable("TFT_DATEN_GOLDEN") is { Length: > 0 } ziel) File.WriteAllText(ziel, Spieldaten.Text(d).ReplaceLineEndings("\n") + "\n");
+        using var hier = JsonDocument.Parse(JsonSerializer.Serialize(d));
+        using var vorlage = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "daten-golden.json")));
+        Assert.Equal(Kanon(vorlage.RootElement), Kanon(hier.RootElement));
+    }
+
+    private static string Kanon(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.Object => "{" + string.Join(",\n", e.EnumerateObject().Where(p => p.Name is not ("match" or "os")).OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => p.Name + ":" + Kanon(p.Value))) + "}",
+        JsonValueKind.Array => "[" + string.Join(",", e.EnumerateArray().Select(Kanon)) + "]",
+        JsonValueKind.Number => e.GetDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+        _ => e.GetRawText()
+    };
+
+    [Fact]
     public void TheFilesCanBeLookedAtBeforeSending()
     {
         var v = new DatenVersand(_ordner, "https://daten.invalid");

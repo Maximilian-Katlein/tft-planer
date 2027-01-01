@@ -212,7 +212,10 @@ private func pruefeStufen(_ soll: (Bool, String) -> Void, _ engine: Engine) {
     _ = gewechselt.neu(spaet)
     soll(gewechselt.neu(spaet, fest: schwach).comp == schwach, "Engine Stufen: feste Wahl ohne Board")
     let zu = Dictionary(uniqueKeysWithValues: engine.buch.namen.filter(stark).map { ($0, -1.0) })
-    soll(engine.auswahl(zu) == nil && engine.auswahl([:])?.count == zu.count, "Engine Stufen: gesperrte starke Comps")
+    soll(engine.auswahl().count == zu.count && engine.auswahl().allSatisfy(stark), "Engine Stufen: Auswahl ist immer S/A")
+    var ohne = EngineVerlauf(engine: engine, nurStark: true), mit = EngineVerlauf(engine: engine, nurStark: true)
+    soll(lagen.allSatisfy { ohne.neu($0).comp == mit.neu($0, bonus: zu).comp }, "Engine Stufen: widersprüchliche Augments lösen keinen Wechsel aus")
+    soll(["2-1", "3-2", "4-2"].map(EngineLagebau.augmentmalus) == [1, 0.6, 0.3], "Engine: späte Augments zählen weniger")
 }
 
 @MainActor func pruefeEngine(_ soll: (Bool, String) -> Void) {

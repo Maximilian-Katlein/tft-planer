@@ -13,6 +13,8 @@ public static partial class Program
         private readonly HttpListener _netz = new();
         public string Adresse { get; }
         public List<(string Art, string Pfad, string Text)> Anfragen { get; } = [];
+        public List<string> Fertig { get; } = [];
+        public TimeSpan Warten { get; set; }
 
         public Empfang()
         {
@@ -36,8 +38,13 @@ public static partial class Program
                         text = await leser.ReadToEndAsync();
                     }
                     lock (Anfragen) Anfragen.Add((k.Request.HttpMethod, k.Request.Url!.AbsolutePath, text));
-                    k.Response.StatusCode = 204;
-                    k.Response.Close();
+                    _ = Task.Run(async () =>
+                    {
+                        if (k.Request.HttpMethod == "POST") await Task.Delay(Warten);
+                        lock (Fertig) Fertig.Add(k.Request.HttpMethod);
+                        k.Response.StatusCode = 204;
+                        k.Response.Close();
+                    });
                 }
             });
         }
@@ -70,6 +77,12 @@ public static partial class Program
         Soll(empfang.Anfragen[^1].Art == "DELETE" && !state.Teilen && state.Settings.Installation is null, $"Löschen meldet sich ab: {empfang.Anfragen[^1].Pfad.Length} Zeichen, {state.TeilenMeldung}");
         await Task.Delay(1000);
         Soll(empfang.Anfragen.Count == 2, "Nach dem Löschen wird nichts mehr gesendet");
+        empfang.Warten = TimeSpan.FromSeconds(1.5);
+        state.Teilen = true;
+        state.Settings.TeilenAb = DateTime.Now.AddHours(-1);
+        Soll(await WarteAsync(() => empfang.Anfragen.Count > 2, 10), "Nach neuer Zustimmung wird wieder gesendet");
+        await state.LoescheGesendetesAsync();
+        Soll(empfang.Fertig.SequenceEqual(["POST", "DELETE", "POST", "DELETE"]) && state.Settings.Installation is null, $"Löschen wartet auf eine laufende Sendung: {string.Join(", ", empfang.Fertig)}");
     }
 
     private static async Task TeilenbilderAsync(AppState schau, MainWindow haupt, string ziel)

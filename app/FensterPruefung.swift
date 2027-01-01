@@ -247,4 +247,39 @@ import SwiftUI
         soll(f.marken("zeile.") == alle, "Alle hebt den Filter auf")
     }
     f.zu()
+
+    pruefeTeilen(z, soll, ordner)
+}
+
+@MainActor private func pruefeTeilen(_ z: Zustand, _ soll: (Bool, String) -> Void, _ ordner: String) {
+    soll(!z.teilenMoeglich && !z.teilenFragen, "Ohne Adresse weder Frage noch Abschnitt zum Teilen")
+    let ohne = z.versand
+    z.versand = DatenVersand(ordner: z.partien.ordner, adresse: "http://127.0.0.1:9")
+    defer {
+        z.versand = ohne
+        z.teilenWahl = nil
+        z.teilenAb = nil
+    }
+    let hoch = NSSize(width: Hauptfenster.groesse.width, height: 1500)
+    for s in Sprache.allCases {
+        z.sprache = s
+        z.teilenWahl = nil
+        z.seite = .comps
+        var f = Schaufenster(Hauptfenster(z: z), Hauptfenster.groesse)
+        f.speichere(ordner + "/fenster-teilen-frage-\(s.rawValue).png")
+        soll(f.klick("teilen.ja") && z.teilen && !z.teilenFragen && z.teilenAb != nil, "Ja in der Frage schaltet das Teilen ein (\(s.rawValue))")
+        f.zu()
+        z.seite = .einstellungen
+        f = Schaufenster(Hauptfenster(z: z), hoch)
+        f.speichere(ordner + "/fenster-teilen-\(s.rawValue).png")
+        let aus = f.klick("schalter.teilen") && !z.teilen
+        let an = f.klick("schalter.teilen") && z.teilen
+        soll(aus && an, "Schalter zum Teilen geht aus und wieder an (\(s.rawValue))")
+        f.zu()
+        z.teilenWahl = nil
+        z.seite = .comps
+        f = Schaufenster(Hauptfenster(z: z), Hauptfenster.groesse)
+        soll(f.klick("teilen.nein") && !z.teilen && !z.teilenFragen && z.teilenWahl == false, "Nein in der Frage lässt das Teilen aus (\(s.rawValue))")
+        f.zu()
+    }
 }

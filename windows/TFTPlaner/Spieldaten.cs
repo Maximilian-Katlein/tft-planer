@@ -180,7 +180,7 @@ public static partial class Spieldaten
     private static readonly JsonSerializerOptions Knapp = new() { Encoder = JavaScriptEncoder.Default };
     private static readonly JsonSerializerOptions Lesbar = new() { WriteIndented = true };
 
-    [GeneratedRegex("^[a-z0-9_.-]{1,64}$")]
+    [GeneratedRegex(@"\A[a-z0-9_.-]{1,64}\z")]
     private static partial Regex Erlaubt();
 
     public static string? Schluessel(string? s) => s is not null && Erlaubt().IsMatch(s) ? s : null;

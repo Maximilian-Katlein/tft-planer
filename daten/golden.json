@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "match": "11111111-2222-3333-4444-555555555555",
+  "install": "0b6a3a52-51f4-4c0e-9a55-0d7c1a2b3c4d",
+  "app": "0.27.0",
+  "os": "windows",
+  "lang": "en",
+  "rank": "gold",
+  "patch": "19.2b",
+  "coach": [
+    "engine"
+  ],
+  "day": "2027-01-02",
+  "minutes": 12,
+  "placement": 3,
+  "lastRound": "3-3",
+  "level": 6,
+  "hp": 74,
+  "rounds": [
+    {
+      "round": "2-1",
+      "comp": "set-19-samira-qiyana",
+      "gold": [
+        52,
+        52
+      ],
+      "level": [
+        6,
+        6
+      ],
+      "xp": 4,
+      "hp": 74,
+      "streak": null,
+      "rolls": 1,
+      "shopRead": true,
+      "shops": [
+        [
+          "zac",
+          "olaf",
+          "vayne",
+          "graves",
+          "gnar"
+        ],
+        [
+          "taric",
+          "ekko",
+          "pyke",
+          "ahri",
+          "jinx"
+        ]
+      ],
+      "bought": [
+        "olaf"
+      ],
+      "augments": [
+        "investment-strategy"
+      ],
+      "board": [
+        {
+          "u": "zac",
+          "s": 2,
+          "r": 0,
+          "c": 3,
+          "p": null,
+          "i": [
+            "da_warmogsarmor"
+          ]
+        }
+      ],
+      "bench": [
+        {
+          "u": "olaf",
+          "s": 1,
+          "r": null,
+          "c": null,
+          "p": 4,
+          "i": []
+        }
+      ],
+      "items": [],
+      "enemy": [
+        {
+          "u": "jinx",
+          "s": 2,
+          "r": 3,
+          "c": 6,
+          "p": null,
+          "i": [
+            "da_guinsoosrageblade"
+          ]
+        }
+      ],
+      "advice": [
+        {
+          "t": 5,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 50,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.42
+        },
+        {
+          "t": 9,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 30,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.44
+        }
+      ],
+      "ai": null,
+      "odds": {
+        "top4": 0.61,
+        "win": 0.12,
+        "fight": 0.48
+      },
+      "won": null,
+      "fixes": [
+        {
+          "was": "ahri",
+          "is": "jinx",
+          "s": 2,
+          "at": "board"
+        }
+      ]
+    },
+    {
+      "round": "3-2",
+      "comp": "set-19-samira-qiyana",
+      "gold": [
+        52,
+        52
+      ],
+      "level": [
+        6,
+        6
+      ],
+      "xp": 4,
+      "hp": 74,
+      "streak": null,
+      "rolls": 1,
+      "shopRead": true,
+      "shops": [
+        [
+          "zac",
+          "olaf",
+          "vayne",
+          "graves",
+          "gnar"
+        ],
+        [
+          "taric",
+          "ekko",
+          "pyke",
+          "ahri",
+          "jinx"
+        ]
+      ],
+      "bought": [
+        "olaf"
+      ],
+      "augments": [
+        "investment-strategy"
+      ],
+      "board": [
+        {
+          "u": "zac",
+          "s": 2,
+          "r": 0,
+          "c": 3,
+          "p": null,
+          "i": [
+            "da_warmogsarmor"
+          ]
+        }
+      ],
+      "bench": [
+        {
+          "u": "olaf",
+          "s": 1,
+          "r": null,
+          "c": null,
+          "p": 4,
+          "i": []
+        }
+      ],
+      "items": [],
+      "enemy": [
+        {
+          "u": "jinx",
+          "s": 2,
+          "r": 3,
+          "c": 6,
+          "p": null,
+          "i": [
+            "da_guinsoosrageblade"
+          ]
+        }
+      ],
+      "advice": [
+        {
+          "t": 5,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 50,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.42
+        },
+        {
+          "t": 9,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 30,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.44
+        }
+      ],
+      "ai": null,
+      "odds": {
+        "top4": 0.61,
+        "win": 0.12,
+        "fight": 0.48
+      },
+      "won": false,
+      "fixes": [
+        {
+          "was": "ahri",
+          "is": "jinx",
+          "s": 2,
+          "at": "board"
+        }
+      ]
+    },
+    {
+      "round": "3-3",
+      "comp": "set-19-samira-qiyana",
+      "gold": [
+        52,
+        52
+      ],
+      "level": [
+        6,
+        6
+      ],
+      "xp": 4,
+      "hp": 74,
+      "streak": null,
+      "rolls": 1,
+      "shopRead": true,
+      "shops": [
+        [
+          "zac",
+          "olaf",
+          "vayne",
+          "graves",
+          "gnar"
+        ],
+        [
+          "taric",
+          "ekko",
+          "pyke",
+          "ahri",
+          "jinx"
+        ]
+      ],
+      "bought": [
+        "olaf"
+      ],
+      "augments": [
+        "investment-strategy"
+      ],
+      "board": [
+        {
+          "u": "zac",
+          "s": 2,
+          "r": 0,
+          "c": 3,
+          "p": null,
+          "i": [
+            "da_warmogsarmor"
+          ]
+        }
+      ],
+      "bench": [
+        {
+          "u": "olaf",
+          "s": 1,
+          "r": null,
+          "c": null,
+          "p": 4,
+          "i": []
+        }
+      ],
+      "items": [],
+      "enemy": [
+        {
+          "u": "jinx",
+          "s": 2,
+          "r": 3,
+          "c": 6,
+          "p": null,
+          "i": [
+            "da_guinsoosrageblade"
+          ]
+        }
+      ],
+      "advice": [
+        {
+          "t": 5,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 50,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.42
+        },
+        {
+          "t": 9,
+          "gold": {
+            "do": "LEVEL_ROLL",
+            "n": 30,
+            "level": 7,
+            "until": "kennen",
+            "stars": 2
+          },
+          "buy": [
+            {
+              "u": "kennen",
+              "s": 2,
+              "field": true
+            }
+          ],
+          "place": [
+            {
+              "u": "gragas",
+              "r": 0,
+              "c": 3,
+              "bench": 4,
+              "for": "qiyana"
+            }
+          ],
+          "sell": [
+            {
+              "u": "qiyana",
+              "p": 7
+            }
+          ],
+          "build": {
+            "item": "da_warmogsarmor",
+            "u": "kennen"
+          },
+          "hold": {
+            "item": "da_warmogsarmor",
+            "u": "gragas"
+          },
+          "share": 0.44
+        }
+      ],
+      "ai": null,
+      "odds": {
+        "top4": 0.61,
+        "win": 0.12,
+        "fight": 0.48
+      },
+      "won": null,
+      "fixes": [
+        {
+          "was": "ahri",
+          "is": "jinx",
+          "s": 2,
+          "at": "board"
+        }
+      ]
+    }
+  ]
+}
