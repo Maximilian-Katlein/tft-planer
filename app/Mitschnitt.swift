@@ -38,6 +38,8 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
     var kampfBild: String?
     var kampfAb: Date?
     var kampfBis: Date?
+    var compKey: String? = nil
+    var daten: RundenDaten? = nil
 
     var runde: Runde { Runde(stage: stage, round: round) }
     var id: String { runde.text }
@@ -79,6 +81,8 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
         e.kampfBild = neu.kampfBild ?? kampfBild
         e.kampfAb = kampfAb ?? neu.kampfAb
         e.kampfBis = neu.kampfBis ?? kampfBis
+        e.compKey = neu.compKey ?? compKey
+        e.daten = RundenDaten.zusammen(daten, neu.daten)
         return e
     }
 }
@@ -150,7 +154,45 @@ struct Bestaetigt {
         level = Bestaetigt()
         kauf = Einkauf()
         shop = []
-        runden.append(RundenNotiz(stage: r.stage, round: r.round, zeit: jetzt, comp: CompKopf(comp)))
+        runden.append(RundenNotiz(stage: r.stage, round: r.round, zeit: jetzt, comp: CompKopf(comp), compKey: comp.quelle))
+    }
+
+    private func trage(_ runde: Runde, _ tu: (inout RundenDaten) -> Void) {
+        guard runde == runden.last?.runde else { return }
+        aendere {
+            var d = $0.daten ?? RundenDaten()
+            tu(&d)
+            $0.daten = d
+        }
+    }
+
+    func zug(_ runde: Runde, _ plan: Zugplan, anteil: Double, _ lage: EngineLage, lager: [String], augments: [String], jetzt: Date = Date()) {
+        guard let zeit = runden.last?.zeit, let rat = Spieldaten.rat(plan, sekunde: Int(jetzt.timeIntervalSince(zeit)), anteil: anteil) else { return }
+        trage(runde) { d in
+            d.merke(rat: rat)
+            d.xp = d.xp ?? lage.xp
+            d.hp = d.hp ?? lage.hp
+            d.items = Spieldaten.sauber(lager)
+            d.augments = augments.compactMap { Spieldaten.ausName($0) }
+        }
+    }
+
+    func bestand(_ runde: Runde, _ stand: EigenerStand) { trage(runde) { $0.merke(stand: stand) } }
+
+    func gegner(_ runde: Runde, _ gegner: [LeserFigur]) { trage(runde) { $0.merke(gegner: gegner) } }
+
+    func mitspieler(_ runde: Runde, _ zug: MitZug) {
+        guard let item = Spieldaten.schluessel(zug.item) else { return }
+        trage(runde) { $0.ki = DatenItem(item: item, u: Spieldaten.schluessel(zug.unit)) }
+    }
+
+    func korrektur(_ runde: Runde, war: String?, ist: String, sterne: Int, bank: Bool) {
+        let bisher = Spieldaten.schluessel(war)
+        guard Spieldaten.schluessel(ist) != nil, bisher != ist else { return }
+        trage(runde) { d in
+            guard d.korrekturen.count < RundenDaten.korrekturHoechstens else { return }
+            d.korrekturen.append(DatenKorrektur(war: bisher, ist: ist, s: sterne, ort: bank ? "bench" : "board"))
+        }
     }
 
     private func aendere(_ tu: (inout RundenNotiz) -> Void) {
@@ -159,7 +201,8 @@ struct Bestaetigt {
     }
 
     func hud(_ h: HudStand, jetzt: Date = Date()) {
-        guard let zeit = runden.last?.zeit else { return }
+        guard let letzte = runden.last else { return }
+        let zeit = letzte.zeit
         if let g = gold.neu(h.gold) { aendere { $0.goldStart = $0.goldStart ?? g; $0.goldEnde = g } }
         if let l = level.neu(h.level) { aendere { $0.levelStart = $0.levelStart ?? l; $0.level = l } }
         guard !h.shopAlle.isEmpty else { return }
@@ -169,6 +212,8 @@ struct Bestaetigt {
         let gerollt = !shop.isEmpty && dazu >= 3 && jetzt.timeIntervalSince(zeit) > 4
         shop = h.shopAlle
         let namen = kauf.gekauft.map { Daten.unit(fuer: $0)?.name ?? $0 }.sorted()
+        let keys = Spieldaten.sauber(h.shopAlle.compactMap { Daten.unit(fuer: $0)?.bild })
+        trage(letzte.runde) { $0.merke(shop: keys) }
         aendere { r in
             r.shopGelesen = true
             for n in namen where !r.gekauft.contains(n) { r.gekauft.append(n) }
@@ -193,6 +238,7 @@ struct Bestaetigt {
         guard runde == nil || runde == runden.last?.runde else { return }
         aendere {
             $0.comp = CompKopf(comp)
+            $0.compKey = comp.quelle
             $0.hp = r.hp ?? $0.hp
             $0.fehlt = r.fehlt
             $0.raete.append(RatNotiz(aktion: r.aktion.rawValue, schritt: r.schritt, empfehlung: Bildsprache.notiz(r), kaufen: r.kaufen, pivot: r.pivot.empfohlen ? r.pivot.comp : nil, gold: r.gold, level: r.level))

@@ -144,6 +144,12 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var updateGesucht: Date?
     @Published var festeComps: [String] { didSet { d.set(festeComps, forKey: "festeComps") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
+    @Published var teilenWahl: Bool? { didSet { d.set(teilenWahl, forKey: "teilen") } }
+    @Published var teilenAb: Date? { didSet { d.set(teilenAb, forKey: "teilenAb") } }
+    @Published var installation: String? { didSet { d.set(installation, forKey: "installation") } }
+    @Published var teilenMeldung: String?
+    @Published var loeschtDaten = false
+    lazy var versand = DatenVersand(ordner: partien.ordner)
     @Published var compSuche: Bool { didSet { d.set(compSuche, forKey: "compSuche"); pruefeStart(); zeigeEngineRat(); engineAnstossen() } }
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
@@ -313,6 +319,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         gegnerMerken = d.object(forKey: "gegnerMerken") as? Bool ?? true
         chancenAn = d.object(forKey: "chancen") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
+        teilenWahl = d.object(forKey: "teilen") as? Bool
+        teilenAb = d.object(forKey: "teilenAb") as? Date
+        installation = d.string(forKey: "installation")
         festeComps = d.stringArray(forKey: "festeComps") ?? Akademie.standard
         videoAktiv = d.object(forKey: "videoAktiv") as? Bool ?? true
         videosFuer = max(1, d.object(forKey: "videosFuer") as? Int ?? 5)
@@ -507,7 +516,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             vorher = gelesen?.0
             guard let tafel = gelesen?.0, let bild = gelesen?.1 else { continue }
             letzteTafel = tafel
+            let gedacht = bestand.stand
             guard let ort = bestand.bestaetige(bild, tafel, plaetze, r, gekauft: einkauf.gekauft) else { return }
+            let war = if let sitz = ort.bank { gedacht?.bank.first { $0.platz == sitz }?.unit } else { gedacht?.brett.first { $0.row == ort.row && $0.col == ort.col }?.unit }
+            rekorder.korrektur(r, war: war, ist: tafel.unit, sterne: tafel.sterne, bank: ort.bank != nil)
             _ = merkeBestand(bestand.zugesagt(bild, r, gekauft: einkauf.gekauft), r)
             await zeigeGelesen(GeleseneFigur(name: Daten.unitOderStart(tafel.unit)?.name ?? tafel.unit, sterne: tafel.sterne, row: ort.row, col: ort.col, bank: ort.bank, nummer: nummer))
             return
@@ -592,6 +604,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             return bestand.zugesagt(bild, r, gekauft: einkauf.gekauft)
         }
         stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
+        stellung.beiGegner = { [weak self] gegner, r in self?.rekorder.gegner(r, gegner) }
         stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
         stellung.aufnahme = { [weak self] in
             guard let self, fensterRahmen != nil, let bild = try? await spielBild(maxBreite: 1920) else { return nil }
@@ -1725,6 +1738,11 @@ extension Zustand {
                         hinweis: zughinweis, hp: lage.hp, mitItemRat: itemStand != nil, mit: aktuellerMitZug)
     }
 
+    private func notiereZug() {
+        guard mitEngine, let runde, let plan = zugplan, plan.warten == nil, plan.runde == runde, let rat = engineStand.rechnung, let lage = engineStand.lage else { return }
+        rekorder.zug(runde, plan, anteil: rat.anteil, lage, lager: itemLage?.lager ?? [], augments: augments.genommen.map(\.info.key))
+    }
+
     private var aktuellerMitZug: MitZug? {
         guard let m = mitZug, let runde, (0...1).contains(Engine.zeit(runde) - Engine.zeit(m.runde)) else { return nil }
         return m
@@ -1766,6 +1784,8 @@ extension Zustand {
                     weiter = true
                     if nr == mitNr, let zug = Mitspieler.lies(antwort, frage.runde, frage.lager) {
                         mitZug = zug
+                        rekorder.mitspieler(frage.runde, zug)
+                        notiereZug()
                         status = L("KI hat den nächsten Zug geplant", "AI planned the next move", sprache)
                         objectWillChange.send()
                         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -1815,6 +1835,7 @@ extension Zustand {
 
     private func merkeBestand(_ bild: GegnerBild, _ r: Runde) -> Bool {
         guard mitEngine, bestand.merke(bild, r, level: ocrStand?.level, gekauft: einkauf.gekauft) else { return mitEngine && bestand.unsicher }
+        if let eigen = eigenerStand { rekorder.bestand(r, eigen) }
         objectWillChange.send()
         engineAnstossen()
         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -1901,6 +1922,7 @@ extension Zustand {
         }
         if ziel != nil && d.string(forKey: "engineComp") != e.rat.comp { merkeIndex() }
         zeigeEngineRat()
+        notiereZug()
         frageMitspieler()
         objectWillChange.send()
         if laeuft { aktualisiereBoardSichtbarkeit() }
@@ -2587,6 +2609,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         tastenRegistrieren()
         Task { await Zustand.shared.bewacheAnalysen() }
         Task { await Zustand.shared.bewacheUpdates() }
+        Task { await Zustand.shared.bewacheVersand() }
         Task {
             let namen = (Daten.alleUnits + Daten.alteUnits).map(\.name)
             Zustand.shared.gegnerLeser = await Task.detached(priority: .utility) { GegnerSeher(unitnamen: namen) }.value
@@ -2623,6 +2646,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--fenster-pruefen") { fensterTest(a[i + 1]) }
+        if let i = a.firstIndex(of: "--daten-pruefen") { datenPruefen(i + 1 < a.count ? a[i + 1] : nil) }
         if let i = a.firstIndex(of: "--stellung-pruefen"), i + 1 < a.count { stellungPruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-film"), i + 1 < a.count { stellungFilm(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }

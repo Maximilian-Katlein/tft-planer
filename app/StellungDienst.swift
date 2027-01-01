@@ -56,6 +56,7 @@ struct StellungSpiel: Hashable {
     var beiAenderung: (() -> Void)?
     var beiAusfall: ((RechnerAus) -> Void)?
     var beiPrognose: (([PrognosePunkt]) -> Void)?
+    var beiGegner: (([LeserFigur], Runde) -> Void)?
 
     let stand = StellungStand()
     let prognose = PrognoseStand()
@@ -216,7 +217,10 @@ struct StellungSpiel: Hashable {
             }
         }
         stand.neueRunde(r)
-        for b in kampfbilder { stand.kampf(b, r, merken: merkt) }
+        for b in kampfbilder {
+            stand.kampf(b, r, merken: merkt)
+            beiGegner?(b.gegner, r)
+        }
         if stand.kampfGelesen { abtakt.abschluss() }
         if abtakt.fertig { stand.abschliessen() }
         if stand.nameFehlt, blick.phase == .kampf {
