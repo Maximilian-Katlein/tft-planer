@@ -88,11 +88,11 @@ public sealed partial class AppState
     {
         var ordner = StellungOrdner ?? Path.Combine(Store.ResourcesDir, "stellung");
         var leser = await Task.Run(() => GegnerSeher.Lade(ordner, () => Store.ItemLeser,
-            Store.Strategie.Units.Values.Select(u => u.Name).Concat(Store.AllUnits.Select(u => u.Name)), LiesWoerter, Prognosemodell?.Zahlen));
+            Store.Strategie.Units.Values.Select(u => u.Name).Concat(Store.AllUnits.Select(u => u.Name)), LiesWoerter, Prognosemodell?.Zahlen, Store.Strategie.Units.Select(u => (u.Key, u.Value.Name)).ToList()));
         GegnerLeser ??= leser;
     }
 
-    private IReadOnlyList<IReadOnlyList<Wort>> LiesWoerter(Pixelbild teil)
+    public IReadOnlyList<IReadOnlyList<Wort>> LiesWoerter(Pixelbild teil)
     {
         using var bild = new System.Drawing.Bitmap(teil.Width, teil.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         var daten = bild.LockBits(new System.Drawing.Rectangle(0, 0, teil.Width, teil.Height), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
@@ -198,6 +198,7 @@ public sealed partial class AppState
             finally { if (!behalten) img.Dispose(); }
         }, ct);
         if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || prognose != PrognoseAktiv || !LiveAktiv) return pause;
+        _inPlanung = blick.ImSpiel && blick.Phase is GegnerPhase.Planung or GegnerPhase.PlanungEnde;
         if (listeVersucht)
         {
             _listen++;
@@ -217,6 +218,7 @@ public sealed partial class AppState
         else if (bilder.Count > 0 && schritt == TaktSchritt.Planung)
         {
             _naechsteLesung = DateTime.UtcNow + Listenpause;
+            if (bestand) bilder[0] = _bestand.Zugesagt(bilder[0], runde, _einkauf.Gekauft);
             if (eigene && bestand) _naechsterBestand = DateTime.UtcNow + (MerkeBestand(bilder[0], runde) ? Bestandspause : Listenpause);
             if (!rechnen) bilder[0] = bilder[0] with { Eigene = [], Bank = [] };
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);

@@ -104,6 +104,10 @@ internal static class NativeWin32
 
     public static System.Drawing.Point? Klickpunkt() => (GetAsyncKeyState(1) & 0x8000) != 0 && GetCursorPos(out var p) ? p : null;
 
+    public static bool RechteTaste() => (GetAsyncKeyState(2) & 0x8000) != 0;
+
+    public static System.Drawing.Point? Zeiger() => GetCursorPos(out var p) ? p : null;
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 

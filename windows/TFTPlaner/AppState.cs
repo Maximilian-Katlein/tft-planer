@@ -112,7 +112,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         Rekorder = new(partien.Ordner, store, partien.Entferner);
         Analysen = new(partien.Ordner);
         Analysen.Geaendert += () => OnPropertyChanged(nameof(Analysen));
-        Film = new(partien.Ordner);
+        Film = new(partien.Ordner) { OhneGpu = settings.FilmOhneGpu };
         Film.Geaendert += () => OnPropertyChanged(nameof(Film));
         Rekorder.BeiSchluss = Film.Beende;
         Update.Geaendert += () => dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(Update)));
@@ -454,7 +454,13 @@ public sealed partial class AppState : INotifyPropertyChanged
         {
             var (plan, wissen, anbieter, key, rang) = (Store.PlanFuer(p.Coach() ?? CoachStil.Normal), Store.Wissen, Provider, ApiKey, Rang);
             await Film.Fertigstellung;
-            Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, FilmBilder.Boegen(m, Film.Ordner) ?? Rekorder.BildBogen(m), plan, wissen, anbieter, key, rang)));
+            var bilder = await Task.Run(() => FilmBilder.Boegen(m, Film.Ordner, Rekorder.BildPfad) ?? Rekorder.BildBogen(m));
+            if (bilder is { VideoSchwarz: true } && !Settings.FilmOhneGpu)
+            {
+                Film.OhneGpu = Settings.FilmOhneGpu = true;
+                Settings.Save();
+            }
+            Analysen.Merke(await Task.Run(() => _analyseAgent.AnalysiereAsync(p, m, bilder, plan, wissen, anbieter, key, rang)));
         }
         catch (Exception e) { Analysen.Gescheitert(p.Id, CoachException.Describe(e, Language)); }
         finally { Analysen.Laufend = null; }
@@ -714,15 +720,15 @@ public sealed partial class AppState : INotifyPropertyChanged
                     var items = Store.ItemLeser.Lesen(img, SpielFeld.Inhalt(img.Width, img.Height));
                     int? platz = spaet && _platzTakt.Faellig(items?.ImSpiel, erwartet) ? await ScreenService.RecognizePlacementAsync(bild.Bild) : null;
                     var jpg = platz is null && !faellig ? null : ScreenService.EncodeJpeg(img);
-                    bool ruhig = items is { ImSpiel: true, Kampf: false };
+                    bool ruhig = items is { ImSpiel: true, Kampf: false }, behalten = ruhig || items is { ImSpiel: true, Kampf: true };
                     TraitLesung? traits = null;
                     if (ruhig && rundeImBild is not null)
                     {
                         using var tafel = ScreenService.Tafel(bild.Bild, SpielFeld.Inhalt(img.Width, img.Height));
                         if (tafel is not null) traits = await LiesTraitsAsync(tafel, img);
                     }
-                    if (!ruhig) img.Dispose();
-                    return (true, platz, jpg, items, ruhig ? img : null, traits);
+                    if (!behalten) img.Dispose();
+                    return (true, platz, jpg, items, behalten ? img : null, traits);
                 }, ct);
             }
             catch (Exception e) when (IsCaptureError(e)) { }
@@ -744,7 +750,7 @@ public sealed partial class AppState : INotifyPropertyChanged
                 Rekorder.Kampf(hit.Items.Kampf, rundeImBild);
                 if (hit.Items.Kampf && rundeImBild == Runde) Spaehe();
             }
-            if (hit.Bild is { } feld) Rekorder.Bild(feld, rundeImBild == Runde ? rundeImBild : null);
+            if (hit.Bild is { } feld) Rekorder.Bild(feld, rundeImBild == Runde ? rundeImBild : null, hit.Items?.Kampf == true);
             if (hit.Platz is null && faellig && hit.Jpg is { } jpg) Partien.MerkeBild(jpg, comp);
             Partien.Gelesen(hit.Platz, () => hit.Jpg);
             if (!Partien.Laeuft) SchliesseMitschnitt();
@@ -1110,7 +1116,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _boardOverlay!.FitToActiveScreen();
         _boardOverlay.ApplyInteraction();
         _boardOverlay.RenderBoard();
-        if ((Laeuft && (Brettmarken || !MitEngine && _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false })) || BoardKalibrieren)
+        if ((Laeuft && (Brettmarken || !MitEngine && _verkaufSichtbar.Count > 0 || StellungRat is { Passt: false } || Gelesen is not null)) || BoardKalibrieren)
         {
             _boardOverlay.Show();
             if (Laeuft) foreach (var w in _leisten.Where(w => w.IsVisible)) w.Topmost = true;
@@ -1295,6 +1301,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         _ = BewacheStellungAsync(_loopCts.Token);
         var klickCt = _loopCts.Token;
         _ = Task.Run(() => AchteAufKlickAsync(klickCt));
+        _ = Task.Run(() => AchteAufRechtsklickAsync(klickCt));
         WarmCoach();
     }
 

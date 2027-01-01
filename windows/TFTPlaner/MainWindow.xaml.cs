@@ -201,6 +201,10 @@ public partial class MainWindow : Window
         AutoRoundCheckBox.IsEnabled = _state.LiveAktiv;
         BoardHexCheckBox.Content = _state.MitEngine ? Lang.T("Züge im Spiel markieren", "Mark moves in the game", lang) : Lang.T("Felder auf dem Brett markieren", "Mark hexes on the board", lang);
         BoardHexCheckBox.IsChecked = _state.Brettmarken;
+        TafelCheckBox.Content = StellungTexte.Tafel(lang);
+        TafelCheckBox.ToolTip = StellungTexte.TafelHinweis(lang);
+        TafelCheckBox.IsChecked = _state.TafelAktiv;
+        TafelCheckBox.IsEnabled = _state.LiveAktiv && _state.MitEngine;
         StellungCheckBox.Content = StellungTexte.Schalter(lang);
         StellungCheckBox.IsChecked = _state.StellungAktiv;
         StellungCheckBox.IsEnabled = _state.LiveAktiv;
@@ -395,6 +399,7 @@ public partial class MainWindow : Window
     private void AutoBoardBtn_Click(object sender, RoutedEventArgs e) => _state.DetectBoardViaVision();
     private void AccountMetaBtn_Click(object sender, RoutedEventArgs e) { new AccountMetaWindow(_state) { Owner = this }.ShowDialog(); }
     private void CompSucheCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.CompSuche = CompSucheCheckBox.IsChecked == true; }
+    private void TafelCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.TafelAktiv = TafelCheckBox.IsChecked == true; }
     private void StellungCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.StellungAktiv = StellungCheckBox.IsChecked == true; }
     private void MerkenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.GegnerMerken = MerkenCheckBox.IsChecked == true; }
     private void ChancenCheckBox_Click(object sender, RoutedEventArgs e) { if (!_syncingUi) _state.Gewinnchancen = ChancenCheckBox.IsChecked == true; }

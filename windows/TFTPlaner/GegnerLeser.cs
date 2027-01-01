@@ -25,7 +25,7 @@ public static class GegnerLeser
         return [.. felder];
     }
 
-    private static (double X, double Y) Punkt(BoardTrapez t, double u, double v)
+    public static (double X, double Y) Punkt(BoardTrapez t, double u, double v)
     {
         NormPunkt ol = t.TopLeft, or = t.TopRight, ul = t.BottomLeft, ur = t.BottomRight;
         double ax = or.X - ur.X, ay = or.Y - ur.Y, bx = ul.X - ur.X, by = ul.Y - ur.Y;
@@ -100,6 +100,27 @@ public static class GegnerLeser
             if (d < (bestes?.Abstand ?? double.PositiveInfinity)) bestes = (f.Row, f.Col, d, Math.Abs(dy));
         }
         return bestes is { Abstand: < 34, Hoch: < 62 } b ? (b.Row, b.Col, b.Abstand) : null;
+    }
+
+    public readonly record struct Platz(int Row, int Col, int? Bank, double Abstand);
+
+    public static List<Platz> Plaetze(double x, double y)
+    {
+        var trapez = BoardTrapez.Standard();
+        double Weite(double px, double py) => Math.Sqrt(Math.Pow((px - x) / 58, 2) + Math.Pow((py - 24 - y) / 58, 2));
+        var alle = new List<Platz>();
+        for (int r = 0; r < StellungRegeln.Reihen; r++)
+            for (int c = 0; c < StellungRegeln.Spalten; c++)
+            {
+                var (px, py) = Punkt(trapez, (c + 0.5 + (r % 2 == 0 ? 0 : 0.5)) / 7.5, (r + 0.5) / 4);
+                alle.Add(new Platz(r, c, null, Weite(px, py)));
+            }
+        for (int i = 1; i <= Bank.Anzahl; i++)
+        {
+            var (px, py) = Punkt(trapez, Bank.U(i), Bank.Tiefe);
+            alle.Add(new Platz(-1, -1, i, Weite(px - 17 + 4.5 * (i - 1), py)));
+        }
+        return alle.Where(p => p.Abstand < 1.35).OrderBy(p => p.Abstand).ToList();
     }
 
     public static List<GegnerFigur> Figuren(ItemLeser.Pixel px)

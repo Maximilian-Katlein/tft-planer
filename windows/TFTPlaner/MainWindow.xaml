@@ -83,7 +83,8 @@
                 <WrapPanel Margin="0,0,0,16">
                     <CheckBox x:Name="LiveCheckBox" Margin="0,0,26,8" Click="LiveCheckBox_Click"/>
                     <CheckBox x:Name="AutoRoundCheckBox" Margin="0,0,26,8" Click="AutoRoundCheckBox_Click"/>
-                    <CheckBox x:Name="BoardHexCheckBox" ToolTip="Ctrl+Alt+B" Margin="0,0,0,8" Click="BoardHexCheckBox_Click"/>
+                    <CheckBox x:Name="BoardHexCheckBox" ToolTip="Ctrl+Alt+B" Margin="0,0,26,8" Click="BoardHexCheckBox_Click"/>
+                    <CheckBox x:Name="TafelCheckBox" Margin="0,0,0,8" Click="TafelCheckBox_Click"/>
                 </WrapPanel>
                 <Grid Margin="0,0,0,28">
                     <Grid.ColumnDefinitions>

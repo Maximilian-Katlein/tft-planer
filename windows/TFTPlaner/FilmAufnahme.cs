@@ -47,12 +47,15 @@ public sealed class FilmAufnahme
     private readonly Thread _faden;
     private readonly IntPtr _fenster;
     private readonly int _prozess;
+    private readonly bool _ohneGpu;
     private readonly Action<Exception?>? _abgebrochen;
 
     public string Pfad { get; }
     public int Bilder { get; private set; }
     public bool MitTon { get; private set; }
     public bool Hardware { get; private set; }
+    public bool VomBildschirm { get; private set; }
+    public static bool NurBildschirm { get; set; }
 
     public static (int Breite, int Hoehe) Masse(double breite, double hoehe, double faktor = 1, int hoechstens = 1920)
     {
@@ -60,16 +63,16 @@ public sealed class FilmAufnahme
         return ((int)(b / 2) * 2, (int)(h / 2) * 2);
     }
 
-    private FilmAufnahme(IntPtr fenster, int prozess, string pfad, Action<Exception?>? abgebrochen)
+    private FilmAufnahme(IntPtr fenster, int prozess, string pfad, bool ohneGpu, Action<Exception?>? abgebrochen)
     {
-        (_fenster, _prozess, Pfad, _abgebrochen) = (fenster, prozess, pfad, abgebrochen);
+        (_fenster, _prozess, Pfad, _ohneGpu, _abgebrochen) = (fenster, prozess, pfad, ohneGpu, abgebrochen);
         _faden = new Thread(Laufe) { IsBackground = true, Name = "Film", Priority = ThreadPriority.BelowNormal };
         _faden.SetApartmentState(ApartmentState.MTA);
     }
 
-    public static async Task<(FilmAufnahme Aufnahme, DateTime Beginn)> StarteAsync(IntPtr fenster, int prozess, string pfad, Action<Exception?>? abgebrochen = null)
+    public static async Task<(FilmAufnahme Aufnahme, DateTime Beginn)> StarteAsync(IntPtr fenster, int prozess, string pfad, bool ohneGpu = false, Action<Exception?>? abgebrochen = null)
     {
-        var a = new FilmAufnahme(fenster, prozess, pfad, abgebrochen);
+        var a = new FilmAufnahme(fenster, prozess, pfad, ohneGpu, abgebrochen);
         a._faden.Start();
         try
         {
@@ -159,6 +162,49 @@ public sealed class FilmAufnahme
             }
         }
 
+        void Male(ID2D1Bitmap1 quelle, float w, float h)
+        {
+            float f = Math.Min(breite / w, hoehe / h), zb = w * f, zh = h * f;
+            zeichner.Target = ziel;
+            zeichner.BeginDraw();
+            zeichner.Clear(new Color4(0, 0, 0, 1));
+            zeichner.DrawBitmap(quelle, new Vortice.RawRectF((breite - zb) / 2, (hoehe - zh) / 2, (breite + zb) / 2, (hoehe + zh) / 2), 1, Vortice.Direct2D1.InterpolationMode.Linear, new Vortice.RawRectF(0, 0, w, h), null);
+            zeichner.EndDraw().CheckError();
+            zeichner.Target = null;
+        }
+
+        bool MaleBildschirm(bool nurHell)
+        {
+            if (NativeWin32.GetForegroundWindow() != _fenster && !NurBildschirm) return false;
+            var rahmen = NativeWin32.ClientBounds(_fenster);
+            if (rahmen.Width < 16 || rahmen.Height < 16) return false;
+            using var foto = ScreenService.CaptureRegion(rahmen);
+            if (nurHell && ScreenService.IsBlack(foto)) return false;
+            using var textur = Grafik.Neu(geraet, foto.Width, foto.Height);
+            var daten = foto.LockBits(new System.Drawing.Rectangle(0, 0, foto.Width, foto.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            try { kontext.UpdateSubresource(textur, 0, null, daten.Scan0, (uint)daten.Stride, 0); }
+            finally { foto.UnlockBits(daten); }
+            using var quelle = Bitmap(zeichner, textur, BitmapOptions.None);
+            Male(quelle, foto.Width, foto.Height);
+            return true;
+        }
+
+        bool LeinwandSchwarz()
+        {
+            using var ablage = Grafik.Ablage(geraet, breite, hoehe);
+            var pixel = new byte[breite * hoehe * 4];
+            Grafik.Lies(kontext, leinwand, ablage, pixel, breite, hoehe);
+            int hell = 0, alle = 0;
+            for (int y = 0; y < hoehe; y += Math.Max(1, hoehe / 24))
+                for (int x = 0; x < breite; x += Math.Max(1, breite / 40))
+                {
+                    int o = (y * breite + x) * 4;
+                    alle++;
+                    if (pixel[o] + pixel[o + 1] + pixel[o + 2] > 36) hell++;
+                }
+            return hell * 50 < alle;
+        }
+
         bool Zeichne()
         {
             var bild = wartend;
@@ -172,13 +218,7 @@ public sealed class FilmAufnahme
                 var mass = textur.Description;
                 float w = Math.Min(inhalt.Width, (int)mass.Width), h = Math.Min(inhalt.Height, (int)mass.Height);
                 if (w < 1 || h < 1) return false;
-                float f = Math.Min(breite / w, hoehe / h), zb = w * f, zh = h * f;
-                zeichner.Target = ziel;
-                zeichner.BeginDraw();
-                zeichner.Clear(new Color4(0, 0, 0, 1));
-                zeichner.DrawBitmap(quelle, new Vortice.RawRectF((breite - zb) / 2, (hoehe - zh) / 2, (breite + zb) / 2, (hoehe + zh) / 2), 1, Vortice.Direct2D1.InterpolationMode.Linear, new Vortice.RawRectF(0, 0, w, h), null);
-                zeichner.EndDraw().CheckError();
-                zeichner.Target = null;
+                Male(quelle, w, h);
             }
             if (inhalt.Width != groesse.Width || inhalt.Height != groesse.Height)
                 if (inhalt.Width >= 16 && inhalt.Height >= 16)
@@ -199,7 +239,7 @@ public sealed class FilmAufnahme
         }
 
         using var ton = TonAufnahme.Starte(_prozess);
-        using var schreiber = Schreiber.Oeffne(Pfad, geraet, leinwand, breite, hoehe, hardware, ton is not null);
+        using var schreiber = Schreiber.Oeffne(Pfad, geraet, leinwand, breite, hoehe, hardware, ton is not null, _ohneGpu);
         MitTon = ton is not null;
         Hardware = schreiber.Hardware;
         long null_ = Jetzt(), zuletzt = 0, geschrieben = 0, faellig = Takt, rahmen = 0;
@@ -233,6 +273,8 @@ public sealed class FilmAufnahme
         }
 
         bool weg = false;
+        long geprueft = 0, bildschirm = 0;
+        int dunkel = 0;
         try
         {
             while (!weg)
@@ -240,6 +282,22 @@ public sealed class FilmAufnahme
                 if (WaitHandle.WaitAny([_stopp, _neu], 10) == 0) break;
                 Sammle();
                 long t = Jetzt() - null_;
+                if (!VomBildschirm && t - geprueft >= 40_000_000)
+                {
+                    geprueft = t;
+                    dunkel = LeinwandSchwarz() ? dunkel + 1 : 0;
+                    if (NurBildschirm || dunkel >= 3 && MaleBildschirm(true)) VomBildschirm = true;
+                }
+                if (VomBildschirm)
+                {
+                    wartend?.Dispose();
+                    wartend = null;
+                    if (t - bildschirm >= 1_000_000)
+                    {
+                        bildschirm = t;
+                        MaleBildschirm(false);
+                    }
+                }
                 bool neu = wartend is not null && t >= faellig;
                 if (neu || t - zuletzt >= 1_000_000)
                 {
@@ -300,6 +358,13 @@ public sealed class FilmAufnahme
         Marshal.Release(dritte);
     }
 
+    public static bool Kodierprobe(string ordner, bool hardware, bool gpu)
+    {
+        MedienDienst.Starte();
+        using var geraet = Grafik.Geraet();
+        return Schreiber.Zeigt(Path.Combine(ordner, "kodierprobe.mp4"), geraet, 1280, 720, hardware, gpu);
+    }
+
     private sealed class Schreiber : IDisposable
     {
         private readonly ID3D11Device _geraet;
@@ -329,12 +394,12 @@ public sealed class FilmAufnahme
             if (!gpu) _ablage = Grafik.Ablage(geraet, breite, hoehe);
         }
 
-        public static Schreiber Oeffne(string pfad, ID3D11Device geraet, ID3D11Texture2D leinwand, int breite, int hoehe, bool hardware, bool mitTon)
+        public static Schreiber Oeffne(string pfad, ID3D11Device geraet, ID3D11Texture2D leinwand, int breite, int hoehe, bool hardware, bool mitTon, bool ohneGpu)
         {
             bool video = (geraet.CreationFlags & DeviceCreationFlags.VideoSupport) != 0;
             var wege = new List<(bool Hardware, bool Gpu)>();
-            if (hardware && video) wege.Add((true, true));
-            if (hardware) wege.Add((true, false));
+            if (hardware && video && !ohneGpu && Zeigt(pfad, geraet, breite, hoehe, true, true)) wege.Add((true, true));
+            if (hardware && Zeigt(pfad, geraet, breite, hoehe, true, false)) wege.Add((true, false));
             wege.Add((false, false));
             Exception? letzter = null;
             foreach (var weg in wege)
@@ -355,6 +420,35 @@ public sealed class FilmAufnahme
                 }
             }
             throw letzter ?? new InvalidOperationException("Media Foundation");
+        }
+
+        private static readonly Dictionary<(int, int, bool, bool), bool> Geprueft = [];
+
+        public static bool Zeigt(string pfad, ID3D11Device geraet, int breite, int hoehe, bool hardware, bool gpu)
+        {
+            lock (Geprueft)
+                if (Geprueft.TryGetValue((breite, hoehe, hardware, gpu), out var schon)) return schon;
+            var probe = Path.ChangeExtension(pfad, ".probe.mp4");
+            bool gut = false;
+            try
+            {
+                using var muster = Grafik.Neu(geraet, breite, hoehe);
+                using (var flaeche = geraet.CreateRenderTargetView(muster)) geraet.ImmediateContext.ClearRenderTargetView(flaeche, new Color4(.2f, .6f, .8f, 1));
+                using (var s = new Schreiber(geraet, muster, breite, hoehe, gpu))
+                {
+                    s.Beginne(probe, hardware, gpu, false);
+                    for (int i = 0; i < 20; i++) s.Bild(i * Takt);
+                    s.Schliesse();
+                }
+                using var leser = new FilmLeser(probe);
+                using var bild = leser.Bild(0.3);
+                gut = bild?.GetPixel(bild.Width / 2, bild.Height / 2) is { } c && Math.Abs(c.Red - 51) < 30 && Math.Abs(c.Green - 153) < 30 && Math.Abs(c.Blue - 204) < 30;
+            }
+            catch (Exception) { }
+            try { File.Delete(probe); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            lock (Geprueft) Geprueft[(breite, hoehe, hardware, gpu)] = gut;
+            return gut;
         }
 
         private void Beginne(string pfad, bool hardware, bool gpu, bool mitTon)
