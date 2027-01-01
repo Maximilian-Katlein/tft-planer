@@ -43,10 +43,22 @@ public static partial class Program
     private static extern void keybd_event(byte taste, byte scan, uint art, UIntPtr extra);
 
     [DllImport("user32.dll")]
-    private static extern IntPtr GetShellWindow();
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr fenster, out uint prozess);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr fenster);
+
+    private static string Vorne()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
+        try { using var p = Process.GetProcessById((int)pid); return p.ProcessName.ToLowerInvariant(); }
+        catch (ArgumentException) { return ""; }
+    }
+
+    private static IntPtr Notizfenster() => Process.GetProcessesByName("notepad").Select(p => p.MainWindowHandle).FirstOrDefault(h => h != IntPtr.Zero);
 
     private static void TasteMitAlt(byte taste)
     {
@@ -115,26 +127,37 @@ public static partial class Program
             await WarteAsync(() => state.Gelesen is null, 8);
 
             bool vorher = state.Brettmarken;
-            haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, ShowActivated = false };
+            haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, ShowActivated = false, WindowState = WindowState.Minimized };
             haupt.Show();
-            RechtsklickAuf(hex.X, hex.Y - 24 * hoehe / 1080.0);
+            void InsSpiel() => RechtsklickAuf(breite * 0.8, hoehe * 0.5);
+            InsSpiel();
             await Task.Delay(500);
+            string spielVorn = Vorne();
             TasteMitAlt(0x42);
-            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3), "Alt+B schaltet die Marken, während das Spiel vorne ist");
+            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3) && spielVorn != "notepad", $"Alt+B schaltet die Marken im Spiel, vorne: {spielVorn}");
             TasteMitAlt(0x42);
             Soll(await WarteAsync(() => state.Brettmarken == vorher, 3), "Alt+B schaltet sie wieder zurück");
-            SetForegroundWindow(GetShellWindow());
+            using (var fremd = Process.Start("notepad.exe"))
+            {
+                await WarteAsync(() => Notizfenster() != IntPtr.Zero, 10);
+                await Task.Delay(1000);
+                keybd_event(0x12, 0, 0, UIntPtr.Zero);
+                SetForegroundWindow(Notizfenster());
+                keybd_event(0x12, 0, 2, UIntPtr.Zero);
+                await Task.Delay(700);
+                string vorn = Vorne();
+                TasteMitAlt(0x42);
+                await Task.Delay(700);
+                Soll(vorn == "notepad" && state.Brettmarken == vorher, $"Alt+B gehört anderen Programmen, wenn sie vorne sind: {vorn}");
+                foreach (var p in Process.GetProcessesByName("notepad")) p.Kill();
+            }
+            InsSpiel();
             await Task.Delay(700);
+            vorher = state.Brettmarken;
             TasteMitAlt(0x42);
-            await Task.Delay(700);
-            Soll(state.Brettmarken == vorher, "Alt+B gehört anderen Programmen, wenn sie vorne sind");
-            RechtsklickAuf(hex.X, hex.Y - 24 * hoehe / 1080.0);
-            await Task.Delay(500);
-            TasteMitAlt(0x42);
-            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3), "Zurück im Spiel geht Alt+B wieder");
+            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3), $"Zurück im Spiel geht Alt+B wieder, vorne: {Vorne()}");
             TasteMitAlt(0x42);
             await WarteAsync(() => state.Brettmarken == vorher, 3);
-            await WarteAsync(() => state.Gelesen is null, 8);
 
             state.TafelAktiv = false;
             spiel.StandardInput.WriteLine("tafel viego 2 ,");
