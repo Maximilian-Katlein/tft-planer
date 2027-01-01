@@ -284,29 +284,9 @@ enum ZugTexte {
     }
 
     private func gabel(_ jetzt: Double, _ sieg: Double, _ niederlage: Double) -> some View {
-        ZStack(alignment: .topLeading) {
-            Path { p in
-                p.move(to: CGPoint(x: 0, y: 90))
-                p.addLine(to: CGPoint(x: 92, y: 90))
-            }.stroke(hauptfarbe, lineWidth: 4)
-            Path { p in
-                p.move(to: CGPoint(x: 92, y: 90))
-                p.addCurve(to: CGPoint(x: 240, y: 36), control1: CGPoint(x: 158, y: 90), control2: CGPoint(x: 162, y: 36))
-            }.stroke(stil.hell ? .white : ZugFarben.violett, lineWidth: 4)
-            Path { p in
-                p.move(to: CGPoint(x: 92, y: 90))
-                p.addCurve(to: CGPoint(x: 240, y: 142), control1: CGPoint(x: 158, y: 90), control2: CGPoint(x: 162, y: 142))
-            }.stroke(ZugFarben.pink, lineWidth: 4)
-            Circle().fill(hauptfarbe).frame(width: 14, height: 14).offset(x: 85, y: 83)
-            ZugStil.wort("Top 4  \(PrognoseTexte.prozent(jetzt, sprache))", 18, hauptfarbe, .halb).fixedSize().offset(x: 0, y: 58)
-            ZugStil.gross(PrognoseTexte.prozent(sieg, sprache), 28, hauptfarbe).fixedSize().offset(x: 256, y: 6)
-            ZugStil.wort(L("Sieg", "Win", sprache), 18, hauptfarbe, .halb).fixedSize().offset(x: 256, y: 46)
-            ZugStil.gross(PrognoseTexte.prozent(niederlage, sprache), 28, hauptfarbe).fixedSize().offset(x: 256, y: 112)
-            ZugStil.wort(L("Niederlage", "Loss", sprache), 18, hauptfarbe, .halb).fixedSize().offset(x: 256, y: 152)
-        }
-        .frame(width: 332, height: 172, alignment: .topLeading)
-        .scaleEffect(f, anchor: .topLeading)
-        .frame(width: 332 * f, height: 172 * f, alignment: .topLeading)
+        Gabelung(jetzt: jetzt, sieg: sieg, niederlage: niederlage, sprache: sprache, farbe: hauptfarbe, ast: stil.hell ? .white : ZugFarben.violett)
+            .scaleEffect(f, anchor: .topLeading)
+            .frame(width: 332 * f, height: 172 * f, alignment: .topLeading)
     }
 
     private var augmentstern: some View { ZugStil.zeichen(ZugSymbole.stern, (schmal ? 18 : 22) * f, .white) }
@@ -567,5 +547,35 @@ enum ZugTexte {
             }
         }
         .frame(maxWidth: breite, alignment: .leading)
+    }
+}
+
+struct Gabelung: View {
+    let jetzt, sieg, niederlage: Double
+    let sprache: Sprache
+    let farbe, ast: Color
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: 90))
+                p.addLine(to: CGPoint(x: 92, y: 90))
+            }.stroke(farbe, lineWidth: 4)
+            Path { p in
+                p.move(to: CGPoint(x: 92, y: 90))
+                p.addCurve(to: CGPoint(x: 240, y: 36), control1: CGPoint(x: 158, y: 90), control2: CGPoint(x: 162, y: 36))
+            }.stroke(ast, lineWidth: 4)
+            Path { p in
+                p.move(to: CGPoint(x: 92, y: 90))
+                p.addCurve(to: CGPoint(x: 240, y: 142), control1: CGPoint(x: 158, y: 90), control2: CGPoint(x: 162, y: 142))
+            }.stroke(ZugFarben.pink, lineWidth: 4)
+            Circle().fill(farbe).frame(width: 14, height: 14).offset(x: 85, y: 83)
+            ZugStil.wort("Top 4  \(PrognoseTexte.prozent(jetzt, sprache))", 18, farbe, .halb).fixedSize().offset(x: 0, y: 58)
+            ZugStil.gross(PrognoseTexte.prozent(sieg, sprache), 28, farbe).fixedSize().offset(x: 256, y: 6)
+            ZugStil.wort(L("Sieg", "Win", sprache), 18, farbe, .halb).fixedSize().offset(x: 256, y: 46)
+            ZugStil.gross(PrognoseTexte.prozent(niederlage, sprache), 28, farbe).fixedSize().offset(x: 256, y: 112)
+            ZugStil.wort(L("Niederlage", "Loss", sprache), 18, farbe, .halb).fixedSize().offset(x: 256, y: 152)
+        }
+        .frame(width: 332, height: 172, alignment: .topLeading)
     }
 }

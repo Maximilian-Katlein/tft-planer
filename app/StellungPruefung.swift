@@ -788,6 +788,7 @@ private func beispielKarte(_ art: Int) -> StellungKarte? {
             .frame(width: breite).environment(\.overlayStil, OverlayStil(deckkraft: 1)), ordner + "/" + name, skala: 2)
     }
 
+    z.seite = .einstellungen
     let h = NSHostingView(rootView: Hauptfenster(z: z))
     h.frame = NSRect(origin: .zero, size: Hauptfenster.groesse)
     let w = NSWindow(contentRect: h.frame, styleMask: [.borderless], backing: .buffered, defer: false)
