@@ -173,6 +173,21 @@ class PlantedEffects(unittest.TestCase):
         for kind in bericht.KINDS:
             self.assertIn(f"- `{kind}`: ", self.text)
 
+    def test_follow_rates_come_with_cases_and_an_interval(self):
+        section = self.text.split("### How often the advice was followed")[1].split("### What happened next")[0]
+        rows = {}
+        for line in section.splitlines():
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if len(cells) == 5 and cells[0] in bericht.KINDS:
+                rows[cells[0]] = cells[1:]
+        self.assertEqual(sorted(rows), sorted(bericht.KINDS))
+        cases, _, _ = bericht.advice_effects(self.matches)
+        for kind, (total, _, followed, rate) in rows.items():
+            self.assertEqual(int(total), len(cases[kind]["followed"]) + len(cases[kind]["ignored"]))
+            self.assertEqual(int(followed), len(cases[kind]["followed"]))
+            self.assertAlmostEqual(float(rate.split(" %")[0]), 100 * int(followed) / int(total), delta=0.06)
+            self.assertIn("[", rate)
+
     def test_expensive_moments(self):
         _, _, expensive = bericht.advice_effects(self.matches)
         self.assertEqual(len(expensive), 20)

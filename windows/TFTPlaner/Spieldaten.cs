@@ -174,7 +174,7 @@ public sealed record DatenPartie
 
 public static partial class Spieldaten
 {
-    public const string Adresse = "";
+    public const string Adresse = "https://tft-planer-data.tft-planer-data.workers.dev";
     public const int Hoechstens = 256 * 1024;
 
     private static readonly JsonSerializerOptions Knapp = new() { Encoder = JavaScriptEncoder.Default };

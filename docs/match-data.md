@@ -67,7 +67,9 @@ Units, items, augments and comps are keys from the app's data files. They match 
 
 ## Storage
 
-The files are stored in a private database at Cloudflare that only the developer can read. Each match is deleted after 12 months. **Delete my data** in the settings removes everything sent from your installation at once.
+The files are stored in a private database at Cloudflare in the EU that only the developer can read. Each match is deleted after 12 months. **Delete my data** in the settings removes everything sent from your installation from the database at once.
+
+Two copies can last a little longer. Cloudflare keeps a restore history of the database for 7 days. The developer downloads matches to analyse them, and deleted matches disappear from those downloads with the next full download.
 
 ## Server
 
@@ -76,6 +78,6 @@ The files are stored in a private database at Cloudflare that only the developer
 | `GET /v1/health` | `200` |
 | `POST /v1/matches` with a gzip body | `204`, sending the same match again replaces it |
 | `DELETE /v1/installs/<install>` | `204` |
-| `GET /v1/matches?after=<seq>&limit=<n>` with the developer key | One JSON object per line: `{"seq":…,"received":"…","data":{…}}` |
+| `GET /v1/matches?after=<seq>&limit=<n>` with `Authorization: Bearer <developer key>` | One JSON object per line: `{"seq":…,"received":"…","data":{…}}` |
 
-Errors: `400` broken, `401` wrong key, `413` larger than 256 KB, `415` not gzip, `429` too many requests.
+Errors: `400` broken or an unknown field, `401` wrong key, `404` unknown path, `409` the match belongs to another installation, `413` larger than 64 KB packed or 256 KB unpacked, `415` not gzip, `429` too many requests or storage full.

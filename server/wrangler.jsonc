@@ -20,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "tft-planer-data",
-      "database_id": "SET-AT-DEPLOY",
+      "database_id": "49b77001-dc37-4767-bea8-ee083bec3080",
       "migrations_dir": "migrations"
     }
   ],

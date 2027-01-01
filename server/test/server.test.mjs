@@ -66,20 +66,24 @@ async function start({ vars = { DEV_KEY: KEY }, seed } = {}) {
   child.stdout.on("data", (chunk) => (output += chunk));
   child.stderr.on("data", (chunk) => (output += chunk));
   const base = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + 90_000;
-  for (;;) {
-    try {
-      if ((await fetch(`${base}/v1/health`)).status === 200) break;
-    } catch {}
-    if (Date.now() > deadline || child.exitCode !== null) throw new Error(`server did not start\n${output}`);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
   const stop = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
     const gone = new Promise((resolve) => child.once("exit", resolve));
     process.kill(-child.pid, "SIGTERM");
     await gone;
   };
-  return { base, stop, output: () => output };
+  const deadline = Date.now() + 240_000;
+  for (;;) {
+    try {
+      if ((await fetch(`${base}/v1/health`, { signal: AbortSignal.timeout(5_000) })).status === 200) break;
+    } catch {}
+    if (Date.now() > deadline || child.exitCode !== null) {
+      await stop();
+      throw new Error(`server did not start\n${output}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return { base, stop };
 }
 
 const unit = (extra) => ({ u: "garen", s: 2, r: 0, c: 3, p: null, i: ["da_voidstaff"], ...extra });
@@ -220,7 +224,7 @@ after(async () => {
 describe("main server", () => {
   let server;
   before(async () => (server = await start()));
-  after(async () => server.stop());
+  after(async () => server?.stop());
 
   test("health answers 200", async () => {
     assert.equal((await fetch(`${server.base}/v1/health`)).status, 200);
@@ -513,7 +517,7 @@ describe("main server", () => {
 describe("developer key not set", () => {
   let server;
   before(async () => (server = await start({ vars: {} })));
-  after(async () => server.stop());
+  after(async () => server?.stop());
 
   test("the export always answers 401", async () => {
     for (const key of [null, "", "undefined", "null", KEY]) {
@@ -525,7 +529,7 @@ describe("developer key not set", () => {
 describe("ceiling on rows", () => {
   let server;
   before(async () => (server = await start({ vars: { DEV_KEY: KEY, MAX_ROWS: "2" } })));
-  after(async () => server.stop());
+  after(async () => server?.stop());
 
   test("429 when full, replacing still works, deleting makes room", async () => {
     const first = sample();
@@ -544,7 +548,7 @@ describe("ceiling on rows", () => {
 describe("ceiling on bytes", () => {
   let server;
   before(async () => (server = await start({ vars: { DEV_KEY: KEY, MAX_BYTES: "1200" } })));
-  after(async () => server.stop());
+  after(async () => server?.stop());
 
   test("429 when the stored bytes would pass the limit", async () => {
     let stored = 0;
@@ -571,7 +575,7 @@ describe("paging and retention", () => {
     const seed = [insert(old.match, new Date(Date.now() - 400 * 86_400_000).toISOString(), old), ...filler].join("\n");
     server = await start({ seed });
   });
-  after(async () => server.stop());
+  after(async () => server?.stop());
 
   test("limit is 200 by default and at most 500", async () => {
     assert.equal((await lines(server)).length, 200);

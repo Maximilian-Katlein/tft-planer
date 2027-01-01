@@ -436,11 +436,28 @@ def advice_section(cases, skipped):
         f"{WINDOW - 1} after it. HP lost is HP at the start of the advice round minus HP {WINDOW} rounds later, or "
         "the last known HP when the match ended sooner.",
         "",
-        f"A group needs {MIN_CASES} cases from {MIN_CASE_MATCHES} matches. The Wilson intervals for fights treat "
-        "fights as independent, which they are not fully, so they are a little too narrow. The differences use a "
-        "bootstrap by match.",
+        f"A group needs {MIN_CASES} cases from {MIN_CASE_MATCHES} matches. The Wilson intervals for follow rates "
+        "and fights treat rounds as independent, which they are not fully, so they are a little too narrow. The "
+        "differences use a bootstrap by match.",
         "",
     ]
+    rates = []
+    for kind in KINDS:
+        followed, ignored = cases[kind]["followed"], cases[kind]["ignored"]
+        judged_cases = len(followed) + len(ignored)
+        spread = len({c[0] for c in followed + ignored})
+        rates.append(
+            [
+                kind,
+                judged_cases,
+                spread,
+                len(followed),
+                share_text(len(followed), judged_cases) if spread >= MIN_CASE_MATCHES else TOO_FEW,
+            ]
+        )
+    lines += ["### How often the advice was followed", ""]
+    lines += table(["advice", "cases", "matches", "followed", "follow rate"], rates)
+    lines += ["### What happened next", ""]
     lines += table(["advice", "group", "cases", "matches", "fights", "fights won", "HP lost"], rows)
     lines += [
         f"### Followed minus not followed ({tests} comparisons)",
