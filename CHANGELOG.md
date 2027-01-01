@@ -2,6 +2,18 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.27.0 (2027-01-01)
+
+### New
+- **Help make the coach better.** The app can now send your match data to the developer after each match. This lets us see where the advice of the **Engine** coach wins fights and where it loses them. The app asks you once in the main window, and nothing is sent until you say yes. You can change your mind at any time in the settings under **Match data**.
+- **See and delete what you shared.** **Show my data** saves your latest matches as readable files and opens the folder, even before you decide. **Delete my data** removes everything you sent from the server and turns sharing off.
+- **A full record of every match.** For each round the app now also saves your board, bench and shops, every advice the Engine gave, the enemy board and how the fight ended. This record stays on your computer unless you share it.
+
+### Good to know
+- Sent are units, items, gold, level, health, augments, the advice, the corrections you made by right-click and your placement. Your name, other players' names, pictures, videos and texts written by the AI are never sent. The full list is in [docs/match-data.md](docs/match-data.md).
+- Only matches you start after saying yes are sent. The server deletes them after 12 months.
+- The advice itself is the same as in 0.26.0. Improvements from the data come in later patches.
+
 ## Patch 0.26.0 (2027-01-01)
 
 ### New
