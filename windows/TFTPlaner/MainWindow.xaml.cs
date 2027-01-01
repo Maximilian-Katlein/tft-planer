@@ -255,7 +255,7 @@ public partial class MainWindow : Window
                      ("F", Lang.T("Jetzt prüfen", "Check now", lang)), ("H", Lang.T("Overlay ausblenden", "Hide overlay", lang)), ("B", Lang.T("Brettfelder", "Board hexes", lang)),
                      ("L", Lang.T("Fenster sperren", "Lock windows", lang)), ("P", "Pivot"), ("A", Lang.T("Augment ändern", "Change augment", lang)), ("→  ←", Lang.T("Runde wechseln", "Change round", lang))
                  })
-            TastenPanel.Children.Add(Taste(lang == AppLanguage.De ? "Strg Alt " : "Ctrl Alt ", taste, was));
+            TastenPanel.Children.Add(Taste("Alt ", taste, was));
 
         PatchInfoText.Text = $"TFT {_state.Store.Plan.Patch}, {Lang.T("Stand", "updated", lang)} {_state.Store.Plan.Stand}{(_state.Store.Plan.Quelle is { } q ? $" · {q}" : "")} · App {typeof(AppState).Assembly.GetName().Version?.ToString(3)}";
         AccountMetaBtn.Content = Lang.T($"Konto & Meta-Agent ({_state.Provider.Short()})", $"Account & Meta Agent ({_state.Provider.Short()})", lang);

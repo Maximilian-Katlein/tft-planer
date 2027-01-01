@@ -473,13 +473,13 @@ struct EinstellungenSeite: View {
                 schalter(L("Bei jeder neuen Runde prüfen", "Check on every new round", s), $z.autoBeiRunde, "auto").disabled(!z.liveAktiv)
                 schalter(z.mitEngine ? L("Züge im Spiel markieren", "Mark moves in the game", s) : L("Felder auf dem Brett markieren", "Mark hexes on the board", s),
                          Binding(get: { z.brettmarken }, set: { z.brettmarken = $0 }), "brett").help("⌃⌥B")
+                schalter(StellungTexte.tafel(s), $z.tafelAktiv, "tafel").disabled(!z.liveAktiv || !z.mitEngine).help(StellungTexte.tafelHinweis(s))
             }
             .padding(.bottom, 24)
             HStack(alignment: .top, spacing: 24) {
                 erklaert(StellungTexte.merken(s), StellungTexte.merkenHinweis(s), $z.gegnerMerken, "merken")
                 erklaert(PrognoseTexte.schalter(s), PrognoseTexte.hinweis(PrognoseModell.mitgeliefert?.partien ?? 158, s), $z.chancenAn, "chancen")
                 erklaert(StellungTexte.schalter(s), StellungTexte.schalterHinweis(s), $z.stellungAn, "stellung")
-                erklaert(StellungTexte.tafel(s), StellungTexte.tafelHinweis(s), $z.tafelAktiv, "tafel")
             }
         }
     }

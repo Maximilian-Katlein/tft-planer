@@ -191,6 +191,10 @@ import SwiftUI
     f = Schaufenster(Hauptfenster(z: z), NSSize(width: Hauptfenster.groesse.width, height: 1300))
     let schalter: [(String, () -> Bool)] = [("compSuche", { z.compSuche }), ("live", { z.liveAktiv }), ("auto", { z.autoBeiRunde }), ("brett", { z.brettmarken }), ("merken", { z.gegnerMerken }),
                                             ("chancen", { z.chancenAn }), ("stellung", { z.stellungAn }), ("tafel", { z.tafelAktiv }), ("sperren", { z.gesperrt }), ("autoUpdate", { z.autoUpdate })]
+    let ohneEngine = z.tafelAktiv
+    f.klick("schalter.tafel")
+    soll(z.tafelAktiv == ohneEngine, "Rechtsklick-Schalter gehört zum Coach Engine")
+    z.coachStil = .engine
     for (name, wert) in schalter {
         let vorher = wert()
         f.klick("schalter.\(name)")
@@ -203,6 +207,8 @@ import SwiftUI
     for name in ["auto", "merken", "chancen", "stellung", "tafel"] { f.klick("schalter.\(name)") }
     soll(!z.liveAktiv && gesperrte == [z.autoBeiRunde, z.gegnerMerken, z.chancenAn, z.stellungAn, z.tafelAktiv], "Ohne Live-Feedback sind die abhängigen Schalter gesperrt")
     f.klick("schalter.live")
+    f.speichere(ordner + "/fenster-einstellungen-engine-de.png")
+    z.coachStil = .normal
     soll(f.klick("sprache.English") && z.sprache == .en, "Sprache auf Englisch")
     soll(f.klick("sprache.Deutsch") && z.sprache == .de, "Sprache zurück auf Deutsch")
     f.zu()
