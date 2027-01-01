@@ -359,7 +359,7 @@ private func pruefeBestand(_ soll: (Bool, String) -> Void) {
 private func tafelbild(_ sterne: Int, _ items: [String], tiefer: Double = 0) -> CGImage? {
     let c = CGContext(data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     func feld(_ x: Double, _ y: Double, _ b: Double, _ h: Double, _ farbe: (Double, Double, Double)) {
-        c.setFillColor(CGColor(red: farbe.0 / 255, green: farbe.1 / 255, blue: farbe.2 / 255, alpha: 1))
+        c.setFillColor(CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: [farbe.0 / 255, farbe.1 / 255, farbe.2 / 255, 1])!)
         c.fill(CGRect(x: x, y: 1080 - y - h, width: b, height: h))
     }
     func wort(_ t: String, _ x: Double, _ y: Double) {

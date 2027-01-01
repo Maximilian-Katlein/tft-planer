@@ -95,6 +95,13 @@ public static class TafelLeser
         return new((int)(l.X - 18 * s), (int)(l.Y - 290 * s), (int)(222 * s), (int)(174 * s));
     }
 
+    public static IEnumerable<(System.Drawing.Rectangle Feld, int Mal)> Namensfelder(TafelLage l)
+    {
+        double s = l.Mass;
+        foreach (int y in new[] { 158, 134 })
+            foreach (int mal in new[] { 3, 4 }) yield return (new((int)(l.X - 18 * s), (int)(l.Y - (y + 17) * s), (int)(170 * s), (int)(34 * s)), mal);
+    }
+
     public static IEnumerable<(double X, double Y, double Seite)> Itemfelder(TafelLage l)
     {
         double s = l.Mass;

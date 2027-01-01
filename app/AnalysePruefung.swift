@@ -211,7 +211,10 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
     for (i, j) in (b?.jpegs ?? []).enumerated() { try? j.write(to: URL(filePath: ordner + "/film-bogen-\(i + 1).jpg")) }
     let ohne = Mitschnitt(id: m.id, runden: m.runden, filme: [FilmTeil(datei: "fehlt.mp4", beginn: m.runden[0].zeit)])
     soll(warte { await FilmBilder.boegen(ohne, ordner: ziel) } == nil, "Fehlendes Video fällt auf Rundenbilder zurück")
-    let schwarz = CGContext(data: nil, width: 64, height: 36, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    let dunkel = CGContext(data: nil, width: 64, height: 36, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    dunkel.setFillColor(CGColor(gray: 0, alpha: 1))
+    dunkel.fill(CGRect(x: 0, y: 0, width: 64, height: 36))
+    let schwarz = dunkel.makeImage()!
     soll(FilmBilder.foto(ziel.appending(path: "gibt-es-nicht.jpg")) == nil && Bildpruefung.schwarz(schwarz), "Schwarze und fehlende Bilder werden erkannt")
     let bilder = ziel.appending(path: "ersatz", directoryHint: .isDirectory)
     try? FileManager.default.createDirectory(at: bilder, withIntermediateDirectories: true)

@@ -270,7 +270,15 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
     {
         if (units is null || TafelLeser.Finde(px) is not { } lage) return null;
         int sterne = TafelLeser.Sterne(px, lage);
-        if (sterne == 0 || TafelLeser.Unit(Lese(klar, TafelLeser.Textfeld(lage), 2), lage, units, Doppelt) is not { } unit) return null;
+        if (sterne == 0) return null;
+        var texte = Lese(klar, TafelLeser.Textfeld(lage), 2);
+        var unit = TafelLeser.Unit(texte, lage, units, Doppelt);
+        foreach (var (feld, mal) in TafelLeser.Namensfelder(lage))
+        {
+            if (unit is not null) break;
+            unit = TafelLeser.Unit([.. texte, .. Lese(klar, feld, mal)], lage, units, Doppelt);
+        }
+        if (unit is null) return null;
         var (tragen, unklar) = items.LiesFelder(px, TafelLeser.Itemfelder(lage));
         return new TafelFigur(unit, sterne, tragen, unklar);
     });
