@@ -68,6 +68,8 @@ public static class EngineLagebau
         return eigene?.Bild ?? store.UnitOderStart(champion)?.Bild ?? champion;
     }
 
+    public static double Augmentmalus(string runde) => Runde.Parse(runde) is not { } r || r.Stage <= 2 ? 1.0 : r.Stage == 3 ? .6 : .3;
+
     public static Dictionary<string, double> Bonus(IReadOnlyList<GewaehltesAugment> genommen, IReadOnlyList<Comp> comps, StrategieBasis basis)
     {
         var bonus = new Dictionary<string, double>();
@@ -76,9 +78,9 @@ public static class EngineLagebau
         foreach (var c in comps)
         {
             if (c.Quelle is not { } q) continue;
-            var zuege = sicher.Select(g => AugmentPlaner.Zug(g.Info, c, basis)).ToList();
-            if (zuege.Any(z => z < 0)) bonus[q] = -1.0;
-            else if (zuege.Any(z => z > 0)) bonus[q] = .6;
+            var zuege = sicher.Select(g => (Zug: AugmentPlaner.Zug(g.Info, c, basis), Malus: Augmentmalus(g.Runde))).ToList();
+            if (zuege.Any(z => z.Zug < 0)) bonus[q] = -zuege.Where(z => z.Zug < 0).Max(z => z.Malus);
+            else if (zuege.Any(z => z.Zug > 0)) bonus[q] = .6;
         }
         return bonus;
     }

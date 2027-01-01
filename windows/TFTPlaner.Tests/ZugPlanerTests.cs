@@ -26,9 +26,9 @@ public sealed class ZugPlanerTests
     private static BankFigur B(string unit, int platz, int sterne = 1) => new(unit, sterne, [], platz, .9);
     private static VerlaufKarte K(string unit, int platz, bool spaeter = false) => new(platz, unit, 1, "", spaeter);
 
-    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null, ItemLage? lager = null, string?[]? shop = null) => ZugPlaner.Baue(new ZugFrage(rat,
+    private static Zugplan Baue(VerlaufRat rat, EigenerStand? stand, int level, int gold, string runde = "3-2", ItemRat? items = null, ItemLage? lager = null, string?[]? shop = null, IReadOnlySet<string>? schutz = null, IReadOnlySet<string>? gesperrt = null) => ZugPlaner.Baue(new ZugFrage(rat,
         new EngineLage(level, 0, gold, 80, 0, new Dictionary<string, double>(), new Dictionary<string, int>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], [], null, Runde.Parse(runde)!, shop ?? [], stand is null ? null : Bestand.Kopien(stand)),
-        Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], lager, items), Store);
+        Comp, Index, Comp.IndexForRound(Runde.Parse(runde)!), stand, [], lager, items, null, null, schutz, gesperrt), Store);
 
     private static EigenerStand Stand(LeserFigur[] brett, BankFigur[] bank, string runde = "3-2") => new(Runde.Parse(runde)!, brett, bank);
 
@@ -151,6 +151,42 @@ public sealed class ZugPlanerTests
         Assert.Equal(2, fertig.Gold.BisSterne);
         var alle = Comp.Board.Where(b => Kosten(b.Bild) > 0).Select((b, i) => F(b.Bild, i / 7, i % 7, 2)).ToArray();
         Assert.Equal(GoldArt.Sparen, Baue(Rat("ROLLEN", boden: 20, ziel: new EngineZiel(haupt, 3, 3)), Stand(alle, [], "4-5"), 8, 50, "4-5").Gold.Art);
+    }
+
+    [Fact]
+    public void ALockedUnitIsNotARollTargetWhileAnotherOneIsOpen()
+    {
+        int Kosten(string u) => Store.Strategie.Units[u].Kosten;
+        var haupt = Comp.Board.Select(b => b.Bild).First(u => Kosten(u) == 4);
+        var rat = Rat("ROLLEN", boden: 20, ziel: new EngineZiel(haupt, 0, 3));
+        Assert.Equal(haupt, Baue(rat, Stand([F(Plan1, 0, 3)], [], "4-2"), 8, 50, "4-2").Gold.Bis!.Bild);
+        var zu = Baue(rat, Stand([F(Plan1, 0, 3)], [], "4-2"), 8, 50, "4-2", gesperrt: new HashSet<string> { haupt });
+        Assert.Equal(GoldArt.Rollen, zu.Gold.Art);
+        Assert.NotEqual(haupt, zu.Gold.Bis!.Bild);
+
+        var alle = Comp.Board.Where(b => Kosten(b.Bild) > 0 && b.Bild != haupt).Select((b, i) => F(b.Bild, i / 7, i % 7, 2)).ToArray();
+        var letzte = Baue(rat, Stand(alle, [], "4-2"), 8, 50, "4-2", gesperrt: new HashSet<string> { haupt });
+        Assert.Equal((GoldArt.Rollen, haupt), (letzte.Gold.Art, letzte.Gold.Bis!.Bild));
+    }
+
+    [Fact]
+    public void ProtectedUnitsAreSoldOnlyWhenTheBenchIsFull()
+    {
+        var schutz = new HashSet<string> { Fremd[0] };
+        var wenig = Baue(Rat("SPAREN", offen: true), Stand([F(Plan1, 0, 3)], [B(Fremd[0], 1), B(Fremd[1], 2)], "2-3"), 1, 18, "2-3", schutz: schutz);
+        Assert.Equal(Fremd[1], Assert.Single(wenig.Verkaeufe).Unit.Bild);
+        var voll = Enumerable.Range(1, 9).Select(i => B(Fremd[i - 1], i)).ToArray();
+        var alle = voll.Select(b => b.Unit!).ToHashSet();
+        Assert.Equal(2, Baue(Rat("SPAREN", offen: true), Stand([F(Plan1, 0, 3)], voll, "2-3"), 1, 18, "2-3", schutz: alle).Verkaeufe.Count);
+    }
+
+    [Fact]
+    public void ThePlannedItemIsNamedBeforeTheBoardIsRead()
+    {
+        var kit = Comp.Items[0];
+        var schritt = new ItemSchritt(kit.Unit, kit.Items[0], new ItemStatus(ItemZustand.Bauen, Store.Items.Rezept(kit.Items[0].Bild)));
+        var rat = new ItemRat(Comp.Items, [], [schritt], null);
+        Assert.Equal(kit.Items[0].Bild, Baue(Rat("SPAREN"), null, 4, 20, items: rat).Bau!.Item.Bild);
     }
 
     [Fact]

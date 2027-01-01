@@ -93,12 +93,34 @@ public sealed class EngineVerlaufTests
     }
 
     [Fact]
-    public void AllCompsCountWhenAugmentsRuleOutEveryStrongOne()
+    public void AugmentsThatRuleOutEveryStrongCompNeitherOpenWeakOnesNorCauseSwitches()
     {
         var zu = Basis.Comps.Where(c => c.Value.Stufe is "S" or "A").ToDictionary(c => c.Key, _ => -1.0);
-        Assert.Null(Kern.Auswahl(zu));
-        Assert.NotNull(Kern.Auswahl(zu.Skip(1).ToDictionary(c => c.Key, c => c.Value)));
-        Assert.NotNull(new EngineVerlauf(Kern, nurStark: true).Neu(Partien()[0][0], zu).Comp);
+        Assert.All(Kern.Auswahl(), c => Assert.True(Stark(c), c));
+        foreach (var partie in Partien())
+        {
+            var (ohne, mit) = (new EngineVerlauf(Kern, nurStark: true), new EngineVerlauf(Kern, nurStark: true));
+            foreach (var lage in partie) Assert.Equal(ohne.Neu(lage).Comp, mit.Neu(lage, zu).Comp);
+        }
+    }
+
+    [Fact]
+    public void ALateAugmentDoesNotThrowOutARunningCompAtOnce()
+    {
+        int sofort = 0, faelle = 0;
+        foreach (var partie in Partien())
+            foreach (var spaet in partie.Where(l => l.Runde is { Stage: 4, Round: 2 }).Take(1))
+            {
+                var v = new EngineVerlauf(Kern, nurStark: true);
+                foreach (var lage in partie.TakeWhile(l => l != spaet)) v.Neu(lage);
+                var vorher = v.Neu(spaet);
+                if (vorher.Anteil < .9) continue;
+                faelle++;
+                if (v.Neu(spaet with { Runde = new Runde(4, 3) }, new Dictionary<string, double> { [vorher.Comp] = -EngineLagebau.Augmentmalus("4-2") }).Wechsel) sofort++;
+            }
+        Assert.True(faelle > 0);
+        Assert.Equal(0, sofort);
+        Assert.Equal([1.0, .6, .3], new[] { "2-1", "3-2", "4-2" }.Select(EngineLagebau.Augmentmalus));
     }
 
     [Fact]

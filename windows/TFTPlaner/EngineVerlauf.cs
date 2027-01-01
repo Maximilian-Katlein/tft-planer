@@ -46,7 +46,8 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null, bool nur
             Vergiss();
             neu = true;
         }
-        var nur = nurStark ? engine.Auswahl(bonus, _comp, fest) : null;
+        bool Gesperrt(string c) => (bonus?.GetValueOrDefault(c) ?? 0) <= -1;
+        var nur = nurStark ? engine.Auswahl(_comp, fest) : null;
         var ko = _letzte is { } davor && r.Stage >= 3 && st.Brett.Count == 0 && (string.IsNullOrEmpty(fest) || davor.Any(x => x.Comp == fest)) ? davor : engine.Kompass(st, bonus, nur);
         _letzte = ko;
         var p = ko.ToDictionary(x => x.Comp, x => x.Wert);
@@ -60,7 +61,7 @@ public sealed class EngineVerlauf(Engine engine, string? anfang = null, bool nur
             bool frueh = r.Stage == 2;
             double schwelle = frueh ? engine.OffeneSchwelle : engine.Wechselschwelle;
             double vor = p[top] - p[_comp] - (_verlassen.Contains(top) ? engine.Rueckkehr : 0);
-            bool gesperrt = (bonus?.GetValueOrDefault(_comp) ?? 0) <= -1;
+            bool gesperrt = frueh && Gesperrt(_comp) && !Gesperrt(top);
             if (vor >= .3 || gesperrt || vor >= schwelle && (erst || frueh || _wunsch is { } w && w.Comp == top && w.Runde != r)) (_comp, _wunsch) = (top, null);
             else if (vor >= schwelle)
             {

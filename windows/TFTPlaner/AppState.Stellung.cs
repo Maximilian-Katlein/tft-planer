@@ -199,6 +199,7 @@ public sealed partial class AppState
         }, ct);
         if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || prognose != PrognoseAktiv || !LiveAktiv) return pause;
         _inPlanung = blick.ImSpiel && blick.Phase is GegnerPhase.Planung or GegnerPhase.PlanungEnde;
+        SetzeKampf(blick.ImSpiel && blick.Phase == GegnerPhase.Kampf ? true : blick.ImSpiel && _inPlanung ? false : ImKampf && runde == _kampfRunde, runde);
         if (listeVersucht)
         {
             _listen++;

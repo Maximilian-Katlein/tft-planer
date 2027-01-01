@@ -1,12 +1,13 @@
 namespace TFTPlaner;
 
-public sealed record ZugFrage(VerlaufRat Rat, EngineLage Lage, Comp Comp, int CompIndex, int PhaseIndex, EigenerStand? Stand, IReadOnlyCollection<string> BrettSicher, ItemLage? Items, ItemRat? ItemRat, string? Hinweis = null, MitZug? Mit = null);
+public sealed record ZugFrage(VerlaufRat Rat, EngineLage Lage, Comp Comp, int CompIndex, int PhaseIndex, EigenerStand? Stand, IReadOnlyCollection<string> BrettSicher, ItemLage? Items, ItemRat? ItemRat, string? Hinweis = null, MitZug? Mit = null,
+    IReadOnlySet<string>? Schutz = null, IReadOnlySet<string>? Gesperrt = null);
 
 public sealed record Bauplan(string Item, IReadOnlyList<string> Teile, string Unit, double Wert, bool Vergeben);
 
 public static class ZugPlaner
 {
-    public const double Tauschfaktor = 2.2, Fehlstellung = 2.5, Baureif = -.26, Senkungswert = .6, Fremditem = .7, Zinskarte = .4, Carryteil = 1 / 3.0, Tankteil = .2, Reserve = .25;
+    public const double Tauschfaktor = 2.2, Fehlstellung = 2.5, Baureif = -.26, Senkungswert = .6, Senkungspflicht = 1.5, Fremditem = .7, Zinskarte = .4, Carryteil = 1 / 3.0, Tankteil = .2, Reserve = .25;
     public const int Umzuege = 3, Teilefuelle = 4, Notlage = 40, Spaetspiel = 5, BankVoll = 8, Notbauteile = 3, Paarluecke = 2, Zinsdeckel = 50, Drittsternlos = 4, Rollchance = 10;
     private const double WKosten = .5, WZweiStern = 2.28, WKostenZweiStern = -.88, WZiel = .46, WEnde = .95, WCarry = .34, WTraits = 1.23, WTiefe = .89, WTank = .68, WSchaden = 1.13;
 
@@ -248,6 +249,7 @@ public static class ZugPlaner
         var ersatz = bank.Where(b => !plan.Contains(b.Unit!) && !feld.ContainsKey(b.Unit!) && t.Staerke(b.Unit!, b.Sterne) > schwaechste).OrderByDescending(b => t.Staerke(b.Unit!, b.Sterne)).ThenBy(b => b.Platz).FirstOrDefault();
         bool Gebraucht(BankFigur b) => kaeufe.Any(k => k.Unit.Bild == b.Unit) || stellen.Any(s => s.Unit.Bild == b.Unit);
         bool Paar(BankFigur b) => kopien[b.Unit!] % 3 == 2 && kopien[b.Unit!] < 9;
+        bool Geschuetzt(BankFigur b) => q.Schutz?.Contains(b.Unit!) == true;
         Abgabe Urteil(BankFigur b)
         {
             int da = feld.GetValueOrDefault(b.Unit!), sterne = Math.Max(1, b.Sterne);
@@ -255,14 +257,14 @@ public static class ZugPlaner
             if (da >= 3) return Abgabe.Immer;
             if (da >= 2 && sterne == 1) return !plan.Contains(b.Unit!) || t.Kosten(b.Unit!) >= Drittsternlos ? Abgabe.Immer : q.Rat.Ziel.Unit == b.Unit ? Abgabe.Nie : Abgabe.Notfalls;
             if (plan.Contains(b.Unit!) || da > 0 || b.Platz == ersatz?.Platz) return Abgabe.Nie;
-            return Paar(b) ? Abgabe.Notfalls : Abgabe.Immer;
+            return Paar(b) || Geschuetzt(b) ? Abgabe.Notfalls : Abgabe.Immer;
         }
         ZugVerkauf Weg(BankFigur b) => new(t.Info(b.Unit!), b.Platz, Preis(t.Kosten(b.Unit!), b.Sterne));
         List<BankFigur> Sortiert(Abgabe a) => bank.Where(b => Urteil(b) == a).OrderBy(b => t.Staerke(b.Unit!, b.Sterne)).ThenBy(b => b.Platz).ToList();
         var aus = Sortiert(Abgabe.Immer).Select(Weg).ToList();
         var notfalls = Sortiert(Abgabe.Notfalls);
         int stand = gold + aus.Sum(v => v.Gold), fehlt = stand is >= 0 and < 50 ? 10 - stand % 10 : 0;
-        if (fehlt is > 0 and <= Paarluecke && Bis(notfalls.Where(b => b.Sterne <= 1).ToList(), fehlt) is { } mitPaar) return [.. aus, .. mitPaar];
+        if (fehlt is > 0 and <= Paarluecke && Bis(notfalls.Where(b => b.Sterne <= 1 && !Geschuetzt(b)).ToList(), fehlt) is { } mitPaar) return [.. aus, .. mitPaar];
         int besetzt = q.Stand is null ? 0 : q.Stand.Bank.Count - aus.Count - stellen.Count(s => s.VonBank is not null) + kaeufe.Count(k => k.Sterne == 1 && !k.AufsFeld);
         return [.. aus, .. notfalls.Take(Math.Max(0, besetzt - BankVoll + 1)).Select(Weg)];
 
@@ -282,7 +284,7 @@ public static class ZugPlaner
             var neu = stellen.FirstOrDefault(x => x.Unit.Bild == unit.Bild);
             return new ZugBau(item, teile, unit, neu?.Row ?? feld?.Row, neu?.Col ?? feld?.Col);
         }
-        ZugBau? plan = q.ItemRat?.Naechstes is { Status.Jetzt: true } s ? Mit(s.Item, s.Status.Teile ?? [], s.Unit) : null;
+        ZugBau? plan = q.ItemRat?.Schritte.FirstOrDefault() is { } s ? Mit(s.Item, s.Status.Teile ?? [], s.Unit) : null;
         if (q.Stand is null) return plan;
         if (plan is { Row: null }) plan = null;
         if (plan is { Teile.Count: 0 } && t.Store.Items.Rezept(t.Store.Items.ZaehltAls(plan.Item.Bild)) is not { Count: 2 }) return plan;
@@ -332,7 +334,7 @@ public static class ZugPlaner
             var satz = saetze[f.Unit!].ToList();
             return w + (f.Items.Count switch { 0 => 0, 1 => g.Eins, _ => g.Zwei }) + g.Kosten * t.Kosten(f.Unit!) + g.Stern * (Math.Max(1, f.Sterne) - 1)
                 + (satz.Any(l => l.Contains(stamm)) ? g.Satz : 0) + (satz.Count > 0 ? g.Satzunit : 0) + (t.Ende.Contains(f.Unit!) ? g.Ende : 0)
-                + (!senkt && senkung.Contains(stamm) ? Senkungswert : 0) - (ItemSperre.Erlaubt(f.Unit!, stamm, q.Comp, t.Store.Strategie) ? 0 : Fremditem);
+                + (!senkt && senkung.Contains(stamm) ? q.Lage.Runde.Stage >= 4 ? Senkungspflicht : Senkungswert : 0) - (ItemSperre.Erlaubt(f.Unit!, stamm, q.Comp, t.Store.Strategie) ? 0 : Fremditem);
         }
         var wahl = lager.Where(i => !buch.IstKomponente(i) && buch.Rezept(buch.ZaehltAls(i)) is { Count: 2 }).Distinct().Select(i => (Item: i, Teile: (IReadOnlyList<string>)[], Fest: false))
             .Concat(buch.Alle.Where(i => i.Aus is { Count: 2 } && teile.Count >= 2).Where(i => { var rest = teile.ToList(); return i.Aus!.All(rest.Remove); })
@@ -359,9 +361,11 @@ public static class ZugPlaner
     {
         var r = q.Rat;
         int feld = Feldzahl(q);
-        bool Offen(string b) => t.Echt(b) && (q.Lage.Stueck?.GetValueOrDefault(b) ?? 0) < 3;
-        var ziel = r.Ziel.Unit.Length == 0 ? null : r.Ziel.Habe < r.Ziel.Will && t.Echt(r.Ziel.Unit) ? r.Ziel.Unit
-            : q.Comp.Items.Select(k => k.Unit.Bild).Concat(t.Ende.OrderByDescending(t.Kosten).ThenBy(b => b, StringComparer.Ordinal)).FirstOrDefault(b => Offen(b) && Engine.Chance(feld, t.Kosten(b)) >= Rollchance);
+        bool Gesperrt(string b) => q.Gesperrt?.Contains(b) == true;
+        bool Offen(string b) => t.Echt(b) && !Gesperrt(b) && (q.Lage.Stueck?.GetValueOrDefault(b) ?? 0) < 3;
+        bool fehlt = r.Ziel.Unit.Length > 0 && r.Ziel.Habe < r.Ziel.Will && t.Echt(r.Ziel.Unit);
+        var ziel = r.Ziel.Unit.Length == 0 ? null : fehlt && !Gesperrt(r.Ziel.Unit) ? r.Ziel.Unit
+            : q.Comp.Items.Select(k => k.Unit.Bild).Concat(t.Ende.OrderByDescending(t.Kosten).ThenBy(b => b, StringComparer.Ordinal)).FirstOrDefault(b => Offen(b) && Engine.Chance(feld, t.Kosten(b)) >= Rollchance) ?? (fehlt ? r.Ziel.Unit : null);
         var bis = ziel is null ? null : t.Info(ziel);
         int sterne = bis is null ? 0 : ziel == r.Ziel.Unit ? BrettPlaner.Sterne(r.Ziel.Will) : 2;
         return (r.Zug == "ROLLEN" && ziel is null && r.Ziel.Unit.Length > 0 ? "SPAREN" : r.Zug) switch

@@ -10,6 +10,16 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **See and delete what you shared.** **Show my data** saves your latest matches as readable files and opens the folder, even before you decide. **Delete my data** removes everything you sent from the server and turns sharing off.
 - **A full record of every match.** For each round the app now also saves your board, bench and shops, every advice the Engine gave, the enemy board and how the fight ended. This record stays on your computer unless you share it.
 
+### Fixed
+We went through every wish from the past weeks and checked it against the code. These gaps in the **Engine** coach are closed:
+- **No rolling for a locked champion.** If Vayne or another champion still has to be unlocked, the coach tells you how to unlock them and rolls for a different unit meanwhile. Only when nothing else is left does it still name the locked one.
+- **Units you may still need are not sold.** While your comp is still open, units of the three leading comps stay on the bench. So do units you need for an unlock and units you just bought. They are only marked when the bench is full.
+- **A late augment no longer throws out your comp.** An augment on 3-2 or 4-2 still counts, but less than the first one, and it no longer causes an instant switch. Two augments that contradict each other no longer make the coach jump between comps.
+- **The board is clear during a fight.** Position and item arrows disappear when the fight starts.
+- **Rivals, augments and tools show up on the card.** You now also see when another player holds your reroll units and you should roll or hold, when the app is not sure which augment you took, and when an Item Remover or Reforger helps. The card shows up to two of these hints.
+- **The planned item appears before your board is read.**
+- **Armor or magic resist shred is not forgotten.** From stage 4 on, an item that lowers armor or magic resist comes first if your board has none and your components allow it.
+
 ### Good to know
 - Sent are units, items, gold, level, health, augments, the advice, the corrections you made by right-click and your placement. Your name, other players' names, pictures, videos and texts written by the AI are never sent. The full list is in [docs/match-data.md](docs/match-data.md).
 - Only matches you start after saying yes are sent. The server deletes them after 12 months.

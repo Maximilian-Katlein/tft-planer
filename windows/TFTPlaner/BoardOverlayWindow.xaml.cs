@@ -66,7 +66,7 @@ public partial class BoardOverlayWindow : Window
         if (_state.BoardKalibrieren || _state.BoardAktiv && zug is null) DrawBoard(trapez, plaetze, byCell, size);
         if (zug is null)
             foreach (var v in _state.Verkauf.Where(v => _state.VerkaufSichtbar.Contains(v.Platz))) DrawSale(v, trapez, size);
-        else if (_state.Brettmarken) ZugBrett.Zeichne(HexCanvas, _state, zug, trapez, _state.SpielFlaeche, size);
+        else if (_state.Brettmarken) ZugBrett.Zeichne(HexCanvas, _state, zug, trapez, _state.SpielFlaeche, size, _state.ImKampf);
         if (!_state.BoardKalibrieren && _state.StellungRat is { } stellung)
             foreach (var p in stellung.Pfeile) DrawMove(p, trapez, size);
 

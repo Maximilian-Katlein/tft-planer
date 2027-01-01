@@ -305,10 +305,9 @@ public sealed class Engine
         return e.Select(x => x / s).ToArray();
     }
 
-    public IReadOnlySet<string>? Auswahl(IReadOnlyDictionary<string, double>? bonus, params string?[] dazu)
+    public IReadOnlySet<string> Auswahl(params string?[] dazu)
     {
         var stark = _folge.Where(c => c.Stufe is "S" or "A").Select(c => c.Name).ToHashSet();
-        if (stark.All(c => (bonus?.GetValueOrDefault(c) ?? 0) <= -1)) return null;
         stark.UnionWith(dazu.OfType<string>().Where(_comps.ContainsKey));
         return stark;
     }
