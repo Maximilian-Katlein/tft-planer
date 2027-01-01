@@ -136,6 +136,16 @@ public static partial class Program
             }
 
             state.Language = AppLanguage.De;
+            await RuheAsync();
+            foreach (var (name, namen) in new[] { ("wenig", new[] { "Kennen", "Lillia", "Kennen", "Gragas" }), ("viel", new[] { "Kennen", "Lillia", "Gnar", "Gragas", "Taric", "Olaf", "Varus", "Camille" }) })
+            {
+                var plan = Festplan(store, AppLanguage.De) with { Verkaeufe = namen.Select((n, i) => new ZugVerkauf(Zugunit(store, n), i, 1)).ToList() };
+                double breite = ZugKarte.Breite(Festlage(store), 1);
+                var karte = ZugKarte.Karte(state, plan, Festlage(store), breite, 1, new OverlayStil(0.95));
+                var bild = Zeichne(karte, breite, 2);
+                Soll(name == "viel" || Zugtext(karte).Contains("Kennen 2×"), $"Verkaufszeile {name}: {Zugtext(karte).ReplaceLineEndings(" | ")}");
+                Schreibe(AufSpiel(bild), Path.Combine(ziel, $"zug-verkauf-{name}.png"));
+            }
             state.Schmal = true;
             await RuheAsync();
             var leiste = ZugKarte.Karte(state, Festplan(store, AppLanguage.De), Festlage(store), 520, 1, new OverlayStil(0.95));

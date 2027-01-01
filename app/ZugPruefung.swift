@@ -118,21 +118,21 @@ private func pruefeZugRegeln(_ soll: (Bool, String) -> Void) {
     soll(vorschau.stellen.count == zugComp.aktuelleAufstellung(phaseIndex: phase).count && ZugTexte.teile(vorschau, ZugLage()) == [.warten], "Vorschau zeigt die Aufstellung, die Karte nur das Warten")
 
     let knapp = baue(zugRat("SPAREN"), stand([f(plan1, 0, 3)], [b(x[0], 1), b(x[1], 2), b(x[2], 3), b(x[3], 4)]), 1, 28)
-    soll(knapp.verkaeufe.map(\.platz).sorted() == [1, 2, 3, 4] && knapp.verkaeufe.allSatisfy { $0.gold == 1 } && knapp.nachVerkauf == 32 && knapp.gold.art == .sparen && knapp.gold.zahl == 30
+    soll(knapp.verkaeufe.compactMap(\.platz).sorted() == [1, 2, 3, 4] && knapp.verkaeufe.allSatisfy { $0.gold == 1 } && knapp.nachVerkauf == 32 && knapp.gold.art == .sparen && knapp.gold.zahl == 30
          && ZugTexte.erloes(knapp, .de) == "+4 Gold, dann 32" && ZugTexte.verkaufsgruppen(knapp).count == 4, "Jede unnütze Unit auf der Bank wird verkauft")
 
     let preise = zugComp.board.map { ($0.bild, StrategieBasis.basis.units[$0.bild]?.kosten ?? 0) }
     let teuer = preise.first { $0.1 >= ZugPlaner.drittsternlos }!.0, billig = preise.first { $0.1 > 0 && $0.1 < ZugPlaner.drittsternlos }!.0
     let satt = baue(zugRat("SPAREN"), stand([f(teuer, 3, 3, 2), f(billig, 0, 3, 2)], [b(teuer, 1), b(teuer, 2), b(billig, 3)], "4-5"), 2, 34, "4-5")
     let gruppen = ZugTexte.verkaufsgruppen(satt)
-    soll(satt.verkaeufe.map(\.platz).sorted() == [1, 2] && gruppen.count == 1 && gruppen[0].unit.bild == teuer && gruppen[0].zahl == 2,
+    soll(satt.verkaeufe.compactMap(\.platz).sorted() == [1, 2] && gruppen.count == 1 && gruppen[0].unit.bild == teuer && gruppen[0].zahl == 2,
          "Kopien einer fertigen teuren Unit gehen weg, billige bleiben für drei Sterne")
 
-    let haupt = preise.first { $0.1 == 4 }!.0, fertig = EngineZiel(unit: haupt, habe: 3, will: 3)
-    let weiter = baue(zugRat("ROLLEN", boden: 20, ziel: fertig), stand([f(haupt, 3, 3, 2)], [], "4-5"), 8, 50, "4-5")
+    let haupt = preise.first { $0.1 == 4 }!.0, erreicht = EngineZiel(unit: haupt, habe: 3, will: 3)
+    let weiter = baue(zugRat("ROLLEN", boden: 20, ziel: erreicht), stand([f(haupt, 3, 3, 2)], [], "4-5"), 8, 50, "4-5")
     let alle = preise.filter { $0.1 > 0 }.enumerated().map { f($0.element.0, $0.offset / 7, $0.offset % 7, 2) }
     soll(weiter.gold.art == .rollen && weiter.gold.bis != nil && weiter.gold.bis?.bild != haupt && weiter.gold.bisSterne == 2
-         && baue(zugRat("ROLLEN", boden: 20, ziel: fertig), stand(alle, [], "4-5"), 8, 50, "4-5").gold.art == .sparen, "Fertige Haupt-Unit ist nie der Grund zum Rollen")
+         && baue(zugRat("ROLLEN", boden: 20, ziel: erreicht), stand(alle, [], "4-5"), 8, 50, "4-5").gold.art == .sparen, "Fertige Haupt-Unit ist nie der Grund zum Rollen")
 
     let karte = stand([f(plan1, 0, 3)], [])
     func schwach(_ zug: String, _ wert: Double, _ gold: Int) -> Int {
@@ -483,6 +483,11 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     }
     let demo = zugDemo(.de)
     speichere(karte(demo, zugFestlage(), .de, 0.95, 520, schmal: true).background(spiel), ordner + "/zug-schmal.png", skala: 2)
+    for (name, bilder) in [("wenig", ["kennen", "lillia", "kennen", "gragas"]), ("viel", ["kennen", "lillia", "gnar", "gragas", "taric", "olaf", "varus", "camille"])] {
+        var plan = demo
+        plan.verkaeufe = bilder.enumerated().map { ZugVerkauf(unit: Daten.unitOderStart($0.element) ?? gnar, platz: $0.offset, gold: 1) }
+        speichere(karte(plan, zugFestlage(), .de, 0.95, ZugKarte.breite(zugFestlage(), 1)).background(spiel), ordner + "/zug-verkauf-\(name).png", skala: 2)
+    }
     for sprache in [Sprache.de, .en] {
         let plan = zugDemo(sprache), lage = zugFestlage(), groesse = CGSize(width: 1920, height: 1080)
         let grund: AnyView = ProcessInfo.processInfo.environment["TFT_ZUGGRUND"].flatMap { NSImage(contentsOfFile: $0) }.map {
