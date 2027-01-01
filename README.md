@@ -110,7 +110,7 @@ You need macOS 14 or newer on Apple Silicon, and TFT installed. There is no read
    open ~/Applications/TFT-Planer.app
    ```
 3. **Allow screen recording.** Click **Start Overlay** once. macOS asks for permission: open **System Settings → Privacy & Security → Screen & System Audio Recording**, turn on **TFT-Planer**, then quit and reopen the app. After a rebuild macOS may ask again.
-4. **Pick your language and rank** at the top left.
+4. **Pick your coach, language and rank.** The coach is in the sidebar. For language and rank click the gear at the top of the sidebar.
 5. **Connect an AI** (optional, see below), then continue with [your first match](#your-first-match).
 
 ## Updates
@@ -121,7 +121,7 @@ On Windows the app downloads the ready-made package and checks its checksum. On 
 
 ## Connect an AI
 
-The live coach and the Meta Agent use your own subscription or API key. On Windows, click the gear and then **Account & Meta Agent** at the bottom of the page. On the Mac, **Account & Meta Agent** is at the bottom left. Choose one:
+The live coach and the Meta Agent use your own subscription or API key. Click the gear and then **Account & Meta Agent** at the bottom of the page. Choose one:
 
 | Provider | What to install first |
 |---|---|
@@ -135,7 +135,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 ## Your first match
 
 1. Open TFT-Planer and pick a comp on the left. With **Find the best comp early** switched on, the app replaces it once your start clearly fits another one. A comp you pick during the match always stays. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
-2. Click **Start Overlay**. Live feedback, the check on every new round and the board hexes should be switched on: on Windows you find them behind the gear, on the Mac below the comp.
+2. Click **Start Overlay**. Live feedback, the check on every new round and the board hexes should be switched on, you find them behind the gear.
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
 4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
 5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.

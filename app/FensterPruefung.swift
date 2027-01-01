@@ -104,6 +104,24 @@ import SwiftUI
     fuelle(z, vorschau)
     soll(z.partien.partien.count == 15 && z.partien.partien.contains { $0.comps.count == 2 } && z.partien.partien.contains { $0.aufnahmen.isEmpty && $0.endbild == nil }, "Fünfzehn erfundene Partien, eine mit Wechsel, eine ohne Screenshots")
 
+    for platz in [NSSize(width: 2560, height: 1307), NSSize(width: 1470, height: 860), NSSize(width: 1280, height: 700), NSSize(width: 1024, height: 620)] {
+        let f = Hauptfenster.fenster(z, platz: platz)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let g = f.contentLayoutRect.size
+        soll(f.frame.width <= platz.width && f.frame.height <= platz.height && g.width == min(Hauptfenster.groesse.width, platz.width) && f.styleMask.contains(.resizable) && f.contentMinSize.width <= g.width && f.contentMinSize.height <= g.height, "Echtes Fenster passt auf \(Int(platz.width)) x \(Int(platz.height)): \(Int(g.width)) x \(Int(g.height))")
+    }
+    let weit = NSSize(width: 2560, height: 1275)
+    let breit = Hauptfenster.fenster(z, platz: NSSize(width: 2560, height: 1307))
+    for seite in [Seite.comps, .partien, .analyse, .chancen, .einstellungen] {
+        z.seite = seite
+        breit.setContentSize(weit)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        soll(breit.contentView!.bounds.size == weit, "Fenster lässt sich auf volle Größe ziehen, Seite \(seite.rawValue)")
+        let rep = breit.contentView!.bitmapImageRepForCachingDisplay(in: breit.contentView!.bounds)!
+        breit.contentView!.cacheDisplay(in: breit.contentView!.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(filePath: ordner + "/fenster-weit-\(seite.rawValue).png"))
+    }
+
     let groessen = [("", Hauptfenster.groesse), ("-klein", Hauptfenster.mindest)]
     for s in Sprache.allCases {
         for (zusatz, g) in groessen {
@@ -116,6 +134,10 @@ import SwiftUI
             z.compIndex = 2
             for seite in [Seite.comps, .partien, .analyse, .chancen, .einstellungen] { foto(z, seite, seite.rawValue) }
             for seite in [Seite.partien, .analyse, .chancen] { foto(leer, seite, "leer-" + seite.rawValue) }
+            if s == .en, zusatz.isEmpty {
+                z.seite = .comps
+                fotografiere(Hauptfenster(z: z), g, ordner + "/app-window.png", skala: 2)
+            }
             z.laeuft = true
             z.phase = 2
             foto(z, .comps, "comps-laeuft")

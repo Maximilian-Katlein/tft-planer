@@ -2,6 +2,16 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
+## Patch 0.25.0 (2027-01-01)
+
+### New
+- **The new app window on the Mac.** Comps with large artwork and a round path you can click, the coach choice and your comps in the sidebar, and all switches on one settings page behind the gear. It looks and works like the Windows app.
+- **The calmer match history on the Mac.** One row per match, filters on one line, and one screenshot per match that opens all of them. Odds, reviews and the account window have the new look too.
+- **A window you can resize.** Until now the Mac window had a fixed size.
+
+### Good to know
+- Nothing changes for the coaches, the overlay or your saved matches. On Windows this patch brings nothing new.
+
 ## Patch 0.24.1 (2026-12-31)
 
 ### New

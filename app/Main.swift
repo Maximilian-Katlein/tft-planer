@@ -2512,15 +2512,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         menue.addItem(eintrag)
         NSApp.mainMenu = menue
         Zustand.menueSprache(Zustand.shared.sprache)
-        let platz = NSScreen.main?.visibleFrame.size ?? Hauptfenster.groesse
-        let start = NSSize(width: min(Hauptfenster.groesse.width, platz.width), height: min(Hauptfenster.groesse.height, platz.height - 32))
-        fenster = NSWindow(contentRect: NSRect(origin: .zero, size: start), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        fenster.title = "TFT-Planer"
-        fenster.isReleasedWhenClosed = false
-        let inhalt = NSHostingView(rootView: Hauptfenster(z: .shared))
-        inhalt.sizingOptions = []
-        fenster.contentView = inhalt
-        fenster.contentMinSize = NSSize(width: min(Hauptfenster.mindest.width, start.width), height: min(Hauptfenster.mindest.height, start.height))
+        fenster = Hauptfenster.fenster(.shared, platz: NSScreen.main?.visibleFrame.size ?? Hauptfenster.groesse)
         fenster.center()
         fenster.makeKeyAndOrderFront(nil)
         tastenRegistrieren()

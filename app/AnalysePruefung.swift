@@ -265,7 +265,7 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
     NSApplication.shared.run()
 }
 
-@MainActor func fotografiere<V: View>(_ v: V, _ g: NSSize, _ pfad: String) {
+@MainActor func fotografiere<V: View>(_ v: V, _ g: NSSize, _ pfad: String, skala: Int = 1) {
     let h = NSHostingView(rootView: v)
     h.frame = NSRect(origin: .zero, size: g)
     let w = NSWindow(contentRect: h.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -273,7 +273,8 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
     w.contentView = h
     h.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-    let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds)!
+    let rep = skala == 1 ? h.bitmapImageRepForCachingDisplay(in: h.bounds)! : NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(g.width) * skala, pixelsHigh: Int(g.height) * skala, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = g
     h.cacheDisplay(in: h.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(filePath: pfad))
 }

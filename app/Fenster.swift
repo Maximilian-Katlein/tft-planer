@@ -591,3 +591,17 @@ struct EinstellungenSeite: View {
         }
     }
 }
+
+extension Hauptfenster {
+    @MainActor static func fenster(_ z: Zustand, platz: NSSize) -> NSWindow {
+        let start = NSSize(width: min(groesse.width, platz.width), height: min(groesse.height, platz.height - 32))
+        let f = NSWindow(contentRect: NSRect(origin: .zero, size: start), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        f.title = "TFT-Planer"
+        f.isReleasedWhenClosed = false
+        let inhalt = NSHostingView(rootView: Hauptfenster(z: z))
+        inhalt.sizingOptions = []
+        f.contentView = inhalt
+        f.contentMinSize = NSSize(width: min(mindest.width, start.width), height: min(mindest.height, start.height))
+        return f
+    }
+}
