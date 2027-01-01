@@ -35,6 +35,7 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
     var fehlt: [String] = []
     var raete: [RatNotiz] = []
     var bild: String?
+    var kampfBild: String?
     var kampfAb: Date?
     var kampfBis: Date?
 
@@ -75,6 +76,7 @@ struct RundenNotiz: Codable, Hashable, Identifiable {
         if neu.fehlt.isEmpty { e.fehlt = fehlt }
         e.raete = raete + neu.raete
         e.bild = neu.bild ?? bild
+        e.kampfBild = neu.kampfBild ?? kampfBild
         e.kampfAb = kampfAb ?? neu.kampfAb
         e.kampfBis = neu.kampfBis ?? kampfBis
         return e
@@ -126,13 +128,13 @@ struct Bestaetigt {
     private var level = Bestaetigt()
     private var kauf = Einkauf()
     private var shop: [String] = []
-    private var wartendesBild: (runde: Runde, bild: CGImage)?
+    private var wartend: [Bool: (runde: Runde, bild: CGImage)] = [:]
     private var speicher: [String: Mitschnitt] = [:]
 
     init(ordner: URL) { self.ordner = ordner }
 
     private var mitschnittOrdner: URL { ordner.appending(path: "mitschnitte", directoryHint: .isDirectory) }
-    private var bildOrdner: URL { ordner.appending(path: "partien", directoryHint: .isDirectory) }
+    var bildOrdner: URL { ordner.appending(path: "partien", directoryHint: .isDirectory) }
     private func datei(_ id: String) -> URL { mitschnittOrdner.appending(path: "\(id).json") }
 
     func neueRunde(_ r: Runde, comp: Comp, jetzt: Date = Date()) {
@@ -197,9 +199,9 @@ struct Bestaetigt {
         }
     }
 
-    func bild(_ b: CGImage, runde: Runde?) {
+    func bild(_ b: CGImage, runde: Runde?, kampf: Bool = false) {
         guard let runde, runde == runden.last?.runde else { return }
-        wartendesBild = (runde, b)
+        wartend[kampf] = (runde, b)
     }
 
     func kampf(_ laeuft: Bool, runde: Runde?, jetzt: Date = Date()) {
@@ -230,17 +232,18 @@ struct Bestaetigt {
 
     private func sichere() {
         guard let id, !runden.isEmpty else { return }
-        if let w = wartendesBild, let i = runden.firstIndex(where: { $0.runde == w.runde }) {
-            let name = "\(id)-r\(w.runde.text).jpg"
+        for (kampf, w) in wartend {
+            guard let i = runden.firstIndex(where: { $0.runde == w.runde }) else { continue }
+            let name = "\(id)-r\(w.runde.text)\(kampf ? "-kampf" : "").jpg"
             let url = bildOrdner.appending(path: name)
             try? FileManager.default.createDirectory(at: bildOrdner, withIntermediateDirectories: true)
-            runden[i].bild = name
+            if kampf { runden[i].kampfBild = name } else { runden[i].bild = name }
             let bild = w.bild
             Task.detached(priority: .utility) {
                 try? BildKompressor.zuJpegDaten(bild, maxBreite: 1280, qualitaet: 0.6)?.write(to: url, options: .atomic)
             }
         }
-        wartendesBild = nil
+        wartend = [:]
         let m = Mitschnitt(id: id, runden: runden, filme: filme)
         speicher[id] = m
         try? FileManager.default.createDirectory(at: mitschnittOrdner, withIntermediateDirectories: true)
@@ -253,7 +256,7 @@ struct Bestaetigt {
         runden = []
         filme = []
         id = nil
-        wartendesBild = nil
+        wartend = [:]
         stand += 1
     }
 
@@ -288,7 +291,7 @@ struct Bestaetigt {
 
     func bildBogen(_ m: Mitschnitt) -> AnalyseBilder? {
         let teile = m.schluesselBilder.compactMap { n -> (String, CGImage)? in
-            guard let name = n.bild, let q = CGImageSourceCreateWithURL(bildOrdner.appending(path: name) as CFURL, nil), let b = CGImageSourceCreateImageAtIndex(q, 0, nil) else { return nil }
+            guard let name = n.bild, let b = FilmBilder.foto(bildOrdner.appending(path: name)) else { return nil }
             return (n.id, b)
         }
         guard !teile.isEmpty else { return nil }

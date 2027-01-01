@@ -211,6 +211,18 @@ final class Ablage<T>: @unchecked Sendable { var wert: T?; var da = false }
     for (i, j) in (b?.jpegs ?? []).enumerated() { try? j.write(to: URL(filePath: ordner + "/film-bogen-\(i + 1).jpg")) }
     let ohne = Mitschnitt(id: m.id, runden: m.runden, filme: [FilmTeil(datei: "fehlt.mp4", beginn: m.runden[0].zeit)])
     soll(warte { await FilmBilder.boegen(ohne, ordner: ziel) } == nil, "Fehlendes Video fällt auf Rundenbilder zurück")
+    let schwarz = CGContext(data: nil, width: 64, height: 36, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    soll(FilmBilder.foto(ziel.appending(path: "gibt-es-nicht.jpg")) == nil && Bildpruefung.schwarz(schwarz), "Schwarze und fehlende Bilder werden erkannt")
+    let bilder = ziel.appending(path: "ersatz", directoryHint: .isDirectory)
+    try? FileManager.default.createDirectory(at: bilder, withIntermediateDirectories: true)
+    try? BildKompressor.zuJpegDaten(bild, maxBreite: 640, qualitaet: 0.6)?.write(to: bilder.appending(path: "da.jpg"))
+    try? BildKompressor.zuJpegDaten(schwarz, maxBreite: 640, qualitaet: 0.6)?.write(to: bilder.appending(path: "schwarz.jpg"))
+    var mitErsatz = ohne
+    for i in mitErsatz.runden.indices { (mitErsatz.runden[i].bild, mitErsatz.runden[i].kampfBild) = ("da.jpg", i % 2 == 0 ? "da.jpg" : "schwarz.jpg") }
+    let rettung = mitErsatz
+    let e = warte { await FilmBilder.boegen(rettung, ordner: ziel, bilder: bilder) }
+    soll(e != nil && e?.text.contains("KEIN BILD") == true, "Ohne Video kommen die gespeicherten Rundenbilder, Lücken sind benannt")
+    if let j = e?.jpegs.first { try? j.write(to: URL(filePath: ordner + "/film-ersatz.jpg")) }
     soll(FilmAufnahme.masse(CGSize(width: 1440, height: 900), faktor: 2) == (1920, 1200) && FilmAufnahme.masse(CGSize(width: 1281, height: 721), faktor: 1) == (1280, 720), "Videomaße gerade und höchstens 1920 breit")
     var lange = f
     lange.runden = (0..<60).map { i in var n = m.runden[0]; n = RundenNotiz(stage: 2 + i / 7, round: 1 + i % 7, zeit: m.runden[0].zeit.addingTimeInterval(Double(i) * 40), comp: n.comp); return n }

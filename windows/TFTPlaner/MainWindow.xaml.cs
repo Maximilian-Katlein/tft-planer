@@ -16,7 +16,15 @@ public partial class MainWindow : Window
     private bool _syncingUi = true;
     private bool _neustart, _sitzungEndet;
     private HwndSource? _hwndSource;
-    private readonly int[] _hotkeyIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    private const int AltAb = 100;
+    private static readonly uint[] Tasten =
+    [
+        NativeWin32.VK_RIGHT, NativeWin32.VK_LEFT, NativeWin32.VK_UP, NativeWin32.VK_DOWN, NativeWin32.VK_H,
+        NativeWin32.VK_P, NativeWin32.VK_F, NativeWin32.VK_L, NativeWin32.VK_B, NativeWin32.VK_A
+    ];
+    private NativeWin32.WinEventProc? _vordergrund;
+    private IntPtr _vordergrundHook;
+    private bool _altAktiv;
 
     private readonly PartienView _partien;
     private readonly AnalyseSeite _analyse;
@@ -72,30 +80,39 @@ public partial class MainWindow : Window
         _hwndSource = HwndSource.FromHwnd(hwnd);
         _hwndSource?.AddHook(WndProc);
 
-        uint mods = NativeWin32.MOD_CONTROL | NativeWin32.MOD_ALT | NativeWin32.MOD_NOREPEAT;
-        uint[] keys =
-        [
-            NativeWin32.VK_RIGHT,
-            NativeWin32.VK_LEFT,
-            NativeWin32.VK_UP,
-            NativeWin32.VK_DOWN,
-            NativeWin32.VK_H,
-            NativeWin32.VK_P,
-            NativeWin32.VK_F,
-            NativeWin32.VK_L,
-            NativeWin32.VK_B,
-            NativeWin32.VK_A
-        ];
-        for (int i = 0; i < keys.Length; i++)
-            NativeWin32.RegisterHotKey(hwnd, _hotkeyIds[i], mods, keys[i]);
+        Registriere(0, NativeWin32.MOD_CONTROL | NativeWin32.MOD_ALT);
+        _vordergrund = (_, _, _, _, _, _, _) => AltTasten();
+        _vordergrundHook = NativeWin32.SetWinEventHook(NativeWin32.EVENT_SYSTEM_FOREGROUND, NativeWin32.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _vordergrund, 0, 0, 0);
+        AltTasten();
+    }
+
+    private void Registriere(int ab, uint mods)
+    {
+        for (int i = 0; i < Tasten.Length; i++) NativeWin32.RegisterHotKey(_hwndSource!.Handle, ab + i + 1, mods | NativeWin32.MOD_NOREPEAT, Tasten[i]);
+    }
+
+    private void Entferne(int ab)
+    {
+        for (int i = 0; i < Tasten.Length; i++) NativeWin32.UnregisterHotKey(_hwndSource!.Handle, ab + i + 1);
+    }
+
+    private void AltTasten()
+    {
+        bool soll = _hwndSource is { IsDisposed: false } && GameWindow.VorneIstSpielOderApp(_state.Spielfenster);
+        if (soll == _altAktiv) return;
+        _altAktiv = soll;
+        if (soll) Registriere(AltAb, NativeWin32.MOD_ALT);
+        else if (_hwndSource is { IsDisposed: false }) Entferne(AltAb);
     }
 
     private void UnregisterHotkeys()
     {
         if (_hwndSource is null) return;
-        var hwnd = _hwndSource.Handle;
-        foreach (var id in _hotkeyIds)
-            NativeWin32.UnregisterHotKey(hwnd, id);
+        if (_vordergrundHook != IntPtr.Zero) NativeWin32.UnhookWinEvent(_vordergrundHook);
+        _vordergrundHook = IntPtr.Zero;
+        Entferne(0);
+        if (_altAktiv) Entferne(AltAb);
+        _altAktiv = false;
         _hwndSource.RemoveHook(WndProc);
     }
 
@@ -103,7 +120,7 @@ public partial class MainWindow : Window
     {
         if (msg == NativeWin32.WM_HOTKEY)
         {
-            _state.HandleHotkey(wParam.ToInt32());
+            _state.HandleHotkey(wParam.ToInt32() % AltAb);
             handled = true;
         }
         return IntPtr.Zero;

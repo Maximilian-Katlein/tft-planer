@@ -88,6 +88,8 @@ struct StellungSpiel: Hashable {
         }
     }
     var merkeBestand: ((GegnerBild, Runde) -> Bool)?
+    var berichtige: ((GegnerBild, Runde) -> GegnerBild)?
+    private(set) var inPlanung = false
 
     func bestandFaellig() { naechsterBestand = .distantPast }
 
@@ -164,6 +166,7 @@ struct StellungSpiel: Hashable {
         guard let (bild, inhalt) = await aufnahme(), g == generation else { return StellungTakt.ruhe }
         let blick = await Task.detached(priority: .userInitiated) { leser.blick(bild, inhalt: inhalt) }.value
         guard g == generation, spiel().runde == r else { return StellungTakt.ruhe }
+        inPlanung = blick.imSpiel && (blick.phase == .planung || blick.phase == .planungEnde)
         if sagt {
             if r != prognose.runde { prognoseNr += 1 }
             prognose.neueRunde(r)
@@ -190,6 +193,7 @@ struct StellungSpiel: Hashable {
             gelesen = await Task.detached(priority: .userInitiated) { leser.lies(bild, inhalt: inhalt, eigene: eigene, gegner: merkt) }.value
             guard g == generation, spiel().runde == r, erlaubt else { return pause }
             naechsteLesung = jetzt.addingTimeInterval(Self.listenpause)
+            if eigene && haelt, let roh = gelesen { gelesen = berichtige?(roh, r) ?? roh }
             if eigene && haelt, let gelesen { naechsterBestand = jetzt.addingTimeInterval(merkeBestand?(gelesen, r) == true ? Self.bestandspause : Self.listenpause) }
             if !rechnet {
                 gelesen?.eigene = []

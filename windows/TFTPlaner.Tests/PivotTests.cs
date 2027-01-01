@@ -29,7 +29,7 @@ public sealed class PivotTests
         Assert.Equal("4-1", pivot.Aktiv.Runde);
         Assert.Contains($"von {comps[1].Name} auf {comps[0].Name}", pivot.Aktiv.Zeile(comps));
         Assert.Contains(comps[1].Name, pivot.Aktiv.Hinweis(comps, AppLanguage.De));
-        Assert.Contains("Ctrl+Alt+P to undo", pivot.Aktiv.Hinweis(comps, AppLanguage.En));
+        Assert.Contains("Alt+P to undo", pivot.Aktiv.Hinweis(comps, AppLanguage.En));
 
         var zurueck = LiveRat.Parse("""{"aktion":"PIVOT","empfehlung":"Pivot to Renegade Qiyana now.","pivot":{"empfohlen":true,"comp":null,"grund":""}}""", comps, 1)!;
         Assert.Equal(1, zurueck.PivotCompIndex);

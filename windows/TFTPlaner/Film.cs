@@ -259,6 +259,7 @@ public static class FilmBilder
 
     public static AnalyseBilder? Boegen(Mitschnitt m, string ordner, Func<string, string>? bildpfad = null)
     {
+        if (m.Filme.Count == 0) return null;
         int ausVideo = 0, schwarz = 0;
         var quellen = new Dictionary<FilmTeil, FilmLeser?>();
         var zeilen = new List<(string Runde, SKBitmap? Vorher, SKBitmap? Kampf)>();
@@ -313,7 +314,7 @@ public static class FilmBilder
             if (bogen.Count == 0) return null;
             var liste = string.Join("; ", bogen.Select((b, i) => $"Bild {i + 1} = {b.Runden}"));
             var luecken = zeilen.Any(z => z.Vorher is null || z.Kampf is null) ? " Graue Felder mit der Aufschrift KEIN BILD sind Lücken der Aufnahme. Werte sie nicht und erwähne sie nicht." : "";
-            return new AnalyseBilder(bogen.Select(b => b.Jpeg).ToList(), $"Die Bilder stammen aus dem Video der Partie. Jede Zeile ist eine Runde: links das eigene Board kurz vor dem Kampf, rechts der laufende Kampf mit Gegner. Runden von oben nach unten: {liste}.{luecken}", ausVideo, schwarz);
+            return new AnalyseBilder(bogen.Select(b => b.Jpeg).ToList(), $"{(ausVideo > 0 ? "Die Bilder stammen aus dem Video der Partie." : "Die Bilder wurden während der Partie gespeichert.")} Jede Zeile ist eine Runde: links das eigene Board kurz vor dem Kampf, rechts der laufende Kampf mit Gegner. Runden von oben nach unten: {liste}.{luecken}", ausVideo, schwarz);
         }
         finally
         {

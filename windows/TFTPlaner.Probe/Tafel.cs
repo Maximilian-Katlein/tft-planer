@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Threading;
 
 namespace TFTPlaner.Probe;
@@ -37,6 +39,24 @@ public static partial class Program
         mouse_event(16, 0, 0, 0, UIntPtr.Zero);
     }
 
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte taste, byte scan, uint art, UIntPtr extra);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr fenster);
+
+    private static void TasteMitAlt(byte taste)
+    {
+        keybd_event(0x12, 0, 0, UIntPtr.Zero);
+        keybd_event(taste, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(50);
+        keybd_event(taste, 0, 2, UIntPtr.Zero);
+        keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    }
+
     private static async Task TafelAsync(string ziel, string arbeit, ScreenService ocr, System.Drawing.Rectangle schirm)
     {
         int breite = Math.Min(schirm.Width, schirm.Height * 16 / 9), hoehe = breite * 9 / 16;
@@ -61,6 +81,7 @@ public static partial class Program
 
         using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;
         state.GegnerLeser = new Tafelleser(echt);
+        MainWindow? haupt = null;
         try
         {
             spiel.StandardInput.WriteLine("engine sparen");
@@ -93,6 +114,28 @@ public static partial class Program
             Soll(await WarteAsync(() => state.Gelesen is { Bank: 4 }, 8) && state.Bestandsblick?.Bank.FirstOrDefault()?.Unit == "jinx", $"Rechtsklick auf die Bank: {state.Gelesen}, {state.Bestandsblick?.Bank.FirstOrDefault()?.Unit}");
             await WarteAsync(() => state.Gelesen is null, 8);
 
+            bool vorher = state.Brettmarken;
+            haupt = new MainWindow(state) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, ShowActivated = false };
+            haupt.Show();
+            RechtsklickAuf(hex.X, hex.Y - 24 * hoehe / 1080.0);
+            await Task.Delay(500);
+            TasteMitAlt(0x42);
+            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3), "Alt+B schaltet die Marken, während das Spiel vorne ist");
+            TasteMitAlt(0x42);
+            Soll(await WarteAsync(() => state.Brettmarken == vorher, 3), "Alt+B schaltet sie wieder zurück");
+            SetForegroundWindow(GetShellWindow());
+            await Task.Delay(700);
+            TasteMitAlt(0x42);
+            await Task.Delay(700);
+            Soll(state.Brettmarken == vorher, "Alt+B gehört anderen Programmen, wenn sie vorne sind");
+            RechtsklickAuf(hex.X, hex.Y - 24 * hoehe / 1080.0);
+            await Task.Delay(500);
+            TasteMitAlt(0x42);
+            Soll(await WarteAsync(() => state.Brettmarken != vorher, 3), "Zurück im Spiel geht Alt+B wieder");
+            TasteMitAlt(0x42);
+            await WarteAsync(() => state.Brettmarken == vorher, 3);
+            await WarteAsync(() => state.Gelesen is null, 8);
+
             state.TafelAktiv = false;
             spiel.StandardInput.WriteLine("tafel viego 2 ,");
             await Task.Delay(600);
@@ -102,7 +145,8 @@ public static partial class Program
         }
         finally
         {
-            state.Shutdown();
+            if (haupt is null) state.Shutdown();
+            else haupt.Close();
             spiel.StandardInput.Close();
             if (!spiel.WaitForExit(3000)) spiel.Kill();
         }

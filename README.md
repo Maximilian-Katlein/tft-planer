@@ -137,20 +137,20 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 1. Open TFT-Planer and pick a comp on the left. With **Find the best comp early** switched on, the app replaces it once your start clearly fits another one. A comp you pick during the match always stays. **Copy Team Code** puts it on your clipboard for the Team Planner in TFT.
 2. Click **Start Overlay**. Live feedback, the check on every new round and the board hexes should be switched on, you find them behind the gear.
 3. Start your match. The app finds the TFT window, reads the round and moves the plan along by itself.
-4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Ctrl+Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
-5. Every new round the coach checks your board. Press `Ctrl+Alt+F` (`⌃⌥F`) to ask at any time.
+4. The coach card and the plan are two separate windows. Drag each one wherever you like and pull a side edge to set its width. The height grows and shrinks with the text. `Alt+L` (`⌃⌥L` on the Mac) locks it, so clicks go through to the game.
+5. Every new round the coach checks your board. Press `Alt+F` (`⌃⌥F`) to ask at any time.
 6. After the match, the **History** tab shows your comp, screenshots and placement. If the placement was not read, click the **?** and set it. The review starts by itself, and the **Reviews** tab shows your last match and the mistakes you make most often.
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
-| The overlay is not visible above the game | Set TFT to **Borderless**, then press `Ctrl+Alt+H` / `⌃⌥H`. |
-| The round is not recognised | Click **Round Frame** and place the orange frame over the round number at the top of the game. You can always change phases with `Ctrl+Alt+→` / `⌃⌥→`. |
+| The overlay is not visible above the game | Set TFT to **Borderless**, then press `Alt+H` / `⌃⌥H`. |
+| The round is not recognised | Click **Round Frame** and place the orange frame over the round number at the top of the game. You can always change phases with `Alt+→` / `⌃⌥→`. |
 | Windows: nothing is recognised at all | Windows text recognition may be missing. Add **English (United States)** under **Settings → Time & language → Language & region**, then restart the app. |
 | macOS: nothing is recognised at all | Check the screen recording permission, then quit and reopen the app. |
 | The hexes are slightly off | Click **Auto Board** during a match (on Windows behind the gear). To adjust by hand, click **Calibrate Board** and drag the four corners. |
-| "TFT window not found, nothing sent" | Bring the game to the front and press `Ctrl+Alt+F` / `⌃⌥F`. |
+| "TFT window not found, nothing sent" | Bring the game to the front and press `Alt+F` / `⌃⌥F`. |
 | The coach does not answer | Open **Account & Meta Agent** and sign in again. |
 | Building on Windows: "No .NET SDKs were found" | Only a .NET runtime is installed. Run `windows\setup.ps1`, or install the .NET 8 SDK. |
 | Building on Windows: `NU1100` | NuGet has no package source. The repo brings its own `nuget.config`, so pull the latest version and run the command inside the `tft-planer` folder. |
@@ -163,7 +163,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 - **Start Helper:** Up to round 2-5 the app compares your purchases, the shop and your item components with every comp and gives the result to the coach. It buys pairs and strong early units, names the comp once at least two signs agree, and says **play your strongest board**, **save and wait** or **stay flexible**. Without upgrades or a direction it tells you which gold to wait for.
 - **Whole Opening Boards:** The app knows 32 openers with their item holders and the comps they lead to. When your units fit one, the card shows the whole board: what you have, what is missing and who holds which item.
-- **Augments Steer the Comp:** On 2-1, 3-2 and 4-2 the app reads the augments on screen, rates them for your comp and says which one to take, which to reroll and why. It remembers the one you clicked. Investment Strategy, for example, moves the search to a reroll comp, and the coach no longer switches to a comp that the augment hurts. If the app got the wrong one, press `Ctrl+Alt+A` (`⌃⌥A`). The ratings cover 362 augments and are based on the tier lists of [TFTAcademy](https://tftacademy.com/tierlist/augments).
+- **Augments Steer the Comp:** On 2-1, 3-2 and 4-2 the app reads the augments on screen, rates them for your comp and says which one to take, which to reroll and why. It remembers the one you clicked. Investment Strategy, for example, moves the search to a reroll comp, and the coach no longer switches to a comp that the augment hurts. If the app got the wrong one, press `Alt+A` (`⌃⌥A`). The ratings cover 362 augments and are based on the tier lists of [TFTAcademy](https://tftacademy.com/tierlist/augments).
 - **Only Items That Fit:** Every champion has a list of items that work on it. Advice such as Hextech Gunblade on Vayne is removed and replaced by the best item you can build.
 - **One Anti-Heal, One Resistance Cut:** Red Buff, Morellonomicon and Sunfire Cape do the same job, so the app plans only one of them. It also makes sure your team gets armor or magic resist reduction that fits your damage, on a carry or on a tank.
 - **Unlock Helper:** Champions such as Vayne, Zac and Kayle only enter the shop after you meet a condition. The card shows the condition and the units you need before your plan reaches them.
@@ -175,7 +175,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Rival Warning for Reroll Comps:** From 2-5 to 5-1 the app looks at the board during fights and searches it for the core units of your reroll comp. If the opponent collects the same units, the card says who is ahead and whether to roll now, switch or hold your copies. It only knows the opponents you have fought in the last seven rounds, and it can miss a unit in a crowded fight.
 - **Match Recording:** Records the TFT window with the game's sound while the overlay runs. The coach overlay and other windows are not in it. Videos stay on your computer, the newest 5 are kept (1 to 20, or switched off), and nothing is recorded with less than 10 GB of free space.
 - **Automatic Match Review:** After each match a high-reasoning model gets your rounds, gold, level, health, items, the coach's advice and still pictures from the recording. It names your mistakes with round, reason and the better play. Click one to jump to that moment in the video. The still pictures go to the AI provider you chose, the video does not. Switch off **Review games automatically** on the **Reviews** page to save tokens. You can still start the review of a single match by hand.
-- **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Ctrl+Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
+- **Glowing 4×7 Hex Board Positioning Overlay (`⌃⌥B` / `Alt+B`):** Projects role-colored glowing hexagons directly onto your TFT board (Electric Blue = Main Carry, Amber = Main Tank, Emerald = Support/Utility, Crimson = Live Reposition Warning) with champion portraits and 3★ targets. The board follows the game window on its own and matches the perspective of the TFT camera, so it should not need dragging. 4-corner fine-tuning stays available, and it stays 100% click-through so you can drag units straight onto the highlighted hexes.
 - **Challenger Positioning Knowledge:** Ships with exact 4×7 hex layouts based on [TFTAcademy](https://tftacademy.com/tierlist/comps) and `tft.build` plus high-elo positioning doctrine (frontline clumping, strong-side/weak-side, row-2 melee carry wrapping, corner vs. one-hex-off anti-AoE, and live counter-positioning overrides from the AI coach).
 - **No Random Pivots:** The app compares what your units, components and augments already say for your comp and for the new one. If the new comp is not clearly better, the coach has to recommend it in two or three rounds before anything changes.
 - **Pivots That Stick:** When a pivot is confirmed, the whole plan switches to the new comp (board hexes, items, shop highlights, sell markers) and stays there for the rest of the match. The overlay shows when you switched and from which comp, and one hotkey takes it back. A new match starts with your original comp again.
@@ -195,7 +195,7 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 - **Light on the CPU:** Text recognition only runs when the round, level, gold or shop on screen has changed, with a forced re-read every few seconds.
 - **Match History:** While the overlay runs, every game from round 2-1 on is saved locally with the comps you played, one screenshot per comp and your placement. Placements that could not be read are set with one click. Filter by comp to see average place, top 4 rate and wins.
 - **Connect Your Own AI Subscription + AI Meta-Research Agent:** Connect **Claude (`claude` CLI)**, **ChatGPT (`codex` CLI)**, **Gemini (`gemini` CLI)**, or a local **API key** (Anthropic / Gemini / OpenAI). Run the built-in **AI Meta-Research Agent** to fetch the latest patch comps from [TFTAcademy](https://tftacademy.com/tierlist/comps), with average place and hex layouts from `tft.build`, build fresh phase plans & pivot rules, download missing icons, and hot-reload the app live. With Claude the check runs on **Opus 5.6** (or Sonnet, your choice), separate from the faster live coach model, and it builds on the season-independent rules of the knowledge base. Pinned comps stay after every check.
-- **Two Independent Windows:** The coach card and the round plan are separate windows. Click and drag **anywhere inside a window** to move it, drag the **left or right edge** or the corner grip to set its width. The height follows the content, so the text always keeps the size you chose and nothing gets cut off. Near the bottom of the screen a window moves up instead. Each window remembers its own position and width, and a narrow window switches to a vertical layout. With **Live Feedback** off only the plan stays on screen. `⌃⌥L` / `Ctrl+Alt+L` locks both windows for click-through, `⌃⌥H` / `Ctrl+Alt+H` hides both.
+- **Two Independent Windows:** The coach card and the round plan are separate windows. Click and drag **anywhere inside a window** to move it, drag the **left or right edge** or the corner grip to set its width. The height follows the content, so the text always keeps the size you chose and nothing gets cut off. Near the bottom of the screen a window moves up instead. Each window remembers its own position and width, and a narrow window switches to a vertical layout. With **Live Feedback** off only the plan stays on screen. `⌃⌥L` / `Alt+L` locks both windows for click-through, `⌃⌥H` / `Alt+H` hides both.
 - **Live Coach With Its Own Knowledge Base:** `app/Resources/wissen.json` holds short, sourced rules on economy, leveling, items, positioning and pivots. For every request the app picks the rules that match the current round, level, gold, HP and comp. When a rule fits the situation for certain, it is shown right away while the AI is still thinking, and with the Claude CLI the advice itself appears before the full answer has finished. Rules that hold in any season are tagged, and only those are used once a new set is out.
 - **Only the Game Is Sent to the AI:** The coach captures the TFT window, not your whole screen. If no TFT window is found, nothing is sent and the overlay says so.
 - **API Keys Stay Encrypted:** Keys are stored in the macOS Keychain or with Windows DPAPI. Keys saved in plain text by older versions are moved over on first start.
@@ -206,15 +206,17 @@ For a subscription, install the tool, click **Connect Subscription (Login)** and
 
 | macOS | Windows | Action |
 |---|---|---|
-| `⌃⌥B` | `Ctrl+Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
-| `⌃⌥F` | `Ctrl+Alt+F` | Run live coach analysis now |
-| `⌃⌥L` | `Ctrl+Alt+L` | Lock / unlock both overlay windows (click-through mode) |
-| `⌃⌥P` | `Ctrl+Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |
-| `⌃⌥A` | `Ctrl+Alt+A` | Change the augment the app has remembered |
-| `⌃⌥→` / `⌃⌥←` | `Ctrl+Alt+→` / `Ctrl+Alt+←` | Next / previous phase manually |
-| `⌃⌥↑` | `Ctrl+Alt+↑` | Return to automatic round tracking |
-| `⌃⌥↓` | `Ctrl+Alt+↓` | Toggle compact narrow mode |
-| `⌃⌥H` | `Ctrl+Alt+H` | Hide / show both overlay windows |
+| `⌃⌥B` | `Alt+B` | Toggle 4×7 Hex Board Positioning Overlay |
+| `⌃⌥F` | `Alt+F` | Run live coach analysis now |
+| `⌃⌥L` | `Alt+L` | Lock / unlock both overlay windows (click-through mode) |
+| `⌃⌥P` | `Alt+P` | Undo the coach's pivot, or switch to the pivot comp yourself / switch back |
+| `⌃⌥A` | `Alt+A` | Change the augment the app has remembered |
+| `⌃⌥→` / `⌃⌥←` | `Alt+→` / `Alt+←` | Next / previous phase manually |
+| `⌃⌥↑` | `Alt+↑` | Return to automatic round tracking |
+| `⌃⌥↓` | `Alt+↓` | Toggle compact narrow mode |
+| `⌃⌥H` | `Alt+H` | Hide / show both overlay windows |
+
+On Windows the `Alt` shortcuts work while TFT or the app is in front, so they stay free in your other programs. The old `Ctrl+Alt` shortcuts still work everywhere.
 
 ---
 

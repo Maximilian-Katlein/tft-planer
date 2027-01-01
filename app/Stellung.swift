@@ -50,10 +50,12 @@ protocol GegnerLeserArt: AnyObject, Sendable {
     func lies(_ bild: CGImage, inhalt: CGRect, eigene: Bool, gegner: Bool) -> GegnerBild?
     func name(_ bild: CGImage, inhalt: CGRect, liste: [ListenZeile]) -> String?
     func liste(_ bild: CGImage, inhalt: CGRect) -> [ListenZeile]
+    func tafel(_ bild: CGImage, inhalt: CGRect) -> TafelFigur?
 }
 
 extension GegnerLeserArt {
     func liste(_ bild: CGImage, inhalt: CGRect) -> [ListenZeile] { [] }
+    func tafel(_ bild: CGImage, inhalt: CGRect) -> TafelFigur? { nil }
 }
 
 struct StellungUnit: Codable, Hashable {
@@ -681,6 +683,13 @@ enum StellungTexte {
     static func merkenHinweis(_ s: Sprache) -> String {
         L("Riot erlaubt Apps laut Entwicklerseite nicht, gegnerische Champions zu verfolgen.",
           "According to Riot's developer site, apps may not track opponents' champions.", s)
+    }
+
+    static func tafel(_ s: Sprache) -> String { L("Rechtsklick liest den Champion", "Right-click reads the champion", s) }
+
+    static func tafelHinweis(_ s: Sprache) -> String {
+        L("Nur mit dem Coach Engine: Rechtsklick auf einen eigenen Champion, die App liest Name, Sterne und Items aus dem Infofenster rechts und merkt sie sich.",
+          "Engine coach only: right-click one of your champions, the app reads name, stars and items from the info window on the right and remembers them.", s)
     }
 
     static func schalter(_ s: Sprache) -> String { L("Simulierte Züge (Experiment)", "Simulated moves (experiment)", s) }

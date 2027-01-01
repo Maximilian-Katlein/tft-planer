@@ -148,6 +148,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     @Published private(set) var startLage: StartLage?
     @Published private(set) var sichtungen: [Sichtung] = []
     @Published var stellungAn: Bool { didSet { d.set(stellungAn, forKey: "stellungAn"); stellung.an = stellungAn } }
+    @Published var tafelAktiv: Bool { didSet { d.set(tafelAktiv, forKey: "tafelAktiv") } }
     @Published var gegnerMerken: Bool { didSet { d.set(gegnerMerken, forKey: "gegnerMerken"); stellung.merken = gegnerMerken } }
     @Published var chancenAn: Bool { didSet { d.set(chancenAn, forKey: "chancen"); stellung.chancen = chancenAn; if !chancenAn, seite == .chancen { seite = .comps } } }
     var prognose: Prognose? { stellung.chance }
@@ -164,6 +165,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
     private var hpTask: Task<Void, Never>?
     private var engineStand = EngineStand()
     private var bestand = Bestand()
+    @Published private(set) var gelesen: GeleseneFigur?
+    private var rechtsSchleife: Task<Void, Never>?
+    private var klicknummer = 0
+    private var letzteTafel: TafelFigur?
     private var zugMerker: (frage: ZugFrage, plan: Zugplan)?
     private static let mitRuhe = Duration.milliseconds(1200)
     private var mitCoach = ClaudeCoach()
@@ -304,6 +309,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         film = FilmRekorder(ordner: speicher.ordner)
         compSuche = d.object(forKey: "compSuche") as? Bool ?? true
         stellungAn = d.object(forKey: "stellungAn") as? Bool ?? false
+        tafelAktiv = d.object(forKey: "tafelAktiv") as? Bool ?? true
         gegnerMerken = d.object(forKey: "gegnerMerken") as? Bool ?? true
         chancenAn = d.object(forKey: "chancen") as? Bool ?? true
         autoUpdate = d.object(forKey: "autoUpdate") as? Bool ?? true
@@ -462,6 +468,61 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         if laeuft, liveAktiv { liveAnalyse(grund: "Augment") }
     }
 
+    private var tafelBereit: Bool {
+        tafelAktiv && mitEngine && laeuft && liveAktiv && !einrichten && !boardKalibrieren && stellung.liest && stellung.inPlanung && stellung.leser != nil && fensterRahmen != nil
+    }
+
+    private func achteAufRechtsklick() {
+        rechtsSchleife?.cancel()
+        rechtsSchleife = Task { [weak self] in
+            var unten = false
+            while !Task.isCancelled {
+                guard let self else { return }
+                let bereit = tafelBereit, jetzt = bereit && CGEventSource.buttonState(.combinedSessionState, button: .right)
+                if jetzt, !unten, let p = CGEvent(source: nil)?.location { Task { await self.liesTafel(p) } }
+                unten = jetzt
+                try? await Task.sleep(for: .milliseconds(bereit ? 20 : 400))
+            }
+        }
+    }
+
+    private func liesTafel(_ klick: CGPoint) async {
+        guard tafelBereit, let leser = stellung.leser, let r = runde, let f = fensterRahmen, f.width > 0, f.height > 0 else { return }
+        let inhalt = SpielFeld.auf(SpielFeld.inhalt(breite: f.width, hoehe: f.height, oben: obenAnteil), in: f)
+        let plaetze = GegnerLeser.plaetze(x: (klick.x - inhalt.minX) / inhalt.width * 1920, y: (klick.y - inhalt.minY) / inhalt.height * 1080)
+        guard !plaetze.isEmpty else { return }
+        klicknummer += 1
+        let nummer = klicknummer
+        var vorher: TafelFigur?
+        for versuch in 0..<7 {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard nummer == klicknummer, r == runde, tafelBereit else { return }
+            guard let aufnahme = try? await spielBild(maxBreite: 1920) else { vorher = nil; continue }
+            let feld = bildInhalt(aufnahme), bisher = vorher, alte = letzteTafel
+            let gelesen = await Task.detached(priority: .userInitiated) { () -> (TafelFigur, GegnerBild?)? in
+                guard let t = leser.tafel(aufnahme, inhalt: feld) else { return nil }
+                return (t, t == bisher && (versuch >= 4 || t != alte) ? leser.lies(aufnahme, inhalt: feld, eigene: true, gegner: false) : nil)
+            }.value
+            guard nummer == klicknummer, r == runde else { return }
+            vorher = gelesen?.0
+            guard let tafel = gelesen?.0, let bild = gelesen?.1 else { continue }
+            letzteTafel = tafel
+            guard let ort = bestand.bestaetige(bild, tafel, plaetze, r, gekauft: einkauf.gekauft) else { return }
+            _ = merkeBestand(bestand.zugesagt(bild, r, gekauft: einkauf.gekauft), r)
+            await zeigeGelesen(GeleseneFigur(name: Daten.unitOderStart(tafel.unit)?.name ?? tafel.unit, sterne: tafel.sterne, row: ort.row, col: ort.col, bank: ort.bank, nummer: nummer))
+            return
+        }
+    }
+
+    private func zeigeGelesen(_ figur: GeleseneFigur) async {
+        gelesen = figur
+        aktualisiereBoardSichtbarkeit()
+        try? await Task.sleep(for: .seconds(2.5))
+        guard gelesen == figur else { return }
+        gelesen = nil
+        if laeuft { aktualisiereBoardSichtbarkeit() }
+    }
+
     private func achteAufKlick() {
         klickSchleife?.cancel()
         klickSchleife = nil
@@ -526,6 +587,10 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         stellung.live = liveAktiv
         stellung.bestand = mitEngine
         stellung.merkeBestand = { [weak self] bild, r in self?.merkeBestand(bild, r) ?? false }
+        stellung.berichtige = { [weak self] bild, r in
+            guard let self, mitEngine else { return bild }
+            return bestand.zugesagt(bild, r, gekauft: einkauf.gekauft)
+        }
         stellung.beiPrognose = { [weak self] punkte in self?.partien.merkePrognose(punkte) }
         stellung.spiel = { [weak self] in self?.stellungSpiel ?? StellungSpiel() }
         stellung.aufnahme = { [weak self] in
@@ -930,7 +995,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         let s = boardSchirm()
         if boardPanel?.frame != s.frame { boardPanel?.setFrame(s.frame, display: true) }
         boardPanel?.ignoresMouseEvents = !boardKalibrieren
-        if (laeuft && (brettmarken || !mitEngine && !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty)) || boardKalibrieren {
+        if (laeuft && (brettmarken || !mitEngine && !verkaufSichtbar.isEmpty || !stellungPfeile.isEmpty || gelesen != nil)) || boardKalibrieren {
             boardPanel?.orderFrontRegardless()
             if leisteSichtbar { zeigeLeisten() }
         } else {
@@ -1057,7 +1122,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         defer { analysen.laufend = nil }
         do {
             await film.fertigstellung?.value
-            let bilder = await FilmBilder.boegen(m, ordner: film.ordner) ?? rekorder.bildBogen(m)
+            let bilder = await FilmBilder.boegen(m, ordner: film.ordner, bilder: rekorder.bildOrdner) ?? rekorder.bildBogen(m)
             analysen.merke(try await analyseAgent.analysiere(p, m, bilder: bilder, plan: Daten.plan(fuer: p.coach ?? .normal), anbieter: anbieter, apiKey: apiKey, rang: rang))
         } catch {
             analysen.gescheitert(p.id, fehlerText(error, sprache))
@@ -1188,6 +1253,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             schleife = Task { await lesen() }
             partienSchleife?.cancel()
             partienSchleife = Task { await verfolgePartie() }
+            achteAufRechtsklick()
         } else {
             status = L("Bildschirmaufnahme in den Systemeinstellungen erlauben, dann App neu starten. Tasten gehen auch so.", "Allow screen recording in System Settings, then restart the app. Hotkeys work either way.", sprache)
         }
@@ -1202,6 +1268,9 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
         augmentFlaeche = nil
         partienSchleife?.cancel()
         partienSchleife = nil
+        rechtsSchleife?.cancel()
+        rechtsSchleife = nil
+        gelesen = nil
         beendePartie()
         brecheCoachAb()
         engineRechner?.vergiss()
@@ -1319,7 +1388,7 @@ final class LeisteDelegate: NSObject, NSWindowDelegate {
             if items?.kampf == true, rundeImBild == runde { spaehe() }
             let imSpiel = items?.imSpiel
             if Task.isCancelled { return }
-            if let items, items.imSpiel, !items.kampf, rundeImBild == runde { rekorder.bild(bild, runde: rundeImBild) }
+            if let items, items.imSpiel, rundeImBild == runde { rekorder.bild(bild, runde: rundeImBild, kampf: items.kampf) }
             let gezeigt = comp
             let suchePlatz = (partien.aktive?.stage ?? 0) >= 3 && platzTakt.faellig(imSpiel: imSpiel, erwartet: partien.platzErwartet)
             let platz = suchePlatz ? await Task.detached(priority: .utility) { PlatzLeser.lesen(bild) }.value : nil
@@ -2559,6 +2628,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--prognose-leser"), i + 1 < a.count { prognoseLeser(a[i + 1]) }
         if let i = a.firstIndex(of: "--prognose-film"), i + 2 < a.count { prognoseFilm(a[i + 1], a[i + 2], i + 3 < a.count && !a[i + 3].hasPrefix("--") ? a[i + 3] : nil, merken: !a.contains("--ohne-merken")) }
+        if let i = a.firstIndex(of: "--tafel-vergleich"), i + 1 < a.count { tafelVergleich(a[i + 1]) }
         if let i = a.firstIndex(of: "--zug-vergleich"), i + 1 < a.count { zugVergleich(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--zug-lesen"), i + 5 < a.count { zugLesen(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--zug-pruefen"), i + 1 < a.count { zugPruefen(a[i + 1]) }

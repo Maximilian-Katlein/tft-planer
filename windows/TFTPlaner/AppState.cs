@@ -537,6 +537,8 @@ public sealed partial class AppState : INotifyPropertyChanged
         }
     }
 
+    public Rectangle? Spielfenster => _spiel;
+
     public System.Windows.Forms.Screen BoardScreen => _spiel is { } g ? System.Windows.Forms.Screen.FromRectangle(g) : ScreenService.ActiveScreen(CurrentRegion);
 
     public bool IsProviderReady(AboAnbieter a) => a switch
@@ -1139,7 +1141,7 @@ public sealed partial class AppState : INotifyPropertyChanged
         else
         {
             SaveBoardTrapez();
-            Status = Lang.T("Board-Position gespeichert (Ctrl+Alt+B)", "Board position saved (Ctrl+Alt+B)", Language);
+            Status = Lang.T("Board-Position gespeichert (Alt+B)", "Board position saved (Alt+B)", Language);
         }
         UpdateBoardVisibility();
     }
@@ -1681,10 +1683,10 @@ public sealed partial class AppState : INotifyPropertyChanged
                 Brettmarken = !Brettmarken;
                 Status = MitEngine
                     ? Brettmarken
-                        ? Lang.T("Marken im Spiel an (Ctrl+Alt+B)", "Marks in the game on (Ctrl+Alt+B)", Language)
-                        : Lang.T("Marken im Spiel aus (Ctrl+Alt+B)", "Marks in the game off (Ctrl+Alt+B)", Language)
+                        ? Lang.T("Marken im Spiel an (Alt+B)", "Marks in the game on (Alt+B)", Language)
+                        : Lang.T("Marken im Spiel aus (Alt+B)", "Marks in the game off (Alt+B)", Language)
                     : Brettmarken
-                    ? Lang.T("4×7 Board-Hex-Overlay aktiv (Ctrl+Alt+B)", "4×7 Board Hex Overlay active (Ctrl+Alt+B)", Language)
+                    ? Lang.T("4×7 Board-Hex-Overlay aktiv (Alt+B)", "4×7 Board Hex Overlay active (Alt+B)", Language)
                     : Lang.T("4×7 Board-Hex-Overlay ausgeblendet", "4×7 Board Hex Overlay hidden", Language);
                 break;
             case 10: AugmentWeiter(); break;

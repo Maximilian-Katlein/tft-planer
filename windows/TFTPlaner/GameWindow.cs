@@ -26,6 +26,14 @@ public static class GameWindow
 
     public static (IntPtr Handle, int Pid)? FindWindow() => Find(VisibleWindows()) is { } w ? (w.Handle, w.Pid) : null;
 
+    public static bool VorneIstSpielOderApp(DrawingRectangle? spiel)
+    {
+        var vorne = NativeWin32.GetForegroundWindow();
+        if (vorne == IntPtr.Zero) return false;
+        NativeWin32.GetWindowThreadProcessId(vorne, out uint pid);
+        return pid == Environment.ProcessId || IsGame(ProcessName((int)pid), NativeWin32.ClassName(vorne)) || spiel is { } g && NativeWin32.ClientBounds(vorne) == g;
+    }
+
     public static async Task<Spielbild> CaptureForCoachAsync(DrawingRectangle region, ScreenService ocr)
     {
         var shot = await CaptureAsync(region, ocr) ?? throw CoachException.GameNotFound();

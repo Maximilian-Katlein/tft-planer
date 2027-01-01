@@ -83,7 +83,7 @@
                 <WrapPanel Margin="0,0,0,16">
                     <CheckBox x:Name="LiveCheckBox" Margin="0,0,26,8" Click="LiveCheckBox_Click"/>
                     <CheckBox x:Name="AutoRoundCheckBox" Margin="0,0,26,8" Click="AutoRoundCheckBox_Click"/>
-                    <CheckBox x:Name="BoardHexCheckBox" ToolTip="Ctrl+Alt+B" Margin="0,0,26,8" Click="BoardHexCheckBox_Click"/>
+                    <CheckBox x:Name="BoardHexCheckBox" ToolTip="Alt+B" Margin="0,0,26,8" Click="BoardHexCheckBox_Click"/>
                     <CheckBox x:Name="TafelCheckBox" Margin="0,0,0,8" Click="TafelCheckBox_Click"/>
                 </WrapPanel>
                 <Grid Margin="0,0,0,28">
@@ -129,7 +129,7 @@
                     <Button x:Name="RegionBtn" Margin="0,0,8,8" Click="RegionBtn_Click"/>
                     <Button x:Name="BoardCalibBtn" Margin="0,0,8,8" Click="BoardCalibBtn_Click"/>
                     <Button x:Name="AutoBoardBtn" Margin="0,0,20,8" Click="AutoBoardBtn_Click"/>
-                    <CheckBox x:Name="LockCheckBox" ToolTip="Ctrl+Alt+L" Margin="0,0,0,8" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
+                    <CheckBox x:Name="LockCheckBox" ToolTip="Alt+L" Margin="0,0,0,8" VerticalAlignment="Center" Click="LockCheckBox_Click"/>
                 </WrapPanel>
 
                 <TextBlock x:Name="TastenTitel" Style="{StaticResource Abschnitt}"/>

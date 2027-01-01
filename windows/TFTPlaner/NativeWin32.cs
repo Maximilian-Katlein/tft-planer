@@ -96,6 +96,16 @@ internal static class NativeWin32
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+
+    public delegate void WinEventProc(IntPtr hook, uint ereignis, IntPtr hWnd, int objekt, int kind, uint thread, uint zeit);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetWinEventHook(uint von, uint bis, IntPtr modul, WinEventProc rueckruf, uint prozess, uint thread, uint art);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWinEvent(IntPtr hook);
+
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
 

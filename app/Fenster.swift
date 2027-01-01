@@ -479,6 +479,7 @@ struct EinstellungenSeite: View {
                 erklaert(StellungTexte.merken(s), StellungTexte.merkenHinweis(s), $z.gegnerMerken, "merken")
                 erklaert(PrognoseTexte.schalter(s), PrognoseTexte.hinweis(PrognoseModell.mitgeliefert?.partien ?? 158, s), $z.chancenAn, "chancen")
                 erklaert(StellungTexte.schalter(s), StellungTexte.schalterHinweis(s), $z.stellungAn, "stellung")
+                erklaert(StellungTexte.tafel(s), StellungTexte.tafelHinweis(s), $z.tafelAktiv, "tafel")
             }
         }
     }

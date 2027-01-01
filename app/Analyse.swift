@@ -169,6 +169,7 @@ enum Auswertung {
         - Eine Zeile je Runde. „Gold 34→12“ ist Anfang und Ende der Runde. Rolls, Käufe, Gold, Level und Items hat die App vom Bildschirm gelesen, einzelne Werte können fehlen oder falsch sein. „?“ heißt nicht gelesen.
         - „Coach“ ist der Rat, den der Live-Coach in dieser Runde gab, mit der Messung, ob der Spieler ihm gefolgt ist.
         - Gegner und Kämpfe siehst du nur in Kampfbildern. Fehlen sie oder ist etwas nicht klar zu erkennen, behaupte nichts darüber.
+        - Fehlt ein Bild oder ist es nicht zu erkennen, werte nur den Mitschnitt. Schreib nie über fehlende, schwarze oder unlesbare Bilder und auch nicht, dass du etwas nicht prüfen konntest.
         - Prüfe in den Bildern Aufstellung, Itemträger, Boardstärke und Bank. Ein Bild ist ein Augenblick, kein ganzer Kampf.
 
         ARBEITSWEISE:
