@@ -150,9 +150,16 @@ public sealed class TafelTests
     [InlineData("Viego 3", "viego")]
     [InlineData("K'Sante", "ksante")]
     [InlineData("Kai'5a", "kaisa")]
+    [InlineData("MeI", "mel")]
+    [InlineData("Me1", "mel")]
+    [InlineData("Me", null)]
     [InlineData("Attack Fighter", null)]
     public void NamesSurviveSmallReadingErrors(string text, string? unit) =>
         Assert.Equal(unit, TafelLeser.Unit([new OcrStueck(text, 1687, 1750, 362)], Tafelbild.Lage, Units));
+
+    [Fact]
+    public void LookAlikeLettersNeverJoinTwoChampions() =>
+        Assert.All(Units.Select(u => u.Item2).Distinct().GroupBy(TafelLeser.Form), g => Assert.Single(g));
 
     [Fact]
     public void TraitsTellTheTwoAkaliApart()

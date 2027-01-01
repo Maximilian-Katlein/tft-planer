@@ -89,6 +89,17 @@ public static partial class Program
             using var px = ScreenService.ToImage(bild);
             return echt.Tafel(px, NormRect.Full) is not { Sterne: 2, Items.Count: 0 } t || t.Unit != u.Key;
         }).Select(u => u.Name).ToList());
+        foreach (var name in falsch.Append("Mel").Distinct().Take(4))
+        {
+            var key = units.First(u => u.Name == name).Key;
+            using var bild = Zeichner.Zeichne(store, Tafelszene(store, ["tafel", key, "2", ""]), 1920, 1080);
+            using var px = ScreenService.ToImage(bild);
+            foreach (var (feld, mal) in TafelLeser.Namensfelder(TFTPlaner.Tests.Tafelbild.Lage).Prepend((TafelLeser.Textfeld(TFTPlaner.Tests.Tafelbild.Lage), 2)))
+            {
+                using var teil = px.Ausschnitt(feld, feld.Width * mal, feld.Height * mal);
+                Console.WriteLine($"Gelesen {name} {feld.Y} ×{mal}: {string.Join(" / ", state.LiesWoerter(teil).Select(z => string.Join(" ", z.Select(w => w.Text))))}");
+            }
+        }
         Soll(falsch.Count == 0, $"Infofenster: {units.Count - 2 - falsch.Count} von {units.Count - 2} Namen gelesen{(falsch.Count == 0 ? "" : ", nicht: " + string.Join(", ", falsch))}");
 
         using var spiel = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"spiel {breite} {hoehe}") { RedirectStandardInput = true })!;

@@ -108,6 +108,8 @@ public static class TafelLeser
         for (int i = 0; i < 3; i++) yield return (l.X + 72 * s * i + 1, l.Y + 19.5 * s, 62 * s);
     }
 
+    public static string Form(string text) => string.Concat(text.ToLowerInvariant().Select(c => c switch { 'i' or '1' or '|' or '!' => 'l', '0' => 'o', '5' => 's', _ => c }).Where(char.IsLetter));
+
     public static string? Unit(IReadOnlyList<OcrStueck> texte, TafelLage l, IReadOnlyList<(string Key, string Name)> units, IReadOnlyDictionary<string, string>? traits = null)
     {
         double s = l.Mass;
@@ -117,7 +119,11 @@ public static class TafelLeser
             if (t.Y < l.Y - 182 * s || t.Y > l.Y - 122 * s || t.Links > l.X + 90 * s) continue;
             var text = t.Text.TrimEnd(' ', '.', ',', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
             foreach (var (_, name) in units)
-                if (Namensabgleich.Aehnlich(text, name) is var w && w >= Aehnlich && w > (beste?.Wert ?? 0)) beste = (name, w);
+            {
+                double w = Namensabgleich.Aehnlich(text, name);
+                if (w < 1 && (Form(text) == Form(name) || Form(t.Text.Trim()) == Form(name))) w = 0.99;
+                if (w >= Aehnlich && w > (beste?.Wert ?? 0)) beste = (name, w);
+            }
         }
         if (beste is not { } b) return null;
         var keys = units.Where(u => u.Name == b.Name).Select(u => u.Key).Distinct().ToList();

@@ -398,7 +398,7 @@ private func pruefeTafel(_ soll: (Bool, String) -> Void) {
     soll(tafelbild(0, []).flatMap { ItemLeser.Pixel($0, breite: 1920, hoehe: 1080) }.map { TafelLeser.finde($0) == nil } == true, "Ohne Infofenster wird nichts gelesen")
     let lage = TafelLage(x: 1696, y: 520, breite: 208)
     func wer(_ t: String, _ trait: String = "") -> String? { TafelLeser.unit([TextStueck(text: trait, links: 1725, y: 284), TextStueck(text: t, links: 1687, y: 362)], lage, units) }
-    soll(wer("Viego 3") == "viego" && wer("Kai'5a") == "kaisa" && wer("Attack Fighter") == nil && wer("Akali", "True Damage") == "akali_truedamage" && wer("Akali", "K/DA") == "akalikda" && wer("Akali") == nil,
+    soll(wer("Viego 3") == "viego" && wer("Kai'5a") == "kaisa" && wer("MeI") == "mel" && wer("Me1") == "mel" && wer("Attack Fighter") == nil && wer("Akali", "True Damage") == "akali_truedamage" && wer("Akali", "K/DA") == "akalikda" && wer("Akali") == nil,
          "Namen trotz kleiner Lesefehler, die zwei Akali am Trait")
     let hex = BoardTrapez.standard.punkt(u: 4.5 / 7.5, v: 2.5 / 4, in: CGSize(width: 1920, height: 1080)), platz = BoardTrapez.standard.punkt(u: Bank.u(6), v: 1.229, in: CGSize(width: 1920, height: 1080))
     let erster = GegnerLeser.plaetze(x: hex.x + 6, y: hex.y - 30).first

@@ -122,6 +122,10 @@ enum TafelLeser {
         return c.makeImage()
     }
 
+    static func form(_ text: String) -> String {
+        String(text.lowercased().map { c in "i1|!".contains(c) ? "l" : c == "0" ? "o" : c == "5" ? "s" : c }.filter(\.isLetter))
+    }
+
     static func unit(_ texte: [TextStueck], _ l: TafelLage, _ units: [(key: String, name: String)], _ traits: [String: String] = doppelt) -> String? {
         let s = l.mass, y = Double(l.y)
         var beste: (name: String, wert: Double)?
@@ -129,7 +133,8 @@ enum TafelLeser {
             var text = Substring(t.text)
             while let z = text.last, " .,0123456789".contains(z) { text.removeLast() }
             for u in units {
-                let w = Namensabgleich.aehnlich(String(text), u.name)
+                var w = Namensabgleich.aehnlich(String(text), u.name)
+                if w < 1, form(String(text)) == form(u.name) || form(t.text) == form(u.name) { w = 0.99 }
                 if w >= aehnlich && w > (beste?.wert ?? 0) { beste = (u.name, w) }
             }
         }
