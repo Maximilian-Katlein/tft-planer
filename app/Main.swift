@@ -2253,6 +2253,7 @@ func tastenRegistrieren() {
     demoBoard.laeuft = false
     pruefePartien(soll, demoBoard.partien, vorschau)
     pruefeAnalyse(soll, probe, vorschau, ordner)
+    pruefeHauptfenster(soll, vorschau, ordner)
     for i in 0...Daten.plan.comps.count {
         demoBoard.compIndex = i % Daten.plan.comps.count
         demoBoard.seite = i == Daten.plan.comps.count ? .partien : .comps
@@ -2511,10 +2512,15 @@ final class Delegate: NSObject, NSApplicationDelegate {
         menue.addItem(eintrag)
         NSApp.mainMenu = menue
         Zustand.menueSprache(Zustand.shared.sprache)
-        fenster = NSWindow(contentRect: NSRect(origin: .zero, size: Hauptfenster.groesse), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        let platz = NSScreen.main?.visibleFrame.size ?? Hauptfenster.groesse
+        let start = NSSize(width: min(Hauptfenster.groesse.width, platz.width), height: min(Hauptfenster.groesse.height, platz.height - 32))
+        fenster = NSWindow(contentRect: NSRect(origin: .zero, size: start), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         fenster.title = "TFT-Planer"
         fenster.isReleasedWhenClosed = false
-        fenster.contentView = NSHostingView(rootView: Hauptfenster(z: .shared))
+        let inhalt = NSHostingView(rootView: Hauptfenster(z: .shared))
+        inhalt.sizingOptions = []
+        fenster.contentView = inhalt
+        fenster.contentMinSize = NSSize(width: min(Hauptfenster.mindest.width, start.width), height: min(Hauptfenster.mindest.height, start.height))
         fenster.center()
         fenster.makeKeyAndOrderFront(nil)
         tastenRegistrieren()
@@ -2555,6 +2561,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @MainActor static func main() {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--pruefen") { pruefen(a[i + 1]) }
+        if let i = a.firstIndex(of: "--fenster-pruefen") { fensterTest(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-pruefen"), i + 1 < a.count { stellungPruefen(a[i + 1]) }
         if let i = a.firstIndex(of: "--stellung-film"), i + 1 < a.count { stellungFilm(Array(a[(i + 1)...])) }
         if let i = a.firstIndex(of: "--prognose-pruefen"), i + 1 < a.count { prognosePruefen(a[i + 1]) }

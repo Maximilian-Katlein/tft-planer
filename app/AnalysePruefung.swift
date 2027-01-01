@@ -23,11 +23,12 @@ import SwiftUI
         .init(runde: "5-3", level: [8], gold: [44, 6], hp: 6, aktion: "ROLLEN", schritt: "Roll to zero", rat: "Find Zac two stars.", kaufen: ["Zac"])
     ]
 
-    static func spiele(_ partien: PartienSpeicher, _ rekorder: Rekorder, comp: Comp, beginn: Date, bild: CGImage?, platz: Int) -> Partie {
+    static func spiele(_ partien: PartienSpeicher, _ rekorder: Rekorder, comp erste: Comp, beginn: Date, bild: CGImage?, platz: Int, wechsel: Comp? = nil, aufnahme: Data? = nil, prognose: [PrognosePunkt]? = nil, stil: CoachStil? = nil) -> Partie {
         for (i, s) in verlauf.enumerated() {
             let r = Runde.lesen(s.runde)!, t = beginn.addingTimeInterval(Double(i) * 170)
+            let comp = i < 6 ? erste : wechsel ?? erste
             rekorder.neueRunde(r, comp: comp, jetzt: t)
-            partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: s.level.last, hp: s.hp, jetzt: t)
+            partien.neueRunde(r, comp: comp, patch: Daten.plan.patch, level: s.level.last, hp: s.hp, jetzt: t, stil: stil)
             rekorder.verbinde(partien.aktive)
             for k in 0..<max(s.level.count, s.gold.count) {
                 for n in 0..<2 {
@@ -38,10 +39,12 @@ import SwiftUI
             let rat: [String: Any] = ["aktion": s.aktion, "runde": s.runde, "level": s.level[0], "gold": s.gold[0], "hp": s.hp, "kaufen": s.kaufen, "schritt": s.schritt, "empfehlung": s.rat, "fehlt": s.fehlt]
             if let d = try? JSONSerialization.data(withJSONObject: rat), let text = String(data: d, encoding: .utf8), let l = LiveRat.parsen(aus: text, comps: Daten.plan.comps) { rekorder.rat(l, runde: r, comp: comp) }
             if let bild { rekorder.bild(bild, runde: r) }
+            if let aufnahme, i == 4 || i == 9 { partien.merkeBild(aufnahme, comp: comp) }
         }
         let p = partien.aktive!
         let ende = beginn.addingTimeInterval(Double(verlauf.count) * 170)
-        for _ in 0..<2 { partien.gelesen(platz: platz, jpg: { nil }, jetzt: ende) }
+        if let prognose { partien.merkePrognose(prognose) }
+        for _ in 0..<2 { partien.gelesen(platz: platz, jpg: { aufnahme }, jetzt: ende) }
         rekorder.schliesse()
         return partien.partien.first { $0.id == p.id }!
     }

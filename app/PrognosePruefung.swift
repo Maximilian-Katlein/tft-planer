@@ -404,13 +404,15 @@ private func figuren(_ anzahl: Int, _ sterne: Int) -> [LeserFigur] {
 }
 
 @MainActor private final class Buehne {
-    let dienst = StellungDienst()
+    let dienst: StellungDienst
     let leser = ChancenLeser()
     var runde = Runde(stage: 2, round: 1)
     private(set) var aufnahmen = 0
     var zeit = Date(timeIntervalSinceReferenceDate: 1000)
 
-    init(merken: Bool, chancen: Bool) {
+    init(merken: Bool, chancen: Bool, dienst: StellungDienst? = nil) {
+        self.dienst = dienst ?? StellungDienst()
+        let dienst = self.dienst
         dienst.vonSelbst = false
         dienst.an = false
         dienst.merken = merken
@@ -583,9 +585,9 @@ private func pruefeTexte(_ soll: Soll) {
     soll(!z.stellung.chancen && z.seite == .comps && d.object(forKey: "chancen") as? Bool == false && !Zustand(d: d, schluesselbund: nil).chancenAn, "Schalter aus bleibt gespeichert, Reiter weg")
 }
 
-@MainActor private func fensterbild(_ z: Zustand, _ pfad: String) {
+@MainActor private func fensterbild(_ z: Zustand, _ pfad: String, _ groesse: NSSize = Hauptfenster.groesse) {
     let h = NSHostingView(rootView: Hauptfenster(z: z))
-    h.frame = NSRect(origin: .zero, size: Hauptfenster.groesse)
+    h.frame = NSRect(origin: .zero, size: groesse)
     let w = NSWindow(contentRect: h.frame, styleMask: [.borderless], backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
     w.contentView = h
@@ -656,7 +658,7 @@ private func pruefeTexte(_ soll: Soll) {
     defer { try? FileManager.default.removeItem(at: z.partien.ordner) }
     for s in Sprache.allCases {
         z.sprache = s
-        z.seite = .comps
+        z.seite = .einstellungen
         fensterbild(z, ordner + "/prognose-schalter-\(s.rawValue).png")
     }
     z.coachStil = .engine
@@ -698,6 +700,21 @@ private func pruefeTexte(_ soll: Soll) {
             Text(PrognoseTexte.treffer(14, 20, s)).font(.system(size: 14, weight: .semibold))
         }.padding(24).frame(width: 1060, height: 700, alignment: .topLeading).foregroundStyle(tinte).background(Color.white).environment(\.colorScheme, .light),
                 CGSize(width: 1060, height: 700), ordner + "/prognose-lobby-\(s.rawValue).png")
+    }
+    let laufend = Buehne(merken: false, chancen: true, dienst: z.stellung)
+    for (r, hp) in Verlaufsprobe.runden where r <= Runde(stage: 3, round: 2) {
+        laufend.neue(r.text)
+        laufend.leser.planung(liste(hp, marken: [2, 6], level: r.stage + 3))
+        laufend.weiter(2)
+    }
+    for (gegner, unit) in zip(["Kupferkessel", "Kiesel"], Daten.alleUnits) {
+        z.gesichtet(Sichtung(gegner: gegner, runde: Runde(stage: 3, round: 2), units: [GeseheneUnit(unit: unit.name, gegner: true, sterne: 2, sicher: 1)]))
+    }
+    for s in Sprache.allCases {
+        z.sprache = s
+        z.seite = .chancen
+        fensterbild(z, ordner + "/fenster-chancen-live-\(s.rawValue).png")
+        fensterbild(z, ordner + "/fenster-chancen-live-\(s.rawValue)-klein.png", Hauptfenster.mindest)
     }
 }
 

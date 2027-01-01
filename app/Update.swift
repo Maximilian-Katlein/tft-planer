@@ -192,35 +192,3 @@ enum UpdateStand: Equatable {
         }
     }
 }
-
-struct UpdateZeile: View {
-    @ObservedObject var z: Zustand
-    @ObservedObject var update: Updater
-
-    var body: some View {
-        let s = z.sprache
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(L("Automatisch aktualisieren", "Update automatically", s), isOn: $z.autoUpdate).toggleStyle(.switch).controlSize(.small)
-            switch update.stand {
-            case .bereit(let v):
-                Button(L("Patch \(v) installieren", "Install patch \(v)", s)) { z.installiereUpdate() }.buttonStyle(.borderedProminent).disabled(z.laeuft || z.partien.laeuft)
-            case .baut(let v):
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.small)
-                    Text(L("Patch \(v) wird vorbereitet", "Preparing patch \(v)", s))
-                }
-            case .sucht: Text(L("Suche nach Updates", "Checking for updates", s))
-            case .fehler(let f):
-                Text(f).foregroundStyle(.red).lineLimit(3).help(f)
-                Button(L("Erneut versuchen", "Try again", s)) { update.suche() }.buttonStyle(.link)
-            case .gescheitert(let v):
-                Text(L("Patch \(v) ließ sich nicht installieren, der App-Ordner ließ sich nicht ändern. Die bisherige Version läuft weiter.", "Patch \(v) could not be installed because the app folder could not be changed. The previous version still works.", s)).foregroundStyle(.red)
-                Button(L("Erneut versuchen", "Try again", s)) { update.suche() }.buttonStyle(.link)
-            case .aktuell:
-                Text(L("Die App ist aktuell", "The app is up to date", s)).foregroundStyle(.secondary)
-                Button(L("Erneut suchen", "Check again", s)) { update.suche() }.buttonStyle(.link)
-            case .ruhe: Button(L("Nach Updates suchen", "Check for updates", s)) { update.suche() }.buttonStyle(.link)
-            }
-        }.font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-    }
-}
