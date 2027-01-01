@@ -138,7 +138,9 @@ public sealed partial class AppState
             vorher = gelesen.Tafel;
             if (gelesen is not { Tafel: { } tafel, Bild: { } bild }) continue;
             _letzteTafel = tafel;
+            var gedacht = _bestand.Stand;
             if (_bestand.Bestaetige(bild, tafel, plaetze, runde, _einkauf.Gekauft) is not { } ort) return;
+            Rekorder.Korrektur(runde, ort.Bank is { } sitz ? gedacht?.Bank.FirstOrDefault(b => b.Platz == sitz)?.Unit : gedacht?.Brett.FirstOrDefault(f => f.Row == ort.Row && f.Col == ort.Col)?.Unit, ort.Unit, ort.Sterne, ort.Bank is not null);
             MerkeBestand(_bestand.Zugesagt(bild, runde, _einkauf.Gekauft), runde);
             await ZeigeGelesenAsync(new GeleseneFigur(Store.UnitOderStart(ort.Unit)?.Name ?? ort.Unit, ort.Sterne, ort.Row, ort.Col, ort.Bank), ct);
             return;
@@ -158,6 +160,7 @@ public sealed partial class AppState
     private bool MerkeBestand(GegnerBild bild, Runde runde)
     {
         if (!MitEngine || !_bestand.Merke(bild, runde, OcrStand?.Level, _einkauf.Gekauft)) return MitEngine && _bestand.Unsicher;
+        if (EigenerStand is { } eigen) Rekorder.Bestand(runde, eigen);
         OnPropertyChanged(nameof(EigenerStand));
         EngineAnstossen();
         RefreshOverlays();

@@ -155,6 +155,7 @@ public static partial class Program
             await Task.Delay(8000);
             var danach = File.ReadLines(Path.Combine(arbeit, "claude.log")).Count(z => z.Contains("\"art\":\"MITSPIELER\""));
             Soll(danach == fragen.Count, $"Gleiche Lage, keine zweite Frage: {fragen.Count} und {danach}");
+            await SendeprobeAsync(state, ziel);
         }
         finally
         {

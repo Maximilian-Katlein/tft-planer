@@ -1147,6 +1147,9 @@ public sealed class AppSettings
     public DateTime? AnalyseAb { get; set; }
     public bool CompSuche { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
+    public bool? Teilen { get; set; }
+    public DateTime? TeilenAb { get; set; }
+    public string? Installation { get; set; }
     public List<string> FesteComps { get; set; } = [.. Akademie.Standard];
     public bool VideoAktiv { get; set; } = true;
     public int VideosFuer { get; set; } = 5;

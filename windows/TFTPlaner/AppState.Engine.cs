@@ -102,6 +102,7 @@ public sealed partial class AppState
         }
         if (ziel >= 0 && Settings.EngineComp != e.Rat.Comp) MerkeIndex();
         ZeigeEngineRat();
+        NotiereZug();
         FrageMitspieler();
         if (Rat is { Rechnung: not null } rat && Runde is { } runde && _engineNotiert != (runde.Text, rat.Schritt))
         {

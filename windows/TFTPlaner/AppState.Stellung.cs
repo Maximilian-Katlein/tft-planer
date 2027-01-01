@@ -206,7 +206,11 @@ public sealed partial class AppState
         }
         if (nameVersucht) _namensversuche++;
         var stand = Stellung;
-        if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder) stand.Kampf(b, runde, merken);
+        if (schritt == TaktSchritt.Auswerten) foreach (var b in bilder)
+            {
+                stand.Kampf(b, runde, merken);
+                Rekorder.Gegner(runde, b.Gegner);
+            }
         if (stand.KampfGelesen) takt.Abschluss();
         if (takt.Fertig) stand.Abschliessen();
         if (name is not null) stand.Benenne(name);

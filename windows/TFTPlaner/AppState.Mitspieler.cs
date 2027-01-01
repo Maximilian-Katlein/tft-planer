@@ -51,6 +51,8 @@ public sealed partial class AppState
                 {
                     if (cts.IsCancellationRequested || Mitspieler.Lies(antwort, a.Runde, a.Lager, Store) is not { } zug) return;
                     _mitZug = zug;
+                    Rekorder.Mitspieler(a.Runde, zug);
+                    NotiereZug();
                     Status = Lang.T("KI hat den nächsten Zug geplant", "AI planned the next move", Language);
                     OnPropertyChanged(nameof(MitZug));
                     OnPropertyChanged(nameof(Zugplan));

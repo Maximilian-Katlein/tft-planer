@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SkiaSharp;
 
 namespace TFTPlaner;
@@ -31,6 +32,10 @@ public sealed record RundenNotiz
     public string? KampfBild { get; init; }
     public DateTime? KampfAb { get; init; }
     public DateTime? KampfBis { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompKey { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RundenDaten? Daten { get; init; }
 
     public Runde Runde() => new(Stage, Round);
     public string Id() => $"{Stage}-{Round}";
@@ -71,7 +76,9 @@ public sealed record RundenNotiz
         Bild = neu.Bild ?? Bild,
         KampfBild = neu.KampfBild ?? KampfBild,
         KampfAb = KampfAb ?? neu.KampfAb,
-        KampfBis = neu.KampfBis ?? KampfBis
+        KampfBis = neu.KampfBis ?? KampfBis,
+        CompKey = neu.CompKey ?? CompKey,
+        Daten = RundenDaten.Zusammen(Daten, neu.Daten)
     };
 }
 
@@ -142,7 +149,35 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         }
         Sichere();
         (_gold, _level, _kauf, _shop) = (new(), new(), new(), []);
-        _runden.Add(new RundenNotiz { Stage = r.Stage, Round = r.Round, Zeit = jetzt ?? DateTime.Now, Comp = CompKopf.Von(comp) });
+        _runden.Add(new RundenNotiz { Stage = r.Stage, Round = r.Round, Zeit = jetzt ?? DateTime.Now, Comp = CompKopf.Von(comp), CompKey = comp.Quelle });
+    }
+
+    private void Daten(Runde runde, Func<RundenDaten, RundenDaten> tu)
+    {
+        if (_runden.LastOrDefault()?.Runde() == runde) Aendere(r => r with { Daten = tu(r.Daten ?? new RundenDaten()) });
+    }
+
+    public void Zug(Runde runde, Zugplan plan, double anteil, EngineLage lage, IEnumerable<string> lager, IEnumerable<string> augments, DateTime? jetzt = null)
+    {
+        if (_runden.LastOrDefault() is not { } letzte || Spieldaten.Rat(plan, (int)((jetzt ?? DateTime.Now) - letzte.Zeit).TotalSeconds, anteil) is not { } rat) return;
+        var (items, gewaehlt) = (Spieldaten.Sauber(lager), augments.Select(Spieldaten.AusName).OfType<string>().ToList());
+        Daten(runde, d => d.MitRat(rat) with { Xp = d.Xp ?? lage.Xp, Hp = d.Hp ?? lage.Hp, Items = items, Augments = gewaehlt });
+    }
+
+    public void Bestand(Runde runde, EigenerStand stand) => Daten(runde, d => d.MitStand(stand));
+
+    public void Gegner(Runde runde, IReadOnlyList<LeserFigur> gegner) => Daten(runde, d => d.MitGegner(gegner));
+
+    public void Mitspieler(Runde runde, MitZug zug)
+    {
+        if (Spieldaten.Schluessel(zug.Item) is { } item) Daten(runde, d => d with { Ki = new DatenItem(item, Spieldaten.Schluessel(zug.Unit)) });
+    }
+
+    public void Korrektur(Runde runde, string? war, string ist, int sterne, bool bank)
+    {
+        if (Spieldaten.Schluessel(ist) is null || Spieldaten.Schluessel(war) == ist) return;
+        Daten(runde, d => d.Korrekturen.Count >= RundenDaten.KorrekturHoechstens ? d
+            : d with { Korrekturen = [.. d.Korrekturen, new DatenKorrektur { War = Spieldaten.Schluessel(war), Ist = ist, S = sterne, Ort = bank ? "bench" : "board" }] });
     }
 
     private void Aendere(Func<RundenNotiz, RundenNotiz> tu)
@@ -164,6 +199,8 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         bool gerollt = _shop.Count > 0 && dazu >= 3 && ((jetzt ?? DateTime.Now) - letzte.Zeit).TotalSeconds > 4;
         _shop = [.. h.ShopAlle];
         var namen = _kauf.Gekauft.Select(Name).Order(StringComparer.Ordinal).ToList();
+        var keys = Spieldaten.Sauber(h.ShopAlle.Select(n => store.FindUnit(n)?.Bild).OfType<string>());
+        Daten(letzte.Runde(), d => d.MitShop(keys));
         Aendere(r => r with { ShopGelesen = true, Gekauft = [.. r.Gekauft.Union(namen)], Rolls = r.Rolls + (gerollt ? 1 : 0) });
     }
 
@@ -188,6 +225,7 @@ public sealed class Rekorder(string ordner, DataStore store, Action<string>? loe
         Aendere(n => n with
         {
             Comp = CompKopf.Von(comp),
+            CompKey = comp.Quelle,
             Hp = r.Hp ?? n.Hp,
             Fehlt = [.. r.Fehlt],
             Raete = [.. n.Raete, new RatNotiz(r.Aktion.ToString().ToUpperInvariant(), r.Schritt, Bildsprache.Notiz(r, store), [.. r.Kaufen], r.Pivot.Empfohlen ? r.Pivot.Comp : null, r.Gold, r.Level)]

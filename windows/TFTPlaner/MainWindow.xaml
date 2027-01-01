@@ -19,8 +19,12 @@
             <ColumnDefinition Width="318"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-        <Border Background="#F1F1F6">
+        <Border Background="#F1F1F6" Grid.RowSpan="2">
             <DockPanel Margin="16,20,16,14">
                 <DockPanel x:Name="Markenzeile" DockPanel.Dock="Top" Margin="8,0,0,16"/>
                 <Grid x:Name="NavPanel" DockPanel.Dock="Top" Margin="0,0,0,14"/>
@@ -46,6 +50,20 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="CompListPanel"/>
                 </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="TeilenFrage" Grid.Column="1" Grid.Row="1" Background="{StaticResource Gewaehlt}" Visibility="Collapsed">
+            <DockPanel Margin="34,18,34,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="28,0,0,0">
+                    <Button x:Name="TeilenNeinBtn" Margin="0,0,8,0" Click="TeilenNeinBtn_Click"/>
+                    <Button x:Name="TeilenJaBtn" Click="TeilenJaBtn_Click"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TeilenFrageTitel" FontSize="17" FontWeight="Bold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TeilenFrageText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Margin="0,6,0,0"><Hyperlink x:Name="TeilenMehr" Foreground="{StaticResource Blau}" Click="TeilenMehr_Click"/></TextBlock>
+                </StackPanel>
             </DockPanel>
         </Border>
 
@@ -135,6 +153,17 @@
                 <TextBlock x:Name="TastenTitel" Style="{StaticResource Abschnitt}"/>
                 <TextBlock x:Name="FensterHinweisText" TextWrapping="Wrap" Margin="0,0,0,10"/>
                 <WrapPanel x:Name="TastenPanel" Margin="0,0,0,24"/>
+
+                <StackPanel x:Name="TeilenPanel" Margin="0,0,0,24">
+                    <TextBlock x:Name="TeilenTitel" Style="{StaticResource Abschnitt}"/>
+                    <CheckBox x:Name="TeilenCheckBox" HorizontalAlignment="Left" Click="TeilenCheckBox_Click"/>
+                    <TextBlock x:Name="TeilenText" Style="{StaticResource Erklaerung}" TextWrapping="Wrap" Margin="28,4,0,0"/>
+                    <TextBlock x:Name="TeilenMeldung" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <WrapPanel Margin="0,14,0,0">
+                        <Button x:Name="TeilenZeigenBtn" Margin="0,0,8,8" Click="TeilenZeigenBtn_Click"/>
+                        <Button x:Name="TeilenLoeschenBtn" Margin="0,0,0,8" Click="TeilenLoeschenBtn_Click"/>
+                    </WrapPanel>
+                </StackPanel>
 
                 <TextBlock x:Name="AppTitel" Style="{StaticResource Abschnitt}"/>
                 <TextBlock x:Name="PatchInfoText" TextWrapping="Wrap" Margin="0,0,0,12"/>

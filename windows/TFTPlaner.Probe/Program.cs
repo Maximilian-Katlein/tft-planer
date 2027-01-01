@@ -411,6 +411,9 @@ public static partial class Program
             await RuheAsync();
             Schreibe(Render(haupt, 1), Path.Combine(ziel, $"fenster-einstellungen-{(sprache == AppLanguage.De ? "de" : "en")}.png"));
         }
+        await TeilenbilderAsync(schau, haupt, ziel);
+        schau.Seite = Seite.Einstellungen;
+        await RuheAsync();
         foreach (var name in new[] { "LiveCheckBox", "AutoRoundCheckBox", "BoardHexCheckBox", "MerkenCheckBox", "ChancenCheckBox", "StellungCheckBox", "CompSucheCheckBox", "TafelCheckBox", "LockCheckBox" })
         {
             var schalter = (System.Windows.Controls.CheckBox)haupt.FindName(name);
