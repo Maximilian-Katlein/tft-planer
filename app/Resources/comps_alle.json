@@ -8851,9 +8851,9 @@
    "name": "Heartsteel Aphelios",
    "stil": "Fast 8",
    "start": "Sparring Gloves, Belt oder Chain Vest. Frühe Elise, Sett, Kayn und Ezreal.",
-   "pivot": "Hält ein anderer Spieler Aphelios, wechsle auf Sett und Aphelios.",
-   "pivotKurz": "Aphelios umkämpft: Sett",
-   "pivotZu": 47,
+   "pivot": "Hält ein anderer Spieler Aphelios, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Aphelios umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "0240e4283ff4113ee43e4123f1000000TFTSet19",
    "board": [
@@ -8976,8 +8976,8 @@
     "name": "Heartsteel Aphelios",
     "stil": "Fast 8",
     "start": "Sparring Gloves, Belt or Chain Vest. Early Elise, Sett, Kayn and Ezreal.",
-    "pivot": "If another player holds Aphelios, switch to Sett and Aphelios.",
-    "pivotKurz": "Aphelios contested: Sett"
+    "pivot": "If another player holds Aphelios, switch to Bodyguard Jax.",
+    "pivotKurz": "Aphelios contested: Jax"
    },
    "quelle": "set-19-heartsteel",
    "items": [
@@ -10035,9 +10035,9 @@
    "name": "Lulu und Ashe",
    "stil": "Reroll auf Level 6",
    "start": "Chain Vest oder Tear. Frühe Ziggs, Ashe, Lulu und Annie.",
-   "pivot": "Hält ein anderer Spieler Lulu, wechsle auf Yuumi und Taliyah.",
-   "pivotKurz": "Lulu umkämpft: Yuumi",
-   "pivotZu": 29,
+   "pivot": "Hält ein anderer Spieler Lulu, wechsle auf Juggernaut Vayne.",
+   "pivotKurz": "Lulu umkämpft: Vayne",
+   "pivotZu": 5,
    "schnitt": "",
    "code": "024304443f03f241642e000000000000TFTSet19",
    "board": [
@@ -10132,8 +10132,8 @@
     "name": "Lulu and Ashe",
     "stil": "Reroll at level 6",
     "start": "Chain Vest or Tear. Early Ziggs, Ashe, Lulu and Annie.",
-    "pivot": "If another player holds Lulu, switch to Yuumi and Taliyah.",
-    "pivotKurz": "Lulu contested: Yuumi"
+    "pivot": "If another player holds Lulu, switch to Juggernaut Vayne.",
+    "pivotKurz": "Lulu contested: Vayne"
    },
    "quelle": "set-19-ashe-lulu",
    "items": [
@@ -11012,9 +11012,9 @@
    "name": "Gwen und Jinx",
    "stil": "Fast 8",
    "start": "B.F. Sword, Sparring Gloves oder Belt. Frühe Sett, Elise, Yunara und Annie.",
-   "pivot": "Hält ein anderer Spieler Gwen, wechsle auf Elise und Gwen.",
-   "pivotKurz": "Gwen umkämpft: Elise",
-   "pivotZu": 48,
+   "pivot": "Hält ein anderer Spieler Gwen, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Gwen umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0240941a4294044113f33f03fd433000TFTSet19",
    "board": [
@@ -11151,8 +11151,8 @@
     "name": "Gwen and Jinx",
     "stil": "Fast 8",
     "start": "B.F. Sword, Sparring Gloves or Belt. Early Sett, Elise, Yunara and Annie.",
-    "pivot": "If another player holds Gwen, switch to Elise and Gwen.",
-    "pivotKurz": "Gwen contested: Elise"
+    "pivot": "If another player holds Gwen, switch to Renegade Qiyana.",
+    "pivotKurz": "Gwen contested: Qiyana"
    },
    "quelle": "set-19-ionic-spark",
    "items": [
@@ -13436,9 +13436,9 @@
    "name": "Xayah und Yuumi",
    "stil": "Fast 8",
    "start": "Tear, Belt oder Chain Vest. Frühe Gnar, Jax, Nasus und Samira.",
-   "pivot": "Hält ein anderer Spieler Xayah, wechsle auf Vayne und Vladimir.",
-   "pivotKurz": "Xayah umkämpft: Vayne",
-   "pivotZu": 27,
+   "pivot": "Hält ein anderer Spieler Xayah, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Xayah umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "0240541540043e43b43c44142242a000TFTSet19",
    "board": [
@@ -13575,8 +13575,8 @@
     "name": "Xayah and Yuumi",
     "stil": "Fast 8",
     "start": "Tear, Belt or Chain Vest. Early Gnar, Jax, Nasus and Samira.",
-    "pivot": "If another player holds Xayah, switch to Vayne and Vladimir.",
-    "pivotKurz": "Xayah contested: Vayne"
+    "pivot": "If another player holds Xayah, switch to Ahri and Yuumi.",
+    "pivotKurz": "Xayah contested: Ahri"
    },
    "quelle": "set-19-xayah-flex",
    "items": [
@@ -14648,9 +14648,9 @@
    "name": "Jhin und Vladimir",
    "stil": "Fast 8",
    "start": "B.F. Sword, Sparring Gloves oder Recurve Bow. Frühe Lillia, Renata Glasc, Nasus und Samira.",
-   "pivot": "Hält ein anderer Spieler Jhin, wechsle auf Ezreal und Lucian.",
-   "pivotKurz": "Jhin umkämpft: Ezreal",
-   "pivotZu": 33,
+   "pivot": "Hält ein anderer Spieler Jhin, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Jhin umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "0241544a41940843243a411400000000TFTSet19",
    "board": [
@@ -14773,8 +14773,8 @@
     "name": "Jhin and Vladimir",
     "stil": "Fast 8",
     "start": "B.F. Sword, Sparring Gloves or Recurve Bow. Early Lillia, Renata Glasc, Nasus and Samira.",
-    "pivot": "If another player holds Jhin, switch to Ezreal and Lucian.",
-    "pivotKurz": "Jhin contested: Ezreal"
+    "pivot": "If another player holds Jhin, switch to Ahri and Yuumi.",
+    "pivotKurz": "Jhin contested: Ahri"
    },
    "quelle": "set-19-jhin-flex",
    "items": [
@@ -15832,9 +15832,9 @@
    "name": "Zeri und Nunu & Willump",
    "stil": "Fast 9",
    "start": "B.F. Sword, Sparring Gloves oder Recurve Bow. Frühe Elise, Sett, Lucian und Ezreal.",
-   "pivot": "Hält ein anderer Spieler Zeri, wechsle auf Sona und Rakan.",
-   "pivotKurz": "Zeri umkämpft: Sona",
-   "pivotZu": 20,
+   "pivot": "Hält ein anderer Spieler Zeri, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Zeri umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "024073f44004124383fb41e44342a000TFTSet19",
    "board": [
@@ -15971,8 +15971,8 @@
     "name": "Zeri and Nunu & Willump",
     "stil": "Fast 9",
     "start": "B.F. Sword, Sparring Gloves or Recurve Bow. Early Elise, Sett, Lucian and Ezreal.",
-    "pivot": "If another player holds Zeri, switch to Sona and Rakan.",
-    "pivotKurz": "Zeri contested: Sona"
+    "pivot": "If another player holds Zeri, switch to Bodyguard Jax.",
+    "pivotKurz": "Zeri contested: Jax"
    },
    "quelle": "set-19-goth-baddie",
    "items": [
@@ -18252,9 +18252,9 @@
    "name": "Prodigy Malzahar",
    "stil": "Reroll auf Level 7",
    "start": "Rod, Sparring Gloves oder Chain Vest. Frühe Kennen, Neeko, Lillia und Malzahar.",
-   "pivot": "Hält ein anderer Spieler Malzahar, wechsle auf Aphelios und Nidalee.",
-   "pivotKurz": "Malzahar umkämpft: Aphelios",
-   "pivotZu": 26,
+   "pivot": "Hält ein anderer Spieler Malzahar, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Malzahar umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0241c4173fc3f63ef4183ee3fb000000TFTSet19",
    "board": [
@@ -18377,8 +18377,8 @@
     "name": "Prodigy Malzahar",
     "stil": "Reroll at level 7",
     "start": "Rod, Sparring Gloves or Chain Vest. Early Kennen, Neeko, Lillia and Malzahar.",
-    "pivot": "If another player holds Malzahar, switch to Aphelios and Nidalee.",
-    "pivotKurz": "Malzahar contested: Aphelios"
+    "pivot": "If another player holds Malzahar, switch to Renegade Qiyana.",
+    "pivotKurz": "Malzahar contested: Qiyana"
    },
    "quelle": "set-19-malzahar-prodigy",
    "items": [
@@ -19224,9 +19224,9 @@
    "name": "Senna und Yasuo",
    "stil": "Reroll auf Level 7",
    "start": "Sparring Gloves, B.F. Sword oder Tear. Frühe Kennen, Lillia, Qiyana und Senna.",
-   "pivot": "Hält ein anderer Spieler Senna, wechsle auf Akali und Yasuo.",
-   "pivotKurz": "Senna umkämpft: Akali",
-   "pivotZu": 32,
+   "pivot": "Hält ein anderer Spieler Senna, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Senna umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0240f3fc3ef42643e43c43d3ea000000TFTSet19",
    "board": [
@@ -19349,8 +19349,8 @@
     "name": "Senna and Yasuo",
     "stil": "Reroll at level 7",
     "start": "Sparring Gloves, B.F. Sword or Tear. Early Kennen, Lillia, Qiyana and Senna.",
-    "pivot": "If another player holds Senna, switch to Akali and Yasuo.",
-    "pivotKurz": "Senna contested: Akali"
+    "pivot": "If another player holds Senna, switch to Renegade Qiyana.",
+    "pivotKurz": "Senna contested: Qiyana"
    },
    "quelle": "set-19-sad-senna",
    "items": [
@@ -20242,9 +20242,9 @@
    "name": "Viego und Briar",
    "stil": "Reroll auf Level 7",
    "start": "B.F. Sword, Sparring Gloves oder Chain Vest. Frühe Elise, Kayn, Sett und Viego.",
-   "pivot": "Hält ein anderer Spieler Viego, wechsle auf Senna und Yasuo.",
-   "pivotKurz": "Viego umkämpft: Senna",
-   "pivotZu": 17,
+   "pivot": "Hält ein anderer Spieler Viego, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Viego umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "0240e3f83ef3f743943e43d401000000TFTSet19",
    "board": [
@@ -20367,8 +20367,8 @@
     "name": "Viego and Briar",
     "stil": "Reroll at level 7",
     "start": "B.F. Sword, Sparring Gloves or Chain Vest. Early Elise, Kayn, Sett and Viego.",
-    "pivot": "If another player holds Viego, switch to Senna and Yasuo.",
-    "pivotKurz": "Viego contested: Senna"
+    "pivot": "If another player holds Viego, switch to Ahri and Yuumi.",
+    "pivotKurz": "Viego contested: Ahri"
    },
    "quelle": "set-19-slayer-viego",
    "items": [
@@ -22200,9 +22200,9 @@
    "name": "Sona und Rakan",
    "stil": "Fast 9",
    "start": "Tear, Rod oder Cloak. Frühe Kobuko, Zoe, Ziggs und Renekton.",
-   "pivot": "Hält ein anderer Spieler Sona, wechsle auf Ahri und Mel.",
+   "pivot": "Hält ein anderer Spieler Sona, wechsle auf Ahri und Yuumi.",
    "pivotKurz": "Sona umkämpft: Ahri",
-   "pivotZu": 38,
+   "pivotZu": 6,
    "schnitt": "",
    "code": "0240041142d4014194123fb42a44842cTFTSet19",
    "board": [
@@ -22353,7 +22353,7 @@
     "name": "Sona and Rakan",
     "stil": "Fast 9",
     "start": "Tear, Rod or Cloak. Early Kobuko, Zoe, Ziggs and Renekton.",
-    "pivot": "If another player holds Sona, switch to Ahri and Mel.",
+    "pivot": "If another player holds Sona, switch to Ahri and Yuumi.",
     "pivotKurz": "Sona contested: Ahri"
    },
    "quelle": "set-19-sona-max-cap",
@@ -23436,9 +23436,9 @@
    "name": "Kayle und Mordekaiser",
    "stil": "Fast 8",
    "start": "Rod, Recurve Bow oder B.F. Sword. Frühe Olaf, Gnar, Annie und Karthus.",
-   "pivot": "Hält ein anderer Spieler Kayle, wechsle auf Mordekaiser und Nidalee.",
-   "pivotKurz": "Kayle umkämpft: Mordekaiser",
-   "pivotZu": 30,
+   "pivot": "Hält ein anderer Spieler Kayle, wechsle auf Renegade Aurora.",
+   "pivotKurz": "Kayle umkämpft: Aurora",
+   "pivotZu": 4,
    "schnitt": "",
    "code": "0244740b42d43941440d43f44b000000TFTSet19",
    "board": [
@@ -23561,8 +23561,8 @@
     "name": "Kayle and Mordekaiser",
     "stil": "Fast 8",
     "start": "Rod, Recurve Bow or B.F. Sword. Early Olaf, Gnar, Annie and Karthus.",
-    "pivot": "If another player holds Kayle, switch to Mordekaiser and Nidalee.",
-    "pivotKurz": "Kayle contested: Mordekaiser"
+    "pivot": "If another player holds Kayle, switch to Renegade Aurora.",
+    "pivotKurz": "Kayle contested: Aurora"
    },
    "quelle": "set-19-pentakayle",
    "items": [
@@ -25634,9 +25634,9 @@
    "name": "Zeri und Vladimir",
    "stil": "Fast 9",
    "start": "Rod, Sparring Gloves oder Belt. Frühe Taric, Zoe, Annie und Renekton.",
-   "pivot": "Hält ein anderer Spieler Zeri, wechsle auf Vayne und Vladimir.",
-   "pivotKurz": "Zeri umkämpft: Vayne",
-   "pivotZu": 27,
+   "pivot": "Hält ein anderer Spieler Zeri, wechsle auf Swiftstriker Kayle.",
+   "pivotKurz": "Zeri umkämpft: Kayle",
+   "pivotZu": 3,
    "schnitt": "",
    "code": "0244a3f440041142d42243a44342a000TFTSet19",
    "board": [
@@ -25773,8 +25773,8 @@
     "name": "Zeri and Vladimir",
     "stil": "Fast 9",
     "start": "Rod, Sparring Gloves or Belt. Early Taric, Zoe, Annie and Renekton.",
-    "pivot": "If another player holds Zeri, switch to Vayne and Vladimir.",
-    "pivotKurz": "Zeri contested: Vayne"
+    "pivot": "If another player holds Zeri, switch to Swiftstriker Kayle.",
+    "pivotKurz": "Zeri contested: Kayle"
    },
    "quelle": "set-19-vlad-romance",
    "items": [
@@ -26842,9 +26842,9 @@
    "name": "Ahri und Alune",
    "stil": "Fast 8",
    "start": "Tear, Rod oder Sparring Gloves. Frühe Lux, Elise, Annie und Ekko.",
-   "pivot": "Hält ein anderer Spieler Ahri, wechsle auf Heartsteel Aphelios.",
-   "pivotKurz": "Ahri umkämpft: Aphelios",
-   "pivotZu": 8,
+   "pivot": "Hält ein anderer Spieler Ahri, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Ahri umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "0241141843941243e3e93ee401000000TFTSet19",
    "board": [
@@ -26967,8 +26967,8 @@
     "name": "Ahri and Alune",
     "stil": "Fast 8",
     "start": "Tear, Rod or Sparring Gloves. Early Lux, Elise, Annie and Ekko.",
-    "pivot": "If another player holds Ahri, switch to Heartsteel Aphelios.",
-    "pivotKurz": "Ahri contested: Aphelios"
+    "pivot": "If another player holds Ahri, switch to Bodyguard Jax.",
+    "pivotKurz": "Ahri contested: Jax"
    },
    "quelle": "set-19-ahri-alune",
    "items": [
@@ -29168,9 +29168,9 @@
    "name": "Aphelios und Nidalee",
    "stil": "Fast 9",
    "start": "B.F. Sword, Sparring Gloves oder Chain Vest. Frühe Elise, Sett, Kayn und Ezreal.",
-   "pivot": "Hält ein anderer Spieler Aphelios, wechsle auf Sona und Rakan.",
-   "pivotKurz": "Aphelios umkämpft: Sona",
-   "pivotZu": 20,
+   "pivot": "Hält ein anderer Spieler Aphelios, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Aphelios umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "024113ee4124014223fb4353f141d000TFTSet19",
    "board": [
@@ -29307,8 +29307,8 @@
     "name": "Aphelios and Nidalee",
     "stil": "Fast 9",
     "start": "B.F. Sword, Sparring Gloves or Chain Vest. Early Elise, Sett, Kayn and Ezreal.",
-    "pivot": "If another player holds Aphelios, switch to Sona and Rakan.",
-    "pivotKurz": "Aphelios contested: Sona"
+    "pivot": "If another player holds Aphelios, switch to Ahri and Yuumi.",
+    "pivotKurz": "Aphelios contested: Ahri"
    },
    "quelle": "set-19-max-cap-aphelios",
    "items": [
@@ -30376,9 +30376,9 @@
    "name": "Vayne und Vladimir",
    "stil": "Fast 8",
    "start": "Recurve Bow, B.F. Sword oder Sparring Gloves. Frühe Olaf, Taric, Gnar und Karthus.",
-   "pivot": "Hält ein anderer Spieler Vayne, wechsle auf Zeri und Vladimir.",
-   "pivotKurz": "Vayne umkämpft: Zeri",
-   "pivotZu": 23,
+   "pivot": "Hält ein anderer Spieler Vayne, wechsle auf Swiftstriker Kayle.",
+   "pivotKurz": "Vayne umkämpft: Kayle",
+   "pivotZu": 3,
    "schnitt": "",
    "code": "0242a42243742043a42d40043e425000TFTSet19",
    "board": [
@@ -30515,8 +30515,8 @@
     "name": "Vayne and Vladimir",
     "stil": "Fast 8",
     "start": "Recurve Bow, B.F. Sword or Sparring Gloves. Early Olaf, Taric, Gnar and Karthus.",
-    "pivot": "If another player holds Vayne, switch to Zeri and Vladimir.",
-    "pivotKurz": "Vayne contested: Zeri"
+    "pivot": "If another player holds Vayne, switch to Swiftstriker Kayle.",
+    "pivotKurz": "Vayne contested: Kayle"
    },
    "quelle": "set-19-jazz-vayne",
    "items": [
@@ -31588,9 +31588,9 @@
    "name": "Evelynn und Seraphine",
    "stil": "Reroll auf Level 7",
    "start": "Tear, Rod oder Sparring Gloves. Frühe Kennen, Lillia, Neeko und Seraphine.",
-   "pivot": "Hält ein anderer Spieler Evelynn, wechsle auf Kai'Sa und Evelynn.",
-   "pivotKurz": "Evelynn umkämpft: Kai'Sa",
-   "pivotZu": 42,
+   "pivot": "Hält ein anderer Spieler Evelynn, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Evelynn umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0241341c4274033fc40a3fe412000000TFTSet19",
    "board": [
@@ -31713,8 +31713,8 @@
     "name": "Evelynn and Seraphine",
     "stil": "Reroll at level 7",
     "start": "Tear, Rod or Sparring Gloves. Early Kennen, Lillia, Neeko and Seraphine.",
-    "pivot": "If another player holds Evelynn, switch to Kai'Sa and Evelynn.",
-    "pivotKurz": "Evelynn contested: Kai'Sa"
+    "pivot": "If another player holds Evelynn, switch to Renegade Qiyana.",
+    "pivotKurz": "Evelynn contested: Qiyana"
    },
    "quelle": "set-19-kda-reroll",
    "items": [
@@ -32602,9 +32602,9 @@
    "name": "Yuumi und Taliyah",
    "stil": "Fast 8",
    "start": "Rod, Tear oder Recurve Bow. Frühe Taric, Zoe, Annie und Renekton.",
-   "pivot": "Hält ein anderer Spieler Yuumi, wechsle auf Graves und Taliyah.",
-   "pivotKurz": "Yuumi umkämpft: Graves",
-   "pivotZu": 15,
+   "pivot": "Hält ein anderer Spieler Yuumi, wechsle auf Trickshot Vayne.",
+   "pivotKurz": "Yuumi umkämpft: Vayne",
+   "pivotZu": 7,
    "schnitt": "",
    "code": "024303f03f63fc43f44144242f000000TFTSet19",
    "board": [
@@ -32727,8 +32727,8 @@
     "name": "Yuumi and Taliyah",
     "stil": "Fast 8",
     "start": "Rod, Tear or Recurve Bow. Early Taric, Zoe, Annie and Renekton.",
-    "pivot": "If another player holds Yuumi, switch to Graves and Taliyah.",
-    "pivotKurz": "Yuumi contested: Graves"
+    "pivot": "If another player holds Yuumi, switch to Trickshot Vayne.",
+    "pivotKurz": "Yuumi contested: Vayne"
    },
    "quelle": "set-19-ap-juggs-yuumi",
    "items": [
@@ -33786,9 +33786,9 @@
    "name": "Mordekaiser und Nidalee",
    "stil": "Fast 8",
    "start": "Rod, Recurve Bow oder B.F. Sword. Frühe Olaf, Gnar, Annie und Karthus.",
-   "pivot": "Hält ein anderer Spieler Mordekaiser, wechsle auf Kayle und Mordekaiser.",
+   "pivot": "Hält ein anderer Spieler Mordekaiser, wechsle auf Swiftstriker Kayle.",
    "pivotKurz": "Mordekaiser umkämpft: Kayle",
-   "pivotZu": 21,
+   "pivotZu": 3,
    "schnitt": "",
    "code": "0244740144b41d43f40b439419000000TFTSet19",
    "board": [
@@ -33911,7 +33911,7 @@
     "name": "Mordekaiser and Nidalee",
     "stil": "Fast 8",
     "start": "Rod, Recurve Bow or B.F. Sword. Early Olaf, Gnar, Annie and Karthus.",
-    "pivot": "If another player holds Mordekaiser, switch to Kayle and Mordekaiser.",
+    "pivot": "If another player holds Mordekaiser, switch to Swiftstriker Kayle.",
     "pivotKurz": "Mordekaiser contested: Kayle"
    },
    "quelle": "set-19-chordekaiser",
@@ -34949,9 +34949,9 @@
    "name": "Ziggs und Seraphine",
    "stil": "Reroll auf Level 5",
    "start": "Rod, Sparring Gloves oder Recurve Bow. Frühe Ziggs, Kobuko, Lulu und Seraphine.",
-   "pivot": "Hält ein anderer Spieler Ziggs, wechsle auf Galio und Bard.",
-   "pivotKurz": "Ziggs umkämpft: Galio",
-   "pivotZu": 41,
+   "pivot": "Hält ein anderer Spieler Ziggs, wechsle auf Draven und Kai'Sa.",
+   "pivotKurz": "Ziggs umkämpft: Draven",
+   "pivotZu": 1,
    "schnitt": "",
    "code": "0241044443442743141642d000000000TFTSet19",
    "board": [
@@ -35060,8 +35060,8 @@
     "name": "Ziggs and Seraphine",
     "stil": "Reroll at level 5",
     "start": "Rod, Sparring Gloves or Recurve Bow. Early Ziggs, Kobuko, Lulu and Seraphine.",
-    "pivot": "If another player holds Ziggs, switch to Galio and Bard.",
-    "pivotKurz": "Ziggs contested: Galio"
+    "pivot": "If another player holds Ziggs, switch to Draven and Kai'Sa.",
+    "pivotKurz": "Ziggs contested: Draven"
    },
    "quelle": "set-19-hyperpop-reroll",
    "items": [
@@ -35997,9 +35997,9 @@
    "name": "Akali und Yasuo",
    "stil": "Fast 8",
    "start": "B.F. Sword, Belt oder Sparring Gloves. Frühe Kennen, Ekko, Qiyana und Lillia.",
-   "pivot": "Hält ein anderer Spieler Akali, wechsle auf Senna und Yasuo.",
-   "pivotKurz": "Akali umkämpft: Senna",
-   "pivotZu": 17,
+   "pivot": "Hält ein anderer Spieler Akali, wechsle auf Juggernaut Vayne.",
+   "pivotKurz": "Akali umkämpft: Vayne",
+   "pivotZu": 5,
    "schnitt": "",
    "code": "0240f4213fc43e43d43f3ea420000000TFTSet19",
    "board": [
@@ -36122,8 +36122,8 @@
     "name": "Akali and Yasuo",
     "stil": "Fast 8",
     "start": "B.F. Sword, Belt or Sparring Gloves. Early Kennen, Ekko, Qiyana and Lillia.",
-    "pivot": "If another player holds Akali, switch to Senna and Yasuo.",
-    "pivotKurz": "Akali contested: Senna"
+    "pivot": "If another player holds Akali, switch to Juggernaut Vayne.",
+    "pivotKurz": "Akali contested: Vayne"
    },
    "quelle": "set-19-gu-damage",
    "items": [
@@ -37181,9 +37181,9 @@
    "name": "Ezreal und Lucian",
    "stil": "Reroll auf Level 6",
    "start": "B.F. Sword, Tear oder Sparring Gloves. Frühe Elise, Kayn, Sett und Ezreal.",
-   "pivot": "Hält ein anderer Spieler Ezreal, wechsle auf Jhin und Vladimir.",
-   "pivotKurz": "Ezreal umkämpft: Jhin",
-   "pivotZu": 13,
+   "pivot": "Hält ein anderer Spieler Ezreal, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Ezreal umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "024283ff41544a400411408441000000TFTSet19",
    "board": [
@@ -37306,8 +37306,8 @@
     "name": "Ezreal and Lucian",
     "stil": "Reroll at level 6",
     "start": "B.F. Sword, Tear or Sparring Gloves. Early Elise, Kayn, Sett and Ezreal.",
-    "pivot": "If another player holds Ezreal, switch to Jhin and Vladimir.",
-    "pivotKurz": "Ezreal contested: Jhin"
+    "pivot": "If another player holds Ezreal, switch to Ahri and Yuumi.",
+    "pivotKurz": "Ezreal contested: Ahri"
    },
    "quelle": "set-19-lucian-ez",
    "items": [
@@ -38224,9 +38224,9 @@
    "name": "Akali und Ahri",
    "stil": "Fast 8",
    "start": "Tear, Recurve Bow oder B.F. Sword. Frühe Lillia, Neeko, Gragas und Ekko.",
-   "pivot": "Hält ein anderer Spieler Akali, wechsle auf Kai'Sa und Evelynn.",
-   "pivotKurz": "Akali umkämpft: Kai'Sa",
-   "pivotZu": 42,
+   "pivot": "Hält ein anderer Spieler Akali, wechsle auf Ahri und Yuumi.",
+   "pivotKurz": "Akali umkämpft: Ahri",
+   "pivotZu": 6,
    "schnitt": "",
    "code": "0241341c4033fe40a4013e94123ec000TFTSet19",
    "board": [
@@ -38363,8 +38363,8 @@
     "name": "Akali and Ahri",
     "stil": "Fast 8",
     "start": "Tear, Recurve Bow or B.F. Sword. Early Lillia, Neeko, Gragas and Ekko.",
-    "pivot": "If another player holds Akali, switch to Kai'Sa and Evelynn.",
-    "pivotKurz": "Akali contested: Kai'Sa"
+    "pivot": "If another player holds Akali, switch to Ahri and Yuumi.",
+    "pivotKurz": "Akali contested: Ahri"
    },
    "quelle": "set-19-firestarter",
    "items": [
@@ -39436,9 +39436,9 @@
    "name": "Kayn und Katarina",
    "stil": "Reroll auf Level 5",
    "start": "Sparring Gloves, Chain Vest oder B.F. Sword. Frühe Elise, Katarina, Sett und Kayn.",
-   "pivot": "Hält ein anderer Spieler Kayn, wechsle auf Viego und Briar.",
-   "pivotKurz": "Kayn umkämpft: Viego",
-   "pivotZu": 18,
+   "pivot": "Hält ein anderer Spieler Kayn, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Kayn umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "023fd40c40e4283f844a3f7411000000TFTSet19",
    "board": [
@@ -39561,8 +39561,8 @@
     "name": "Kayn and Katarina",
     "stil": "Reroll at level 5",
     "start": "Sparring Gloves, Chain Vest or B.F. Sword. Early Elise, Katarina, Sett and Kayn.",
-    "pivot": "If another player holds Kayn, switch to Viego and Briar.",
-    "pivotKurz": "Kayn contested: Viego"
+    "pivot": "If another player holds Kayn, switch to Bodyguard Jax.",
+    "pivotKurz": "Kayn contested: Jax"
    },
    "quelle": "set-19-kaynarina",
    "items": [
@@ -40508,9 +40508,9 @@
    "name": "Vayne und Pyke",
    "stil": "Fast 8",
    "start": "Sparring Gloves, Chain Vest oder Rod. Frühe Olaf, Varus, Ezreal und Swain.",
-   "pivot": "Hält ein anderer Spieler Vayne, wechsle auf Beach Pop Graves.",
-   "pivotKurz": "Vayne umkämpft: Graves",
-   "pivotZu": 25,
+   "pivot": "Hält ein anderer Spieler Vayne, wechsle auf Draven und Kai'Sa.",
+   "pivotKurz": "Vayne umkämpft: Draven",
+   "pivotZu": 1,
    "schnitt": "",
    "code": "024474363f842d41443743f435420000TFTSet19",
    "board": [
@@ -40647,8 +40647,8 @@
     "name": "Vayne and Pyke",
     "stil": "Fast 8",
     "start": "Sparring Gloves, Chain Vest or Rod. Early Olaf, Varus, Ezreal and Swain.",
-    "pivot": "If another player holds Vayne, switch to Beach Pop Graves.",
-    "pivotKurz": "Vayne contested: Graves"
+    "pivot": "If another player holds Vayne, switch to Draven and Kai'Sa.",
+    "pivotKurz": "Vayne contested: Draven"
    },
    "quelle": "set-19-rock-idol",
    "items": [
@@ -41720,9 +41720,9 @@
    "name": "Karthus und Seraphine",
    "stil": "Reroll auf Level 6",
    "start": "Tear, Belt oder Chain Vest. Frühe Gnar, Olaf, Karthus und Seraphine.",
-   "pivot": "Hält ein anderer Spieler Karthus, wechsle auf Juggernaut Olaf.",
-   "pivotKurz": "Karthus umkämpft: Olaf",
-   "pivotZu": 46,
+   "pivot": "Hält ein anderer Spieler Karthus, wechsle auf Trickshot Vayne.",
+   "pivotKurz": "Karthus umkämpft: Vayne",
+   "pivotZu": 7,
    "schnitt": "",
    "code": "024474303f040b4273f643f442000000TFTSet19",
    "board": [
@@ -41845,8 +41845,8 @@
     "name": "Karthus and Seraphine",
     "stil": "Reroll at level 6",
     "start": "Tear, Belt or Chain Vest. Early Gnar, Olaf, Karthus and Seraphine.",
-    "pivot": "If another player holds Karthus, switch to Juggernaut Olaf.",
-    "pivotKurz": "Karthus contested: Olaf"
+    "pivot": "If another player holds Karthus, switch to Trickshot Vayne.",
+    "pivotKurz": "Karthus contested: Vayne"
    },
    "quelle": "set-19-jugg-karthus",
    "items": [
@@ -42763,9 +42763,9 @@
    "name": "Ahri und Mel",
    "stil": "Fast 8",
    "start": "Tear, Recurve Bow oder Rod. Frühe Taric, Zoe, Renekton und Annie.",
-   "pivot": "Hält ein anderer Spieler Ahri, wechsle auf Sona und Rakan.",
-   "pivotKurz": "Ahri umkämpft: Sona",
-   "pivotZu": 20,
+   "pivot": "Hält ein anderer Spieler Ahri, wechsle auf Swiftstriker Kayle.",
+   "pivotKurz": "Ahri umkämpft: Kayle",
+   "pivotZu": 3,
    "schnitt": "",
    "code": "0240041142d4394013e941241942a000TFTSet19",
    "board": [
@@ -42902,8 +42902,8 @@
     "name": "Ahri and Mel",
     "stil": "Fast 8",
     "start": "Tear, Recurve Bow or Rod. Early Taric, Zoe, Renekton and Annie.",
-    "pivot": "If another player holds Ahri, switch to Sona and Rakan.",
-    "pivotKurz": "Ahri contested: Sona"
+    "pivot": "If another player holds Ahri, switch to Swiftstriker Kayle.",
+    "pivotKurz": "Ahri contested: Kayle"
    },
    "quelle": "set-19-foxtrot-ahri",
    "items": [
@@ -45145,9 +45145,9 @@
    "name": "Gu Feng Xayah",
    "stil": "Fast 9",
    "start": "Belt, Chain Vest oder B.F. Sword. Frühe Elise, Sett, Lucian und Ezreal.",
-   "pivot": "Hält ein anderer Spieler Xayah, wechsle auf Aphelios und Nidalee.",
-   "pivotKurz": "Xayah umkämpft: Aphelios",
-   "pivotZu": 26,
+   "pivot": "Hält ein anderer Spieler Xayah, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Xayah umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "024113ee41243b43c3fb41a40644f000TFTSet19",
    "board": [
@@ -45284,8 +45284,8 @@
     "name": "Gu Feng Xayah",
     "stil": "Fast 9",
     "start": "Belt, Chain Vest or B.F. Sword. Early Elise, Sett, Lucian and Ezreal.",
-    "pivot": "If another player holds Xayah, switch to Aphelios and Nidalee.",
-    "pivotKurz": "Xayah contested: Aphelios"
+    "pivot": "If another player holds Xayah, switch to Bodyguard Jax.",
+    "pivotKurz": "Xayah contested: Jax"
    },
    "quelle": "set-19-gu-feng",
    "items": [
@@ -47297,9 +47297,9 @@
    "name": "Kai'Sa und Evelynn",
    "stil": "Reroll auf Level 7",
    "start": "B.F. Sword, Recurve Bow oder Rod. Frühe Lillia, Nasus, Samira und Kai'Sa.",
-   "pivot": "Hält ein anderer Spieler Kai'Sa, wechsle auf Akali und Ahri.",
-   "pivotKurz": "Kai'Sa umkämpft: Akali",
-   "pivotZu": 34,
+   "pivot": "Hält ein anderer Spieler Kai'Sa, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Kai'Sa umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0241341c4254033fc3fe40a4123ec000TFTSet19",
    "board": [
@@ -47436,8 +47436,8 @@
     "name": "Kai'Sa and Evelynn",
     "stil": "Reroll at level 7",
     "start": "B.F. Sword, Recurve Bow or Rod. Early Lillia, Nasus, Samira and Kai'Sa.",
-    "pivot": "If another player holds Kai'Sa, switch to Akali and Ahri.",
-    "pivotKurz": "Kai'Sa contested: Akali"
+    "pivot": "If another player holds Kai'Sa, switch to Renegade Qiyana.",
+    "pivotKurz": "Kai'Sa contested: Qiyana"
    },
    "quelle": "set-19-kda-eve-kaisa",
    "items": [
@@ -49369,9 +49369,9 @@
    "name": "Renekton und Ashe",
    "stil": "Reroll auf Level 6",
    "start": "B.F. Sword, Belt oder Sparring Gloves. Frühe Sett, Taric, Ashe und Renekton.",
-   "pivot": "Hält ein anderer Spieler Renekton, wechsle auf Zeri und Nunu & Willump.",
-   "pivotKurz": "Renekton umkämpft: Zeri",
-   "pivotZu": 14,
+   "pivot": "Hält ein anderer Spieler Renekton, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Renekton umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "023f24074243f4430411438400000000TFTSet19",
    "board": [
@@ -49494,8 +49494,8 @@
     "name": "Renekton and Ashe",
     "stil": "Reroll at level 6",
     "start": "B.F. Sword, Belt or Sparring Gloves. Early Sett, Taric, Ashe and Renekton.",
-    "pivot": "If another player holds Renekton, switch to Zeri and Nunu & Willump.",
-    "pivotKurz": "Renekton contested: Zeri"
+    "pivot": "If another player holds Renekton, switch to Bodyguard Jax.",
+    "pivotKurz": "Renekton contested: Jax"
    },
    "quelle": "set-19-lifeguard-on-duty-renekton",
    "items": [
@@ -50416,9 +50416,9 @@
    "name": "Lillia und Seraphine",
    "stil": "Reroll auf Level 5",
    "start": "Rod, B.F. Sword oder Cloak. Frühe Lillia, Neeko, Seraphine und Kennen.",
-   "pivot": "Hält ein anderer Spieler Lillia, wechsle auf Evelynn und Seraphine.",
-   "pivotKurz": "Lillia umkämpft: Evelynn",
-   "pivotZu": 28,
+   "pivot": "Hält ein anderer Spieler Lillia, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Lillia umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "0241341c4033fc3fe4274123e9000000TFTSet19",
    "board": [
@@ -50541,8 +50541,8 @@
     "name": "Lillia and Seraphine",
     "stil": "Reroll at level 5",
     "start": "Rod, B.F. Sword or Cloak. Early Lillia, Neeko, Seraphine and Kennen.",
-    "pivot": "If another player holds Lillia, switch to Evelynn and Seraphine.",
-    "pivotKurz": "Lillia contested: Evelynn"
+    "pivot": "If another player holds Lillia, switch to Renegade Qiyana.",
+    "pivotKurz": "Lillia contested: Qiyana"
    },
    "quelle": "set-19-dancin-n-prancin-lillia",
    "items": [
@@ -51492,9 +51492,9 @@
    "name": "Juggernaut Olaf",
    "stil": "Reroll auf Level 5",
    "start": "B.F. Sword, Sparring Gloves oder Rod. Frühe Gnar, Olaf, Annie und Karthus.",
-   "pivot": "Hält ein anderer Spieler Olaf, wechsle auf Karthus und Seraphine.",
-   "pivotKurz": "Olaf umkämpft: Karthus",
-   "pivotZu": 37,
+   "pivot": "Hält ein anderer Spieler Olaf, wechsle auf Trickshot Vayne.",
+   "pivotKurz": "Olaf umkämpft: Vayne",
+   "pivotZu": 7,
    "schnitt": "",
    "code": "024474303f040b3f643f442000000000TFTSet19",
    "board": [
@@ -51603,8 +51603,8 @@
     "name": "Juggernaut Olaf",
     "stil": "Reroll at level 5",
     "start": "B.F. Sword, Sparring Gloves or Rod. Early Gnar, Olaf, Annie and Karthus.",
-    "pivot": "If another player holds Olaf, switch to Karthus and Seraphine.",
-    "pivotKurz": "Olaf contested: Karthus"
+    "pivot": "If another player holds Olaf, switch to Trickshot Vayne.",
+    "pivotKurz": "Olaf contested: Vayne"
    },
    "quelle": "set-19-axe-crescendo-olaf",
    "items": [
@@ -52452,9 +52452,9 @@
    "name": "Sett und Aphelios",
    "stil": "Reroll auf Level 5",
    "start": "Belt, Sparring Gloves oder B.F. Sword. Frühe Kayn, Sett, Ezreal und Elise.",
-   "pivot": "Hält ein anderer Spieler Sett, wechsle auf Heartsteel Aphelios.",
-   "pivotKurz": "Sett umkämpft: Aphelios",
-   "pivotZu": 8,
+   "pivot": "Hält ein anderer Spieler Sett, wechsle auf Bodyguard Jax.",
+   "pivotKurz": "Sett umkämpft: Jax",
+   "pivotZu": 2,
    "schnitt": "",
    "code": "0240e4283ff4113ee43e4123f1000000TFTSet19",
    "board": [
@@ -52577,8 +52577,8 @@
     "name": "Sett and Aphelios",
     "stil": "Reroll at level 5",
     "start": "Belt, Sparring Gloves or B.F. Sword. Early Kayn, Sett, Ezreal and Elise.",
-    "pivot": "If another player holds Sett, switch to Heartsteel Aphelios.",
-    "pivotKurz": "Sett contested: Aphelios"
+    "pivot": "If another player holds Sett, switch to Bodyguard Jax.",
+    "pivotKurz": "Sett contested: Jax"
    },
    "quelle": "set-19-punch-line-sett",
    "items": [
@@ -53482,9 +53482,9 @@
    "name": "Elise und Gwen",
    "stil": "Reroll auf Level 5",
    "start": "Belt, Sparring Gloves oder Rod. Frühe Sett, Yunara, Elise und Annie.",
-   "pivot": "Hält ein anderer Spieler Elise, wechsle auf Gwen und Jinx.",
-   "pivotKurz": "Elise umkämpft: Gwen",
-   "pivotZu": 10,
+   "pivot": "Hält ein anderer Spieler Elise, wechsle auf Renegade Aurora.",
+   "pivotKurz": "Elise umkämpft: Aurora",
+   "pivotZu": 4,
    "schnitt": "",
    "code": "023fd3f042d4333f3409429404000000TFTSet19",
    "board": [
@@ -53607,8 +53607,8 @@
     "name": "Elise and Gwen",
     "stil": "Reroll at level 5",
     "start": "Belt, Sparring Gloves or Rod. Early Sett, Yunara, Elise and Annie.",
-    "pivot": "If another player holds Elise, switch to Gwen and Jinx.",
-    "pivotKurz": "Elise contested: Gwen"
+    "pivot": "If another player holds Elise, switch to Renegade Aurora.",
+    "pivotKurz": "Elise contested: Aurora"
    },
    "quelle": "set-19-bite-marks-elise",
    "items": [
@@ -54512,9 +54512,9 @@
    "name": "Ionic Spark Annie",
    "stil": "Reroll auf Level 6",
    "start": "Belt, Tear oder Rod. Frühe Elise, Yunara, Annie und Taric.",
-   "pivot": "Hält ein anderer Spieler Annie, wechsle auf Gwen und Jinx.",
-   "pivotKurz": "Annie umkämpft: Gwen",
-   "pivotZu": 10,
+   "pivot": "Hält ein anderer Spieler Annie, wechsle auf Renegade Qiyana.",
+   "pivotKurz": "Annie umkämpft: Qiyana",
+   "pivotZu": 0,
    "schnitt": "",
    "code": "024334044113fd4294173f03f342d000TFTSet19",
    "board": [
@@ -54651,8 +54651,8 @@
     "name": "Ionic Spark Annie",
     "stil": "Reroll at level 6",
     "start": "Belt, Tear or Rod. Early Elise, Yunara, Annie and Taric.",
-    "pivot": "If another player holds Annie, switch to Gwen and Jinx.",
-    "pivotKurz": "Annie contested: Gwen"
+    "pivot": "If another player holds Annie, switch to Renegade Qiyana.",
+    "pivotKurz": "Annie contested: Qiyana"
    },
    "quelle": "set-19-tibbers-i-cant-see-the-stage-annie",
    "items": [

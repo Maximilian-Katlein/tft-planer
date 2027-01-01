@@ -305,17 +305,28 @@ public sealed class Engine
         return e.Select(x => x / s).ToArray();
     }
 
-    public List<EngineAnteil> Kompass(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null)
+    public IReadOnlySet<string>? Auswahl(IReadOnlyDictionary<string, double>? bonus, params string?[] dazu)
+    {
+        var stark = _folge.Where(c => c.Stufe is "S" or "A").Select(c => c.Name).ToHashSet();
+        if (stark.All(c => (bonus?.GetValueOrDefault(c) ?? 0) <= -1)) return null;
+        stark.UnionWith(dazu.OfType<string>().Where(_comps.ContainsKey));
+        return stark;
+    }
+
+    public List<EngineAnteil> Kompass(EngineLage st, IReadOnlyDictionary<string, double>? bonus = null, IReadOnlySet<string>? nur = null)
     {
         var (f, t) = KompassMerkmale(st);
         var a = Norm(f.Select(x => Summe(_gewichte.Select((w, i) => w * x[i]))).ToArray());
         var b = Norm(t.Select(x => Baum(_kompassBaum, x)).ToArray());
         var werte = _folge.Select((c, i) => a[i] + b[i] + (bonus?.GetValueOrDefault(c.Name) ?? 0.0)).ToArray();
+        if (nur is not null)
+            for (int i = 0; i < werte.Length; i++)
+                if (!nur.Contains(_folge[i].Name)) werte[i] = double.NegativeInfinity;
         int beste = 0;
         for (int i = 1; i < werte.Length; i++)
             if (werte[i] > werte[beste] || werte[i] == werte[beste] && string.CompareOrdinal(_folge[i].Name, _folge[beste].Name) < 0) beste = i;
         var p = Weich(werte, _schaerfe[Schaerfestufe(st, _folge[beste])]);
-        return _folge.Select((c, i) => new EngineAnteil(c.Name, p[i])).OrderByDescending(x => x.Wert).ThenBy(x => x.Comp, StringComparer.Ordinal).ToList();
+        return _folge.Select((c, i) => new EngineAnteil(c.Name, p[i])).Where(x => nur?.Contains(x.Comp) ?? true).OrderByDescending(x => x.Wert).ThenBy(x => x.Comp, StringComparer.Ordinal).ToList();
     }
 
     private static int Schaerfestufe(EngineLage st, Comp c) => st.Runde.Stage >= 2
@@ -476,9 +487,9 @@ public sealed class Engine
     public (int Ueblich, int Spaetestens)? Fahrplan(string comp, int level) =>
         _comps.TryGetValue(comp, out var c) && _fahrplan.TryGetValue($"{c.Stil}{(c.Stil == "reroll" ? Kosten(c.Haupt).ToString(CultureInfo.InvariantCulture) : "")}/{level}", out var z) ? (z[0], z[1]) : null;
 
-    public EngineUrteil Urteil(EngineLage st, string? comp = null, IReadOnlyDictionary<string, double>? bonus = null, bool fest = false)
+    public EngineUrteil Urteil(EngineLage st, string? comp = null, IReadOnlyDictionary<string, double>? bonus = null, bool fest = false, IReadOnlySet<string>? nur = null)
     {
-        var ko = Kompass(st, bonus);
+        var ko = Kompass(st, bonus, nur);
         var p = ko.ToDictionary(x => x.Comp, x => x.Wert);
         string top = ko[0].Comp, aktuell = comp is not null && p.ContainsKey(comp) ? comp : top;
         bool halten = fest || aktuell == top || p[top] < p[aktuell] + _wechsel;

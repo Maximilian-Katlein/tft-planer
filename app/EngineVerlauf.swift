@@ -34,6 +34,7 @@ struct EngineVerlauf {
     }
 
     let engine: Engine
+    private let nurStark: Bool
     private var comp: String?
     private var runde: Runde?
     private var beginn: Beginn?
@@ -48,14 +49,15 @@ struct EngineVerlauf {
     private var hp = 0
     private var brett = false
 
-    init(engine: Engine, start: String? = nil) {
+    init(engine: Engine, start: String? = nil, nurStark: Bool = false) {
         self.engine = engine
+        self.nurStark = nurStark
         comp = start
         erbe = start != nil
     }
 
     mutating func vergiss() {
-        self = EngineVerlauf(engine: engine)
+        self = EngineVerlauf(engine: engine, nurStark: nurStark)
     }
 
     private static func xpGesamt(_ st: EngineLage) -> Int {
@@ -69,7 +71,8 @@ struct EngineVerlauf {
             vergiss()
             neueRunde = true
         }
-        let ko = letzte.flatMap { r.stage >= 3 && st.brett.isEmpty ? $0 : nil } ?? engine.kompass(st, bonus: bonus)
+        let nur = nurStark ? engine.auswahl(bonus, dazu: [comp, fest]) : nil
+        let ko = letzte.flatMap { l in r.stage >= 3 && st.brett.isEmpty && (fest == nil || l.contains { $0.name == fest }) ? l : nil } ?? engine.kompass(st, bonus: bonus, nur: nur)
         letzte = ko
         let p = Dictionary(ko.map { ($0.name, $0.wert) }) { a, _ in a }
         let top = ko[0].name, alt = comp, erst = erbe && !st.brett.isEmpty
@@ -105,7 +108,7 @@ struct EngineVerlauf {
             if r.stage >= 3, !erst { verlassen.insert(alt) }
         }
         if erst { erbe = false }
-        let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true)
+        let jetzt = engine.urteil(st, comp: aktuell, bonus: bonus, fest: true, nur: nur)
         if neueRunde || dreht || urteil == nil || st.gold >= beginn!.gold {
             runde = r
             beginn = Beginn(gold: st.gold, level: st.level, xp: Self.xpGesamt(st), xpStand: st.xp ?? 0)
@@ -119,7 +122,7 @@ struct EngineVerlauf {
             damals.gold = beginn!.gold
             damals.level = beginn!.level
             damals.xp = beginn!.xpStand
-            urteil = engine.urteil(damals, comp: aktuell, bonus: bonus, fest: true)
+            urteil = engine.urteil(damals, comp: aktuell, bonus: bonus, fest: true, nur: nur)
             hp = st.hp
             brett = !st.brett.isEmpty
         }

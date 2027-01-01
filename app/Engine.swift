@@ -324,15 +324,21 @@ struct Engine {
         return (min(st.runde.stage, 4) - 2) * 2 + ((st.kopien[h] ?? 0) > 0 || (st.brett[h] ?? 0) >= 0.4 ? 1 : 0)
     }
 
-    func kompass(_ st: EngineLage, bonus: [String: Double] = [:]) -> [(name: String, wert: Double)] {
+    func auswahl(_ bonus: [String: Double], dazu: [String?] = []) -> Set<String>? {
+        let stark = Set(buch.namen.filter { ["S", "A"].contains(buch.plaene[$0]!.comp.stufe) })
+        if stark.allSatisfy({ (bonus[$0] ?? 0) <= -1 }) { return nil }
+        return stark.union(dazu.compactMap { $0 }.filter { buch.plaene[$0] != nil })
+    }
+
+    func kompass(_ st: EngineLage, bonus: [String: Double] = [:], nur: Set<String>? = nil) -> [(name: String, wert: Double)] {
         let (F, T) = kompassMerkmale(st)
         let w = modell.kompass.w
         let a = Self.norm(F.map { f in Self.summe(zip(w, f).map { $0 * $1 }) })
         let b = Self.norm(T.map { modell.kompass.baum.wert($0) })
-        let s = buch.namen.indices.map { a[$0] + b[$0] + (bonus[buch.namen[$0]] ?? 0) }
+        let s = buch.namen.indices.map { nur?.contains(buch.namen[$0]) == false ? -.infinity : a[$0] + b[$0] + (bonus[buch.namen[$0]] ?? 0) }
         guard let c = Self.rang(zip(buch.namen, s).map { ($0, $1) }).first?.name else { return [] }
         let anteile = Self.weich(s, modell.kompass.schaerfe[schaerfestufe(st, c)])
-        return Self.rang(zip(buch.namen, anteile).map { ($0, $1) })
+        return Self.rang(zip(buch.namen, anteile).filter { nur?.contains($0.0) ?? true }.map { ($0, $1) })
     }
 
     static func xprest(_ lv: Int, _ xp: Int) -> Int { (2..<10).contains(lv) ? max(0, xps[lv] - xp) : 99 }
@@ -454,8 +460,8 @@ struct Engine {
         return modell.fahrplan[stil]?["\(level)"].map { ($0[0], $0[1]) }
     }
 
-    func urteil(_ st: EngineLage, comp: String? = nil, bonus: [String: Double] = [:], fest: Bool = false) -> EngineUrteil {
-        let ko = kompass(st, bonus: bonus)
+    func urteil(_ st: EngineLage, comp: String? = nil, bonus: [String: Double] = [:], fest: Bool = false, nur: Set<String>? = nil) -> EngineUrteil {
+        let ko = kompass(st, bonus: bonus, nur: nur)
         let p = Dictionary(uniqueKeysWithValues: ko.map { ($0.name, $0.wert) })
         let top = ko[0].name
         let aktuell = comp.flatMap { p[$0] != nil ? $0 : nil } ?? top

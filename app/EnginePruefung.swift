@@ -180,6 +180,41 @@ private func pruefeVerlauf(_ soll: (Bool, String) -> Void, _ engine: Engine) {
     soll(datei.verlaeufe.count >= 32 && schritte >= 378, "Engine: alle Verläufe geprüft")
 }
 
+private func pruefeStufen(_ soll: (Bool, String) -> Void, _ engine: Engine) {
+    guard let datei = try? JSONDecoder().decode(VerlaufDatei.self, from: Data(contentsOf: URL(filePath: "../windows/TFTPlaner.Tests/engineverlauf.json"))) else {
+        soll(false, "Engine Stufen: Verläufe lesbar")
+        return
+    }
+    func stark(_ c: String) -> Bool { ["S", "A"].contains(engine.buch.plaene[c]?.comp.stufe ?? "") }
+    let partien = datei.verlaeufe.filter { $0.name.hasPrefix("partie") }.map { $0.schritte.map(\.lage.wert) }
+    var vorher = 0, nachher = 0, schritte = 0
+    for partie in partien {
+        var frei = EngineVerlauf(engine: engine), nur = EngineVerlauf(engine: engine, nurStark: true)
+        for lage in partie {
+            if frei.neu(lage).wechsel { vorher += 1 }
+            let rat = nur.neu(lage)
+            if rat.wechsel { nachher += 1 }
+            soll(stark(rat.comp) && rat.kompass.allSatisfy { stark($0.comp) }, "Engine Stufen: \(rat.comp) in \(lage.runde.text)")
+            schritte += 1
+        }
+    }
+    print("Engine Stufen: \(schritte) Schritte, Wechsel \(vorher) ohne und \(nachher) mit S/A-Regel")
+    soll(schritte >= 200 && nachher <= vorher, "Engine Stufen: nicht mehr Wechsel (\(nachher) statt \(vorher))")
+    guard let schwach = engine.buch.namen.first(where: { engine.buch.plaene[$0]?.comp.stufe == "B" }), let lagen = partien.first, var spaet = lagen.first(where: { $0.runde.stage >= 3 }) else {
+        soll(false, "Engine Stufen: Beispiele da")
+        return
+    }
+    var fest = EngineVerlauf(engine: engine, nurStark: true), laufend = EngineVerlauf(engine: engine, start: schwach, nurStark: true)
+    soll(lagen.allSatisfy { fest.neu($0, fest: schwach).comp == schwach }, "Engine Stufen: fest gewählte Comp bleibt")
+    soll(lagen.allSatisfy { let c = laufend.neu($0).comp; return c == schwach || stark(c) }, "Engine Stufen: laufende Comp oder S/A")
+    spaet.brett = [:]
+    var gewechselt = EngineVerlauf(engine: engine, nurStark: true)
+    _ = gewechselt.neu(spaet)
+    soll(gewechselt.neu(spaet, fest: schwach).comp == schwach, "Engine Stufen: feste Wahl ohne Board")
+    let zu = Dictionary(uniqueKeysWithValues: engine.buch.namen.filter(stark).map { ($0, -1.0) })
+    soll(engine.auswahl(zu) == nil && engine.auswahl([:])?.count == zu.count, "Engine Stufen: gesperrte starke Comps")
+}
+
 @MainActor func pruefeEngine(_ soll: (Bool, String) -> Void) {
     let pfad = URL(filePath: "../windows/TFTPlaner.Tests/enginefaelle.json")
     guard FileManager.default.fileExists(atPath: pfad.path) else {
@@ -198,6 +233,7 @@ private func pruefeVerlauf(_ soll: (Bool, String) -> Void, _ engine: Engine) {
     }
     print("Engine: Daten geladen in \(String(format: "%.0f", -ladeStart.timeIntervalSinceNow * 1000))ms")
     pruefeVerlauf(soll, engine)
+    pruefeStufen(soll, engine)
     pruefeEngineApp(soll, engine, texte)
     let folge = compFolge(Daten.ordner, engine.buch.namen)
     soll(folge.count == engine.buch.namen.count, "Engine: Reihenfolge der Comps gelesen")

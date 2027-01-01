@@ -8,7 +8,7 @@ public sealed record EngineErgebnis(EngineAnfrage Anfrage, VerlaufRat Rat, int S
 
 public sealed class EngineRechner(Engine engine, Action<EngineErgebnis> fertig, Action<Exception>? fehler = null, TimeSpan? sammeln = null)
 {
-    private readonly EngineVerlauf _verlauf = new(engine);
+    private readonly EngineVerlauf _verlauf = new(engine, nurStark: true);
     private readonly object _tor = new();
     private readonly object _seriell = new();
     private readonly TimeSpan _sammeln = sammeln ?? TimeSpan.FromMilliseconds(80);

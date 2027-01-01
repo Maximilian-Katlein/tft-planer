@@ -42,6 +42,7 @@ def main():
     for c in comps:
         n, q = c["name"], c["quelle"]
         ziel = comps[c["pivotZu"]]
+        soll(strategie["comps"][ziel["quelle"]]["stufe"] in ("S", "A"), f"{n}: Pivot unter A-Tier")
         if q in alte:
             a = alte[q]
             soll({**c, "pivotZu": 0} == {**a, "pivotZu": 0}, f"{n}: nicht unverändert übernommen")

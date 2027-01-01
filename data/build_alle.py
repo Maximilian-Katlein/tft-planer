@@ -481,7 +481,7 @@ class Bau:
 def naechste(comps, i):
     eigene = {u["bild"]: u["kosten"] for u in comps[i]["board"]}
     carry = comps[i]["items"][0]["unit"]["name"]
-    andere = [j for j, c in enumerate(comps) if j != i and c["items"][0]["unit"]["name"] != carry]
+    andere = [j for j, c in enumerate(comps) if j != i and c["items"][0]["unit"]["name"] != carry and STRATEGIE["comps"][c["quelle"]]["stufe"] in ("S", "A")]
     return max(andere, key=lambda j: (sum(eigene.get(u["bild"], 0) for u in comps[j]["board"]), -j))
 
 
