@@ -26,6 +26,7 @@ import SwiftUI
     zugBilder(soll, ordner)
     halteBild(soll, ordner)
     pruefeZugApp(soll)
+    pruefeZielbrett(soll, ordner)
 }
 
 private let zugIndex = 0
@@ -696,7 +697,6 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     soll(z.zugplan?.runde == Runde(stage: 3, round: 3) && z.zugplan?.weg.compIndex == z.compIndex, "Engine-Rat ergibt einen Zugplan zur Runde")
     z.coachStil = .normal
     soll(z.zugplan == nil && !z.stellung.bestand, "Zurück auf Normal: alte Karte")
-    pruefeZielbrett(soll, ordner)
 }
 
 @MainActor private func pruefeZielbrett(_ soll: (Bool, String) -> Void, _ ordner: String) {
@@ -732,10 +732,14 @@ private func zugFestlage(kampf: Bool = false, augment: Bool = false) -> ZugLage 
     z.coachStil = .normal
     soll(z.brettansicht == nil, "Normal ohne Board-Felder zeigt nichts")
     z.boardAktiv = true
+    z.laeuft = true
     z.setzeVerkauf([Verkauf(platz: 4, unit: "Galio", grund: "")], vorlage: BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
     z.zeigeVerkauf(BankStand(balken: [], signatur: Array(repeating: [1, 0], count: 9)))
     soll(z.brettansicht?.stellen.map { [$0.row, $0.col] } == z.aktuelleBoardPlaetze.map { [$0.row, $0.col] } && z.brettansicht?.verkaeufe.map(\.platz) == [4], "Normal nutzt dieselben Marken für Felder und Verkauf")
     bild("zielbrett-normal.png")
+    z.setzeVerkauf([], vorlage: nil)
+    soll(z.brettansicht?.verkaeufe.isEmpty == true, "Verkaufsmarke verschwindet wieder")
+    z.laeuft = false
 }
 
 @MainActor func zugPruefen(_ ordner: String) -> Never {
