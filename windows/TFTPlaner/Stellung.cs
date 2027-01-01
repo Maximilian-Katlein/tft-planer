@@ -17,7 +17,9 @@ public readonly record struct GegnerBlick(GegnerPhase Phase, int RoteBalken, boo
     public override int GetHashCode() => HashCode.Combine(Phase, RoteBalken, ImSpiel, Start, Rote.Count);
 }
 
-public sealed record LeserFigur(string? Unit, int Sterne, IReadOnlyList<string> Items, int Row, int Col, double Sicher);
+public sealed record LeserFigur(string? Unit, int Sterne, IReadOnlyList<string> Items, int Row, int Col, double Sicher, IReadOnlyList<UnitWert>? Moeglich = null);
+
+public readonly record struct UnitWert(string Unit, double Wert);
 
 public sealed record ListenZeile(string Name, int? Hp, bool Marke, bool Eigen, int? Level = null, bool? Sieg = null);
 

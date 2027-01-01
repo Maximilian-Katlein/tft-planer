@@ -21,6 +21,12 @@ struct LeserFigur: Hashable {
     var row: Int
     var col: Int
     var sicher = 1.0
+    var moeglich: [UnitWert] = []
+}
+
+struct UnitWert: Hashable {
+    let unit: String
+    let wert: Double
 }
 
 struct ListenZeile: Hashable {

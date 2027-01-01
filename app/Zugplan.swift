@@ -6,6 +6,7 @@ struct BankFigur: Hashable {
     var items: [String] = []
     var platz: Int
     var sicher: Double
+    var moeglich: [UnitWert] = []
 }
 
 struct EigenerStand: Hashable {

@@ -217,8 +217,8 @@ enum AugmentPlaner {
         comps.indices.filter { i in i != aktuell && genommen.contains { $0.sicher && zug($0.info, comps[i]) < 0 && zug($0.info, comps[aktuell]) >= 0 } }
     }
 
-    static func ausweg(_ genommen: [GewaehltesAugment], _ comps: [Comp], aktuell: Int) -> Int {
-        let standard = min(comps[aktuell].pivotZu, comps.count - 1), zu = gesperrt(genommen, comps, aktuell: aktuell)
+    static func ausweg(_ genommen: [GewaehltesAugment], _ comps: [Comp], aktuell: Int, dazu: [Int] = []) -> Int {
+        let standard = min(comps[aktuell].pivotZu, comps.count - 1), zu = gesperrt(genommen, comps, aktuell: aktuell) + dazu
         guard zu.contains(standard) else { return standard }
         func punkte(_ i: Int) -> Double { genommen.reduce(0) { $0 + zug($1.info, comps[i]) } }
         return starke(comps.indices.filter { $0 != aktuell && !zu.contains($0) }, comps).max { (punkte($0), -$0) < (punkte($1), -$1) } ?? standard

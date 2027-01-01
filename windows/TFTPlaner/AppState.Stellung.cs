@@ -198,8 +198,8 @@ public sealed partial class AppState
             finally { if (!behalten) img.Dispose(); }
         }, ct);
         if (ct.IsCancellationRequested || takt != _stellungTakt || runde != Runde || merken != GegnerMerken || rechnen != (StellungAktiv && StellungGestoert is null) || prognose != PrognoseAktiv || !LiveAktiv) return pause;
-        _inPlanung = blick.ImSpiel && blick.Phase is GegnerPhase.Planung or GegnerPhase.PlanungEnde;
-        SetzeKampf(blick.ImSpiel && blick.Phase == GegnerPhase.Kampf ? true : blick.ImSpiel && _inPlanung ? false : ImKampf && runde == _kampfRunde, runde);
+        bool inPlanung = blick.ImSpiel && blick.Phase is GegnerPhase.Planung or GegnerPhase.PlanungEnde;
+        SetzeKampf(blick.ImSpiel && blick.Phase == GegnerPhase.Kampf ? true : blick.ImSpiel && inPlanung ? false : ImKampf && runde == _kampfRunde, runde);
         if (listeVersucht)
         {
             _listen++;
@@ -223,7 +223,7 @@ public sealed partial class AppState
         else if (bilder.Count > 0 && schritt == TaktSchritt.Planung)
         {
             _naechsteLesung = DateTime.UtcNow + Listenpause;
-            if (bestand) bilder[0] = _bestand.Zugesagt(bilder[0], runde, _einkauf.Gekauft);
+            if (bestand) bilder[0] = MitKader(bilder[0], runde);
             if (eigene && bestand) _naechsterBestand = DateTime.UtcNow + (MerkeBestand(bilder[0], runde) ? Bestandspause : Listenpause);
             if (!rechnen) bilder[0] = bilder[0] with { Eigene = [], Bank = [] };
             if (stand.Planung(bilder[0], Stellungsumfeld(runde, rechnen)) is { } anfrage) Stellungsrechner.Rechne(anfrage);

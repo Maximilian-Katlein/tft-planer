@@ -1,6 +1,6 @@
 namespace TFTPlaner;
 
-public sealed record BankFigur(string? Unit, int Sterne, IReadOnlyList<string> Items, int Platz, double Sicher);
+public sealed record BankFigur(string? Unit, int Sterne, IReadOnlyList<string> Items, int Platz, double Sicher, IReadOnlyList<UnitWert>? Moeglich = null);
 
 public sealed record EigenerStand(Runde Runde, IReadOnlyList<LeserFigur> Brett, IReadOnlyList<BankFigur> Bank, bool? Frei = null);
 

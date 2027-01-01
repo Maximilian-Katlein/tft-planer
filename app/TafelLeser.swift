@@ -14,12 +14,26 @@ struct TafelFigur: Hashable {
     var unklar = 0
 }
 
+enum Leseart { case laeuft, erkannt, nichts }
+
+struct Klicktaste {
+    private var unten = false
+    private var zahl: UInt32?
+
+    mutating func neu(unten jetzt: Bool, zahl n: UInt32) -> Bool {
+        let klick = zahl.map { $0 != n } ?? false || jetzt && !unten && zahl == nil
+        (unten, zahl) = (jetzt, n)
+        return klick
+    }
+}
+
 struct GeleseneFigur: Hashable {
     let name: String
     let sterne: Int
     let row, col: Int
     let bank: Int?
     var nummer = 0
+    var art = Leseart.erkannt
 }
 
 struct TextStueck: Hashable {

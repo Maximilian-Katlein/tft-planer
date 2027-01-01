@@ -1,10 +1,25 @@
 namespace TFTPlaner;
 
-public sealed record GeleseneFigur(string Name, int Sterne, int Row, int Col, int? Bank);
+public enum Leseart { Laeuft, Erkannt, Nichts }
+
+public sealed record GeleseneFigur(string Name, int Sterne, int Row, int Col, int? Bank, Leseart Art = Leseart.Erkannt);
+
+public sealed class Klicktaste
+{
+    private bool _unten;
+
+    public bool Neu(short zustand)
+    {
+        bool jetzt = (zustand & 0x8000) != 0, klick = (zustand & 1) != 0 || jetzt && !_unten;
+        _unten = jetzt;
+        return klick;
+    }
+}
 
 public sealed partial class AppState
 {
     private Bestand _bestand = new();
+    private readonly Kader _kader = new();
     private (object? Rat, object? Stand, object? Items, int Comp, int Phase, AppLanguage Sprache, string Zusatz, MitZug? Mit, Zugplan Plan)? _zugMerker;
 
     public EigenerStand? EigenerStand => MitEngine ? _bestand.Gueltig(Runde) : null;
@@ -100,7 +115,6 @@ public sealed partial class AppState
     }
 
     private const int Hinweise = 2;
-    private volatile bool _inPlanung;
     private Runde? _kampfRunde;
 
     public bool ImKampf { get; private set; }
@@ -123,7 +137,8 @@ public sealed partial class AppState
         return schutz;
     }
 
-    private int _klicknummer;
+    private const int Leseversuche = 14, AlteTafelAb = 5;
+    private int _klicknummer, _letzteTafelVon;
     private TafelFigur? _letzteTafel;
     private static readonly TimeSpan Anzeigedauer = TimeSpan.FromSeconds(2.5);
 
@@ -142,19 +157,30 @@ public sealed partial class AppState
         }
     }
 
-    private bool TafelBereit => TafelAktiv && MitEngine && Laeuft && LiveAktiv && !Einrichten && !BoardKalibrieren && _inPlanung && GegnerLeser is not null && _spiel is not null;
+    private bool TafelBereit => TafelAktiv && MitEngine && Laeuft && LiveAktiv && !Einrichten && !BoardKalibrieren && !ImKampf && GegnerLeser is not null && _spiel is not null;
 
     private async Task AchteAufRechtsklickAsync(CancellationToken ct)
     {
-        bool unten = false;
+        var taste = new Klicktaste();
         while (!ct.IsCancellationRequested)
         {
-            bool bereit = TafelBereit, jetzt = bereit && NativeWin32.RechteTaste();
-            if (jetzt && !unten && NativeWin32.Zeiger() is { } p) _ = _dispatcher.BeginInvoke(() => _ = LiesTafelAsync(p, ct));
-            unten = jetzt;
-            try { await Task.Delay(bereit ? 20 : 400, ct); } catch (OperationCanceledException) { return; }
+            bool bereit = TafelBereit, klick = taste.Neu(NativeWin32.RechteTaste());
+            if (klick && bereit && NativeWin32.Zeiger() is { } p) _ = _dispatcher.BeginInvoke(() => _ = LiesTafelAsync(p, ct));
+            try { await Task.Delay(bereit ? 15 : 100, ct); } catch (OperationCanceledException) { return; }
         }
     }
+
+    private Task<T?> AusSpielbildAsync<T>(Rectangle region, Func<Pixelbild, NormRect, T?> lies, CancellationToken ct) where T : class => Task.Run(async () =>
+    {
+        try
+        {
+            using var aufnahme = await GameWindow.CaptureAsync(region, ScreenService);
+            if (aufnahme is null || ScreenService.IsBlack(aufnahme.Bild)) return null;
+            using var img = ScreenService.ToImage(aufnahme.Bild);
+            return lies(img, SpielFeld.Inhalt(img.Width, img.Height));
+        }
+        catch (Exception e) when (IsCaptureError(e)) { return null; }
+    }, ct);
 
     public async Task LiesTafelAsync(System.Drawing.Point klick, CancellationToken ct)
     {
@@ -165,48 +191,69 @@ public sealed partial class AppState
         if (plaetze.Count == 0) return;
         int nummer = ++_klicknummer;
         var region = CurrentRegion;
-        TafelFigur? vorher = null;
-        for (int versuch = 0; versuch < 7; versuch++)
+        try
         {
-            try { await Task.Delay(150, ct); } catch (OperationCanceledException) { return; }
-            if (nummer != _klicknummer || runde != Runde || !TafelBereit) return;
-            (TafelFigur? Tafel, GegnerBild? Bild) gelesen = default;
-            bool genug = versuch >= 4;
-            var (bisher, alte) = (vorher, _letzteTafel);
-            try
+            var brett = AusSpielbildAsync(region, (img, feld) => leser.Lies(img, feld, true, false), ct);
+            TafelFigur? vorher = null, tafel = null;
+            bool neu = false;
+            for (int versuch = 0; versuch < Leseversuche && tafel is null; versuch++)
             {
-                gelesen = await Task.Run<(TafelFigur?, GegnerBild?)>(async () =>
+                await Task.Delay(versuch == 0 ? 60 : 90, ct);
+                if (runde != Runde || !TafelBereit) return;
+                var (alte, bisher) = (_letzteTafel, vorher);
+                if (nummer != _klicknummer)
                 {
-                    using var aufnahme = await GameWindow.CaptureAsync(region, ScreenService);
-                    if (aufnahme is null || ScreenService.IsBlack(aufnahme.Bild)) return default;
-                    using var img = ScreenService.ToImage(aufnahme.Bild);
-                    var feld = SpielFeld.Inhalt(img.Width, img.Height);
-                    if (leser.Tafel(img, feld) is not { } t) return default;
-                    return (t, t.Gleich(bisher) && (genug || !t.Gleich(alte)) ? leser.Lies(img, feld, true, false) : null);
-                }, ct);
+                    if (bisher is not null && !bisher.Gleich(alte)) (tafel, neu) = (bisher, true);
+                    break;
+                }
+                var gelesen = await AusSpielbildAsync(region, leser.Tafel, ct);
+                if (gelesen is not null && gelesen.Gleich(bisher) && (versuch >= AlteTafelAb || !gelesen.Gleich(alte))) (tafel, neu) = (gelesen, !gelesen.Gleich(alte));
+                vorher = gelesen ?? vorher;
+                if (versuch == 1 && tafel is null && brett.IsCompleted && await brett is { } da && Bestand.Getroffen(da, plaetze) is { } ring) ZeigeGelesen(ring);
             }
-            catch (Exception e) when (IsCaptureError(e)) { }
-            if (nummer != _klicknummer || runde != Runde) return;
-            vorher = gelesen.Tafel;
-            if (gelesen is not { Tafel: { } tafel, Bild: { } bild }) continue;
-            _letzteTafel = tafel;
+            if (await brett is not { Phase: GegnerPhase.Planung or GegnerPhase.PlanungEnde } bild || runde != Runde) return;
+            var getroffen = Bestand.Getroffen(bild, plaetze);
+            if (tafel is null)
+            {
+                if (nummer == _klicknummer && getroffen is not null) await ZeigeGelesenAsync(getroffen with { Art = Leseart.Nichts }, ct);
+                return;
+            }
+            if (getroffen is null && !neu) return;
+            if (nummer >= _letzteTafelVon) (_letzteTafel, _letzteTafelVon) = (tafel, nummer);
+            bild = Bestand.Ergaenzt(bild, tafel, plaetze);
             var gedacht = _bestand.Stand;
-            if (_bestand.Bestaetige(bild, tafel, plaetze, runde, _einkauf.Gekauft) is not { } ort) return;
+            if (_bestand.Bestaetige(bild, tafel, plaetze, runde, _einkauf.Gekauft) is not { } ort)
+            {
+                if (getroffen is not null && nummer == _klicknummer) await ZeigeGelesenAsync(getroffen with { Art = Leseart.Nichts }, ct);
+                return;
+            }
             Rekorder.Korrektur(runde, ort.Bank is { } sitz ? gedacht?.Bank.FirstOrDefault(b => b.Platz == sitz)?.Unit : gedacht?.Brett.FirstOrDefault(f => f.Row == ort.Row && f.Col == ort.Col)?.Unit, ort.Unit, ort.Sterne, ort.Bank is not null);
-            MerkeBestand(_bestand.Zugesagt(bild, runde, _einkauf.Gekauft), runde);
+            MerkeBestand(MitKader(bild, runde), runde);
             await ZeigeGelesenAsync(new GeleseneFigur(Store.UnitOderStart(ort.Unit)?.Name ?? ort.Unit, ort.Sterne, ort.Row, ort.Col, ort.Bank), ct);
-            return;
         }
+        catch (OperationCanceledException) { }
+    }
+
+    private void ZeigeGelesen(GeleseneFigur figur)
+    {
+        Gelesen = figur;
+        UpdateBoardVisibility();
     }
 
     private async Task ZeigeGelesenAsync(GeleseneFigur figur, CancellationToken ct)
     {
-        Gelesen = figur;
-        UpdateBoardVisibility();
+        ZeigeGelesen(figur);
         try { await Task.Delay(Anzeigedauer, ct); } catch (OperationCanceledException) { }
         if (!ReferenceEquals(Gelesen, figur)) return;
         Gelesen = null;
         if (Laeuft) UpdateBoardVisibility();
+    }
+
+    private GegnerBild MitKader(GegnerBild bild, Runde runde)
+    {
+        var brett = _brett.Kenntnis;
+        return _kader.Lies(_bestand.Zugesagt(bild, runde, _einkauf.Gekauft), runde, new KaderWissen(_einkauf.Kopien, _einkauf.Gesehen, brett?.Units ?? KaderWissen.Leer.Brett, brett?.Ganz == true,
+            u => Store.UnitOderStart(u)?.Kosten ?? 0, OcrStand?.Level ?? Rat?.Level));
     }
 
     private bool MerkeBestand(GegnerBild bild, Runde runde)

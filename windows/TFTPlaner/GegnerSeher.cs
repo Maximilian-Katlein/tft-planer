@@ -186,7 +186,7 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
 
     private const int Breite = 1920, Hoehe = 1080, NahAmFeld = 20;
 
-    public static readonly System.Drawing.Rectangle[] Blickfelder = [new(324, 71, 1322, 698), new(1826, 180, 24, 640), new(742, 43, 434, 11)];
+    public static readonly System.Drawing.Rectangle[] Blickfelder = [new(324, 71, 1322, 698), new(1826, 180, 24, 640), new(742, 43, 434, 11), TafelLeser.Suchfeld];
 
     private readonly HashSet<string> _unitnamen = unitnamen.Select(Namensabgleich.Kurz).ToHashSet();
 
@@ -225,8 +225,9 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
             }
         if (rote >= 3 || punkte >= 2)
             return new GegnerBlick(GegnerPhase.Kampf, rote, Start: GegnerLeser.AufStart(figuren)) { Rote = figuren.Where(f => f.Rot).Select(f => new BildPunkt(f.X, f.Y)).ToList() };
-        if (marken == 0 && lage is null) return new GegnerBlick(GegnerPhase.Unklar, rote);
-        return new GegnerBlick(marken > 0 && (rest ?? 1) < 0.17 ? GegnerPhase.PlanungEnde : GegnerPhase.Planung, rote);
+        bool fenster = lage is null && rest is not null && rote == 0 && TafelLeser.Finde(px) is not null;
+        if (marken == 0 && lage is null && !fenster) return new GegnerBlick(GegnerPhase.Unklar, rote);
+        return new GegnerBlick((marken > 0 || fenster) && (rest ?? 1) < 0.17 ? GegnerPhase.PlanungEnde : GegnerPhase.Planung, rote);
     }
 
     public GegnerBlick Blick(Pixelbild bild, NormRect inhalt)
@@ -283,6 +284,9 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
         return new TafelFigur(unit, sterne, tragen, unklar);
     });
 
+    private static List<UnitWert> Moeglich(FigurenNetz netz, float[] p) => Enumerable.Range(0, p.Length - 1).Where(i => p[i] >= .004f).OrderByDescending(i => p[i]).ThenBy(i => i).Take(8)
+        .Select(i => new UnitWert(netz.Tafel.Klassen[i], p[i])).ToList();
+
     private List<BankFigur> LiesBank(ItemLeser.Pixel px)
     {
         var sitze = GegnerLeser.Bankfiguren(px);
@@ -303,7 +307,7 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
             int nichts = p.Length - 1;
             if (p[nichts] >= netz.Tafel.Nichts) continue;
             int b = FigurenNetz.Groesste(p, nichts);
-            bank.Add(new BankFigur(p[b] >= netz.Tafel.Sicher ? netz.Tafel.Klassen[b] : null, sterne[n], items.LiesAusruestung(px, f.X, f.Y, false).Items, sitze[n].Platz, p[b]));
+            bank.Add(new BankFigur(p[b] >= netz.Tafel.Sicher ? netz.Tafel.Klassen[b] : null, sterne[n], items.LiesAusruestung(px, f.X, f.Y, false).Items, sitze[n].Platz, p[b], Moeglich(netz, p)));
         }
         return bank;
     }
@@ -330,7 +334,7 @@ public sealed class GegnerSeher(FigurenNetz netz, ItemLeser items, IEnumerable<s
             if (p[nichts] >= netz.Tafel.Nichts) continue;
             int b = FigurenNetz.Groesste(p, nichts);
             var tragen = items.LiesAusruestung(px, f.X, f.Y, f.Rot).Items;
-            erkannt.Add((f.Rot, new LeserFigur(p[b] >= (f.Rot ? netz.Tafel.SicherRot : netz.Tafel.Sicher) ? netz.Tafel.Klassen[b] : null, sterne[n], tragen, f.Row, f.Col, p[b])));
+            erkannt.Add((f.Rot, new LeserFigur(p[b] >= (f.Rot ? netz.Tafel.SicherRot : netz.Tafel.Sicher) ? netz.Tafel.Klassen[b] : null, sterne[n], tragen, f.Row, f.Col, p[b], f.Rot ? null : Moeglich(netz, p))));
         }
         return erkannt;
     }

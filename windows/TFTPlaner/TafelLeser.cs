@@ -15,6 +15,8 @@ public static class TafelLeser
     public const double Aehnlich = 0.75;
     private const int Links = 1650, Rechts = 1915, Oben = 480, Unten = 560, Luecke = 3, Mindest = 185, Hoechstens = 222, Sicher = 199, Voll = 208, Ende = 1898;
 
+    public static readonly System.Drawing.Rectangle Suchfeld = new(Links, Oben - 6, Rechts - Links, Unten - Oben + 12);
+
     private static bool Strich(ItemLeser.Pixel px, int x, int y)
     {
         int h = px.Summe(x, y), o = px.Summe(x, y - 6), u = px.Summe(x, y + 5);

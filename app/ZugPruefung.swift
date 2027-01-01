@@ -18,6 +18,9 @@ import SwiftUI
     pruefeMitspieler(soll)
     pruefeBestand(soll)
     pruefeTafel(soll)
+    pruefeKader(soll)
+    pruefePlatzierung(soll)
+    pruefeBauart(soll)
     let v = Zugvergleich.pruefe("zugfaelle.jsonl")
     soll(v.faelle > 100 && v.plaene.isEmpty, "Zugplan wie unter Windows: \(v.faelle) Fälle, \(v.plaene.count) Abweichungen \(v.plaene.first ?? "")")
     soll(v.lesungen > 20 && v.bestand.isEmpty, "Brettgedächtnis wie unter Windows: \(v.lesungen) Lesungen, \(v.bestand.count) Abweichungen \(v.bestand.first ?? "")")
@@ -451,7 +454,7 @@ private func pruefeTafel(_ soll: (Bool, String) -> Void) {
     _ = m.bestaetige(beide, TafelFigur(unit: "ahri", sterne: 1), [auf(3, 2)], r, gekauft: [])
     lies(&m, beide, r)
     let getrennt = wo(m, 3, 2) == "ahri" && wo(m, 3, 0) == "zoe"
-    lies(&m, bild(rest + [f("zoe", 3, 0)]), r, Bestand.zusageFehlt + 1)
+    lies(&m, bild(rest + [f("zoe", 3, 0)]), r, Bestand.zusageLocker + 1)
     soll(jinx == "jinx" && getrennt && wo(m, 3, 0) == "zoe", "Andere Units behalten ihren Namen")
     m = Bestand()
     _ = m.merke(bild(rest), r, level: 6, gekauft: [])
@@ -459,6 +462,26 @@ private func pruefeTafel(_ soll: (Bool, String) -> Void) {
     let leer = m.bestaetige(bild(rest), t, [auf(2, 2)], r, gekauft: []), kampf = m.bestaetige(bild(rest, phase: .kampf), t, [auf(0, 3)], r, gekauft: [])
     let fremdes = m.bestaetige(bild([f("jinx", 0, 3), f("kayn", 1, 1), f("sett", 2, 2, 2)]), t, [auf(0, 3)], r, gekauft: [])
     soll(leer == nil && kampf == nil && fremdes == nil, "Klicks auf leere Felder, fremde Bretter und im Kampf ändern nichts")
+    m = gesagt(f("zoe", 3, 2, 2, ["da_bluebuff"]), 2)
+    lies(&m, bild(rest), r, 5)
+    lies(&m, bild(rest + [f("zoe", 3, 2, 2, ["da_bluebuff"])]), r)
+    let wieder = wo(m, 3, 2)
+    lies(&m, bild(rest + [f("jinx", 1, 1)]), r, 30)
+    lies(&m, bild(rest + [f("ahri", 3, 2)]), r3)
+    soll(wieder == "ahri" && m.stand?.brett.first { $0.unit == "ahri" }?.sterne == 2, "Gelesener Champion übersteht viele Lesungen ohne ihn")
+    m = Bestand()
+    let nur = bild(rest)
+    _ = m.merke(nur, r, level: 6, gekauft: [])
+    let mit = Bestand.ergaenzt(nur, t, [auf(3, 2)])
+    let daneben = Bestand.getroffen(nur, [auf(3, 2)]) == nil && Bestand.getroffen(nur, [auf(3, 5)]) != nil && Bestand.ergaenzt(nur, t, [auf(3, 5)]) == nur
+    let bestaetigt = m.bestaetige(mit, t, [auf(3, 2)], r, gekauft: []) != nil
+    _ = m.merke(m.zugesagt(mit, r, gekauft: []), r, level: 6, gekauft: [])
+    soll(daneben && bestaetigt && wo(m, 3, 2) == "ahri", "Klick auf eine übersehene Figur trägt sie ein")
+    m = Bestand()
+    _ = m.merke(nur, r, level: 6, gekauft: [])
+    soll(m.bestaetige(bild([f("jinx", 0, 3), f("kayn", 1, 1), f("sett", 2, 2, 2)]), TafelFigur(unit: "ahri", sterne: 1), [auf(0, 3)], r, gekauft: ["ahri"]) != nil, "Bekannter Champion gilt auch, wenn der Rest fremd aussieht")
+    func klicks(_ z: [(Bool, UInt32)]) -> Int { var k = Klicktaste(); return z.filter { k.neu(unten: $0.0, zahl: $0.1) }.count }
+    soll(klicks([(false, 7), (true, 8), (false, 8)]) == 1 && klicks([(false, 7), (false, 8), (false, 8)]) == 1 && klicks([(false, 7), (true, 8), (true, 8), (false, 8), (false, 9)]) == 2 && klicks([(false, 7), (false, 7)]) == 0, "Kurze und lange Rechtsklicks zählen einmal")
 }
 
 private func pruefeFreiLeser(_ soll: (Bool, String) -> Void) {
