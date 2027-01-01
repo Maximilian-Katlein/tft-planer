@@ -6,7 +6,7 @@ public static class Tafelbild
 {
     public static readonly TafelLage Lage = new(1696, 520, 208);
 
-    public static void Male(SKCanvas c, string name, int sterne, IReadOnlyList<SKBitmap> items, SKTypeface? schrift = null, string[]? traits = null)
+    public static void Male(SKCanvas c, string name, int sterne, IReadOnlyList<SKBitmap> items, SKTypeface? schrift = null, string[]? traits = null, bool ohneMana = false)
     {
         using var voll = new SKPaint { Color = new SKColor(19, 29, 28) };
         c.DrawRect(1680, 185, 240, 560, voll);
@@ -15,10 +15,11 @@ public static class Tafelbild
         using var font = new SKFont(schrift ?? SKTypeface.Default, 19) { Edging = SKFontEdging.Antialias };
         using var text = new SKPaint { Color = SKColors.White, IsAntialias = true };
         foreach (var (t, i) in (traits ?? ["Encore", "Hitmaker"]).Select((t, i) => (t, i))) c.DrawText(t, 1725, 290 + i * 38, SKTextAlign.Left, font, text);
+        int tiefer = ohneMana ? 24 : 0;
         voll.Color = new SKColor(25, 30, 70);
-        c.DrawRect(1680, 348, 240, 28, voll);
-        c.DrawText(name, 1687, 369, SKTextAlign.Left, font, text);
-        c.DrawText("3", 1900, 369, SKTextAlign.Left, font, text);
+        c.DrawRect(1680, 348 + tiefer, 240, 28, voll);
+        c.DrawText(name, 1687, 369 + tiefer, SKTextAlign.Left, font, text);
+        c.DrawText("3", 1900, 369 + tiefer, SKTextAlign.Left, font, text);
         voll.Color = new SKColor(60, 60, 60);
         c.DrawRect(1696, 519, 208, 2, voll);
         voll.Color = new SKColor(12, 18, 18);

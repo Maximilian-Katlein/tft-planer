@@ -89,7 +89,7 @@ enum TafelLeser {
 
     static func textfeld(_ l: TafelLage) -> CGRect {
         let s = l.mass
-        return CGRect(x: Double(l.x) - 18 * s, y: Double(l.y) - 290 * s, width: 222 * s, height: 146 * s).integral
+        return CGRect(x: Double(l.x) - 18 * s, y: Double(l.y) - 290 * s, width: 222 * s, height: 174 * s).integral
     }
 
     static func itemfelder(_ l: TafelLage) -> [(x: Double, y: Double, seite: Double)] {

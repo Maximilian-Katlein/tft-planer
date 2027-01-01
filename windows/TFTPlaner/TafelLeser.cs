@@ -92,7 +92,7 @@ public static class TafelLeser
     public static System.Drawing.Rectangle Textfeld(TafelLage l)
     {
         double s = l.Mass;
-        return new((int)(l.X - 18 * s), (int)(l.Y - 290 * s), (int)(222 * s), (int)(146 * s));
+        return new((int)(l.X - 18 * s), (int)(l.Y - 290 * s), (int)(222 * s), (int)(174 * s));
     }
 
     public static IEnumerable<(double X, double Y, double Seite)> Itemfelder(TafelLage l)

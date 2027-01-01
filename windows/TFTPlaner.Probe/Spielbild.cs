@@ -72,7 +72,7 @@ public static class Zeichner
     {
         var bilder = items.Select(i => SkiaSharp.SKBitmap.Decode(store.ImagePath(i)).Resize(new SkiaSharp.SKImageInfo(132, 132), new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell))).ToList();
         using var ganz = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(1920, 1080));
-        using (var c = new SkiaSharp.SKCanvas(ganz)) TFTPlaner.Tests.Tafelbild.Male(c, name, sterne, bilder, SkiaSharp.SKTypeface.FromFamilyName("Trebuchet MS"));
+        using (var c = new SkiaSharp.SKCanvas(ganz)) TFTPlaner.Tests.Tafelbild.Male(c, name, sterne, bilder, SkiaSharp.SKTypeface.FromFamilyName("Trebuchet MS"), ohneMana: name.Length % 2 == 1);
         foreach (var b in bilder) b.Dispose();
         using var daten = ganz.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         using var strom = new MemoryStream(daten.ToArray());

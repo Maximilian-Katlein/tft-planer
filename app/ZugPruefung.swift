@@ -356,7 +356,7 @@ private func pruefeBestand(_ soll: (Bool, String) -> Void) {
     soll(m.fertig.isEmpty, "Verkaufte Unit ist nach zwei Runden vergessen")
 }
 
-private func tafelbild(_ sterne: Int, _ items: [String]) -> CGImage? {
+private func tafelbild(_ sterne: Int, _ items: [String], tiefer: Double = 0) -> CGImage? {
     let c = CGContext(data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     func feld(_ x: Double, _ y: Double, _ b: Double, _ h: Double, _ farbe: (Double, Double, Double)) {
         c.setFillColor(CGColor(red: farbe.0 / 255, green: farbe.1 / 255, blue: farbe.2 / 255, alpha: 1))
@@ -372,9 +372,9 @@ private func tafelbild(_ sterne: Int, _ items: [String]) -> CGImage? {
     feld(1680, 206, 240, 142, (60, 40, 90))
     wort("Encore", 1725, 290)
     wort("Hitmaker", 1725, 328)
-    feld(1680, 348, 240, 28, (25, 30, 70))
-    wort("Ahri", 1687, 369)
-    wort("3", 1900, 369)
+    feld(1680, 348 + tiefer, 240, 28, (25, 30, 70))
+    wort("Ahri", 1687, 369 + tiefer)
+    wort("3", 1900, 369 + tiefer)
     feld(1696, 519, 208, 2, (60, 60, 60))
     for i in 0..<3 { feld(1697 + 72 * Double(i), 540, 62, 62, (12, 18, 18)) }
     for (i, name) in items.enumerated() {
@@ -394,6 +394,7 @@ private func pruefeTafel(_ soll: (Bool, String) -> Void) {
     let units = StrategieBasis.basis.units.map { (key: $0.key, name: $0.value.name) }, items = ["da_guinsoosrageblade", "da_warmogsarmor"]
     let gelesen = (1...3).map { s in tafelbild(s, items).flatMap { b in ItemLeser.Pixel(b, breite: 1920, hoehe: 1080).flatMap { TafelLeser.lies(b, $0, units) } } }
     soll(gelesen == (1...3).map { TafelFigur(unit: "ahri", sterne: $0, items: items) }, "Infofenster: Name, Sterne und Items: \(gelesen)")
+    soll(tafelbild(2, [], tiefer: 24).flatMap { b in ItemLeser.Pixel(b, breite: 1920, hoehe: 1080).flatMap { TafelLeser.lies(b, $0, units)?.unit } } == "ahri", "Infofenster ohne Manaleiste")
     soll(tafelbild(0, []).flatMap { ItemLeser.Pixel($0, breite: 1920, hoehe: 1080) }.map { TafelLeser.finde($0) == nil } == true, "Ohne Infofenster wird nichts gelesen")
     let lage = TafelLage(x: 1696, y: 520, breite: 208)
     func wer(_ t: String, _ trait: String = "") -> String? { TafelLeser.unit([TextStueck(text: trait, links: 1725, y: 284), TextStueck(text: t, links: 1687, y: 362)], lage, units) }

@@ -163,4 +163,15 @@ public sealed class TafelTests
         Assert.Equal("akalikda", TafelLeser.Unit(Mit("K/DA"), Tafelbild.Lage, Units, traits));
         Assert.Null(TafelLeser.Unit(Mit("Freestyle"), Tafelbild.Lage, Units, traits));
     }
+
+    [Theory]
+    [InlineData(158)]
+    [InlineData(134)]
+    public void TheTextAreaHoldsTheNameWithAndWithoutAManaBar(int ueberDerLinie)
+    {
+        var feld = TafelLeser.Textfeld(Tafelbild.Lage);
+        int y = Tafelbild.Lage.Y - ueberDerLinie;
+        Assert.True(feld.Top < y - 14 && feld.Bottom > y + 14);
+        Assert.Equal("kennen", TafelLeser.Unit([new OcrStueck("Kennen", 1687, 1750, y)], Tafelbild.Lage, Units));
+    }
 }
