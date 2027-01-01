@@ -2,7 +2,7 @@
 
 Every update of TFT-Planer is a numbered patch. The first two digits change with new features, the last one with fixes and smaller improvements. Numbers from 0.3.1 to 0.4.7 were assigned afterwards from the Git history, except 0.4.0. TFT-Planer patches are not the patches of Teamfight Tactics itself.
 
-## Patch 0.28.0 (2027-01-02)
+## Patch 0.28.0 (2027-01-01)
 
 ### New
 - **The Engine recognizes your champions far more reliably.** We retrained the picture recognition with about 20,000 figures from recorded matches. Champions it used to mix up, such as Yone and Kayn, Shyvana and Elise or Yuumi and Lucian, are now told apart.
@@ -15,7 +15,7 @@ Every update of TFT-Planer is a numbered patch. The first two digits change with
 - **A right-click is not forgotten.** The name you corrected stays until the champion is really gone. It also works on champions the app had not seen at all, and while the info window covers the player list.
 
 ### Good to know
-- We compared 392 champions on boards and benches from three recorded matches with the picture. For each match we used a model that had not seen it. 380 were right, 3 wrong and 9 left open. Patch 0.27.1 had 281 right and 34 wrong.
+- We checked 392 champions on boards and benches from three recorded matches by eye. For each match we used a model that had not been trained on it. From a single picture, the old recognition got 281 right and 34 wrong, the new one 357 right and 2 wrong. With the new memory it is 380 right, 3 wrong and 9 left open. The model in this patch was trained on all recordings, including these three.
 - The recordings are streams in 1080p. We have not measured it on other resolutions or in a live match yet.
 - For Sona, the K/DA Akali and Baron Nashor we found no pictures for the training, so they may be read wrong more often. Right-click them if that happens.
 
